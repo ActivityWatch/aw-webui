@@ -294,3 +294,12 @@ test('mergeCategoryIntervals keeps a real 1 ms gap split', () => {
   ]);
   expect(merged).toHaveLength(2);
 });
+
+test.each([
+  ['no router', undefined, { start: null, end: null }],
+  ['no range', { query: {} }, { start: null, end: null }],
+  ['a range', { query: { start: 'a', end: 'b' } }, { start: 'a', end: 'b' }],
+  ['a repeated parameter', { query: { start: 'a', end: ['b', 'c'] } }, { start: 'a', end: null }],
+])('reads the URL range with %s', (_case, $route, expected) => {
+  expect(Timeline.computed.urlRange.call({ $route })).toEqual(expected);
+});
