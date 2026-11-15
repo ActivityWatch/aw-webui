@@ -11,7 +11,8 @@ jest.mock('~/util/awclient', () => ({
   }),
 }));
 
-import { shallowMount } from '@vue/test-utils';
+import { createLocalVue, enableAutoDestroy, mount, shallowMount } from '@vue/test-utils';
+import BootstrapVue from 'bootstrap-vue';
 import AwNotifySettings from '~/views/settings/AwNotifySettings.vue';
 
 // aw-notify's NotificationConfig::default() (aw-notify src/main.rs). These are the
@@ -27,6 +28,10 @@ const AW_NOTIFY_BUILTIN_ALERTS = [
   { label: '📺 Media', category: 'Media', thresholdStr: '30, 60, 120, 240', positive: false },
   { label: '💼 Work', category: 'Work', thresholdStr: '15, 30, 60, 120, 240', positive: true },
 ];
+
+// Enabled settings mounts start a polling interval; release every wrapper,
+// including when an assertion fails before a test's explicit destroy().
+enableAutoDestroy(afterEach);
 
 const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
 
