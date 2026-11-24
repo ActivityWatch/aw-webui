@@ -554,6 +554,8 @@ export default {
       'Rulla för att zooma, svep/rulla horisontellt för att panorera, använd piltangenterna för att navigera',
     loading: 'Läser in...',
     categorizedRow: 'Kategoriserat',
+    loadError: 'Det gick inte att läsa in händelser för det här intervallet.',
+    retry: 'Försök igen',
   },
   stopwatch: {
     title: 'Stoppur',

@@ -573,6 +573,8 @@ export default {
     scrollHint: 'Scrollen zum Zoomen, Wischen zum Schwenken, Pfeiltasten zur Navigation',
     loading: 'Laden…',
     categorizedRow: 'Kategorisiert',
+    loadError: 'Ereignisse für diesen Zeitraum konnten nicht geladen werden.',
+    retry: 'Erneut versuchen',
   },
   stopwatch: {
     title: 'Stoppuhr',
