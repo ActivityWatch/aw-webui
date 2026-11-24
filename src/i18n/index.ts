@@ -269,6 +269,13 @@ function applyDocumentLocale(locale: AppLocale): void {
 moment.locale(MOMENT_LOCALE[initialLocale]);
 applyDocumentLocale(initialLocale);
 
+// Restores moment's global locale to the app locale after a library changed it.
+// vis-timeline calls moment.locale(navigator.languages) when its module is first
+// evaluated, which happens lazily on the first timeline render (#1324).
+export function restoreMomentLocale(): void {
+  moment.locale(MOMENT_LOCALE[isAppLocale(i18n.locale) ? i18n.locale : 'en']);
+}
+
 /** Resolves once the initial locale's messages are loaded. Mount the app after it. */
 export const initialLocaleReady: Promise<void> = loadLocaleMessages(initialLocale).catch(err => {
   console.error(`Failed to load the ${initialLocale} locale, using English`, err);
@@ -288,6 +295,7 @@ function applyAppLocale(locale: AppLocale): void {
   i18n.locale = locale;
   moment.locale(MOMENT_LOCALE[locale]);
   applyDocumentLocale(locale);
+
   try {
     localStorage.setItem('locale', locale);
   } catch {
