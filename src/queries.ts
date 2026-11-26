@@ -640,7 +640,8 @@ function browserEvents(params: DesktopQueryParams): string {
   // counts (#927). A settings-override Arc bucket can coexist with the default
   // chrome bucket, and then the same Arc activity would be counted by both
   // streams. The chrome stream strips only the forks that actually have a
-  // dedicated bucket.
+  // dedicated bucket. Both servers provide exclude_keyvals for exact values,
+  // but these app-name patterns also need case/variant-aware regex matching.
   // Dia stays on the chrome stream: it has no dedicated bucket today.
   const dedicatedChromeForks = browsers
     .map(([browserName]) => browserName)
