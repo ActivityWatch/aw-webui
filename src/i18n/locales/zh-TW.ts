@@ -7,7 +7,8 @@ export default {
   nav: {
     activity: '活動',
     loading: '載入中…',
-    noActivityReports: '目前沒有可用的活動報告。請確認 AFK 監測器與視窗監測器皆已啟動。',
+    noActivityReports:
+      '目前沒有可用的活動報告。請確認閒置偵測與使用中視窗追蹤元件（aw-watcher-afk 與 aw-watcher-window）皆已啟動。',
     timeline: '時間軸',
     stopwatch: '碼錶',
     tools: '工具',
@@ -21,7 +22,7 @@ export default {
     categoryBuilder: '分類建構器',
     query: '查詢',
     graph: '關聯圖',
-    rawData: '原始資料',
+    rawData: '資料',
     settings: '設定',
     syncSettings: '同步設定',
     apiAuthentication: 'API 驗證',
@@ -51,6 +52,7 @@ export default {
     export: '匯出',
     open: '開啟',
     more: '更多',
+    moreInformation: '更多資訊',
     delete: '刪除',
     enabled: '已啟用',
     disabled: '已停用',
@@ -70,7 +72,9 @@ export default {
     requestFailed: '請求失敗。',
     all: '全部',
     uncategorized: '未分類',
-    requiresAfk: '需要 aw-watcher-afk',
+    requiresAfk: '需要閒置偵測資料（aw-watcher-afk）',
+    active: '使用中',
+    inactive: '閒置',
     unknown: '未知',
   },
   categoryNames: {
@@ -172,7 +176,7 @@ export default {
     },
     activePattern: {
       title: '一律計為使用中的比對樣式',
-      help1: '符合此正規表示式的應用程式或標題，永遠不會計為不在電腦前（AFK）。',
+      help1: '符合此正規表示式的應用程式或視窗標題，在活動報告中不會計為閒置。',
       help2: '可用於在沒有鍵盤滑鼠輸入時仍計為使用中（例如開會或使用控制器玩遊戲）。留空即停用。',
       example: '範例表示式：',
       invalid: '無效的比對樣式',
@@ -298,6 +302,8 @@ export default {
     androidNote:
       'Android 版 ActivityWatch 仍處於非常早期的開發階段，難免會有錯誤。我們正在持續改進，目標是讓它達到與桌面版 ActivityWatch（強烈推薦試用！）同等的水準，感謝您的包容與耐心。',
     greeting: '歡迎使用 ActivityWatch',
+    trackingIntro:
+      '監測器會記錄視窗與瀏覽器分頁等活動。閒置偵測會將沒有輸入操作的時間標記為閒置；報告也可將指定的應用程式或播放聲音的分頁計為使用中。',
     intro1:
       '我們已經走了很長一段路{android}，但仍需要像您這樣的使用者提供意見回饋，幫助我們讓 ActivityWatch 成為更成功的專案。如果您有任何改進想法，非常歡迎與我們分享。',
     introAndroid: '（特別是 Android 版！）',
@@ -344,7 +350,8 @@ export default {
     },
   },
   buckets: {
-    title: '資料桶',
+    title: '資料',
+    intro: '依裝置瀏覽活動紀錄，或將其匯入與匯出。每個監測器都會將事件儲存在各自的資料桶中。',
     moreWatchers: '想要收集更多資料嗎？請查看',
     docsLink: '說明文件',
     thisDevice: '此裝置',
@@ -401,7 +408,7 @@ export default {
     allDevices: '所有裝置',
     allDevicesCount: '所有裝置（{count}）',
     onlyThisDevice: '僅此裝置',
-    multideviceNote: '瀏覽器與碼錶資料僅在檢視單一裝置時可用。',
+    multideviceNote: '碼錶資料僅在檢視單一裝置時可用。',
     timeActive: '使用中時間：',
     deviceBreakdownTooltip:
       '各裝置的使用中時間。當多個裝置的時間重疊時，只會計算一次，並歸入排序較前的裝置。',
@@ -416,7 +423,7 @@ export default {
     filters: '篩選器',
     filtersTitle: '篩選器',
     refresh: '重新整理',
-    excludeAfk: '排除不在電腦前（AFK）的時間',
+    excludeAfk: '排除閒置時間',
     audibleActive: '將有聲音的瀏覽器分頁計為使用中',
     includeStopwatch: '包含手動記錄的事件（碼錶）',
     newView: '新增檢視',
@@ -433,6 +440,7 @@ export default {
     rangeStart: '開始日期',
     rangeEnd: '結束日期',
     invalidRange: '網址中的日期範圍無效，改為顯示今天。',
+    invalidUrlPeriod: '網址中的日期或時間區段無效。',
     periodExactInterval: '精確時間',
     intervalStart: '開始時間',
     intervalEnd: '結束時間（不含）',
@@ -447,17 +455,18 @@ export default {
     diagnosticMissingAfk:
       '找不到 {host} 的 AFK 資料桶。請啟動 aw-watcher-afk，然後重新整理此頁面。',
     diagnosticAmbiguousWindow:
-      '有多個視窗資料桶可能對應至 {host}：{buckets}。請在上方選擇正確的裝置，或檢視原始資料。',
+      '有多個視窗資料桶可能對應至 {host}：{buckets}。請在上方選擇正確的裝置，或檢視資料。',
     diagnosticMismatchedHostnames:
       'aw-watcher-window 將 {host} 回報為 {windowHosts}，但 aw-watcher-afk 將其回報為 {afkHosts}。活動檢視需要兩者使用相同的主機名稱：請重新啟動這兩個監測器，然後重新整理此頁面。',
     diagnosticNoWindowEvents:
       '此期間內找不到任何視窗活動。請確認 aw-watcher-window 正在執行。在 Wayland 環境下，可改試 awatcher。',
-    diagnosticOpenRawData: '開啟原始資料。',
+    diagnosticOpenRawData: '開啟資料。',
     periodAllTime: '所有時間',
     previousPeriod: '上一個區間（{period}）',
     nextPeriod: '下一個區間（{period}）',
     allTimeSlowHint: '在大型資料庫上查詢「所有時間」可能需要較長時間。',
-    filterAfkTooltip: '過濾掉 AFK 監測器未偵測到任何輸入的時間。',
+    filterAfkTooltip:
+      '排除由閒置偵測元件（aw-watcher-afk）標記為閒置的時間（通常為一段時間沒有鍵盤或滑鼠輸入後）。缺少閒置偵測資料並不代表您處於閒置狀態。符合「一律計為使用中」比對樣式的應用程式仍會納入計算。',
     filterAudibleTooltip: '若目前前景視窗為播放聲音的瀏覽器分頁，即計為使用中。需要瀏覽器監測器。',
     showCategory: '顯示分類',
     newViewTitle: '新增檢視',
@@ -504,7 +513,7 @@ export default {
   visualizations: {
     noData: '（無資料）',
     unsupportedPeriod: '此功能不支援目前選擇的時間區段。',
-    missingWatcher: '此功能缺少必要監測器的資料。',
+    missingWatcher: '此功能缺少必要追蹤元件（監測器）的資料。',
     docLink: '查看說明文件',
     allCategories: '全部',
     topApps: '常用應用程式',
@@ -528,9 +537,11 @@ export default {
   },
   timeline: {
     title: '時間軸',
+    intro:
+      '瀏覽各追蹤元件（監測器）所記錄的事件。「使用中」與「閒置」僅反映是否偵測到輸入操作，並非衡量生產力。缺少閒置偵測資料並不代表處於閒置狀態。',
     eventsShown: '筆事件',
     swimlanes: '泳道：',
-    filterAfk: '排除不在電腦前（AFK）',
+    filterAfk: '篩選視窗事件',
     mergeByApp: '依應用程式合併',
     noEvents: '沒有符合所選條件的事件，時間軸未更新。',
     scrollHint: '捲動縮放、滑動／水平捲動平移、方向鍵瀏覽',
@@ -592,6 +603,18 @@ export default {
     bucketLabel: '資料桶：',
     eventsLabel: '事件：',
   },
+  datepicker: {
+    noDateSelected: '尚未選擇日期',
+    resetButton: '重設',
+    calendar: '日曆',
+    nav: '日曆導覽',
+    prevYear: '上一年',
+    prevMonth: '上個月',
+    currentMonth: '本月',
+    nextMonth: '下個月',
+    nextYear: '下一年',
+    today: '今天',
+  },
   ui: {
     activity: {
       missingView: '此儀表板上不存在檢視「{view}」。',
@@ -622,7 +645,8 @@ export default {
     bucketDetail: {
       type: '類型：',
       client: '用戶端：',
-      hostname: '主機名稱：',
+      hostname: '裝置：',
+      help: '「類型」代表事件格式；「用戶端」為記錄程式；「裝置」則是其主機名稱。「事件數」涵蓋整個資料桶的總數，而非僅限所選日期範圍。',
       created: '建立時間：',
       firstLastEvent: '首筆／末筆事件：',
       eventCount: '事件數：',
@@ -935,6 +959,8 @@ export default {
       productivityScore: '生產力分數',
       inheritScore: '繼承上層分類分數',
       score: '分數',
+      invalidScore:
+        '請輸入有限數值，或選擇「繼承上層分類分數」。小數請輸入 1.125，整數請輸入 1125，請勿使用 1,125。',
       remove: '移除分類',
       noRule: '無規則',
       none: '無',
@@ -990,7 +1016,7 @@ export default {
       hours: '{count} 小時以上',
       merge: '合併',
       categories: '分類：',
-      afkFiltered: '已排除不在電腦前（AFK）',
+      afkFiltered: '已排除閒置時間',
       mergedByApp: '已依應用程式合併',
       categoriesCount: '{count} 個分類',
       none: '無',
@@ -1000,7 +1026,7 @@ export default {
       collapseGroups: '收合群組',
       groupBreakdown: '活動明細',
       totalTime: '總時間',
-      bucketsNoEvents: '查詢範圍內沒有事件的資料桶將會隱藏。',
+      bucketsNoEvents: '所選時間範圍內沒有事件的資料桶將會隱藏。',
       editSaved: '編輯已儲存。請重新整理時間軸以查看變更。',
       editSavedTitle: '提醒',
       list: '清單',
