@@ -153,6 +153,33 @@ describe('Stopwatch event tags', () => {
     wrapper.destroy();
   });
 
+  test('clears submitted chips while a start is in flight, keeping the draft', async () => {
+    const { wrapper, aw } = stopwatch([timer(['work'])]);
+    await flush();
+    let resolveStart;
+    aw.heartbeat.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveStart = resolve;
+      })
+    );
+    wrapper.vm.toggleTag('work');
+    const input = wrapper.find('[data-testid="stopwatch-tags"]');
+    input.vm.$emit('input', 'urgent');
+    await wrapper.vm.$nextTick();
+    const starting = wrapper.vm.startTimer('Study');
+    // The user keeps typing before the heartbeat resolves.
+    input.vm.$emit('input', 'urgent later');
+    await wrapper.vm.$nextTick();
+    resolveStart(undefined);
+    await starting;
+    await flush();
+    // The submitted chip went with this timer, so it must not carry over.
+    expect(wrapper.vm.selectedTagList).toEqual([]);
+    // The draft was edited in flight, so it is preserved for the next timer.
+    expect(wrapper.vm.tags).toBe('urgent later');
+    wrapper.destroy();
+  });
+
   test('starting a timer clears chip selections and the tag draft', async () => {
     const { wrapper, aw } = stopwatch([timer(['work'])]);
     await flush();
