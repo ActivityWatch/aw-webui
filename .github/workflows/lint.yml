@@ -20,10 +20,6 @@ concurrency:
 
 jobs:
   lint:
-    # Fixed check name for branch rules. Without it the check is published as
-    # `lint (<node-version>)`, so bumping the matrix strands the rule on a name
-    # nothing reports and the merge queue stalls.
-    name: Lint / required
     runs-on: ubuntu-latest
 
     strategy:
@@ -44,3 +40,21 @@ jobs:
       run: make lint
     - name: Check locales
       run: npm run check:locales
+
+  # One stable name for branch rules. GitHub appends the matrix value to a
+  # matrix job's check name (`lint (<node-version>)`), so requiring the job
+  # directly would block every PR on a node version bump.
+  required:
+    name: Lint / required
+    needs: [lint]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Check needed jobs
+      env:
+        RESULTS: ${{ toJSON(needs.*.result) }}
+        PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+      run: |
+        echo "Needed job results: $RESULTS"
+        [[ "$PASSED" == "true" ]]
