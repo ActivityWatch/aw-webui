@@ -249,14 +249,14 @@ export default {
       await this.$aw.heartbeat(this.bucket_id, 1, event);
       // A started timer must not preload the next one. Chip selections are
       // otherwise invisible state that keeps applying to later timers, so
-      // clear both sources once the heartbeat is accepted.
-      if (
-        fromInputRow &&
-        this.tags === submittedDraft &&
-        _.isEqual(this.selectedTagList, submittedChips)
-      ) {
-        this.tags = '';
-        this.selectedTagList = [];
+      // clear both sources once the heartbeat is accepted. Clear each source
+      // independently: an in-flight edit to the draft must not keep the
+      // already-submitted chips selected for the next timer.
+      if (fromInputRow) {
+        if (this.tags === submittedDraft) {
+          this.tags = '';
+        }
+        this.selectedTagList = this.selectedTagList.filter(t => !submittedChips.includes(t));
       }
       await this.getEvents();
     },
