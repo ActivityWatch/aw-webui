@@ -20,6 +20,10 @@ concurrency:
 
 jobs:
   lint:
+    # Fixed check name for branch rules. Without it the check is published as
+    # `lint (<node-version>)`, so bumping the matrix strands the rule on a name
+    # nothing reports and the merge queue stalls.
+    name: Lint / required
     runs-on: ubuntu-latest
 
     strategy:
