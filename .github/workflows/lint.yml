@@ -5,6 +5,9 @@ on:
     branches: [ master ]
   pull_request:
     branches: [ master ]
+  # Required for the merge queue: without it the queued commit gets no checks.
+  merge_group:
+    types: [ checks_requested ]
   # Dispatched by dependabot-automerge.yml after it merges (see there).
   workflow_dispatch:
 
