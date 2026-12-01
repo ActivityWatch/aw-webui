@@ -70,9 +70,16 @@ export default {
   text-decoration-color: rgba(128, 128, 128, 0.6);
   text-underline-offset: 3px;
 
-  &:hover {
+  &:hover,
+  &:focus-visible {
     text-decoration-style: solid;
     text-decoration-color: currentColor;
+  }
+
+  // dark.css strips outlines from all links, so keep keyboard focus visible
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
   }
 }
 </style>
