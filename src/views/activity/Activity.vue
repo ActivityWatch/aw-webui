@@ -533,6 +533,7 @@ import {
   periodStartDate,
   shiftDateRange,
   timeperiodEnd,
+  periodReadable,
 } from '~/util/timeperiod';
 import _ from 'lodash';
 
@@ -707,6 +708,11 @@ export default {
       }
       if (this.periodLength === 'all') {
         return this.$t('activity.periodAllTime');
+      }
+      // An unknown period falls back to a single day; name that day instead of
+      // leaving the heading as a bare "Activity for".
+      if (this.unknownUrlPeriod && this.timeperiod) {
+        return periodReadable(this.timeperiod);
       }
       return '';
     },
