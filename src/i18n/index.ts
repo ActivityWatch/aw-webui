@@ -297,18 +297,27 @@ function applyAppLocale(locale: AppLocale): void {
  * Switch the UI language. An already-loaded locale switches synchronously; otherwise
  * its messages are fetched first, and the returned promise resolves once the switch
  * is applied. If the fetch fails, the current language stays.
+ *
+ * Resolves to the locale that is actually applied afterwards, which is the requested
+ * one on success, the previous one when the fetch failed, and a newer choice when this
+ * call was superseded. Callers that mirror the locale in their own state must use the
+ * resolved value, not the requested one, or they will disagree with the UI.
  */
-export function setAppLocale(locale: string): Promise<void> {
+export function setAppLocale(locale: string): Promise<AppLocale> {
   const next = isAppLocale(locale) ? locale : 'en';
   const thisSwitch = ++localeSwitch;
   if (isLoaded(next)) {
     applyAppLocale(next);
-    return Promise.resolve();
+    return Promise.resolve(next);
   }
   return loadLocaleMessages(next).then(
     () => {
       if (thisSwitch === localeSwitch) applyAppLocale(next);
+      return i18n.locale as AppLocale;
     },
-    err => console.error(`Failed to load the ${next} locale`, err)
+    err => {
+      console.error(`Failed to load the ${next} locale`, err);
+      return i18n.locale as AppLocale;
+    }
   );
 }

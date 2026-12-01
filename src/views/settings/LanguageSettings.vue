@@ -37,8 +37,14 @@ export default {
         if (!isAppLocale(value)) {
           return;
         }
-        useSettingsStore().update({ locale: value });
-        setAppLocale(value);
+        const store = useSettingsStore();
+        store.update({ locale: value });
+        setAppLocale(value).then(applied => {
+          // A failed download keeps the previous language, so don't let the selector
+          // claim a language the UI is not showing. The preference is already stored
+          // and is retried on the next load.
+          if (applied !== value) store.$patch({ locale: applied });
+        });
       },
     },
   },

@@ -681,6 +681,16 @@ describe('i18n', () => {
       expect(consoleError).toHaveBeenCalled();
     });
 
+    test('resolves to the locale actually applied, not the one requested', async () => {
+      localStorage.setItem('locale', 'sv');
+      const { setAppLocale, i18n } = await loadI18n();
+      // A failed download leaves `sv` applied, so the caller must not assume `de`.
+      await expect(setAppLocale('de')).resolves.toBe('sv');
+      expect(i18n.locale).toBe('sv');
+      // A bundled locale applies synchronously and resolves to itself.
+      await expect(setAppLocale('en')).resolves.toBe('en');
+    });
+
     test('a later switch keeps the current language', async () => {
       localStorage.setItem('locale', 'sv');
       const { setAppLocale, i18n } = await loadI18n();
