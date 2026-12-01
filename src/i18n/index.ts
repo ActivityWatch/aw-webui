@@ -1,5 +1,5 @@
 import Vue from 'vue';
-import VueI18n from 'vue-i18n';
+import VueI18n, { type LocaleMessageObject } from 'vue-i18n';
 import moment from 'moment';
 import 'moment/locale/ar';
 import 'moment/locale/bn';
@@ -18,23 +18,7 @@ import 'moment/locale/ur';
 import 'moment/locale/zh-cn';
 import 'moment/locale/zh-tw';
 
-import ar from './locales/ar';
-import bn from './locales/bn';
-import de from './locales/de';
 import en from './locales/en';
-import es from './locales/es';
-import fr from './locales/fr';
-import hi from './locales/hi';
-import id from './locales/id';
-import ja from './locales/ja';
-import ptBR from './locales/pt-BR';
-import ru from './locales/ru';
-import sv from './locales/sv';
-import sw from './locales/sw';
-import uk from './locales/uk';
-import ur from './locales/ur';
-import zhCN from './locales/zh-CN';
-import zhTW from './locales/zh-TW';
 
 Vue.use(VueI18n);
 
@@ -203,27 +187,43 @@ const initialLocale = getInitialLocale();
 export const i18n = new VueI18n({
   locale: initialLocale,
   fallbackLocale: 'en',
-  messages: {
-    ar,
-    bn,
-    de,
-    en,
-    es,
-    fr,
-    hi,
-    id,
-    ja,
-    'pt-BR': ptBR,
-    ru,
-    sv,
-    sw,
-    uk,
-    ur,
-    'zh-CN': zhCN,
-    'zh-TW': zhTW,
-  },
+  // Other locales are code-split and added by loadLocaleMessages() on first use.
+  messages: { en },
   silentTranslationWarn: process.env.NODE_ENV === 'production',
 });
+
+// Code-split: each locale is its own chunk, so the main bundle carries only English
+// (the fallback) and grows by nothing when a language is added. One static import()
+// per locale, so both vite and webpack can see every chunk.
+const LOADERS: Record<Exclude<AppLocale, 'en'>, () => Promise<{ default: LocaleMessageObject }>> = {
+  ar: () => import('./locales/ar'),
+  bn: () => import('./locales/bn'),
+  de: () => import('./locales/de'),
+  es: () => import('./locales/es'),
+  fr: () => import('./locales/fr'),
+  hi: () => import('./locales/hi'),
+  id: () => import('./locales/id'),
+  ja: () => import('./locales/ja'),
+  'pt-BR': () => import('./locales/pt-BR'),
+  ru: () => import('./locales/ru'),
+  sv: () => import('./locales/sv'),
+  sw: () => import('./locales/sw'),
+  uk: () => import('./locales/uk'),
+  ur: () => import('./locales/ur'),
+  'zh-CN': () => import('./locales/zh-CN'),
+  'zh-TW': () => import('./locales/zh-TW'),
+};
+
+function isLoaded(locale: AppLocale): boolean {
+  return locale === 'en' || i18n.availableLocales.includes(locale);
+}
+
+/** Fetch a locale's messages into i18n if they are not loaded yet. */
+export async function loadLocaleMessages(locale: AppLocale): Promise<void> {
+  if (isLoaded(locale)) return;
+  const messages = (await LOADERS[locale]()).default;
+  i18n.setLocaleMessage(locale, messages);
+}
 
 // moment's `ur` locale already formats with Western digits, so it needs no override.
 // moment's `ar` locale renders Arabic-Indic digits, while the translated UI strings
@@ -269,14 +269,46 @@ function applyDocumentLocale(locale: AppLocale): void {
 moment.locale(MOMENT_LOCALE[initialLocale]);
 applyDocumentLocale(initialLocale);
 
-export function setAppLocale(locale: string): void {
-  const next = isAppLocale(locale) ? locale : 'en';
-  i18n.locale = next;
-  moment.locale(MOMENT_LOCALE[next]);
-  applyDocumentLocale(next);
+/** Resolves once the initial locale's messages are loaded. Mount the app after it. */
+export const initialLocaleReady: Promise<void> = loadLocaleMessages(initialLocale).catch(err => {
+  console.error(`Failed to load the ${initialLocale} locale, using English`, err);
+  // Leave a language the user switched to in the meantime alone.
+  if (i18n.locale !== initialLocale) return;
+  i18n.locale = 'en';
+  moment.locale(MOMENT_LOCALE.en);
+  applyDocumentLocale('en');
+});
+
+// Counts switches so a slow locale fetch cannot overwrite a newer choice.
+let localeSwitch = 0;
+
+function applyAppLocale(locale: AppLocale): void {
+  i18n.locale = locale;
+  moment.locale(MOMENT_LOCALE[locale]);
+  applyDocumentLocale(locale);
   try {
-    localStorage.setItem('locale', next);
+    localStorage.setItem('locale', locale);
   } catch {
     /* ignore */
   }
+}
+
+/**
+ * Switch the UI language. An already-loaded locale switches synchronously; otherwise
+ * its messages are fetched first, and the returned promise resolves once the switch
+ * is applied. If the fetch fails, the current language stays.
+ */
+export function setAppLocale(locale: string): Promise<void> {
+  const next = isAppLocale(locale) ? locale : 'en';
+  const thisSwitch = ++localeSwitch;
+  if (isLoaded(next)) {
+    applyAppLocale(next);
+    return Promise.resolve();
+  }
+  return loadLocaleMessages(next).then(
+    () => {
+      if (thisSwitch === localeSwitch) applyAppLocale(next);
+    },
+    err => console.error(`Failed to load the ${next} locale`, err)
+  );
 }
