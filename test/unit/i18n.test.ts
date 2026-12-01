@@ -655,4 +655,43 @@ describe('i18n', () => {
     expect(i18n.locale).toBe('en');
     expect(localStorage.getItem('locale')).toBe('en');
   });
+
+  describe('when a locale chunk fails to download', () => {
+    let consoleError: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.doMock('~/i18n/locales/de', () => {
+        throw new Error('offline');
+      });
+      consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      jest.dontMock('~/i18n/locales/de');
+      consoleError.mockRestore();
+    });
+
+    test('startup falls back to English', async () => {
+      localStorage.setItem('locale', 'de');
+      const { i18n } = await loadI18n();
+      expect(i18n.locale).toBe('en');
+      expect(i18n.t('nav.timeline')).toBe('Timeline');
+      expect(document.documentElement.lang).toBe('en');
+      expect(require('moment').locale()).toBe('en');
+      expect(consoleError).toHaveBeenCalled();
+    });
+
+    test('a later switch keeps the current language', async () => {
+      localStorage.setItem('locale', 'sv');
+      const { setAppLocale, i18n } = await loadI18n();
+      await setAppLocale('de');
+      expect(i18n.locale).toBe('sv');
+      expect(i18n.availableLocales).not.toContain('de');
+      expect(document.documentElement.lang).toBe('sv');
+      expect(document.documentElement.dir).toBe('ltr');
+      expect(require('moment').locale()).toBe('sv');
+      expect(localStorage.getItem('locale')).toBe('sv');
+      expect(consoleError).toHaveBeenCalled();
+    });
+  });
 });

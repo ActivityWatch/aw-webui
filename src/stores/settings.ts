@@ -339,7 +339,8 @@ export const useSettingsStore = defineStore('settings', {
       const localeFromLocalStorage = localStorage.getItem('locale') != null;
 
       if ((localeFromServer || localeFromLocalStorage) && isAppLocale(this.locale)) {
-        setAppLocale(this.locale);
+        // Wait for an unloaded language so the page never shows in the wrong one first.
+        await setAppLocale(this.locale);
       } else if (isAppLocale(i18n.locale)) {
         this.$patch({ locale: i18n.locale as AppLocale });
       }
