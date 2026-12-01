@@ -1558,7 +1558,13 @@ export default {
         // skipping it would leave the unpersisted value as the default the
         // next visit displays (settingsStore.update only rolls back the
         // appearance keys).
-        if (_.isEqual(this.settingsStore.activityHiddenCategories, value)) {
+        // Only roll back when this is the last save in flight: a newer edit
+        // that has not patched the store yet still owns the displayed value,
+        // and its own failure restores the same baseline.
+        if (
+          this.hiddenCategorySaves === 1 &&
+          _.isEqual(this.settingsStore.activityHiddenCategories, value)
+        ) {
           this.settingsStore.$patch({ activityHiddenCategories: this.hiddenCategoriesConfirmed });
         }
         if (!this.priorityDisposed) console.error('Failed to save hidden categories', error);
