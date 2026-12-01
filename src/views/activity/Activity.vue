@@ -622,6 +622,8 @@ export default {
       prioritySaving: false,
       // Hidden-category saves in flight (see saveHiddenCategories).
       hiddenCategorySaves: 0,
+      // The last hidden-categories choice known to be saved.
+      hiddenCategoriesConfirmed: [] as string[][],
       priorityRefreshPending: false,
       priorityRefreshForce: false,
       // A host switch on All time during a save; its abort runs once the save settles.
@@ -1542,15 +1544,19 @@ export default {
     // cancelling this save's settings request. Count the save as pending so
     // refresh() defers, and refresh once it settles.
     async saveHiddenCategories(value: string[][]) {
-      const previous = this.settingsStore.activityHiddenCategories || [];
+      if (this.hiddenCategorySaves === 0) {
+        this.hiddenCategoriesConfirmed = this.settingsStore.activityHiddenCategories || [];
+      }
       this.hiddenCategorySaves++;
       try {
         await this.settingsStore.update({ activityHiddenCategories: value });
+        this.hiddenCategoriesConfirmed = value;
       } catch (error) {
         if (this.priorityDisposed) return;
-        // Show that the change did not stick, unless a newer choice replaced it.
+        // Show that the change did not stick, unless a newer choice replaced
+        // it. Restore the last saved choice, not another edit still pending.
         if (_.isEqual(this.settingsStore.activityHiddenCategories, value)) {
-          this.settingsStore.$patch({ activityHiddenCategories: previous });
+          this.settingsStore.$patch({ activityHiddenCategories: this.hiddenCategoriesConfirmed });
         }
         console.error('Failed to save hidden categories', error);
       } finally {

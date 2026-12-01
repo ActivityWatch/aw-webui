@@ -20,6 +20,7 @@ function vmFor() {
     viewSavePending: false,
     deferredHostAbort: false,
     hiddenCategorySaves: 0,
+    hiddenCategoriesConfirmed: [],
     periodLength: 'day',
     timeperiod: null,
   };
@@ -61,6 +62,28 @@ describe('Activity hidden categories save', () => {
       await Activity.methods.saveHiddenCategories.call(vm, [['Work'], ['Uncategorized']]);
       expect(vm.settingsStore.activityHiddenCategories).toEqual([['Work']]);
       expect(vm.hiddenCategorySaves).toBe(0);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  test('two failed overlapping saves restore the last saved choice', async () => {
+    const vm = vmFor();
+    const rejectSave: Array<() => void> = [];
+    vm.settingsStore.update.mockImplementation(async patch => {
+      Object.assign(vm.settingsStore, patch);
+      await new Promise<void>((_resolve, reject) => rejectSave.push(() => reject(new Error('x'))));
+    });
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const first = Activity.methods.saveHiddenCategories.call(vm, [['Work']]);
+      const second = Activity.methods.saveHiddenCategories.call(vm, [['Work'], ['Games']]);
+      await Promise.resolve();
+      rejectSave[0]();
+      await first;
+      rejectSave[1]();
+      await second;
+      expect(vm.settingsStore.activityHiddenCategories).toEqual([]);
     } finally {
       log.mockRestore();
     }
