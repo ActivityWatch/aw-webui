@@ -21,7 +21,10 @@ import { mapState } from 'pinia';
 import { useActivityStore } from '~/stores/activity';
 import { useSettingsStore } from '~/stores/settings';
 import { seconds_to_duration } from '~/util/time';
-import { timeperiodContains } from '~/util/timeperiod';
+import { timeperiodContains, timeperiodEnd } from '~/util/timeperiod';
+
+// setTimeout overflows past 2^31-1 ms (~24.8 days) and fires at once.
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 export default {
   name: 'aw-uncategorized-notification',
@@ -34,6 +37,11 @@ export default {
       type: Object,
       default: null,
     },
+  },
+  data() {
+    // Reactive clock, bumped when the current period ends, so the notice stops
+    // saying "today" after midnight without waiting for a refresh.
+    return { clockNow: Date.now(), clockTimer: null as ReturnType<typeof setTimeout> | null };
   },
   computed: {
     ...mapState(useActivityStore, ['uncategorizedDuration']),
@@ -66,7 +74,9 @@ export default {
         year: 'uncategorized.periodSelectedYear',
       };
       const isPast =
-        this.periodLength in selectedMap && this.timeperiod && !timeperiodContains(this.timeperiod);
+        this.periodLength in selectedMap &&
+        this.timeperiod &&
+        !timeperiodContains(this.timeperiod, this.clockNow);
       const key = isPast
         ? selectedMap[this.periodLength]
         : periodMap[this.periodLength] || 'uncategorized.periodToday';
@@ -98,7 +108,29 @@ export default {
       return overTotal && overRatio && !hasCategoryFilter;
     },
   },
+  watch: {
+    timeperiod: {
+      handler() {
+        this.clockNow = Date.now();
+        this.scheduleClock();
+      },
+      immediate: true,
+    },
+  },
+  beforeDestroy() {
+    if (this.clockTimer) clearTimeout(this.clockTimer);
+  },
   methods: {
+    scheduleClock() {
+      if (this.clockTimer) clearTimeout(this.clockTimer);
+      this.clockTimer = null;
+      if (!this.timeperiod || !timeperiodContains(this.timeperiod, this.clockNow)) return;
+      const delay = timeperiodEnd(this.timeperiod).valueOf() - this.clockNow;
+      this.clockTimer = setTimeout(() => {
+        this.clockNow = Date.now();
+        this.scheduleClock();
+      }, Math.min(Math.max(delay, 0), MAX_TIMEOUT_MS));
+    },
     onDismiss() {
       const settingsStore = useSettingsStore();
       settingsStore.update({
