@@ -95,6 +95,9 @@ export interface BaseQueryParams {
   include_audible?: boolean;
   categories: Category[];
   filter_categories: string[][];
+  // Category paths to hide. Like filter_categories, each path is matched
+  // exactly, so callers must pass a hidden category's descendants too.
+  exclude_categories?: string[][];
   bid_browsers?: string[];
   bid_stopwatch?: string;
   return_variable_suffix?: string;
@@ -229,6 +232,7 @@ function queryBucket(bid: string): string {
 //  - AFK filtering (if filter_afk is true)
 //  - Categorization (if categories specified)
 //  - Filters by category (if filter_categories set)
+//  - Hides categories (if exclude_categories set)
 // Puts it's results in `events` and `not_afk` (if not_afk available for platform).
 export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams): string {
   // Needs escaping for regex patterns like '\w' to work (JSON.stringify adds extra unnecessary escaping)
@@ -323,6 +327,13 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
     params.filter_categories && params.filter_categories.length > 0
       ? `events = filter_keyvals(events, "$category", ${cat_filter_str});`
       : '',
+    // Hide excluded categories. exclude_keyvals is supported by both
+    // aw-server (aw-core query2) and aw-server-rust.
+    params.exclude_categories && params.exclude_categories.length > 0
+      ? `events = exclude_keyvals(events, "$category", ${JSON.stringify(
+          params.exclude_categories
+        )});`
+      : '',
     // "Return" events by setting variable named with return_variable if set
     params.return_variable_suffix
       ? [
@@ -389,13 +400,15 @@ export function appQuery(
   categories: Category[],
   filter_categories: string[][],
   isIos = false,
-  limit = default_limit
+  limit = default_limit,
+  exclude_categories: string[][] = []
 ): string[] {
   appbucket = escape_doublequote(appbucket);
   const params: AndroidQueryParams = {
     bid_android: appbucket,
     categories,
     filter_categories,
+    exclude_categories,
     isIos,
   };
 
@@ -574,9 +587,8 @@ function browserEvents(params: DesktopQueryParams): string {
   // The chrome regex matches forks so a fork without a dedicated bucket still
   // counts (#927). A settings-override Arc bucket can coexist with the default
   // chrome bucket, and then the same Arc activity would be counted by both
-  // streams. There is no exclude primitive common to both aw-server
-  // implementations (exclude_keyvals is Rust-only), so the chrome stream
-  // strips only the forks that actually have a dedicated bucket.
+  // streams. The chrome stream strips only the forks that actually have a
+  // dedicated bucket.
   // Dia stays on the chrome stream: it has no dedicated bucket today.
   const dedicatedChromeForks = browsers
     .map(([browserName]) => browserName)
@@ -871,6 +883,7 @@ export function activeDurationQuery(
           : undefined,
         categories: null,
         filter_categories: null,
+        exclude_categories: null,
       });
       code += `history_events = union_no_overlap(history_events, ${
         options.filter_afk === false ? 'events' : 'not_afk'

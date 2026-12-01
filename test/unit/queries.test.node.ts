@@ -1042,3 +1042,47 @@ describe('desktop browser AFK filtering', () => {
     expect(query).not.toContain('browser_events');
   });
 });
+
+describe('exclude_categories', () => {
+  const categories: any[] = [[['Work'], { type: 'regex', regex: 'vim' }]];
+  const desktop: DesktopQueryParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    categories,
+    filter_categories: [],
+  };
+  const EXCLUDE = 'events = exclude_keyvals(events, "$category", [["Uncategorized"],["Work"]]);';
+
+  test('hides the listed paths after categorizing', () => {
+    const q = canonicalEvents({ ...desktop, exclude_categories: [['Uncategorized'], ['Work']] });
+    expect(q).toContain(EXCLUDE);
+    expect(q.indexOf(EXCLUDE)).toBeGreaterThan(q.indexOf('events = categorize('));
+  });
+
+  test('emits nothing for an empty or missing list', () => {
+    expect(canonicalEvents({ ...desktop, exclude_categories: [] })).not.toContain(
+      'exclude_keyvals'
+    );
+    expect(canonicalEvents(desktop)).not.toContain('exclude_keyvals');
+  });
+
+  test('applies to every host of a multidevice query', () => {
+    const multi: MultiQueryParams = {
+      hosts: ['testhost', 'phone'],
+      host_params: { phone: { bid_android: 'aw-watcher-android-test' } },
+      filter_afk: true,
+      always_active_pattern: '',
+      categories,
+      filter_categories: [],
+      exclude_categories: [['Work']],
+    };
+    const q = multideviceQuery(multi).join('\n');
+    expect(q.match(/exclude_keyvals\(events, "\$category", \[\["Work"\]\]\)/g)).toHaveLength(2);
+  });
+
+  test('appQuery passes the list to the Android path', () => {
+    const q = appQuery('aw-watcher-android-test', categories, [], false, 100, [['Work']]);
+    expect(q.join('\n')).toContain('exclude_keyvals(events, "$category", [["Work"]])');
+  });
+});

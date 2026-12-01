@@ -481,6 +481,9 @@ export default {
     filterAudibleTooltip:
       'Aktives Fenster mit hörbarem Browser-Tab als aktiv zählen. Erfordert Browser-Watcher.',
     showCategory: 'Kategorie anzeigen',
+    hideCategories: 'Kategorien ausblenden',
+    hideCategoriesHelp:
+      'Ausgeblendete Kategorien und ihre Unterkategorien werden in keiner Visualisierung angezeigt. Wird als Standard gespeichert.',
     newViewTitle: 'Neue Ansicht',
     viewId: 'ID',
     viewName: 'Name',

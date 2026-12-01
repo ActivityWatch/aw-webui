@@ -288,6 +288,14 @@ div
     div.col-md-6.mt-2.mt-md-0
       b-form-group(:label="$t('activity.showCategory')" label-cols="5" label-cols-lg="4" style="font-size: 0.88em")
         b-form-select(v-model="filter_category", :options="categoryOptions" size="sm")
+      b-form-group(
+        :label="$t('activity.hideCategories')"
+        :description="$t('activity.hideCategoriesHelp')"
+        label-cols="5"
+        label-cols-lg="4"
+        style="font-size: 0.88em"
+      )
+        aw-select-categories(v-model="hidden_categories" include-uncategorized)
 
 
   // Multi-request loads (Year, All time, long custom ranges, and the
@@ -663,7 +671,11 @@ export default {
 
     // number of filters currently set (different from defaults)
     filters_set() {
-      return (this.filter_category ? 1 : 0) + (!this.filter_afk ? 1 : 0);
+      return (
+        (this.filter_category ? 1 : 0) +
+        (!this.filter_afk ? 1 : 0) +
+        (this.hidden_categories.length > 0 ? 1 : 0)
+      );
     },
 
     // getter and setter for filter_category, getting and setting $route.query
@@ -678,6 +690,17 @@ export default {
         } else {
           this.$router.push({ query: { ...this.$route.query, category: value.join('>') } });
         }
+      },
+    },
+
+    // Categories hidden by default, persisted in settings (not the URL) so
+    // that e.g. Uncategorized stays hidden across sessions.
+    hidden_categories: {
+      get(): string[][] {
+        return this.settingsStore.activityHiddenCategories || [];
+      },
+      set(value: string[][]) {
+        this.settingsStore.update({ activityHiddenCategories: value });
       },
     },
 
@@ -852,6 +875,16 @@ export default {
       } else {
         return null;
       }
+    },
+    // exclude_keyvals matches exact paths, so hiding a category must also
+    // list its subcategories.
+    exclude_categories: function (): string[][] {
+      const hidden = this.hidden_categories;
+      if (hidden.length === 0) return [];
+      const cats = this.categoryStore.all_categories;
+      const isChild = p => c => c.length > p.length && _.isEqual(p, c.slice(0, p.length));
+      const children = _.flatMap(hidden, p => _.filter(cats, isChild(p)));
+      return _.uniqWith([...hidden, ...children], _.isEqual);
     },
     // The device selection encoded in the :host route param
     hostSelection(): HostSelection {
@@ -1061,6 +1094,9 @@ export default {
     },
     filter_category: function () {
       this.refresh();
+    },
+    exclude_categories: function (value, old) {
+      if (!_.isEqual(value, old)) this.refresh();
     },
     filter_afk: function () {
       this.refresh();
@@ -1404,6 +1440,7 @@ export default {
         include_stopwatch: this.include_stopwatch,
         include_category_history: this.needsCategoryHistory,
         filter_categories: this.filter_categories,
+        exclude_categories: this.exclude_categories,
         always_active_pattern: this.always_active_pattern,
         skip_active_history:
           this.periodLength === 'range' ||

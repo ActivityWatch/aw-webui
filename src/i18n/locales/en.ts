@@ -485,6 +485,9 @@ export default {
     filterAudibleTooltip:
       'If the active window is an audible browser tab, count as active. Requires a browser watcher.',
     showCategory: 'Show category',
+    hideCategories: 'Hide categories',
+    hideCategoriesHelp:
+      'Hidden categories and their subcategories are left out of every visualization. Saved as your default.',
     newViewTitle: 'New view',
     viewId: 'ID',
     viewName: 'Name',

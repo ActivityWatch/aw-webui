@@ -461,6 +461,9 @@ export default {
     filterAudibleTooltip:
       'Om det aktiva fönstret är en hörbar webbläsarflik räknas den som aktiv. Kräver en webbläsarbevakare.',
     showCategory: 'Visa kategori',
+    hideCategories: 'Dölj kategorier',
+    hideCategoriesHelp:
+      'Dolda kategorier och deras underkategorier utesluts från alla visualiseringar. Sparas som standard.',
     newViewTitle: 'Ny vy',
     viewId: 'ID',
     viewName: 'Namn',

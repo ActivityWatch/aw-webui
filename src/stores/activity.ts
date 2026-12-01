@@ -232,6 +232,8 @@ export interface QueryOptions {
   // slowest part of a load, so views that don't show it can skip it.
   include_category_history?: boolean;
   filter_categories?: string[][];
+  // Category paths (with descendants) to hide from the results.
+  exclude_categories?: string[][];
   dont_query_inactive?: boolean;
   // Skip the active-time history around the period (the period-usage bars),
   // e.g. for custom ranges and All time where neighbouring periods aren't shown.
@@ -657,7 +659,7 @@ export const useActivityStore = defineStore('activity', {
     },
 
     multidevice_params(
-      { filter_categories, filter_afk, always_active_pattern }: QueryOptions,
+      { filter_categories, exclude_categories, filter_afk, always_active_pattern }: QueryOptions,
       hosts: string[]
     ): MultiQueryParams {
       const bucketsStore = useBucketsStore();
@@ -680,12 +682,13 @@ export const useActivityStore = defineStore('activity', {
         filter_afk,
         categories: useCategoryStore().classes_for_query,
         filter_categories,
+        exclude_categories,
         host_params,
         always_active_pattern,
       };
     },
 
-    async query_android({ timeperiod, filter_categories }: QueryOptions) {
+    async query_android({ timeperiod, filter_categories, exclude_categories }: QueryOptions) {
       // One aggregate per request; long periods (All time) are split so each
       // request stays well under the request timeout, then merged.
       const periods = splitTimeperiodStrs(timeperiod, ANDROID_MAX_DAYS_PER_REQUEST);
@@ -705,7 +708,8 @@ export const useActivityStore = defineStore('activity', {
         categoryStore.classes_for_query,
         filter_categories,
         isIos,
-        periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined
+        periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined,
+        exclude_categories
       );
       this.progress_add(periods.length);
       const chunks = [];
@@ -885,6 +889,7 @@ export const useActivityStore = defineStore('activity', {
     async query_desktop_full({
       timeperiod,
       filter_categories,
+      exclude_categories,
       filter_afk,
       include_audible,
       include_stopwatch,
@@ -906,6 +911,7 @@ export const useActivityStore = defineStore('activity', {
           filter_afk,
           categories,
           filter_categories,
+          exclude_categories,
           include_audible,
           always_active_pattern,
         },
@@ -1074,6 +1080,7 @@ export const useActivityStore = defineStore('activity', {
       const {
         timeperiod,
         filter_categories,
+        exclude_categories,
         filter_afk,
         include_audible,
         include_stopwatch,
@@ -1151,6 +1158,7 @@ export const useActivityStore = defineStore('activity', {
                   : undefined,
               categories,
               filter_categories,
+              exclude_categories,
               filter_afk,
               // Same active-time definition as the category totals (fullDesktopQuery).
               include_audible,
