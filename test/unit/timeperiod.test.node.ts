@@ -3,6 +3,7 @@ import moment from 'moment';
 import 'moment/locale/de';
 
 import {
+  timeperiodContains,
   MAX_DAILY_BUCKETS,
   dateRangeDays,
   dateRangeToTimeperiod,
@@ -245,5 +246,18 @@ describe('splitTimeperiodStrs', () => {
     }
     const end = moment(tp.start).add(1000, 'days').format();
     expect(chunks[chunks.length - 1].split('/')[1]).toBe(end);
+  });
+});
+
+describe('timeperiodContains', () => {
+  const day = { start: '2026-11-28T00:00:00+00:00', length: [1, 'day'] as [number, string] };
+
+  test('a past day does not contain now', () => {
+    expect(timeperiodContains(day, '2026-12-01T12:00:00+00:00')).toBe(false);
+  });
+
+  test('the selected day contains an instant inside it, end-exclusive', () => {
+    expect(timeperiodContains(day, '2026-11-28T23:59:59+00:00')).toBe(true);
+    expect(timeperiodContains(day, '2026-11-29T00:00:00+00:00')).toBe(false);
   });
 });

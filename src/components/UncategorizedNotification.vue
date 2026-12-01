@@ -21,6 +21,7 @@ import { mapState } from 'pinia';
 import { useActivityStore } from '~/stores/activity';
 import { useSettingsStore } from '~/stores/settings';
 import { seconds_to_duration } from '~/util/time';
+import { timeperiodContains } from '~/util/timeperiod';
 
 export default {
   name: 'aw-uncategorized-notification',
@@ -28,6 +29,10 @@ export default {
     periodLength: {
       type: String,
       default: 'day',
+    },
+    timeperiod: {
+      type: Object,
+      default: null,
     },
   },
   computed: {
@@ -53,7 +58,18 @@ export default {
         interval: 'uncategorized.periodExactInterval',
         all: 'uncategorized.periodAllTime',
       };
-      const key = periodMap[this.periodLength] || 'uncategorized.periodToday';
+      // A past (or future) day/week/month/year is not "today"/"this week" (activitywatch#1585)
+      const selectedMap: Record<string, string> = {
+        day: 'uncategorized.periodSelectedDay',
+        week: 'uncategorized.periodSelectedWeek',
+        month: 'uncategorized.periodSelectedMonth',
+        year: 'uncategorized.periodSelectedYear',
+      };
+      const isPast =
+        this.periodLength in selectedMap && this.timeperiod && !timeperiodContains(this.timeperiod);
+      const key = isPast
+        ? selectedMap[this.periodLength]
+        : periodMap[this.periodLength] || 'uncategorized.periodToday';
       return this.$t(key);
     },
     uncategorizedBody() {
