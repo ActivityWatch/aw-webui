@@ -19,6 +19,12 @@ const LOCALES = fs
   .sort((a, b) => a.localeCompare(b, 'en'));
 // These new messages intentionally use English fallback until translated.
 const ENGLISH_FALLBACK_KEYS = new Set([
+  'apiToken.title',
+  'apiToken.help',
+  'apiToken.label',
+  'apiToken.rejected',
+  'apiToken.storageNote',
+  'apiToken.connect',
   'common.retry',
   'settings.language.machineTranslatedNote',
   'settings.language.contributeTranslation',

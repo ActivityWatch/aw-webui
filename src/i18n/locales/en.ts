@@ -41,6 +41,14 @@ export default {
     reddit: 'Reddit',
     donate: 'Donate',
   },
+  apiToken: {
+    title: 'API key required',
+    help: 'This ActivityWatch server requires an API key. Enter the api_key from the [auth] section of the server config.',
+    label: 'API key',
+    rejected: 'The server rejected that key. Check it and try again.',
+    storageNote: 'The key is kept for this browser tab only.',
+    connect: 'Connect',
+  },
   common: {
     retry: 'Retry',
     loading: 'Loading...',
