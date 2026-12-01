@@ -1081,20 +1081,39 @@ describe('exclude_categories', () => {
     expect(q.match(/exclude_keyvals\(events, "\$category", \[\["Work"\]\]\)/g)).toHaveLength(2);
   });
 
-  test('clips desktop browser and stopwatch results to the remaining events', () => {
+  test('clips desktop browser results to the remaining events', () => {
     const q = canonicalEvents({
       ...desktop,
       bid_browsers: ['aw-watcher-web-firefox'],
-      bid_stopwatch: 'aw-stopwatch',
       exclude_categories: [['Work']],
     });
-    const at = q.indexOf('events = exclude_keyvals(');
-    for (const clip of [
-      'browser_events = filter_period_intersect(browser_events, events);',
-      'stopwatch_events = filter_period_intersect(stopwatch_events, events);',
-    ]) {
-      expect(q.indexOf(clip)).toBeGreaterThan(at);
-    }
+    expect(
+      q.indexOf('browser_events = filter_period_intersect(browser_events, events);')
+    ).toBeGreaterThan(q.indexOf('events = exclude_keyvals('));
+  });
+
+  test('hides stopwatch sessions on their own so they do not cut the window time under them', () => {
+    const q = canonicalEvents({
+      ...desktop,
+      bid_stopwatch: 'aw-stopwatch',
+      exclude_categories: [['Uncategorized']],
+    });
+    const hide = '[["Uncategorized"]]';
+    const windowHide = q.indexOf(`events = exclude_keyvals(events, "$category", ${hide});`);
+    const swHide = q.indexOf(
+      `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${hide});`
+    );
+    const union = q.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    expect(windowHide).toBeGreaterThan(q.indexOf('events = categorize('));
+    expect(q).toContain('stopwatch_shown = categorize(stopwatch_events,');
+    expect(swHide).toBeGreaterThan(-1);
+    // Union runs after both sides are hidden, never on the raw window events.
+    expect(union).toBeGreaterThan(windowHide);
+    expect(union).toBeGreaterThan(swHide);
+    expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(q).toContain(
+      'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
+    );
   });
 
   test('clips browser results before the Show category filter narrows events', () => {
@@ -1117,7 +1136,8 @@ describe('exclude_categories', () => {
       bid_stopwatch: 'aw-stopwatch',
     });
     expect(q).not.toContain('filter_period_intersect(browser_events, events)');
-    expect(q).not.toContain('filter_period_intersect(stopwatch_events, events)');
+    expect(q).not.toContain('stopwatch_shown');
+    expect(q).toContain('events = union_no_overlap(stopwatch_events, events);');
   });
 
   test('appQuery passes the list to the Android path', () => {
