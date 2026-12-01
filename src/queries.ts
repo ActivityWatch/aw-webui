@@ -329,10 +329,21 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
       : '',
     // Hide excluded categories. exclude_keyvals is supported by both
     // aw-server (aw-core query2) and aw-server-rust.
+    // Browser and stopwatch results are returned beside events, so clip them
+    // to what is left: their time overlaps only the window (or stopwatch)
+    // events it came from, so this drops exactly the hidden part.
     params.exclude_categories && params.exclude_categories.length > 0
       ? `events = exclude_keyvals(events, "$category", ${JSON.stringify(
           params.exclude_categories
-        )});`
+        )});` +
+        // Desktop browser events are already window-intersected; mobile ones
+        // need not overlap an app event, so they are left as they are.
+        (isDesktopParams(params) && params.bid_browsers
+          ? 'browser_events = filter_period_intersect(browser_events, events);'
+          : '') +
+        (params.bid_stopwatch
+          ? 'stopwatch_events = filter_period_intersect(stopwatch_events, events);'
+          : '')
       : '',
     // "Return" events by setting variable named with return_variable if set
     params.return_variable_suffix

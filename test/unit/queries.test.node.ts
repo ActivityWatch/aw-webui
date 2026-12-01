@@ -1081,6 +1081,32 @@ describe('exclude_categories', () => {
     expect(q.match(/exclude_keyvals\(events, "\$category", \[\["Work"\]\]\)/g)).toHaveLength(2);
   });
 
+  test('clips desktop browser and stopwatch results to the remaining events', () => {
+    const q = canonicalEvents({
+      ...desktop,
+      bid_browsers: ['aw-watcher-web-firefox'],
+      bid_stopwatch: 'aw-stopwatch',
+      exclude_categories: [['Work']],
+    });
+    const at = q.indexOf('events = exclude_keyvals(');
+    for (const clip of [
+      'browser_events = filter_period_intersect(browser_events, events);',
+      'stopwatch_events = filter_period_intersect(stopwatch_events, events);',
+    ]) {
+      expect(q.indexOf(clip)).toBeGreaterThan(at);
+    }
+  });
+
+  test('leaves browser and stopwatch results alone when nothing is hidden', () => {
+    const q = canonicalEvents({
+      ...desktop,
+      bid_browsers: ['aw-watcher-web-firefox'],
+      bid_stopwatch: 'aw-stopwatch',
+    });
+    expect(q).not.toContain('filter_period_intersect(browser_events, events)');
+    expect(q).not.toContain('filter_period_intersect(stopwatch_events, events)');
+  });
+
   test('appQuery passes the list to the Android path', () => {
     const q = appQuery('aw-watcher-android-test', categories, [], false, 100, [['Work']]);
     expect(q.join('\n')).toContain('exclude_keyvals(events, "$category", [["Work"]])');

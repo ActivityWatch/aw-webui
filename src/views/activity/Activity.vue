@@ -620,6 +620,8 @@ export default {
       settingsStore: useSettingsStore(),
       priorityDisposed: false,
       prioritySaving: false,
+      // Hidden-category saves in flight (see saveHiddenCategories).
+      hiddenCategorySaves: 0,
       priorityRefreshPending: false,
       priorityRefreshForce: false,
       // A host switch on All time during a save; its abort runs once the save settles.
@@ -700,7 +702,7 @@ export default {
         return this.settingsStore.activityHiddenCategories || [];
       },
       set(value: string[][]) {
-        this.settingsStore.update({ activityHiddenCategories: value });
+        this.saveHiddenCategories(value);
       },
     },
 
@@ -1075,7 +1077,8 @@ export default {
       // read that has not written yet), so a pending save defers the abort to
       // flushDeferredRefresh(), which runs it as soon as the save settles.
       if (this.periodLength === 'all') {
-        if (this.prioritySaving || this.viewSavePending) this.deferredHostAbort = true;
+        if (this.prioritySaving || this.viewSavePending || this.hiddenCategorySaves > 0)
+          this.deferredHostAbort = true;
         else getClient().abort();
       }
       this.earliestDate = null;
@@ -1404,7 +1407,7 @@ export default {
       // Activity loads abort the shared client, including an in-flight settings
       // read. Coalesce navigation and manual refreshes until the save settles
       // (a device priority save or a layout save).
-      if (this.prioritySaving || this.viewSavePending) {
+      if (this.prioritySaving || this.viewSavePending || this.hiddenCategorySaves > 0) {
         this.priorityRefreshPending = true;
         this.priorityRefreshForce = this.priorityRefreshForce || !!force;
         return;
@@ -1422,7 +1425,7 @@ export default {
       }
       // A save may have started while the All time lookup was awaiting.
       if (this.priorityDisposed) return;
-      if (this.prioritySaving || this.viewSavePending) {
+      if (this.prioritySaving || this.viewSavePending || this.hiddenCategorySaves > 0) {
         this.priorityRefreshPending = true;
         this.priorityRefreshForce = this.priorityRefreshForce || !!force;
         return;
@@ -1534,10 +1537,38 @@ export default {
       }
     },
 
+    // The store patches the value before saving, so the exclude_categories
+    // watcher refreshes at once, and a refresh aborts the shared client,
+    // cancelling this save's settings request. Count the save as pending so
+    // refresh() defers, and refresh once it settles.
+    async saveHiddenCategories(value: string[][]) {
+      const previous = this.settingsStore.activityHiddenCategories || [];
+      this.hiddenCategorySaves++;
+      try {
+        await this.settingsStore.update({ activityHiddenCategories: value });
+      } catch (error) {
+        if (this.priorityDisposed) return;
+        // Show that the change did not stick, unless a newer choice replaced it.
+        if (_.isEqual(this.settingsStore.activityHiddenCategories, value)) {
+          this.settingsStore.$patch({ activityHiddenCategories: previous });
+        }
+        console.error('Failed to save hidden categories', error);
+      } finally {
+        this.hiddenCategorySaves--;
+        await this.flushDeferredRefresh();
+      }
+    },
+
     // Replays the abort and refresh that a save deferred. A no-op while any
     // save is still pending: the last save to settle runs it.
     flushDeferredRefresh: async function () {
-      if (this.priorityDisposed || this.prioritySaving || this.viewSavePending) return;
+      if (
+        this.priorityDisposed ||
+        this.prioritySaving ||
+        this.viewSavePending ||
+        this.hiddenCategorySaves > 0
+      )
+        return;
       if (this.deferredHostAbort) {
         this.deferredHostAbort = false;
         if (this.periodLength === 'all') {
