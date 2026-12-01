@@ -469,6 +469,9 @@ export default {
       '排除由閒置偵測元件（aw-watcher-afk）標記為閒置的時間（通常為一段時間沒有鍵盤或滑鼠輸入後）。缺少閒置偵測資料並不代表您處於閒置狀態。符合「一律計為使用中」比對樣式的應用程式仍會納入計算。',
     filterAudibleTooltip: '若目前前景視窗為播放聲音的瀏覽器分頁，即計為使用中。需要瀏覽器監測器。',
     showCategory: '顯示分類',
+    hideCategories: '隱藏分類',
+    hideCategoriesHelp:
+      '隱藏的分類及其子分類不會列入活動總計，也不會出現在應用程式與分類清單中。在 Android 上，瀏覽器的網域與網址清單不會被篩選。此設定會儲存為預設值。',
     newViewTitle: '新增檢視',
     viewId: 'ID',
     viewName: '名稱',
