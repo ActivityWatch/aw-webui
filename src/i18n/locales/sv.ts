@@ -463,7 +463,8 @@ export default {
     showCategory: 'Visa kategori',
     hideCategories: 'Dölj kategorier',
     hideCategoriesHelp:
-      'Dolda kategorier och deras underkategorier utesluts från alla visualiseringar. Sparas som standard.',
+      'Dolda kategorier och deras underkategorier utesluts från aktivitetstotalerna och listorna över ' +
+      'appar och kategorier. På Android filtreras inte webbläsarens domän- och URL-listor. Sparas som standard.',
     newViewTitle: 'Ny vy',
     viewId: 'ID',
     viewName: 'Namn',

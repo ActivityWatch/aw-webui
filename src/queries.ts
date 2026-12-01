@@ -1125,6 +1125,14 @@ export function androidBrowserQuery(
   // those sites belong to the selected category. Desktop selects browser
   // periods before the category filter; the previous Android browser-only
   // query ignored it too.
+  //
+  // exclude_categories (the persisted hide list) is likewise not applied to
+  // this path, for the same reason: browser periods here are selected by
+  // package, not derived from the categorized `events` variable, so hiding a
+  // category would silently drop every URL for the browser app. The desktop
+  // path can clip browser_events by period instead. The UI help text
+  // (`hideCategoriesHelp`) is scoped to the totals and app/category lists so
+  // it does not promise more than this path delivers.
   const params: AndroidQueryParams = {
     bid_android,
     categories,

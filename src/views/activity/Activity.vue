@@ -1552,13 +1552,16 @@ export default {
         await this.settingsStore.update({ activityHiddenCategories: value });
         this.hiddenCategoriesConfirmed = value;
       } catch (error) {
-        if (this.priorityDisposed) return;
         // Show that the change did not stick, unless a newer choice replaced
         // it. Restore the last saved choice, not another edit still pending.
+        // This runs even after dispose: the store outlives the component, so
+        // skipping it would leave the unpersisted value as the default the
+        // next visit displays (settingsStore.update only rolls back the
+        // appearance keys).
         if (_.isEqual(this.settingsStore.activityHiddenCategories, value)) {
           this.settingsStore.$patch({ activityHiddenCategories: this.hiddenCategoriesConfirmed });
         }
-        console.error('Failed to save hidden categories', error);
+        if (!this.priorityDisposed) console.error('Failed to save hidden categories', error);
       } finally {
         this.hiddenCategorySaves--;
         await this.flushDeferredRefresh();

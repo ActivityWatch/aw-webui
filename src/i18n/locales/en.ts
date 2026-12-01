@@ -487,7 +487,8 @@ export default {
     showCategory: 'Show category',
     hideCategories: 'Hide categories',
     hideCategoriesHelp:
-      'Hidden categories and their subcategories are left out of every visualization. Saved as your default.',
+      'Hidden categories and their subcategories are left out of the activity totals and the app and ' +
+      'category lists. On Android the browser domain and URL lists are not filtered. Saved as your default.',
     newViewTitle: 'New view',
     viewId: 'ID',
     viewName: 'Name',
