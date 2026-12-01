@@ -54,6 +54,12 @@ export default defineConfig(({ mode }) => {
         devOptions: {
           enabled: true,
         },
+        workbox: {
+          // The main chunk passed workbox's 2 MiB default when zh-TW was added (#1357):
+          // every locale is bundled into it. Above the cap the build fails instead of
+          // silently skipping precache, so raise it until locales are code-split.
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        },
         manifest: {
           name: 'ActivityWatch',
           short_name: 'ActivityWatch',
