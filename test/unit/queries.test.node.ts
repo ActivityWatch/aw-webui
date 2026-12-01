@@ -1097,6 +1097,19 @@ describe('exclude_categories', () => {
     }
   });
 
+  test('clips browser results before the Show category filter narrows events', () => {
+    const q = canonicalEvents({
+      ...desktop,
+      bid_browsers: ['aw-watcher-web-firefox'],
+      filter_categories: [['Work']],
+      exclude_categories: [['Games']],
+    });
+    const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
+    const show = q.indexOf('events = filter_keyvals(events, "$category"');
+    expect(clip).toBeGreaterThan(-1);
+    expect(show).toBeGreaterThan(clip);
+  });
+
   test('leaves browser and stopwatch results alone when nothing is hidden', () => {
     const q = canonicalEvents({
       ...desktop,

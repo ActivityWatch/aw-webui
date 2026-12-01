@@ -322,13 +322,10 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
       : 'stopwatch_events = [];',
     // Categorize
     params.categories ? `events = categorize(events, ${categories_str});` : '',
-    // Filter out selected categories. Only emit when the list is non-empty: an
-    // empty allow-list would drop every event rather than skip the filter.
-    params.filter_categories && params.filter_categories.length > 0
-      ? `events = filter_keyvals(events, "$category", ${cat_filter_str});`
-      : '',
     // Hide excluded categories. exclude_keyvals is supported by both
     // aw-server (aw-core query2) and aw-server-rust.
+    // Runs before the 'Show category' filter, so the clip below depends only on
+    // what is hidden, not on which categories are shown.
     // Browser and stopwatch results are returned beside events, so clip them
     // to what is left: their time overlaps only the window (or stopwatch)
     // events it came from, so this drops exactly the hidden part.
@@ -344,6 +341,11 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
         (params.bid_stopwatch
           ? 'stopwatch_events = filter_period_intersect(stopwatch_events, events);'
           : '')
+      : '',
+    // Filter out selected categories. Only emit when the list is non-empty: an
+    // empty allow-list would drop every event rather than skip the filter.
+    params.filter_categories && params.filter_categories.length > 0
+      ? `events = filter_keyvals(events, "$category", ${cat_filter_str});`
       : '',
     // "Return" events by setting variable named with return_variable if set
     params.return_variable_suffix
