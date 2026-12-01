@@ -277,7 +277,7 @@ export default {
       category: '카테고리',
       all: '전체',
       categoryHelp:
-        'AW 분류 규칙의 카테고리 이름과 일치시키거나, 전체 시간을 쓰려면 전체를 선택하세요.',
+        'AW 분류 규칙의 카테고리 이름을 입력하세요. 전체 시간을 사용하려면 "All"을 입력하거나 비워 두세요.',
       thresholds: '기준',
       thresholdsPlaceholder: '예: 60, 120, 240',
       thresholdsHelp: '쉼표로 구분한 양의 정수(분). 각 기준을 넘을 때마다 알림이 발생합니다.',
