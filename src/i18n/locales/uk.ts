@@ -454,6 +454,9 @@ export default {
     filterAudibleTooltip:
       'Якщо активне вікно — вкладка браузера зі звуком, рахувати як активність. Потрібен browser watcher.',
     showCategory: 'Показати категорію',
+    hideCategories: 'Приховати категорії',
+    hideCategoriesHelp:
+      'Приховані категорії та їхні підкатегорії не показуються в жодній візуалізації. Зберігається як типове налаштування.',
     newViewTitle: 'Новий перегляд',
     viewId: 'ID',
     viewName: 'Назва',

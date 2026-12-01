@@ -460,6 +460,9 @@ export default {
     filterAudibleTooltip:
       'اگر فعال ونڈو آواز والا براؤزر ٹیب ہو تو اسے فعال شمار کریں۔ براؤزر واچر درکار ہے۔',
     showCategory: 'زمرہ دکھائیں',
+    hideCategories: 'زمرے چھپائیں',
+    hideCategoriesHelp:
+      'چھپے ہوئے زمرے اور ان کے ذیلی زمرے کسی بھی ویژولائزیشن میں شامل نہیں ہوتے۔ یہ آپ کے ڈیفالٹ کے طور پر محفوظ ہوتا ہے۔',
     newViewTitle: 'نیا ویو',
     viewId: 'ID',
     viewName: 'نام',

@@ -466,6 +466,9 @@ export default {
     filterAudibleTooltip:
       'Se a janela ativa for uma aba do navegador com áudio, considera como ativa. Requer um watcher de navegador.',
     showCategory: 'Mostrar categoria',
+    hideCategories: 'Ocultar categorias',
+    hideCategoriesHelp:
+      'Categorias ocultas e suas subcategorias ficam de fora de todas as visualizações. Salvo como padrão.',
     newViewTitle: 'Nova visualização',
     viewId: 'ID',
     viewName: 'Nome',

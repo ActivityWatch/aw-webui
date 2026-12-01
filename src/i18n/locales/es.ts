@@ -442,6 +442,9 @@ export default {
     filterAudibleTooltip:
       'Si la ventana activa es una pestaña de navegador con sonido, contarla como activa. Requiere un watcher de navegador.',
     showCategory: 'Mostrar categoría',
+    hideCategories: 'Ocultar categorías',
+    hideCategoriesHelp:
+      'Las categorías ocultas y sus subcategorías se excluyen de todas las visualizaciones. Se guarda como predeterminado.',
     newViewTitle: 'Nueva vista',
     viewId: 'ID',
     viewName: 'Nombre',

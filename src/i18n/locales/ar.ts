@@ -452,6 +452,9 @@ export default {
     filterAudibleTooltip:
       'إذا كانت النافذة النشطة علامة تبويب متصفح تُشغّل صوتًا، فسيتم احتسابها كنشطة. يتطلب watcher للمتصفح.',
     showCategory: 'عرض الفئة',
+    hideCategories: 'إخفاء الفئات',
+    hideCategoriesHelp:
+      'تُستبعد الفئات المخفية وفئاتها الفرعية من جميع العروض. يُحفظ هذا الاختيار كإعداد افتراضي.',
     newViewTitle: 'عرض جديد',
     viewId: 'المعرّف',
     viewName: 'الاسم',
