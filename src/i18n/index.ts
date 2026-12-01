@@ -281,6 +281,8 @@ export const initialLocaleReady: Promise<void> = loadLocaleMessages(initialLocal
 
 // Counts switches so a slow locale fetch cannot overwrite a newer choice.
 let localeSwitch = 0;
+// The newest switch's result, so superseded calls can resolve to it.
+let latestSwitch: Promise<AppLocale> = Promise.resolve(initialLocale);
 
 function applyAppLocale(locale: AppLocale): void {
   i18n.locale = locale;
@@ -308,16 +310,20 @@ export function setAppLocale(locale: string): Promise<AppLocale> {
   const thisSwitch = ++localeSwitch;
   if (isLoaded(next)) {
     applyAppLocale(next);
-    return Promise.resolve(next);
+    return (latestSwitch = Promise.resolve(next));
   }
-  return loadLocaleMessages(next).then(
+  // A superseded call resolves to whatever the newest call ends up applying, never to
+  // the language shown while that newer fetch is still in flight.
+  const settle = (): Promise<AppLocale> =>
+    thisSwitch === localeSwitch ? Promise.resolve(i18n.locale as AppLocale) : latestSwitch;
+  return (latestSwitch = loadLocaleMessages(next).then(
     () => {
       if (thisSwitch === localeSwitch) applyAppLocale(next);
-      return i18n.locale as AppLocale;
+      return settle();
     },
     err => {
       console.error(`Failed to load the ${next} locale`, err);
-      return i18n.locale as AppLocale;
+      return settle();
     }
-  );
+  ));
 }

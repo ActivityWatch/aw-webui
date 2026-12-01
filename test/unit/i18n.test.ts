@@ -656,6 +656,15 @@ describe('i18n', () => {
     expect(localStorage.getItem('locale')).toBe('en');
   });
 
+  test('a superseded switch resolves to the newest choice, not the language still showing', async () => {
+    const { setAppLocale, i18n } = await loadI18n();
+    // Neither chunk is loaded; `de` settles first while `fr` is still in flight.
+    const de = setAppLocale('de');
+    const fr = setAppLocale('fr');
+    await expect(Promise.all([de, fr])).resolves.toEqual(['fr', 'fr']);
+    expect(i18n.locale).toBe('fr');
+  });
+
   describe('when a locale chunk fails to download', () => {
     let consoleError: jest.SpyInstance;
 
