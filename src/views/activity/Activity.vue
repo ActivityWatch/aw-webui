@@ -1565,7 +1565,14 @@ export default {
           this.hiddenCategorySaves === 1 &&
           _.isEqual(this.settingsStore.activityHiddenCategories, value)
         ) {
-          this.settingsStore.$patch({ activityHiddenCategories: this.hiddenCategoriesConfirmed });
+          // The rejection may come from the reload after the POST landed (a
+          // refresh or reset aborts the shared client), so the server may hold
+          // this value after all. Mark settings stale so the next load shows
+          // what the server stores, as moveHost does.
+          this.settingsStore.$patch({
+            activityHiddenCategories: this.hiddenCategoriesConfirmed,
+            _loaded: false,
+          });
         }
         if (!this.priorityDisposed) console.error('Failed to save hidden categories', error);
       } finally {

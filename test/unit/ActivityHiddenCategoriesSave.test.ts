@@ -61,6 +61,9 @@ describe('Activity hidden categories save', () => {
     try {
       await Activity.methods.saveHiddenCategories.call(vm, [['Work'], ['Uncategorized']]);
       expect(vm.settingsStore.activityHiddenCategories).toEqual([['Work']]);
+      // The POST may have landed before the reload was aborted, so the next
+      // load must re-read the server rather than trust the rollback.
+      expect(vm.settingsStore._loaded).toBe(false);
       expect(vm.hiddenCategorySaves).toBe(0);
     } finally {
       log.mockRestore();
