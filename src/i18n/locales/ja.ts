@@ -463,7 +463,7 @@ export default {
     showCategory: 'カテゴリを表示',
     hideCategories: 'カテゴリを非表示',
     hideCategoriesHelp:
-      '非表示にしたカテゴリとそのサブカテゴリは、すべての表示から除外されます。既定の設定として保存されます。',
+      '非表示にしたカテゴリとそのサブカテゴリは、アクティビティの合計とアプリ・カテゴリの一覧から除外されます。Android ではブラウザのドメインと URL の一覧は絞り込まれません。既定の設定として保存されます。',
     newViewTitle: '新しいビュー',
     viewId: 'ID',
     viewName: '名前',

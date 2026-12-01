@@ -468,7 +468,7 @@ export default {
     showCategory: 'Mostrar categoria',
     hideCategories: 'Ocultar categorias',
     hideCategoriesHelp:
-      'Categorias ocultas e suas subcategorias ficam de fora de todas as visualizações. Salvo como padrão.',
+      'Categorias ocultas e suas subcategorias ficam de fora dos totais de atividade e das listas de aplicativos e categorias. No Android, as listas de domínios e URLs do navegador não são filtradas. Salvo como padrão.',
     newViewTitle: 'Nova visualização',
     viewId: 'ID',
     viewName: 'Nome',

@@ -462,7 +462,7 @@ export default {
     showCategory: 'Tampilkan kategori',
     hideCategories: 'Sembunyikan kategori',
     hideCategoriesHelp:
-      'Kategori yang disembunyikan beserta subkategorinya tidak ditampilkan di semua visualisasi. Disimpan sebagai default.',
+      'Kategori yang disembunyikan beserta subkategorinya dikecualikan dari total aktivitas serta daftar aplikasi dan kategori. Di Android, daftar domain dan URL browser tidak difilter. Disimpan sebagai default.',
     newViewTitle: 'Tampilan baru',
     viewId: 'ID',
     viewName: 'Nama',
