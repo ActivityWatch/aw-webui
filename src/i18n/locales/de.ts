@@ -623,6 +623,7 @@ export default {
     nextMonth: 'Nächster Monat',
     nextYear: 'Nächstes Jahr',
     today: 'Heute',
+    selected: 'Ausgewähltes Datum',
   },
   ui: {
     activity: {

@@ -600,6 +600,7 @@ export default {
     nextMonth: 'Наступний місяць',
     nextYear: 'Наступний рік',
     today: 'Сьогодні',
+    selected: 'Вибрана дата',
   },
   ui: {
     activity: {

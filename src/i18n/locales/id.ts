@@ -607,6 +607,7 @@ export default {
     nextMonth: 'Bulan berikutnya',
     nextYear: 'Tahun berikutnya',
     today: 'Hari ini',
+    selected: 'Tanggal yang dipilih',
   },
   ui: {
     activity: {

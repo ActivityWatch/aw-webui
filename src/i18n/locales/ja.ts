@@ -607,6 +607,7 @@ export default {
     nextMonth: '翌月',
     nextYear: '翌年',
     today: '今日',
+    selected: '選択した日付',
   },
   ui: {
     activity: {

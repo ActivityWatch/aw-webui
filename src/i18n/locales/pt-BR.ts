@@ -614,6 +614,7 @@ export default {
     nextMonth: 'Próximo mês',
     nextYear: 'Próximo ano',
     today: 'Hoje',
+    selected: 'Data selecionada',
   },
   ui: {
     activity: {

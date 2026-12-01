@@ -632,6 +632,7 @@ export default {
     nextMonth: 'Next month',
     nextYear: 'Next year',
     today: 'Today',
+    selected: 'Selected date',
   },
   ui: {
     activity: {

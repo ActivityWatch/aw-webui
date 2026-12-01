@@ -609,6 +609,7 @@ export default {
     nextMonth: 'Mwezi ujao',
     nextYear: 'Mwaka ujao',
     today: 'Leo',
+    selected: 'Tarehe iliyochaguliwa',
   },
   ui: {
     activity: {

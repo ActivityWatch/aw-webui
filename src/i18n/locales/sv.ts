@@ -607,6 +607,7 @@ export default {
     nextMonth: 'Nästa månad',
     nextYear: 'Nästa år',
     today: 'Idag',
+    selected: 'Valt datum',
   },
   ui: {
     activity: {
