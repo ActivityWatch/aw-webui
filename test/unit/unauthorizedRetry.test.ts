@@ -80,6 +80,19 @@ describe('API key prompt on 401', () => {
     expect(getStoredApiToken()).toBeNull();
   });
 
+  test('cancelling after a rejected key forgets that key', async () => {
+    const { client } = fakeServer();
+    const askForToken = jest.fn().mockResolvedValueOnce('typo').mockResolvedValueOnce(null);
+    installUnauthorizedHandler(client, askForToken);
+
+    await expect(client.req.get('/api/0/buckets/')).rejects.toMatchObject({
+      response: { status: 401 },
+    });
+    // A reload must not resend the key the server just rejected.
+    expect(getStoredApiToken()).toBeNull();
+    expect(client.req.defaults.headers.common.Authorization).toBeUndefined();
+  });
+
   test('concurrent 401s share one prompt', async () => {
     const { client } = fakeServer();
     installUnauthorizedHandler(client);

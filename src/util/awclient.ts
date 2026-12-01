@@ -42,6 +42,11 @@ export function persistApiToken(token: string): void {
   getSessionStorage()?.setItem(API_TOKEN_STORAGE_KEY, token);
 }
 
+function forgetApiToken(client: { req: AxiosInstance }): void {
+  getSessionStorage()?.removeItem(API_TOKEN_STORAGE_KEY);
+  applyApiToken(client, null);
+}
+
 export function stripApiTokenFromCurrentUrl(): void {
   if (typeof window === 'undefined' || typeof history === 'undefined') {
     return;
@@ -122,6 +127,10 @@ export function installUnauthorizedHandler(
     if (!auth || auth === sent) {
       const token = await askForToken(sent !== null);
       if (!token) {
+        // The server rejected the key in use; don't keep it for a reload.
+        if (sent !== null && currentAuthorization(client) === sent) {
+          forgetApiToken(client);
+        }
         throw error;
       }
       persistApiToken(token);
