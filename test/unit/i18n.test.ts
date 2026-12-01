@@ -649,9 +649,9 @@ describe('i18n', () => {
 
   test('a slower locale fetch does not overwrite a newer choice', async () => {
     const { setAppLocale, i18n } = await loadI18n();
-    const pending = setAppLocale('de');
+    const deSwitch = setAppLocale('de');
     await setAppLocale('en');
-    await pending;
+    await deSwitch;
     expect(i18n.locale).toBe('en');
     expect(localStorage.getItem('locale')).toBe('en');
   });
