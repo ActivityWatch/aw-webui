@@ -54,6 +54,27 @@ describe('UncategorizedNotification period wording', () => {
     wrapper.destroy();
   });
 
+  test('re-syncs the clock on focus after the machine slept through the boundary', () => {
+    jest.useFakeTimers();
+    const start = moment('2026-12-01T00:00:00');
+    jest.setSystemTime(start.clone().add(22, 'hours').toDate());
+    const wrapper = mount({
+      periodLength: 'day',
+      timeperiod: { start: start.format(), length: [1, 'day'] },
+    });
+    const vm: any = wrapper.vm;
+    expect(vm.periodText).toBe('uncategorized.periodToday');
+
+    // Suspend: the wall clock moves past midnight but the monotonic timer that
+    // was armed for the boundary never fires.
+    jest.setSystemTime(start.clone().add(1, 'day').add(9, 'hours').toDate());
+    expect(vm.periodText).toBe('uncategorized.periodToday');
+
+    window.dispatchEvent(new Event('focus'));
+    expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
+    wrapper.destroy();
+  });
+
   test('a year-long current period does not fire its clock immediately', () => {
     jest.useFakeTimers();
     jest.setSystemTime(moment('2026-02-01T12:00:00').toDate());

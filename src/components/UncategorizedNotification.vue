@@ -118,10 +118,27 @@ export default {
       immediate: true,
     },
   },
+  mounted() {
+    // A browser timer counts down on a monotonic clock that pauses while the
+    // machine is suspended, so a sleeping laptop can wake with the boundary
+    // timer still hours away. Re-sync the wall clock whenever the tab becomes
+    // visible again or the window regains focus.
+    document.addEventListener('visibilitychange', this.resyncClock);
+    window.addEventListener('focus', this.resyncClock);
+  },
   beforeDestroy() {
     if (this.clockTimer) clearTimeout(this.clockTimer);
+    document.removeEventListener('visibilitychange', this.resyncClock);
+    window.removeEventListener('focus', this.resyncClock);
   },
   methods: {
+    resyncClock() {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now === this.clockNow) return;
+      this.clockNow = now;
+      this.scheduleClock();
+    },
     scheduleClock() {
       if (this.clockTimer) clearTimeout(this.clockTimer);
       this.clockTimer = null;
