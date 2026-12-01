@@ -338,6 +338,13 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
     // events it came from, so this drops exactly the hidden part.
     hide_str
       ? `events = exclude_keyvals(events, "$category", ${hide_str});` +
+        // Desktop browser events are already window-intersected; mobile ones
+        // need not overlap an app event, so they are left as they are. Clip
+        // before the stopwatch union below, so a shown stopwatch session
+        // cannot keep browser time that sat under hidden window events.
+        (isDesktopParams(params) && params.bid_browsers
+          ? 'browser_events = filter_period_intersect(browser_events, events);'
+          : '') +
         // Stopwatch sessions are categorized and hidden on their own, then
         // unioned over the window events that stay: hiding an Uncategorized
         // session must not remove the window time under it.
@@ -348,11 +355,6 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
             `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${hide_str});` +
             'events = union_no_overlap(stopwatch_shown, events);' +
             'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
-          : '') +
-        // Desktop browser events are already window-intersected; mobile ones
-        // need not overlap an app event, so they are left as they are.
-        (isDesktopParams(params) && params.bid_browsers
-          ? 'browser_events = filter_period_intersect(browser_events, events);'
           : '')
       : '',
     // Filter out selected categories. Only emit when the list is non-empty: an

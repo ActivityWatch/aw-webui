@@ -1081,15 +1081,16 @@ describe('exclude_categories', () => {
     expect(q.match(/exclude_keyvals\(events, "\$category", \[\["Work"\]\]\)/g)).toHaveLength(2);
   });
 
-  test('clips desktop browser results to the remaining events', () => {
+  test('clips desktop browser results to the remaining window events, before the stopwatch union', () => {
     const q = canonicalEvents({
       ...desktop,
       bid_browsers: ['aw-watcher-web-firefox'],
+      bid_stopwatch: 'aw-stopwatch',
       exclude_categories: [['Work']],
     });
-    expect(
-      q.indexOf('browser_events = filter_period_intersect(browser_events, events);')
-    ).toBeGreaterThan(q.indexOf('events = exclude_keyvals('));
+    const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
+    expect(clip).toBeGreaterThan(q.indexOf('events = exclude_keyvals('));
+    expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
   });
 
   test('hides stopwatch sessions on their own so they do not cut the window time under them', () => {
