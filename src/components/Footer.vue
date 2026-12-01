@@ -4,7 +4,8 @@ div.container(style="color: #555; font-size: 0.9em")
     | {{ $t('footer.madeWith') }}
     a(href="https://activitywatch.net/donate/", target="_blank" rel="noopener noreferrer")
       icon(name="heart" scale=0.75 style="fill: #E55")
-    | {{ $t('footer.byDevs') }}
+    a.subtle-link(href="https://activitywatch.net/contributors/", target="_blank" rel="noopener noreferrer")
+      | {{ $t('footer.byDevs') }}
     div
       span.mt-2(v-if="info", style="color: #888; font-size: 0.8em")
         span.mr-2
@@ -60,3 +61,14 @@ export default {
   },
 };
 </script>
+
+<style scoped lang="scss">
+.subtle-link {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+</style>
