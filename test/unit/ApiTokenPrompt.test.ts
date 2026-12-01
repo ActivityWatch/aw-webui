@@ -59,6 +59,11 @@ describe('ApiTokenPrompt', () => {
       }
     };
     const modal = () => document.querySelector('#api-token-prompt') as HTMLElement | null;
+    const modalEl = () => {
+      const el = modal();
+      if (!el) throw new Error('api-token-prompt modal not rendered');
+      return el;
+    };
     const shown = () => {
       const el = modal();
       return !!el && el.style.display !== 'none' && el.classList.contains('show');
@@ -68,7 +73,7 @@ describe('ApiTokenPrompt', () => {
       input.value = key;
       input.dispatchEvent(new Event('input'));
       await settle();
-      const connect = Array.from(modal()!.querySelectorAll('button')).find(
+      const connect = Array.from(modalEl().querySelectorAll('button')).find(
         b => b.textContent?.trim() === 'apiToken.connect'
       ) as HTMLButtonElement;
       connect.click();
@@ -77,7 +82,7 @@ describe('ApiTokenPrompt', () => {
       const first = requestApiToken(false);
       await settle();
       expect(shown()).toBe(true);
-      expect(modal()!.textContent).not.toContain('apiToken.rejected');
+      expect(modalEl().textContent).not.toContain('apiToken.rejected');
       await enter('wrong-key');
       await expect(first).resolves.toBe('wrong-key');
 
@@ -86,7 +91,7 @@ describe('ApiTokenPrompt', () => {
       const second = requestApiToken(true);
       await settle();
       expect(shown()).toBe(true);
-      expect(modal()!.textContent).toContain('apiToken.rejected');
+      expect(modalEl().textContent).toContain('apiToken.rejected');
       expect(document.querySelector('#api-token-input')).not.toBeNull();
       await enter('right-key');
       await expect(second).resolves.toBe('right-key');
