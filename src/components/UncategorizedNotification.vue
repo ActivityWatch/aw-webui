@@ -21,6 +21,7 @@ import { mapState } from 'pinia';
 import { useActivityStore } from '~/stores/activity';
 import { useSettingsStore } from '~/stores/settings';
 import { seconds_to_duration } from '~/util/time';
+import moment from 'moment';
 import { timeperiodContains, timeperiodEnd } from '~/util/timeperiod';
 
 // setTimeout overflows past 2^31-1 ms (~24.8 days) and fires at once.
@@ -124,8 +125,17 @@ export default {
     scheduleClock() {
       if (this.clockTimer) clearTimeout(this.clockTimer);
       this.clockTimer = null;
-      if (!this.timeperiod || !timeperiodContains(this.timeperiod, this.clockNow)) return;
-      const delay = timeperiodEnd(this.timeperiod).valueOf() - this.clockNow;
+      if (!this.timeperiod) return;
+      const now = this.clockNow;
+      const end = timeperiodEnd(this.timeperiod).valueOf();
+      // A period that has already ended stays in the past, so no further label
+      // change can happen while it is selected.
+      if (now >= end) return;
+      // A future period becomes "current" at its start. Wake on whichever
+      // boundary comes next, so the future→current transition is handled too,
+      // not just the current→past one.
+      const start = moment(this.timeperiod.start).valueOf();
+      const delay = (now < start ? start : end) - now;
       this.clockTimer = setTimeout(() => {
         this.clockNow = Date.now();
         this.scheduleClock();

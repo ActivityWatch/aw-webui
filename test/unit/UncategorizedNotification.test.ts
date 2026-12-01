@@ -38,6 +38,22 @@ describe('UncategorizedNotification period wording', () => {
     wrapper.destroy();
   });
 
+  test('flips from the selected day to today when a future day arrives while open', () => {
+    jest.useFakeTimers();
+    const start = moment('2026-12-01T00:00:00');
+    jest.setSystemTime(start.clone().subtract(1, 'minute').toDate());
+    const wrapper = mount({
+      periodLength: 'day',
+      timeperiod: { start: start.format(), length: [1, 'day'] },
+    });
+    const vm: any = wrapper.vm;
+    expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
+
+    jest.advanceTimersByTime(2 * 60 * 1000);
+    expect(vm.periodText).toBe('uncategorized.periodToday');
+    wrapper.destroy();
+  });
+
   test('a year-long current period does not fire its clock immediately', () => {
     jest.useFakeTimers();
     jest.setSystemTime(moment('2026-02-01T12:00:00').toDate());
