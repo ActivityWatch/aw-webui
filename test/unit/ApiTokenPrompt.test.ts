@@ -1,4 +1,5 @@
-import { shallowMount } from '@vue/test-utils';
+import { createLocalVue, mount, shallowMount } from '@vue/test-utils';
+import BootstrapVue from 'bootstrap-vue';
 
 import ApiTokenPrompt from '~/components/ApiTokenPrompt.vue';
 import {
@@ -38,5 +39,61 @@ describe('ApiTokenPrompt', () => {
     expect(apiTokenPromptState.rejected).toBe(true);
     submitApiToken('right-key');
     await expect(second).resolves.toBe('right-key');
+  });
+
+  test('a wrong key re-opens the real modal with the rejected message', async () => {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    const wrapper = mount(ApiTokenPrompt, {
+      localVue,
+      attachTo: document.body,
+      // The modal shows itself from its transition hooks, which a stub never runs.
+      stubs: { transition: false },
+      mocks: { $t: (key: string) => key },
+    } as never);
+    // Let the modal's show/hide transitions and portal run.
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) {
+        await wrapper.vm.$nextTick();
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+    };
+    const modal = () => document.querySelector('#api-token-prompt') as HTMLElement | null;
+    const shown = () => {
+      const el = modal();
+      return !!el && el.style.display !== 'none' && el.classList.contains('show');
+    };
+    const enter = async (key: string) => {
+      const input = document.querySelector('#api-token-input') as HTMLInputElement;
+      input.value = key;
+      input.dispatchEvent(new Event('input'));
+      await settle();
+      const connect = Array.from(modal()!.querySelectorAll('button')).find(
+        b => b.textContent?.trim() === 'apiToken.connect'
+      ) as HTMLButtonElement;
+      connect.click();
+    };
+    try {
+      const first = requestApiToken(false);
+      await settle();
+      expect(shown()).toBe(true);
+      expect(modal()!.textContent).not.toContain('apiToken.rejected');
+      await enter('wrong-key');
+      await expect(first).resolves.toBe('wrong-key');
+
+      // The request with the wrong key fails and asks again before the
+      // modal's hide from the first submit has run.
+      const second = requestApiToken(true);
+      await settle();
+      expect(shown()).toBe(true);
+      expect(modal()!.textContent).toContain('apiToken.rejected');
+      expect(document.querySelector('#api-token-input')).not.toBeNull();
+      await enter('right-key');
+      await expect(second).resolves.toBe('right-key');
+      await settle();
+      expect(shown()).toBe(false);
+    } finally {
+      wrapper.destroy();
+    }
   });
 });
