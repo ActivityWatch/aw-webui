@@ -64,11 +64,15 @@ export default {
 
 <style scoped lang="scss">
 .subtle-link {
+  // Inherits the footer text color; a faint dotted underline hints that it's a link
   color: inherit;
-  text-decoration: none;
+  text-decoration: underline dotted;
+  text-decoration-color: rgba(128, 128, 128, 0.6);
+  text-underline-offset: 3px;
 
   &:hover {
-    text-decoration: underline;
+    text-decoration-style: solid;
+    text-decoration-color: currentColor;
   }
 }
 </style>
