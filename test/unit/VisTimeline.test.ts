@@ -560,12 +560,15 @@ describe('derived category row (#700)', () => {
     vm.update();
     expect(vm.groups[0]).toMatchObject({ id: '__categorized__', content: 'Categorized' });
     // The label follows the app locale, so it must not fall back to the en key.
-    setAppLocale('de');
+    await setAppLocale('de');
     try {
       vm.update();
       expect(vm.groups[0]).toMatchObject({ id: '__categorized__', content: 'Kategorisiert' });
+      await setAppLocale('zh-TW');
+      vm.update();
+      expect(vm.groups[0]).toMatchObject({ id: '__categorized__', content: '已分類' });
     } finally {
-      setAppLocale('en');
+      await setAppLocale('en');
     }
     await vm.onSelect({ items: vm.itemData.getIds() });
     expect(vm.$aw.getEvent).not.toHaveBeenCalled();

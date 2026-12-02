@@ -17,7 +17,7 @@ describe('vis-timeline locale (#1324)', () => {
   afterEach(() => setAppLocale('en'));
 
   test('renders translated axes and refreshes cached labels after a locale change', async () => {
-    setAppLocale('de');
+    await setAppLocale('de');
     // vis-timeline runs moment.locale(navigator.languages) when first evaluated.
     const { default: VisTimeline } = await import('~/visualizations/VisTimeline.vue');
     expect(moment.locale()).toBe('de');
@@ -68,7 +68,7 @@ describe('vis-timeline locale (#1324)', () => {
       ).toContain('März');
       expect(vm.groupData.get('__categorized__').content).toBe('Kategorisiert');
       const initialWindow = vm.timeline.getWindow();
-      setAppLocale('en');
+      await setAppLocale('en');
       await wrapper.vm.$nextTick();
       await new Promise(requestAnimationFrame);
       expect(vm.groupData.get('__categorized__').content).toBe('Categorized');

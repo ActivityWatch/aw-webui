@@ -183,21 +183,26 @@ describe('watcher liveness banner', () => {
       return text;
     };
     try {
-      setAppLocale('de');
+      await setAppLocale('de');
       const de = await render();
       expect(de).toContain('Watcher gestoppt:');
       expect(de).toContain('aw-watcher-afk hat sich zuletzt vor 6 Minuten gemeldet.');
       expect(de).toContain('Prüfen Sie das Tray-Symbol oder starten Sie den Watcher neu.');
-      setAppLocale('ru');
+      await setAppLocale('ru');
       expect(await render()).toContain('6 минут назад');
-      setAppLocale('en');
+      await setAppLocale('zh-TW');
+      const zhTW = await render();
+      expect(zhTW).toContain('監測器已停止回報：');
+      expect(zhTW).toContain('aw-watcher-afk 最後一次回報於6 分鐘前。');
+      expect(zhTW).toContain('請檢查系統匣圖示或重新啟動監測器。');
+      await setAppLocale('en');
       const en = await render();
       expect(en).toBe(
         'Watcher stopped: aw-watcher-afk last reported 6 minutes ago. ' +
           'Check the tray icon or restart the watcher.'
       );
     } finally {
-      setAppLocale('en');
+      await setAppLocale('en');
       Vue.prototype.$t = originalT;
     }
   });

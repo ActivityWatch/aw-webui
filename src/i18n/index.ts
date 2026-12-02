@@ -295,7 +295,6 @@ function applyAppLocale(locale: AppLocale): void {
   i18n.locale = locale;
   moment.locale(MOMENT_LOCALE[locale]);
   applyDocumentLocale(locale);
-
   try {
     localStorage.setItem('locale', locale);
   } catch {

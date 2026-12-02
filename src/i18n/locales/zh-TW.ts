@@ -399,6 +399,12 @@ export default {
     exportFailed: '匯出失敗：{error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: '監測器已停止回報：',
+      lastReported: '{name} 最後一次回報於{ago}。',
+      hint: '請檢查系統匣圖示或{link}。',
+      restart: '重新啟動監測器',
+    },
     title: '活動',
     browserAllowlistMiss:
       '此期間內找不到相符的瀏覽器視窗。如果您使用的是 Chromium/Firefox 衍生版本，其應用程式名稱可能尚未被辨識。',
@@ -543,6 +549,7 @@ export default {
     topBucketData: '資料桶主要項目',
   },
   timeline: {
+    categorizedRow: '已分類',
     title: '時間軸',
     intro:
       '瀏覽各追蹤元件（監測器）所記錄的事件。「使用中」與「閒置」僅反映是否偵測到輸入操作，並非衡量生產力。缺少閒置偵測資料並不代表處於閒置狀態。',
