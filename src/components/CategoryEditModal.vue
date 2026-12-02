@@ -15,7 +15,35 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
       b-select(v-model="editing.rule.type", :options="allRuleTypes")
     div(v-if="editing.rule.type === 'regex'")
       b-input-group.my-1(:prepend="$t('ui.categoryEditor.pattern')")
-        b-form-input(v-model="editing.rule.regex")
+        //- Shift+Enter toggles between a one-line input and a wrapping textarea,
+        //- so long patterns can be read and edited in full.
+        b-form-textarea(
+          v-if="patternExpanded"
+          ref="patternTextarea"
+          v-model="editing.rule.regex"
+          :formatter="stripNewlines"
+          rows="2"
+          max-rows="12"
+          spellcheck="false"
+          @keydown.enter="onPatternEnter"
+          @hook:mounted="restorePatternCaret"
+        )
+        b-form-input(
+          v-else
+          ref="patternInput"
+          v-model="editing.rule.regex"
+          @keydown.enter="onPatternEnter"
+          @hook:mounted="restorePatternCaret"
+        )
+        b-input-group-append
+          b-btn(
+            variant="outline-secondary"
+            :title="patternExpanded ? $t('ui.categoryEditor.collapsePattern') : $t('ui.categoryEditor.expandPattern')"
+            :aria-label="patternExpanded ? $t('ui.categoryEditor.collapsePattern') : $t('ui.categoryEditor.expandPattern')"
+            :aria-pressed="patternExpanded ? 'true' : 'false'"
+            @click="togglePatternExpanded()"
+          )
+            icon(:name="patternExpanded ? 'compress' : 'expand'")
       div.d-flex
         div.flex-grow-1
           b-form-checkbox(v-model="editing.rule.ignore_case" switch)
@@ -88,6 +116,8 @@ import { validateRegex, isRegexBroad } from '~/util/validate';
 import { CANONICAL_SELECT_KEYS, normalizeSelectKeys } from '~/util/classes';
 
 import 'vue-awesome/icons/trash';
+import 'vue-awesome/icons/expand';
+import 'vue-awesome/icons/compress';
 
 export default {
   name: 'CategoryEditModal',
@@ -113,6 +143,10 @@ export default {
         match_fields: [],
         priority: null,
       },
+      // Whether the pattern field is shown as a multi-line textarea
+      patternExpanded: false,
+      // Caret to restore after swapping the pattern field (see restorePatternCaret)
+      pendingPatternCaret: null,
     };
   },
   computed: {
@@ -228,6 +262,61 @@ export default {
         this.$emit('ok');
       }
     },
+    onPatternEnter(event) {
+      if (event.shiftKey) {
+        // Shift+Enter expands/collapses the field instead of submitting
+        event.preventDefault();
+        event.stopPropagation();
+        this.togglePatternExpanded(event.target);
+        return;
+      }
+      if (this.patternExpanded) {
+        // The expanded field is a textarea, which handleEnter leaves alone.
+        // A newline would change what the regex matches, so plain Enter
+        // submits the modal here too, same as in the one-line field.
+        event.stopPropagation();
+        this.handleEnter({
+          target: { tagName: 'INPUT' },
+          preventDefault: () => event.preventDefault(),
+        });
+        // Never insert a newline, even when the submit is refused
+        event.preventDefault();
+      }
+    },
+    togglePatternExpanded(field?: HTMLInputElement | HTMLTextAreaElement) {
+      // Remember the caret so the swapped-in input/textarea can restore it
+      const el = field || this.patternElement();
+      this.pendingPatternCaret = el
+        ? {
+            focus: !!field || document.activeElement === el,
+            start: el.selectionStart,
+            end: el.selectionEnd,
+          }
+        : null;
+      this.patternExpanded = !this.patternExpanded;
+    },
+    restorePatternCaret() {
+      // Runs from the new field's mounted hook: $nextTick can fire before
+      // b-modal has re-rendered its content, so the field may not exist yet.
+      const caret = this.pendingPatternCaret;
+      this.pendingPatternCaret = null;
+      const el = this.patternElement();
+      if (!caret || !el) return;
+      if (caret.focus) el.focus();
+      if (caret.start !== null && caret.end !== null) {
+        el.setSelectionRange(caret.start, caret.end);
+      }
+    },
+    patternElement(): HTMLInputElement | HTMLTextAreaElement | null {
+      // Separate refs: with a shared ref on v-if/v-else, Vue 2 unsets it when
+      // the outgoing element is destroyed, after the incoming one registered.
+      const ref = this.patternExpanded ? this.$refs.patternTextarea : this.$refs.patternInput;
+      return (ref && (ref.$el || ref)) || null;
+    },
+    stripNewlines(value: string): string {
+      // Patterns are single-line; drop line breaks from paste or IME input
+      return (value || '').replace(/[\r\n]+/g, '');
+    },
     handleOk(event) {
       // Prevent modal from closing
       event.preventDefault();
@@ -300,6 +389,8 @@ export default {
       return true;
     },
     resetModal() {
+      this.patternExpanded = false;
+      this.pendingPatternCaret = null;
       const cat = this.categoryStore.get_category_by_id(this.categoryId);
       const color = cat.data ? cat.data.color : undefined;
       const inherit_color = !color;

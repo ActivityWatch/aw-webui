@@ -482,3 +482,120 @@ describe('CategoryEditModal mounted score round trip', () => {
     }
   });
 });
+
+// Shift+Enter toggles the pattern field between a one-line input and a
+// wrapping textarea so long regexes can be read in full.
+describe('CategoryEditModal expandable pattern field', () => {
+  const methods = CategoryEditModal.methods;
+
+  function ctx({ patternExpanded = false, canSubmit = true } = {}) {
+    const vm: any = {
+      patternExpanded,
+      canSubmit,
+      handleSubmit: jest.fn(() => true),
+      togglePatternExpanded: jest.fn(),
+      $emit: jest.fn(),
+    };
+    vm.handleEnter = event => methods.handleEnter.call(vm, event);
+    return vm;
+  }
+
+  function keyEvent({ shiftKey = false, tagName = 'INPUT' } = {}) {
+    return {
+      shiftKey,
+      target: { tagName },
+      preventDefault: jest.fn(),
+      stopPropagation: jest.fn(),
+    };
+  }
+
+  test('Shift+Enter toggles the field instead of submitting', () => {
+    const vm = ctx();
+    const event = keyEvent({ shiftKey: true });
+    methods.onPatternEnter.call(vm, event);
+    expect(vm.togglePatternExpanded).toHaveBeenCalledWith(event.target);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(event.stopPropagation).toHaveBeenCalled();
+    expect(vm.handleSubmit).not.toHaveBeenCalled();
+  });
+
+  test('plain Enter in the one-line field bubbles up to the modal', () => {
+    const vm = ctx();
+    const event = keyEvent();
+    methods.onPatternEnter.call(vm, event);
+    expect(event.stopPropagation).not.toHaveBeenCalled();
+    expect(vm.handleSubmit).not.toHaveBeenCalled();
+  });
+
+  test('plain Enter in the expanded field submits without a newline', () => {
+    const vm = ctx({ patternExpanded: true });
+    const event = keyEvent({ tagName: 'TEXTAREA' });
+    methods.onPatternEnter.call(vm, event);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(vm.handleSubmit).toHaveBeenCalled();
+    expect(vm.$emit).toHaveBeenCalledWith('ok');
+  });
+
+  test('plain Enter in the expanded field adds no newline when submit is blocked', () => {
+    const vm = ctx({ patternExpanded: true, canSubmit: false });
+    const event = keyEvent({ tagName: 'TEXTAREA' });
+    methods.onPatternEnter.call(vm, event);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(vm.handleSubmit).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['foo|\nbar', 'foo|bar'],
+    ['a\r\nb\rc', 'abc'],
+    ['no-newlines', 'no-newlines'],
+    ['', ''],
+  ])('strips newlines from %j', (input, expected) => {
+    expect(methods.stripNewlines(input)).toBe(expected);
+  });
+
+  test('swaps the field and keeps the caret position', async () => {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.classes = [
+      {
+        id: 1,
+        name: ['Work'],
+        rule: { type: 'regex', regex: 'alpha|beta|gamma' },
+        data: {},
+      },
+    ] as any;
+    const wrapper = mount(CategoryEditModalComponent, {
+      localVue,
+      pinia,
+      propsData: { categoryId: 1 },
+      attachTo: document.body,
+      mocks: { $t: key => key },
+      stubs: { 'color-picker': true, icon: true },
+    });
+    const vm: any = wrapper.vm;
+    vm.resetModal();
+    vm.patternExpanded = false;
+    await vm.$nextTick();
+
+    const input = vm.patternElement();
+    expect(input.tagName).toBe('INPUT');
+    input.focus();
+    input.setSelectionRange(3, 7);
+
+    vm.togglePatternExpanded(input);
+    await vm.$nextTick();
+    const textarea = vm.patternElement();
+    expect(textarea.tagName).toBe('TEXTAREA');
+    expect(textarea.value).toBe('alpha|beta|gamma');
+    expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([3, 7]);
+
+    vm.togglePatternExpanded(textarea);
+    await vm.$nextTick();
+    expect(vm.patternElement().tagName).toBe('INPUT');
+    wrapper.destroy();
+  });
+});
