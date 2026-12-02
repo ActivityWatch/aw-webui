@@ -199,6 +199,21 @@ describe('daySummaryEventsFromQuery', () => {
   });
 });
 
+describe('stopwatch records', () => {
+  test('count as time but not as an app switch', () => {
+    const at = (start_s: number, app: string) => ({
+      start_s,
+      duration_s: 600,
+      app,
+      category: 'Work',
+    });
+    const s = summarizeDay([at(0, 'Firefox'), at(600, ''), at(1200, 'Firefox')]);
+
+    expect(s.switches).toBe(1);
+    expect(s.total_s).toBe(1800);
+  });
+});
+
 describe('daySeconds', () => {
   test('maps local wall-clock time to seconds since midnight', () => {
     expect(daySeconds(new Date(2026, 11, 1, 0, 0, 0))).toBe(0);

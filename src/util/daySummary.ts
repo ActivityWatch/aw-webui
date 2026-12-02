@@ -169,7 +169,9 @@ export function summarizeDay(events: DaySummaryEvent[]): DaySummary {
   let switches = 0;
   let prevApp: string | null = null;
   for (const e of ordered) {
-    if (e.app !== prevApp) {
+    // Stopwatch records carry no app: their time counts, but they are not a
+    // switch away from the app on either side.
+    if (e.app && e.app !== prevApp) {
       switches += 1;
       prevApp = e.app;
     }
