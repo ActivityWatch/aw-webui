@@ -100,5 +100,12 @@ new Vue({
 // Set the $aw global
 Vue.prototype.$aw = getClient();
 
+// The API key prompt lives outside App: App waits on the settings request before
+// rendering, and that request is the first one to fail with 401.
+import ApiTokenPrompt from './components/ApiTokenPrompt.vue';
+const apiTokenPromptEl = document.createElement('div');
+document.body.appendChild(apiTokenPromptEl);
+new Vue({ i18n, render: h => h(ApiTokenPrompt) }).$mount(apiTokenPromptEl);
+
 // Must be run after vue init since it relies on the settings store
 configureClient();
