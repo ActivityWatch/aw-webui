@@ -553,7 +553,7 @@ describe('CategoryEditModal expandable pattern field', () => {
     expect(methods.stripNewlines(input)).toBe(expected);
   });
 
-  test('swaps the field and keeps the caret position', async () => {
+  async function mountModal() {
     const localVue = createLocalVue();
     localVue.use(BootstrapVue);
     localVue.use(PiniaVuePlugin);
@@ -580,6 +580,11 @@ describe('CategoryEditModal expandable pattern field', () => {
     vm.resetModal();
     vm.patternExpanded = false;
     await vm.$nextTick();
+    return { wrapper, vm };
+  }
+
+  test('swaps the field and keeps the caret position', async () => {
+    const { wrapper, vm } = await mountModal();
 
     const input = vm.patternElement();
     expect(input.tagName).toBe('INPUT');
@@ -596,6 +601,28 @@ describe('CategoryEditModal expandable pattern field', () => {
     vm.togglePatternExpanded(textarea);
     await vm.$nextTick();
     expect(vm.patternElement().tagName).toBe('INPUT');
+    wrapper.destroy();
+  });
+
+  test('the expand button refocuses the field and keeps the caret', async () => {
+    const { wrapper, vm } = await mountModal();
+    const input = vm.patternElement();
+    input.focus();
+    input.setSelectionRange(2, 5);
+
+    // Clicking the button moves focus to it before the click handler runs
+    const button = document.querySelector(
+      'button[aria-label="ui.categoryEditor.expandPattern"]'
+    ) as HTMLButtonElement;
+    expect(button).not.toBeNull();
+    button.focus();
+    button.click();
+    await vm.$nextTick();
+
+    const textarea = vm.patternElement();
+    expect(textarea.tagName).toBe('TEXTAREA');
+    expect(document.activeElement).toBe(textarea);
+    expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([2, 5]);
     wrapper.destroy();
   });
 });

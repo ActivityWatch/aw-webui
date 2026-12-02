@@ -284,14 +284,12 @@ export default {
       }
     },
     togglePatternExpanded(field?: HTMLInputElement | HTMLTextAreaElement) {
-      // Remember the caret so the swapped-in input/textarea can restore it
+      // Remember the caret so the swapped-in input/textarea can restore it.
+      // Always refocus: from the button, focus has already moved to the
+      // button, but the user still wants to keep editing the pattern.
       const el = field || this.patternElement();
       this.pendingPatternCaret = el
-        ? {
-            focus: !!field || document.activeElement === el,
-            start: el.selectionStart,
-            end: el.selectionEnd,
-          }
+        ? { focus: true, start: el.selectionStart, end: el.selectionEnd }
         : null;
       this.patternExpanded = !this.patternExpanded;
     },
