@@ -1,0 +1,123 @@
+<template>
+  <div class="day-summary-strip">
+    <svg
+      class="day-summary-strip-bar"
+      :viewBox="`0 0 ${VIEW_W} ${BAR_H}`"
+      preserveAspectRatio="none"
+      role="img"
+      :aria-label="ariaLabel"
+    >
+      <rect
+        v-for="(segment, i) in segments"
+        :key="i"
+        :x="segmentX(segment)"
+        y="0"
+        :width="segmentWidth(segment)"
+        :height="BAR_H"
+        :fill="colorFor(segment.category)"
+      />
+    </svg>
+    <div class="day-summary-strip-numbers">
+      <span>{{ summary.total_s | duration }} active</span>
+      <span>{{ summary.switches }} switches</span>
+      <span> {{ summary.switches_per_active_hour.toFixed(1) }} switches / active hour </span>
+      <span> {{ summary.short_block_pct }}% of time in blocks under 5 min </span>
+    </div>
+  </div>
+</template>
+
+<script lang="ts">
+import { CategorySegment, DaySummaryEvent, formatDuration, summarizeDay } from '~/util/daySummary';
+
+// Same palette the measured prototype used: legible on white, distinct in
+// greyscale. Callers can override per category with the `colors` prop (the
+// categories store is the eventual source).
+const DEFAULT_COLORS: Record<string, string> = {
+  Work: '#2b6cb0',
+  Meetings: '#c05621',
+  Comms: '#805ad5',
+  Media: '#38a169',
+  Other: '#a0aec0',
+};
+const FALLBACK_COLOR = '#a0aec0';
+
+const VIEW_W = 100;
+const BAR_H = 24;
+
+export default {
+  name: 'DaySummaryStrip',
+  filters: {
+    duration: formatDuration,
+  },
+  props: {
+    events: {
+      type: Array as () => DaySummaryEvent[],
+      required: true,
+    },
+    colors: {
+      type: Object as () => Record<string, string>,
+      default: () => ({}),
+    },
+  },
+  data() {
+    return { VIEW_W, BAR_H };
+  },
+  computed: {
+    summary() {
+      return summarizeDay(this.events);
+    },
+    segments(): CategorySegment[] {
+      return this.summary.segments;
+    },
+    span() {
+      return Math.max(1, this.summary.window.end_s - this.summary.window.start_s);
+    },
+    ariaLabel() {
+      const topCategory = this.summary.by_category[0];
+      const topText = topCategory
+        ? `Most time in ${topCategory.category} at ${topCategory.pct}%. `
+        : '';
+      return (
+        `Day summary: ${formatDuration(this.summary.total_s)} active, ` +
+        `${this.summary.switches} switches, ` +
+        `${this.summary.short_block_pct}% of time in blocks under 5 min. ` +
+        topText
+      );
+    },
+  },
+  methods: {
+    colorFor(category: string): string {
+      return this.colors[category] || DEFAULT_COLORS[category] || FALLBACK_COLOR;
+    },
+    segmentX(segment: CategorySegment): number {
+      return ((segment.start_s - this.summary.window.start_s) / this.span) * VIEW_W;
+    },
+    segmentWidth(segment: CategorySegment): number {
+      return Math.max(
+        (segment.duration_s / this.span) * VIEW_W,
+        // Keep a sliver visible for very short blocks.
+        0.2
+      );
+    },
+  },
+};
+</script>
+
+<style scoped>
+.day-summary-strip-bar {
+  display: block;
+  width: 100%;
+  height: 24px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.day-summary-strip-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  color: #4a5568;
+}
+</style>

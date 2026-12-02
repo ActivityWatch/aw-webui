@@ -1,0 +1,1081 @@
+{
+  "1": {
+    "events": [
+      {
+        "start_s": 29820,
+        "duration_s": 1320,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 31140,
+        "duration_s": 1140,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 32280,
+        "duration_s": 1500,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 33780,
+        "duration_s": 1500,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 35280,
+        "duration_s": 1500,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 36780,
+        "duration_s": 1440,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 38220,
+        "duration_s": 1260,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 39480,
+        "duration_s": 1140,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 40620,
+        "duration_s": 720,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 42540,
+        "duration_s": 3600,
+        "app": "zoom",
+        "title": "meeting 1",
+        "category": "Meetings"
+      },
+      {
+        "start_s": 46980,
+        "duration_s": 1800,
+        "app": "zoom",
+        "title": "meeting 2",
+        "category": "Meetings"
+      },
+      {
+        "start_s": 48780,
+        "duration_s": 180,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 48960,
+        "duration_s": 240,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 49200,
+        "duration_s": 120,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 49320,
+        "duration_s": 240,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 49560,
+        "duration_s": 120,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 49680,
+        "duration_s": 180,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 49860,
+        "duration_s": 120,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 49980,
+        "duration_s": 120,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 50100,
+        "duration_s": 120,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 50220,
+        "duration_s": 240,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 50460,
+        "duration_s": 240,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 50700,
+        "duration_s": 120,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 50820,
+        "duration_s": 180,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 51000,
+        "duration_s": 240,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 58080,
+        "duration_s": 2880,
+        "app": "vlc",
+        "title": "film",
+        "category": "Media"
+      }
+    ],
+    "expected": {
+      "total_s": 22260,
+      "events": 26,
+      "switches": 17,
+      "switches_per_active_hour": 1.97,
+      "short_block_pct": 11,
+      "by_category": [
+        {
+          "category": "Work",
+          "seconds": 12900,
+          "pct": 58.0
+        },
+        {
+          "category": "Meetings",
+          "seconds": 5400,
+          "pct": 24.3
+        },
+        {
+          "category": "Media",
+          "seconds": 2880,
+          "pct": 12.9
+        },
+        {
+          "category": "Comms",
+          "seconds": 1080,
+          "pct": 4.9
+        }
+      ]
+    }
+  },
+  "2": {
+    "events": [
+      {
+        "start_s": 29220,
+        "duration_s": 1380,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 30600,
+        "duration_s": 1200,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 31800,
+        "duration_s": 1320,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 33120,
+        "duration_s": 1320,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 34440,
+        "duration_s": 1260,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 35700,
+        "duration_s": 1080,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 36780,
+        "duration_s": 300,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 39060,
+        "duration_s": 3300,
+        "app": "zoom",
+        "title": "meeting 1",
+        "category": "Meetings"
+      },
+      {
+        "start_s": 43140,
+        "duration_s": 3600,
+        "app": "zoom",
+        "title": "meeting 2",
+        "category": "Meetings"
+      },
+      {
+        "start_s": 46740,
+        "duration_s": 180,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 46920,
+        "duration_s": 120,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 47040,
+        "duration_s": 120,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 47160,
+        "duration_s": 180,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 47340,
+        "duration_s": 180,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 47520,
+        "duration_s": 180,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 47700,
+        "duration_s": 180,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 47880,
+        "duration_s": 180,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 48060,
+        "duration_s": 240,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 48300,
+        "duration_s": 120,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 48420,
+        "duration_s": 240,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 48660,
+        "duration_s": 120,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 48780,
+        "duration_s": 120,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 48900,
+        "duration_s": 120,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 49020,
+        "duration_s": 120,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 49140,
+        "duration_s": 120,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 49260,
+        "duration_s": 180,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 49440,
+        "duration_s": 120,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 49560,
+        "duration_s": 120,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 49680,
+        "duration_s": 240,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 57420,
+        "duration_s": 6960,
+        "app": "vlc",
+        "title": "film",
+        "category": "Media"
+      }
+    ],
+    "expected": {
+      "total_s": 24900,
+      "events": 30,
+      "switches": 23,
+      "switches_per_active_hour": 2.35,
+      "short_block_pct": 12,
+      "by_category": [
+        {
+          "category": "Work",
+          "seconds": 9360,
+          "pct": 37.6
+        },
+        {
+          "category": "Media",
+          "seconds": 6960,
+          "pct": 28.0
+        },
+        {
+          "category": "Meetings",
+          "seconds": 6900,
+          "pct": 27.7
+        },
+        {
+          "category": "Comms",
+          "seconds": 1680,
+          "pct": 6.7
+        }
+      ]
+    }
+  },
+  "3": {
+    "events": [
+      {
+        "start_s": 30600,
+        "duration_s": 1200,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 31800,
+        "duration_s": 1380,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 33180,
+        "duration_s": 1500,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 34680,
+        "duration_s": 1140,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 35820,
+        "duration_s": 1080,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 36900,
+        "duration_s": 1500,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 38400,
+        "duration_s": 1320,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 39720,
+        "duration_s": 1260,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 40980,
+        "duration_s": 1260,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 42240,
+        "duration_s": 60,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 44520,
+        "duration_s": 3600,
+        "app": "zoom",
+        "title": "meeting 1",
+        "category": "Meetings"
+      },
+      {
+        "start_s": 48780,
+        "duration_s": 2700,
+        "app": "zoom",
+        "title": "meeting 2",
+        "category": "Meetings"
+      },
+      {
+        "start_s": 51960,
+        "duration_s": 2700,
+        "app": "zoom",
+        "title": "meeting 3",
+        "category": "Meetings"
+      },
+      {
+        "start_s": 54660,
+        "duration_s": 180,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 54840,
+        "duration_s": 240,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 55080,
+        "duration_s": 120,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 55200,
+        "duration_s": 240,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 55440,
+        "duration_s": 120,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 55560,
+        "duration_s": 120,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 55680,
+        "duration_s": 240,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 55920,
+        "duration_s": 120,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 56040,
+        "duration_s": 180,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 56220,
+        "duration_s": 120,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 56340,
+        "duration_s": 180,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 56520,
+        "duration_s": 180,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 56700,
+        "duration_s": 240,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 56940,
+        "duration_s": 240,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 57180,
+        "duration_s": 180,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 57360,
+        "duration_s": 240,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 57600,
+        "duration_s": 180,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 57780,
+        "duration_s": 180,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 57960,
+        "duration_s": 240,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 58200,
+        "duration_s": 240,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 69180,
+        "duration_s": 3720,
+        "app": "vlc",
+        "title": "film",
+        "category": "Media"
+      }
+    ],
+    "expected": {
+      "total_s": 28200,
+      "events": 34,
+      "switches": 23,
+      "switches_per_active_hour": 1.96,
+      "short_block_pct": 13,
+      "by_category": [
+        {
+          "category": "Comms",
+          "seconds": 13560,
+          "pct": 48.1
+        },
+        {
+          "category": "Meetings",
+          "seconds": 9000,
+          "pct": 31.9
+        },
+        {
+          "category": "Media",
+          "seconds": 3720,
+          "pct": 13.2
+        },
+        {
+          "category": "Work",
+          "seconds": 1920,
+          "pct": 6.8
+        }
+      ]
+    }
+  },
+  "4": {
+    "events": [
+      {
+        "start_s": 30600,
+        "duration_s": 1440,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 32040,
+        "duration_s": 1500,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 33540,
+        "duration_s": 1200,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 34740,
+        "duration_s": 1140,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 35880,
+        "duration_s": 1140,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 37020,
+        "duration_s": 1080,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 38100,
+        "duration_s": 1440,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 39540,
+        "duration_s": 540,
+        "app": "code",
+        "title": "editor",
+        "category": "Work"
+      },
+      {
+        "start_s": 42780,
+        "duration_s": 240,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 43020,
+        "duration_s": 240,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 43260,
+        "duration_s": 180,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 43440,
+        "duration_s": 180,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      }
+    ],
+    "expected": {
+      "total_s": 10320,
+      "events": 12,
+      "switches": 5,
+      "switches_per_active_hour": 1.38,
+      "short_block_pct": 8,
+      "by_category": [
+        {
+          "category": "Work",
+          "seconds": 9900,
+          "pct": 95.9
+        },
+        {
+          "category": "Comms",
+          "seconds": 420,
+          "pct": 4.1
+        }
+      ]
+    }
+  },
+  "5": {
+    "events": [
+      {
+        "start_s": 33540,
+        "duration_s": 1380,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 34920,
+        "duration_s": 1080,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 36000,
+        "duration_s": 1500,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 37500,
+        "duration_s": 1260,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 38760,
+        "duration_s": 1080,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 39840,
+        "duration_s": 1200,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 41040,
+        "duration_s": 1140,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 42180,
+        "duration_s": 480,
+        "app": "slack",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 44760,
+        "duration_s": 3600,
+        "app": "zoom",
+        "title": "meeting 1",
+        "category": "Meetings"
+      },
+      {
+        "start_s": 48360,
+        "duration_s": 120,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 48480,
+        "duration_s": 240,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 48720,
+        "duration_s": 120,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 48840,
+        "duration_s": 120,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 48960,
+        "duration_s": 240,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 49200,
+        "duration_s": 120,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 49320,
+        "duration_s": 180,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 49500,
+        "duration_s": 180,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 49680,
+        "duration_s": 120,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 49800,
+        "duration_s": 180,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 49980,
+        "duration_s": 120,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 50100,
+        "duration_s": 120,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 50220,
+        "duration_s": 120,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 50340,
+        "duration_s": 240,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 50580,
+        "duration_s": 240,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 50820,
+        "duration_s": 180,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 51000,
+        "duration_s": 120,
+        "app": "slack",
+        "title": "thread",
+        "category": "Comms"
+      },
+      {
+        "start_s": 51120,
+        "duration_s": 120,
+        "app": "code",
+        "title": "fix",
+        "category": "Work"
+      },
+      {
+        "start_s": 51240,
+        "duration_s": 120,
+        "app": "thunderbird",
+        "title": "inbox",
+        "category": "Comms"
+      },
+      {
+        "start_s": 51360,
+        "duration_s": 120,
+        "app": "firefox",
+        "title": "logs",
+        "category": "Work"
+      },
+      {
+        "start_s": 56700,
+        "duration_s": 3960,
+        "app": "vlc",
+        "title": "film",
+        "category": "Media"
+      }
+    ],
+    "expected": {
+      "total_s": 19800,
+      "events": 30,
+      "switches": 23,
+      "switches_per_active_hour": 3.05,
+      "short_block_pct": 15,
+      "by_category": [
+        {
+          "category": "Comms",
+          "seconds": 10620,
+          "pct": 53.6
+        },
+        {
+          "category": "Media",
+          "seconds": 3960,
+          "pct": 20.0
+        },
+        {
+          "category": "Meetings",
+          "seconds": 3600,
+          "pct": 18.2
+        },
+        {
+          "category": "Work",
+          "seconds": 1620,
+          "pct": 8.2
+        }
+      ]
+    }
+  }
+}
