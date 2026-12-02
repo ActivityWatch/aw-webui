@@ -141,7 +141,9 @@ export function summarizeDay(events: DaySummaryEvent[]): DaySummary {
   const end_s = Math.max(...events.map(endSeconds));
   const active_s = Math.max(1, end_s - start_s);
   const short_block_pct = Math.floor((short_s * 100) / Math.max(1, total_s));
-  const switches_per_active_hour = round2(switches / Math.max(1, active_s / 3600));
+  // `active_s` is already floored at one second, so a sub-hour day divides by
+  // its true fraction of an hour instead of being inflated to a full hour.
+  const switches_per_active_hour = round2(switches / (active_s / 3600));
 
   const first_h = Math.max(0, Math.floor(start_s / 3600) - 1);
   const last_h = Math.min(24, Math.floor(end_s / 3600) + 2);
@@ -149,9 +151,11 @@ export function summarizeDay(events: DaySummaryEvent[]): DaySummary {
   const segments: CategorySegment[] = [];
   for (const e of ordered) {
     const last = segments[segments.length - 1];
-    if (last && last.category === e.category) {
-      const end = Math.max(last.start_s + last.duration_s, endSeconds(e));
-      last.duration_s = end - last.start_s;
+    const lastEnd = last ? last.start_s + last.duration_s : 0;
+    // Only merge same-category records whose ranges touch or overlap. Merging
+    // across an inactive gap would paint the gap as activity.
+    if (last && last.category === e.category && e.start_s <= lastEnd) {
+      last.duration_s = Math.max(lastEnd, endSeconds(e)) - last.start_s;
     } else {
       segments.push({
         start_s: e.start_s,

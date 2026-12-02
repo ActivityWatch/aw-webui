@@ -23,6 +23,17 @@
       <span> {{ summary.switches_per_active_hour.toFixed(1) }} switches / active hour </span>
       <span> {{ summary.short_block_pct }}% of time in blocks under 5 min </span>
     </div>
+    <ul class="day-summary-strip-legend">
+      <li v-for="category in summary.by_category" :key="category.category">
+        <span
+          class="day-summary-strip-swatch"
+          :style="{ backgroundColor: colorFor(category.category) }"
+          aria-hidden="true"
+        />
+        <span class="day-summary-strip-legend-name">{{ category.category }}</span>
+        <span class="day-summary-strip-legend-duration">{{ category.seconds | duration }}</span>
+      </li>
+    </ul>
   </div>
 </template>
 
@@ -118,6 +129,33 @@ export default {
   gap: 0.25rem 1rem;
   margin-top: 0.4rem;
   font-size: 0.85rem;
-  color: #4a5568;
+  color: inherit;
+}
+
+.day-summary-strip-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.day-summary-strip-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.day-summary-strip-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+}
+
+.day-summary-strip-legend-duration {
+  opacity: 0.75;
 }
 </style>

@@ -81,10 +81,46 @@ describe('summarizeDay readings', () => {
       expect(segment.duration_s).toBeGreaterThan(0);
       prevEnd = segment.start_s + segment.duration_s;
     }
-    // Consecutive segments never share a category.
+    // Consecutive same-category segments are only allowed across an inactive
+    // gap; touching or overlapping records must merge.
     for (let i = 1; i < summary.segments.length; i++) {
-      expect(summary.segments[i].category).not.toBe(summary.segments[i - 1].category);
+      const prev = summary.segments[i - 1];
+      const curr = summary.segments[i];
+      if (curr.category === prev.category) {
+        expect(curr.start_s).toBeGreaterThan(prev.start_s + prev.duration_s);
+      }
     }
+  });
+
+  test('an inactive gap is not painted as activity', () => {
+    const summary = summarizeDay([
+      { start_s: 0, duration_s: 600, app: 'zoom', category: 'Meetings' },
+      { start_s: 1440, duration_s: 600, app: 'zoom', category: 'Meetings' },
+    ]);
+
+    expect(summary.segments).toHaveLength(2);
+    expect(summary.segments[0].duration_s).toBe(600);
+    expect(summary.segments[1].duration_s).toBe(600);
+  });
+
+  test('touching same-category records merge into one segment', () => {
+    const summary = summarizeDay([
+      { start_s: 0, duration_s: 600, app: 'code', category: 'Work' },
+      { start_s: 600, duration_s: 300, app: 'code', category: 'Work' },
+    ]);
+
+    expect(summary.segments).toHaveLength(1);
+    expect(summary.segments[0].duration_s).toBe(900);
+  });
+
+  test('a sub-hour day divides by its real fraction of an hour', () => {
+    const summary = summarizeDay([
+      { start_s: 0, duration_s: 900, app: 'a', category: 'Work' },
+      { start_s: 900, duration_s: 900, app: 'b', category: 'Work' },
+    ]);
+
+    // 1800 s active = 0.5 h, two switches -> 4 switches/active hour.
+    expect(summary.switches_per_active_hour).toBe(4);
   });
 
   test('empty day is a zeroed summary, not NaN', () => {
