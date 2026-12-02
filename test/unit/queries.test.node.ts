@@ -1197,6 +1197,22 @@ describe('exclude_categories', () => {
     expect(q.indexOf(EXCLUDE)).toBeGreaterThan(q.indexOf('events = categorize('));
   });
 
+  test.each(['Dev\\Ops', 'Work \nProject', 'Work\\nProject'])(
+    'encodes hidden category %j the same way as categorization and the Show filter',
+    name => {
+      const q = canonicalEvents({
+        ...desktop,
+        categories: [[[name], { type: 'regex', regex: 'vim' }]],
+        filter_categories: [[name]],
+        exclude_categories: [[name]],
+      });
+      const encoded = jsonForQuery([[name]]);
+      expect(q).toContain(`events = categorize(events, [[${encoded.slice(1, -1)},`);
+      expect(q).toContain(`events = filter_keyvals(events, "$category", ${encoded});`);
+      expect(q).toContain(`events = exclude_keyvals(events, "$category", ${encoded});`);
+    }
+  );
+
   test('emits nothing for an empty or missing list', () => {
     expect(canonicalEvents({ ...desktop, exclude_categories: [] })).not.toContain(
       'exclude_keyvals'
