@@ -339,7 +339,12 @@ export const useSettingsStore = defineStore('settings', {
       const localeFromLocalStorage = localStorage.getItem('locale') != null;
 
       if ((localeFromServer || localeFromLocalStorage) && isAppLocale(this.locale)) {
-        setAppLocale(this.locale);
+        // Wait for an unloaded language so the page never shows in the wrong one first.
+        // A failed download leaves the UI in the previous language, so mirror what was
+        // applied rather than the stored preference. Nothing is saved here, so the
+        // preference survives on the server and is retried on the next load.
+        const applied = await setAppLocale(this.locale);
+        if (applied !== this.locale) this.$patch({ locale: applied });
       } else if (isAppLocale(i18n.locale)) {
         this.$patch({ locale: i18n.locale as AppLocale });
       }
