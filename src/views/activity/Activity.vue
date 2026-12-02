@@ -309,6 +309,18 @@ div
   aw-watcher-liveness-banner(v-if="host" :host="host")
   aw-uncategorized-notification(:periodLength="periodLength")
 
+  // Day-scoped rendered summary (see util/daySummary.ts). Behind devmode while
+  // it collects feedback; it needs chronological events, so it is its own query
+  // and only meaningful for a single-host day.
+  aw-day-summary-panel(
+    v-if="showDaySummary"
+    :timeperiod="timeperiod"
+    :host="host"
+    :filter-afk="filter_afk"
+    :include-audible="include_audible"
+    :filter-categories="filter_category"
+  )
+
   div.row.mt-4.activity-view-navigation
     ul.nav.nav-tabs.activity-view-tabs
       li.nav-item(v-for="view in views" :key="view.id")
@@ -588,6 +600,7 @@ export default {
     'input-date': InputDate,
     'aw-uncategorized-notification': () => import('~/components/UncategorizedNotification.vue'),
     'aw-watcher-liveness-banner': () => import('~/components/WatcherLivenessBanner.vue'),
+    'aw-day-summary-panel': () => import('~/components/DaySummaryPanel.vue'),
   },
   props: {
     host: String,
@@ -862,6 +875,13 @@ export default {
     },
     isMultidevice(): boolean {
       return isMultiHostSelection(this.hostSelection);
+    },
+    // The rendered day summary is day-scoped and single-host only. Kept behind
+    // devmode until it has been looked at on real data.
+    showDaySummary(): boolean {
+      return (
+        this.periodLength === 'day' && this.devmode && !this.isMultidevice && !!this.timeperiod
+      );
     },
     // Hosts with activity data, which can be picked in the device selector
     selectableHosts(): string[] {

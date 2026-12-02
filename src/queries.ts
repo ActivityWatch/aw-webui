@@ -959,6 +959,18 @@ export function analysisContextQuery(params: DesktopQueryParams): string[] {
   );
 }
 
+// Query for the day-summary strip: the same AFK-filtered, categorized events
+// the activity view uses, but in chronological order. The strip and its switch
+// count need event order, which the merged `cat_events` and
+// `category.by_period` results throw away.
+export function daySummaryQuery(params: DesktopQueryParams | AndroidQueryParams): string[] {
+  return querystr_to_array(`
+    ${canonicalEvents(params)}
+    events = sort_by_timestamp(events);
+    RETURN = { "events": events };
+  `);
+}
+
 export function categoryQuery(
   params: MultiQueryParams | DesktopQueryParams | AndroidQueryParams
 ): string[] {

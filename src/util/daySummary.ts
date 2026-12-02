@@ -59,9 +59,39 @@ export interface DaySummary {
 
 const SHORT_BLOCK_S = 5 * 60;
 
+export const UNCATEGORIZED = 'Uncategorized';
+
 /** Seconds since local midnight for a timestamp. */
 export function daySeconds(date: Date): number {
   return date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds();
+}
+
+/**
+ * A raw event as returned by `daySummaryQuery` (aw-server / aw-client shape).
+ * Only the fields the summary reads are declared; the rest is ignored.
+ */
+export interface RawDaySummaryEvent {
+  timestamp: string;
+  duration: number;
+  data?: {
+    app?: string;
+    $category?: string[];
+  };
+}
+
+/**
+ * Map chronological aw-server events to the summary's input.
+ *
+ * `$category` is a category path (`["Work", "Programming"]`); the strip groups
+ * by its top-level class, matching what the activity view shows.
+ */
+export function daySummaryEventsFromQuery(raw: RawDaySummaryEvent[]): DaySummaryEvent[] {
+  return raw.map(e => ({
+    start_s: daySeconds(new Date(e.timestamp)),
+    duration_s: e.duration,
+    app: e.data?.app ?? '',
+    category: e.data?.$category?.[0] ?? UNCATEGORIZED,
+  }));
 }
 
 /** Compact duration, matching the prototype's `h m` / `m` formatting. */

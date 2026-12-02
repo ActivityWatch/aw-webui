@@ -75,6 +75,7 @@ import {
   canonicalEvents,
   categoryQuery,
   chromeAppnameRegex,
+  daySummaryQuery,
   editorActivityQuery,
   fullDesktopQuery,
   multideviceQuery,
@@ -701,6 +702,33 @@ describe('categoryQuery merge key regression (ScreenTime callers)', () => {
     });
     const joined = q.join('\n');
     expect(joined).toContain('merge_events_by_keys(events, ["app", "title"])');
+  });
+});
+
+describe('daySummaryQuery', () => {
+  test('returns chronological events, not merged category totals', () => {
+    const q = daySummaryQuery({
+      bid_window: 'aw-watcher-window_device',
+      bid_afk: 'aw-watcher-afk_device',
+      categories: [],
+      filter_categories: null,
+      filter_afk: true,
+    });
+    const joined = q.join('\n');
+
+    expect(joined).toContain('events = sort_by_timestamp(events);');
+    expect(joined).toContain('RETURN = { "events": events };');
+    // The strip needs per-event order; a merge would collapse it.
+    expect(joined).not.toContain('merge_events_by_keys(events, ["$category"])');
+  });
+
+  test('keeps categorization so events carry $category', () => {
+    const q = daySummaryQuery({
+      bid_android: 'aw-watcher-android_device',
+      categories: [[['Work'], { type: 'regex', regex: 'Firefox' }]],
+      filter_categories: null,
+    });
+    expect(q.join('\n')).toContain('categorize(events');
   });
 });
 

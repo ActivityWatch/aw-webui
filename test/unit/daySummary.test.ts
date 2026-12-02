@@ -1,4 +1,10 @@
-import { DaySummaryEvent, daySeconds, summarizeDay } from '~/util/daySummary';
+import {
+  DaySummaryEvent,
+  UNCATEGORIZED,
+  daySeconds,
+  daySummaryEventsFromQuery,
+  summarizeDay,
+} from '~/util/daySummary';
 
 import reference from './fixtures/daySummaryReference.json';
 
@@ -141,6 +147,29 @@ describe('summarizeDay readings', () => {
     ]);
 
     expect(summary.short_block_pct).toBe(49);
+  });
+});
+
+describe('daySummaryEventsFromQuery', () => {
+  test('maps timestamp, duration, app and top-level category', () => {
+    const mapped = daySummaryEventsFromQuery([
+      {
+        timestamp: new Date(2026, 11, 1, 8, 50, 0).toISOString(),
+        duration: 600,
+        data: { app: 'Firefox', $category: ['Work', 'Programming'] },
+      },
+    ]);
+
+    expect(mapped).toEqual([
+      { start_s: 8 * 3600 + 50 * 60, duration_s: 600, app: 'Firefox', category: 'Work' },
+    ]);
+  });
+
+  test('uncategorized events get a stable label instead of undefined', () => {
+    const mapped = daySummaryEventsFromQuery([{ timestamp: '2026-12-01T10:00:00', duration: 30 }]);
+
+    expect(mapped[0].category).toBe(UNCATEGORIZED);
+    expect(mapped[0].app).toBe('');
   });
 });
 
