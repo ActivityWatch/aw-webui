@@ -320,7 +320,7 @@ div
     :include-stopwatch="include_stopwatch"
     :filter-afk="filter_afk"
     :include-audible="include_audible"
-    :filter-categories="filter_category ? [filter_category] : null"
+    :filter-categories="filter_categories"
   )
 
   div.row.mt-4.activity-view-navigation

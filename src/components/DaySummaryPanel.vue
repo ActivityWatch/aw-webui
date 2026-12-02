@@ -124,7 +124,10 @@ export default {
       const hasDesktopSource = Boolean(buckets.window[0] && buckets.afk[0]);
 
       if (!this.timeperiod || (!androidBucket && !hasDesktopSource)) {
+        // A superseded request no longer clears these itself.
         this.rawEvents = [];
+        this.loading = false;
+        this.error = false;
         return;
       }
 
