@@ -964,8 +964,12 @@ export function analysisContextQuery(params: DesktopQueryParams): string[] {
 // count need event order, which the merged `cat_events` and
 // `category.by_period` results throw away.
 export function daySummaryQuery(params: DesktopQueryParams | AndroidQueryParams): string[] {
+  // Mobile/ScreenTime canonicalEvents merges records by app before we sort, which
+  // turns repeated visits into one record at the first timestamp. The strip needs
+  // per-visit times, so keep the event timestamps for this query.
+  const kept = isAndroidParams(params) ? { ...params, keep_event_timestamps: true } : params;
   return querystr_to_array(`
-    ${canonicalEvents(params)}
+    ${canonicalEvents(kept)}
     events = sort_by_timestamp(events);
     RETURN = { "events": events };
   `);

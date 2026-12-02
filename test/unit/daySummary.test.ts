@@ -165,6 +165,32 @@ describe('daySummaryEventsFromQuery', () => {
     ]);
   });
 
+  test('a shared day start keeps post-midnight events after the evening', () => {
+    // The activity view's default day starts at 04:00, so 23:00 and 01:00 the
+    // next morning belong to the same day. Midnight-relative mapping would put
+    // 01:00 before 23:00 and stretch a two-hour span into twenty-two.
+    const dayStart = new Date(2026, 11, 1, 4, 0, 0);
+    const mapped = daySummaryEventsFromQuery(
+      [
+        {
+          timestamp: new Date(2026, 11, 1, 23, 0, 0).toISOString(),
+          duration: 1800,
+          data: { app: 'a', $category: ['Work'] },
+        },
+        {
+          timestamp: new Date(2026, 11, 2, 1, 0, 0).toISOString(),
+          duration: 1800,
+          data: { app: 'b', $category: ['Work'] },
+        },
+      ],
+      dayStart
+    );
+
+    expect(mapped[0].start_s).toBe(19 * 3600);
+    expect(mapped[1].start_s).toBe(21 * 3600);
+    expect(mapped[1].start_s - mapped[0].start_s).toBe(2 * 3600);
+  });
+
   test('uncategorized events get a stable label instead of undefined', () => {
     const mapped = daySummaryEventsFromQuery([{ timestamp: '2026-12-01T10:00:00', duration: 30 }]);
 

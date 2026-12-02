@@ -84,14 +84,27 @@ export interface RawDaySummaryEvent {
  *
  * `$category` is a category path (`["Work", "Programming"]`); the strip groups
  * by its top-level class, matching what the activity view shows.
+ *
+ * Pass `dayStart` (the selected day's start-of-day instant) whenever the day is
+ * not local midnight: the activity view's default day starts at 04:00, so a
+ * midnight-relative mapping would put post-midnight events before the evening
+ * ones and turn a two-hour span into twenty-two. Without it, local midnight is
+ * used.
  */
-export function daySummaryEventsFromQuery(raw: RawDaySummaryEvent[]): DaySummaryEvent[] {
-  return raw.map(e => ({
-    start_s: daySeconds(new Date(e.timestamp)),
-    duration_s: e.duration,
-    app: e.data?.app ?? '',
-    category: e.data?.$category?.[0] ?? UNCATEGORIZED,
-  }));
+export function daySummaryEventsFromQuery(
+  raw: RawDaySummaryEvent[],
+  dayStart?: Date
+): DaySummaryEvent[] {
+  const base = dayStart ? dayStart.getTime() : null;
+  return raw.map(e => {
+    const start = new Date(e.timestamp);
+    return {
+      start_s: base === null ? daySeconds(start) : (start.getTime() - base) / 1000,
+      duration_s: e.duration,
+      app: e.data?.app ?? '',
+      category: e.data?.$category?.[0] ?? UNCATEGORIZED,
+    };
+  });
 }
 
 /** Compact duration, matching the prototype's `h m` / `m` formatting. */

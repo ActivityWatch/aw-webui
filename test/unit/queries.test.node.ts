@@ -722,6 +722,19 @@ describe('daySummaryQuery', () => {
     expect(joined).not.toContain('merge_events_by_keys(events, ["$category"])');
   });
 
+  test('mobile records keep per-visit timestamps (no merge by app)', () => {
+    const q = daySummaryQuery({
+      bid_android: 'aw-watcher-android_device',
+      categories: [],
+      filter_categories: null,
+    });
+    const joined = q.join('\n');
+
+    // canonicalEvents merges by app when timestamps are not kept, which would
+    // collapse A -> B -> A into one record at its first timestamp.
+    expect(joined).not.toContain('merge_events_by_keys(events, ["app"])');
+  });
+
   test('keeps categorization so events carry $category', () => {
     const q = daySummaryQuery({
       bid_android: 'aw-watcher-android_device',

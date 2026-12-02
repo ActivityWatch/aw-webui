@@ -41,6 +41,14 @@ export default {
       type: String,
       default: '',
     },
+    refreshKey: {
+      type: Number,
+      default: 0,
+    },
+    includeStopwatch: {
+      type: Boolean,
+      default: false,
+    },
     filterAfk: {
       type: Boolean,
       default: true,
@@ -49,8 +57,9 @@ export default {
       type: Boolean,
       default: true,
     },
+    // A list of category paths, matching canonicalEvents' filter_categories.
     filterCategories: {
-      type: Array as () => string[] | null,
+      type: Array as () => string[][] | null,
       default: null,
     },
   },
@@ -68,7 +77,18 @@ export default {
   },
   computed: {
     events(): DaySummaryEvent[] {
-      return daySummaryEventsFromQuery(this.rawEvents);
+      const start = this.timeperiod ? new Date(this.timeperiod.start) : undefined;
+      return daySummaryEventsFromQuery(this.rawEvents, start);
+    },
+    // The bucket ids the query would use. Watching these (instead of the host
+    // name) avoids re-querying with the previous host's buckets: a device
+    // switch updates the activity store asynchronously, and the host prop
+    // changes first.
+    bucketKey(): string {
+      const b = this.activityStore.buckets;
+      return [b.window[0] || '', b.afk[0] || '', b.android.join(','), b.browser.join(',')].join(
+        '|'
+      );
     },
     categoryColors(): Record<string, string> {
       const colors: Record<string, string> = {};
@@ -82,11 +102,12 @@ export default {
   },
   watch: {
     timeperiod: 'load',
-    host: 'load',
+    bucketKey: 'load',
+    refreshKey: 'load',
     filterAfk: 'load',
     includeAudible: 'load',
+    includeStopwatch: 'load',
     filterCategories: 'load',
-    'activityStore.buckets.loaded': 'load',
   },
   mounted() {
     this.load();
@@ -124,6 +145,12 @@ export default {
             bid_window: buckets.window[0],
             bid_afk: buckets.afk[0],
             bid_browsers: buckets.browser,
+            // Match the activity view: manually logged stopwatch time counts
+            // when the user has a stopwatch bucket.
+            bid_stopwatch:
+              this.includeStopwatch && buckets.stopwatch.length > 0
+                ? buckets.stopwatch[0]
+                : undefined,
             ...shared,
           };
 

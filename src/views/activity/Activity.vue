@@ -316,9 +316,11 @@ div
     v-if="showDaySummary"
     :timeperiod="timeperiod"
     :host="host"
+    :refresh-key="refreshGeneration"
+    :include-stopwatch="include_stopwatch"
     :filter-afk="filter_afk"
     :include-audible="include_audible"
-    :filter-categories="filter_category"
+    :filter-categories="filter_category ? [filter_category] : null"
   )
 
   div.row.mt-4.activity-view-navigation
