@@ -1194,6 +1194,33 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
     expect(categorizeIdx).toBeGreaterThan(mergeIdx);
   });
 
+  test('enriches before hiding categories without cutting window time under hidden stopwatch sessions', () => {
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+      bid_stopwatch: 'aw-stopwatch_testhost',
+      categories: [[['Work'], { type: 'regex', regex: 'github', select_keys: ['url'] }]],
+      exclude_categories: [['Uncategorized']],
+    });
+    const mergeIdx = query.indexOf('events = merge_subwatcher_fields(');
+    const splitIdx = query.indexOf('events = split_url_events(events);');
+    const categorizeIdx = query.indexOf('events = categorize(');
+    const hideIdx = query.indexOf('events = exclude_keyvals(events, "$category",');
+    const clipIdx = query.indexOf(
+      'browser_events = filter_period_intersect(browser_events, events);'
+    );
+    const stopwatchHideIdx = query.indexOf('stopwatch_shown = exclude_keyvals(');
+    const unionIdx = query.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    expect(mergeIdx).toBeGreaterThan(-1);
+    expect(splitIdx).toBeGreaterThan(mergeIdx);
+    expect(categorizeIdx).toBeGreaterThan(splitIdx);
+    expect(hideIdx).toBeGreaterThan(categorizeIdx);
+    expect(clipIdx).toBeGreaterThan(hideIdx);
+    expect(stopwatchHideIdx).toBeGreaterThan(clipIdx);
+    expect(unionIdx).toBeGreaterThan(stopwatchHideIdx);
+    expect(query).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+  });
+
   test('omits browser enrichment when categorization is disabled', () => {
     const query = canonicalEvents({
       ...baseParams,
