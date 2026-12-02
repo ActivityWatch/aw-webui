@@ -460,6 +460,9 @@ export default {
     filterAudibleTooltip:
       'Jika jendela aktif adalah tab browser yang bersuara, hitung sebagai aktif. Memerlukan watcher browser.',
     showCategory: 'Tampilkan kategori',
+    hideCategories: 'Sembunyikan kategori',
+    hideCategoriesHelp:
+      'Kategori yang disembunyikan beserta subkategorinya dikecualikan dari total aktivitas serta daftar aplikasi dan kategori. Di Android, daftar domain dan URL browser tidak difilter. Disimpan sebagai default.',
     newViewTitle: 'Tampilan baru',
     viewId: 'ID',
     viewName: 'Nama',

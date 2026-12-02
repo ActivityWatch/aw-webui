@@ -462,6 +462,9 @@ export default {
     filterAudibleTooltip:
       'Ikiwa dirisha linalofanya kazi ni kichupo cha kivinjari kinachosikika, hesabu kama kinachofanya kazi. Inahitaji watcher wa kivinjari.',
     showCategory: 'Onyesha kategoria',
+    hideCategories: 'Ficha kategoria',
+    hideCategoriesHelp:
+      'Kategoria zilizofichwa na kategoria zake ndogo hazijumuishwi katika jumla za shughuli na orodha za programu na kategoria. Kwenye Android, orodha za vikoa na URL za kivinjari hazichujwi. Huhifadhiwa kama chaguo-msingi.',
     newViewTitle: 'Mwonekano mpya',
     viewId: 'Kitambulisho',
     viewName: 'Jina',

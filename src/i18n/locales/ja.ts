@@ -461,6 +461,9 @@ export default {
     filterAudibleTooltip:
       'アクティブなウィンドウが音声の出ているブラウザタブの場合、アクティブとして扱います。ブラウザウォッチャーが必要です。',
     showCategory: 'カテゴリを表示',
+    hideCategories: 'カテゴリを非表示',
+    hideCategoriesHelp:
+      '非表示にしたカテゴリとそのサブカテゴリは、アクティビティの合計とアプリ・カテゴリの一覧から除外されます。Android ではブラウザのドメインと URL の一覧は絞り込まれません。既定の設定として保存されます。',
     newViewTitle: '新しいビュー',
     viewId: 'ID',
     viewName: '名前',

@@ -481,6 +481,10 @@ export default {
     filterAudibleTooltip:
       'Aktives Fenster mit hörbarem Browser-Tab als aktiv zählen. Erfordert Browser-Watcher.',
     showCategory: 'Kategorie anzeigen',
+    hideCategories: 'Kategorien ausblenden',
+    hideCategoriesHelp:
+      'Ausgeblendete Kategorien und ihre Unterkategorien werden aus den Aktivitätssummen und den ' +
+      'App- und Kategorielisten entfernt. Unter Android werden die Domänen- und URL-Listen des Browsers nicht gefiltert. Wird als Standard gespeichert.',
     newViewTitle: 'Neue Ansicht',
     viewId: 'ID',
     viewName: 'Name',

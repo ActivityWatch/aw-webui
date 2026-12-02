@@ -435,6 +435,9 @@ export default {
     filterAfkTooltip: '过滤空闲状态监控检测到没有键鼠输入的时段。',
     filterAudibleTooltip: '如果活动窗口是有声音的浏览器标签页，则计为活跃。需要浏览器 watcher。',
     showCategory: '显示分类',
+    hideCategories: '隐藏分类',
+    hideCategoriesHelp:
+      '隐藏的分类及其子分类不会计入活动总计，也不会出现在应用和分类列表中。在 Android 上，浏览器的域名和网址列表不会被筛选。此设置将保存为默认值。',
     newViewTitle: '新建视图',
     viewId: 'ID',
     viewName: '名称',
