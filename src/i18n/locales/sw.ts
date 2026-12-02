@@ -962,6 +962,8 @@ export default {
       rule: 'Sheria',
       type: 'Aina',
       pattern: 'Mfumo',
+      expandPattern: 'Panua mfumo (Shift+Enter)',
+      collapsePattern: 'Kunja mfumo (Shift+Enter)',
       caseInsensitive: 'Bila kuzingatia herufi kubwa/ndogo',
       matchFields: 'Sehemu za kulinganisha',
       matchFieldsHelp: 'Acha tupu kulinganisha kila sehemu ya mfuatano (chaguo-msingi).',

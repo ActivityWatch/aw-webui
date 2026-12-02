@@ -967,6 +967,8 @@ export default {
       rule: 'Regra',
       type: 'Tipo',
       pattern: 'Padrão',
+      expandPattern: 'Expandir padrão (Shift+Enter)',
+      collapsePattern: 'Recolher padrão (Shift+Enter)',
       caseInsensitive: 'Sem diferenciar maiúsculas de minúsculas',
       matchFields: 'Campos de correspondência',
       matchFieldsHelp: 'Deixe em branco para corresponder a todos os campos de texto (padrão).',

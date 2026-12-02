@@ -955,6 +955,8 @@ export default {
       rule: 'اصول',
       type: 'قسم',
       pattern: 'پیٹرن',
+      expandPattern: 'پیٹرن پھیلائیں (Shift+Enter)',
+      collapsePattern: 'پیٹرن سمیٹیں (Shift+Enter)',
       caseInsensitive: 'حروف کی بڑائی چھوٹائی نظر انداز کریں',
       matchFields: 'مطابقت کی فیلڈز',
       matchFieldsHelp: 'تمام اسٹرنگ فیلڈز سے مطابقت کے لیے خالی چھوڑیں (ڈیفالٹ)۔',
