@@ -19,8 +19,8 @@
     </svg>
     <div class="day-summary-strip-numbers">
       <span>{{ summary.total_s | duration }} active</span>
-      <span>{{ summary.switches }} switches</span>
-      <span> {{ summary.switches_per_active_hour.toFixed(1) }} switches / active hour </span>
+      <span>{{ transitions }} switches</span>
+      <span> {{ transitionsPerActiveHour.toFixed(1) }} switches / active hour </span>
       <span> {{ summary.short_block_pct }}% of time in blocks under 5 min </span>
     </div>
     <ul class="day-summary-strip-legend">
@@ -83,6 +83,16 @@ export default {
     span() {
       return Math.max(1, this.summary.window.end_s - this.summary.window.start_s);
     },
+    // `summarizeDay().switches` follows the measured prototype's convention and
+    // counts app runs, so the day's first run counts even though nothing was
+    // switched away from. A switch is a transition between apps; the strip and
+    // its rate show that reading over the same observed span.
+    transitions(): number {
+      return Math.max(0, this.summary.switches - 1);
+    },
+    transitionsPerActiveHour(): number {
+      return this.transitions / (this.span / 3600);
+    },
     ariaLabel() {
       const topCategory = this.summary.by_category[0];
       const topText = topCategory
@@ -90,7 +100,7 @@ export default {
         : '';
       return (
         `Day summary: ${formatDuration(this.summary.total_s)} active, ` +
-        `${this.summary.switches} switches, ` +
+        `${this.transitions} switches, ` +
         `${this.summary.short_block_pct}% of time in blocks under 5 min. ` +
         topText
       );

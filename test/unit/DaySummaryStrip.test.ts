@@ -20,9 +20,13 @@ describe('DaySummaryStrip', () => {
     const summary = summarizeDay(day);
     const text = wrapper.text();
 
+    // A switch is a transition between apps; summarizeDay() counts app runs
+    // (prototype convention), so the strip shows one fewer.
+    const transitions = Math.max(0, summary.switches - 1);
+    const spanHours = (summary.window.end_s - summary.window.start_s) / 3600;
     expect(text).toContain('active');
-    expect(text).toContain(`${summary.switches} switches`);
-    expect(text).toContain(`${summary.switches_per_active_hour.toFixed(1)} switches / active hour`);
+    expect(text).toContain(`${transitions} switches`);
+    expect(text).toContain(`${(transitions / spanHours).toFixed(1)} switches / active hour`);
     expect(text).toContain(`${summary.short_block_pct}% of time in blocks under 5 min`);
     wrapper.destroy();
   });
@@ -33,7 +37,9 @@ describe('DaySummaryStrip', () => {
 
     expect(svg.attributes('role')).toBe('img');
     expect(svg.attributes('aria-label')).toContain('Day summary');
-    expect(svg.attributes('aria-label')).toContain(`${summarizeDay(day).switches} switches`);
+    expect(svg.attributes('aria-label')).toContain(
+      `${Math.max(0, summarizeDay(day).switches - 1)} switches`
+    );
     wrapper.destroy();
   });
 
@@ -45,7 +51,7 @@ describe('DaySummaryStrip', () => {
 
     summary.segments.forEach((segment, i) => {
       const expected = Math.max((segment.duration_s / span) * 100, 0.2);
-      expect(parseFloat(rects.at(i).attributes('width'))).toBeCloseTo(expected, 3);
+      expect(parseFloat(rects.at(i).attributes('width') as string)).toBeCloseTo(expected, 3);
     });
     wrapper.destroy();
   });
