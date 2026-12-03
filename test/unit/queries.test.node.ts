@@ -726,7 +726,7 @@ describe('daySummaryQuery', () => {
       ...desktop.bid_browsers,
       desktop.bid_stopwatch,
     ]) {
-      expect(joined).toContain(`query_bucket("${id.replace(/"/g, '\\"')}")`);
+      expect(joined).toContain(`query_bucket(${JSON.stringify(id)})`);
     }
     expect(desktop.bid_window).toBe('window_a"b');
     const mobile = daySummaryQuery({
