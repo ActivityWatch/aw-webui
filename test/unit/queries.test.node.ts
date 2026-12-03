@@ -706,6 +706,35 @@ describe('categoryQuery merge key regression (ScreenTime callers)', () => {
 });
 
 describe('daySummaryQuery', () => {
+  test('escapes desktop and mobile bucket identifiers without mutating inputs', () => {
+    const desktop = {
+      bid_window: 'window_a"b',
+      bid_afk: 'afk_a"b',
+      bid_browsers: ['aw-watcher-web-chrome_a"b'],
+      bid_stopwatch: 'stopwatch_a"b',
+      categories: [],
+      filter_categories: null,
+      filter_afk: true,
+      include_audible: true,
+    };
+    const joined = daySummaryQuery(desktop).join('\n');
+    for (const id of [
+      desktop.bid_window,
+      desktop.bid_afk,
+      ...desktop.bid_browsers,
+      desktop.bid_stopwatch,
+    ]) {
+      expect(joined).toContain(`query_bucket("${id.replace(/"/g, '\\"')}")`);
+    }
+    expect(desktop.bid_window).toBe('window_a"b');
+    const mobile = daySummaryQuery({
+      bid_android: 'android_a"b',
+      categories: [],
+      filter_categories: null,
+    }).join('\n');
+    expect(mobile).toContain('query_bucket("android_a\\"b")');
+  });
+
   test('returns chronological events, not merged category totals', () => {
     const q = daySummaryQuery({
       bid_window: 'aw-watcher-window_device',

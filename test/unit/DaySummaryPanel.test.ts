@@ -2,6 +2,7 @@ import { shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import DaySummaryPanel from '~/components/DaySummaryPanel.vue';
 import { useActivityStore } from '~/stores/activity';
+import { useCategoryStore } from '~/stores/categories';
 
 const mockQuery = jest.fn();
 jest.mock('~/util/awclient', () => ({ getClient: () => ({ query: mockQuery }) }));
@@ -34,6 +35,21 @@ describe('DaySummaryPanel', () => {
     });
     await wrapper.setProps({ ...changed, refreshKey: 1 });
     expect(mockQuery).toHaveBeenCalledTimes(2);
+    wrapper.destroy();
+  });
+
+  test('requeries when category rules or the always-active pattern change', async () => {
+    mockQuery.mockResolvedValue([{ events: [] }]);
+    const wrapper = shallowMount(DaySummaryPanel as any, {
+      propsData: { timeperiod: { start: '2024-01-01T04:00:00Z', length: [1, 'day'] } },
+    });
+    useCategoryStore().load([{ name: ['Work'], rule: { type: 'regex', regex: 'Firefox' } }]);
+    await wrapper.vm.$nextTick();
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(mockQuery.mock.calls[1][1].join('\n')).toContain('Firefox');
+    (wrapper.vm as any).settingsStore.always_active_pattern = 'Music';
+    await wrapper.vm.$nextTick();
+    expect(mockQuery).toHaveBeenCalledTimes(3);
     wrapper.destroy();
   });
 

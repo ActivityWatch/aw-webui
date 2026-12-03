@@ -99,6 +99,8 @@ export default {
         this.includeAudible,
         this.includeStopwatch,
         this.filterCategories,
+        this.categoryStore.classes_for_query,
+        this.settingsStore.always_active_pattern,
       ]);
     },
     categoryColors(): Record<string, string> {

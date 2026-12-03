@@ -967,7 +967,19 @@ export function daySummaryQuery(params: DesktopQueryParams | AndroidQueryParams)
   // Mobile/ScreenTime canonicalEvents merges records by app before we sort, which
   // turns repeated visits into one record at the first timestamp. The strip needs
   // per-visit times, so keep the event timestamps for this query.
-  const kept = isAndroidParams(params) ? { ...params, keep_event_timestamps: true } : params;
+  const kept = isAndroidParams(params)
+    ? {
+        ...params,
+        bid_android: escape_doublequote(params.bid_android),
+        keep_event_timestamps: true,
+      }
+    : {
+        ...params,
+        bid_window: escape_doublequote(params.bid_window),
+        bid_afk: escape_doublequote(params.bid_afk),
+        bid_browsers: (params.bid_browsers || []).map(escape_doublequote),
+        bid_stopwatch: params.bid_stopwatch ? escape_doublequote(params.bid_stopwatch) : undefined,
+      };
   return querystr_to_array(`
     ${canonicalEvents(kept)}
     events = sort_by_timestamp(events);
