@@ -8,6 +8,7 @@ div.day-summary-panel(data-testid="day-summary-panel")
   )
   div.day-summary-panel-status.text-muted.small(v-else-if="loading") Loading day summary…
   div.day-summary-panel-status.text-muted.small(v-else-if="error") Could not load day summary.
+  div.day-summary-panel-status.text-muted.small(v-else-if="interrupted") Day summary interrupted. Refresh to retry.
 </template>
 
 <script lang="ts">
@@ -71,6 +72,7 @@ export default {
       rawEvents: [] as RawDaySummaryEvent[],
       loading: false,
       error: false,
+      interrupted: false,
       // Drop results from a superseded request when the day or host changes.
       generation: 0,
     };
@@ -119,9 +121,14 @@ export default {
   mounted() {
     this.load();
   },
+  beforeDestroy() {
+    // Do not retry or apply an in-flight result after leaving the day view.
+    ++this.generation;
+  },
   methods: {
     async load() {
       const generation = ++this.generation;
+      this.interrupted = false;
       // Never attribute the previous query's day/device/filter results to the
       // new selection, including while its replacement is pending or canceled.
       this.rawEvents = [];
@@ -170,17 +177,29 @@ export default {
       this.loading = true;
       this.error = false;
       try {
-        const data = await getClient().query(
-          [timeperiodToStr(this.timeperiod)],
-          daySummaryQuery(params),
-          {
-            name: 'daySummaryQuery',
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const data = await getClient().query(
+              [timeperiodToStr(this.timeperiod)],
+              daySummaryQuery(params),
+              {
+                name: 'daySummaryQuery',
+              }
+            );
+            if (generation !== this.generation) return;
+            this.rawEvents = data?.[0]?.events ?? [];
+            return;
+          } catch (e) {
+            if (generation !== this.generation) return;
+            if (e.message !== 'canceled') throw e;
+            // Activity refresh can abort this request after it starts. abort()
+            // installs a fresh controller, so retry once without hiding the
+            // loading status. Repeated cancellation must not spin indefinitely.
+            if (attempt === 1) this.interrupted = true;
           }
-        );
-        if (generation !== this.generation) return;
-        this.rawEvents = data?.[0]?.events ?? [];
+        }
       } catch (e) {
-        if (generation !== this.generation || e.message === 'canceled') return;
+        if (generation !== this.generation) return;
         console.warn('Day summary query failed:', e);
         this.error = true;
         this.rawEvents = [];

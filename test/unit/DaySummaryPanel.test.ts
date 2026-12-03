@@ -93,6 +93,56 @@ describe('DaySummaryPanel', () => {
     wrapper.destroy();
   });
 
+  test('retries a canceled query and renders its result without a refresh', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const events = [{ timestamp: '2024-01-01T10:00:00Z', duration: 3600, data: { app: 'code' } }];
+    mockQuery.mockRejectedValueOnce(new Error('canceled')).mockResolvedValueOnce([{ events }]);
+    const wrapper = shallowMount(DaySummaryPanel as any, {
+      propsData: { timeperiod: { start: '2024-01-01T04:00:00Z', length: [1, 'day'] } },
+    });
+    await new Promise(r => setTimeout(r));
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-testid="day-summary-strip"]').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain('Loading day summary');
+    expect(warn).not.toHaveBeenCalled();
+    wrapper.destroy();
+    warn.mockRestore();
+  });
+
+  test('repeated cancellation stops retrying and offers manual refresh', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mockQuery.mockRejectedValue(new Error('canceled'));
+    const wrapper = shallowMount(DaySummaryPanel as any, {
+      propsData: { timeperiod: { start: '2024-01-01T04:00:00Z', length: [1, 'day'] } },
+    });
+    await new Promise(r => setTimeout(r));
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(wrapper.text()).toContain('Day summary interrupted. Refresh to retry.');
+    expect(warn).not.toHaveBeenCalled();
+    mockQuery.mockResolvedValue([{ events: [] }]);
+    await wrapper.setProps({ refreshKey: 1 });
+    await new Promise(r => setTimeout(r));
+    expect(mockQuery).toHaveBeenCalledTimes(3);
+    expect(wrapper.text()).not.toContain('interrupted');
+    wrapper.destroy();
+    warn.mockRestore();
+  });
+
+  test.each(['superseded', 'destroyed'])('does not retry a %s request', async change => {
+    let reject: (e: Error) => void = () => undefined;
+    mockQuery.mockReturnValueOnce(new Promise((_, r) => (reject = r)));
+    mockQuery.mockResolvedValue([{ events: [] }]);
+    const wrapper = shallowMount(DaySummaryPanel as any, {
+      propsData: { timeperiod: { start: '2024-01-01T04:00:00Z', length: [1, 'day'] } },
+    });
+    if (change === 'superseded') await wrapper.setProps({ refreshKey: 1 });
+    else wrapper.destroy();
+    reject(new Error('canceled'));
+    await new Promise(r => setTimeout(r));
+    expect(mockQuery).toHaveBeenCalledTimes(change === 'superseded' ? 2 : 1);
+    if (change === 'superseded') wrapper.destroy();
+  });
+
   test.each(['canceled', 'server failed'])('handles query rejection: %s', async message => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     mockQuery.mockRejectedValue(new Error(message));
