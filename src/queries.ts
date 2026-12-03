@@ -219,6 +219,7 @@ function get_params(
     const bid_browsers = includeBrowsers ? escapeBucketIds(host_params.bid_browsers || []) : [];
     const new_params: AndroidQueryParams = {
       ...params,
+      ...escapedStopwatch(params),
       bid_android: escape_doublequote(host_params.bid_android),
       isIos: host_params.isIos,
       bid_browsers,
