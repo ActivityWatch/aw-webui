@@ -730,6 +730,32 @@ describe('escape_doublequote', () => {
       expect(query).not.toContain('query_bucket("aw-stopwatch_laptop"quoted")');
     });
 
+    describe.each([
+      ['Android', { bid_android: 'aw-watcher-android_phone' }],
+      ['ScreenTime', { bid_android: 'aw-import-screentime_phone', isIos: true }],
+    ])('%s host', (_name, mobile) => {
+      test.each([
+        ['multideviceQuery', multideviceQuery],
+        ['categoryQuery', categoryQuery],
+      ])('%s escapes the base stopwatch id once', (_builder, build) => {
+        const params = { ...multi(), host_params: { host: mobile } };
+        const query = build(params).join('\n');
+        expect(query).toContain('query_bucket("aw-stopwatch_laptop\\"quoted")');
+        expect(query).not.toContain('query_bucket("aw-stopwatch_laptop"quoted")');
+        expect(query).not.toContain('\\\\"quoted');
+        expect(params.bid_stopwatch).toBe(stopwatch);
+      });
+
+      test.each([
+        ['multideviceQuery', multideviceQuery],
+        ['categoryQuery', categoryQuery],
+      ])('%s rejects an unrepresentable stopwatch id', (_builder, build) => {
+        expect(() =>
+          build({ ...multi(), bid_stopwatch: 'aw-stopwatch_bad\\', host_params: { host: mobile } })
+        ).toThrow(/ending in a backslash/);
+      });
+    });
+
     test('a per-host override is escaped once, not twice', () => {
       const query = multideviceQuery({
         hosts: ['host'],
