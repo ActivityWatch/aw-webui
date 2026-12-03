@@ -6,6 +6,7 @@ div
     variant="warning"
     show
     dismissible
+    :dismiss-label="$t('ui.notices.close')"
     @dismissed="dismiss(stale.type)"
   )
     b {{ $t('activity.watcherLiveness.stopped') }}

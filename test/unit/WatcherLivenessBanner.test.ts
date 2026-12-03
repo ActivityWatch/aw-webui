@@ -206,4 +206,39 @@ describe('watcher liveness banner', () => {
       Vue.prototype.$t = originalT;
     }
   });
+
+  test('translates the banner dismiss button label (#1324)', async () => {
+    const originalT = Vue.prototype.$t;
+    Vue.prototype.$t = function (key, values) {
+      return this.$i18n.t(key, values);
+    };
+    store.buckets = [bucket('window-synced', 'currentwindow', 0), bucket('afk', 'afkstatus', 6)];
+    const dismissLabel = async () => {
+      const w = fullMount(WatcherLivenessBanner, {
+        propsData: { host: 'desktop' },
+        i18n,
+        stubs: {
+          'b-alert': {
+            props: ['dismissLabel'],
+            template: '<div :data-dismiss-label="dismissLabel"><slot /></div>',
+          },
+        },
+      });
+      await flush();
+      const label = w.find('[data-dismiss-label]').attributes('data-dismiss-label');
+      w.destroy();
+      return label;
+    };
+    try {
+      await setAppLocale('de');
+      expect(await dismissLabel()).toBe('Schließen');
+      await setAppLocale('sv');
+      expect(await dismissLabel()).toBe('Stäng');
+      await setAppLocale('en');
+      expect(await dismissLabel()).toBe('Close');
+    } finally {
+      await setAppLocale('en');
+      Vue.prototype.$t = originalT;
+    }
+  });
 });
