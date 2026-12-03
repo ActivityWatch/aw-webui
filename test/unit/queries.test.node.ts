@@ -716,8 +716,10 @@ describe('daySummaryQuery', () => {
       filter_categories: null,
       filter_afk: true,
       include_audible: true,
+      always_active_pattern: 'Music "Player"',
     };
     const joined = daySummaryQuery(desktop).join('\n');
+    expect(joined).toContain('"Music \\"Player\\""');
     for (const id of [
       desktop.bid_window,
       desktop.bid_afk,

@@ -20,7 +20,7 @@
     <div class="day-summary-strip-numbers">
       <span>{{ summary.total_s | duration }} active</span>
       <span>{{ transitions }} switches</span>
-      <span> {{ transitionsPerActiveHour.toFixed(1) }} switches / active hour </span>
+      <span> {{ transitionsPerActiveHour.toFixed(1) }} switches / elapsed hour </span>
     </div>
     <ul class="day-summary-strip-legend">
       <li v-for="category in summary.by_category" :key="category.category">

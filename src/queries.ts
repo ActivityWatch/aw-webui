@@ -979,6 +979,9 @@ export function daySummaryQuery(params: DesktopQueryParams | AndroidQueryParams)
         bid_afk: escape_doublequote(params.bid_afk),
         bid_browsers: (params.bid_browsers || []).map(escape_doublequote),
         bid_stopwatch: params.bid_stopwatch ? escape_doublequote(params.bid_stopwatch) : undefined,
+        always_active_pattern: params.always_active_pattern
+          ? escape_doublequote(params.always_active_pattern)
+          : undefined,
       };
   return querystr_to_array(`
     ${canonicalEvents(kept)}

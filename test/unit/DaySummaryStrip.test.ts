@@ -26,7 +26,7 @@ describe('DaySummaryStrip', () => {
     const spanHours = (summary.window.end_s - summary.window.start_s) / 3600;
     expect(text).toContain('active');
     expect(text).toContain(`${transitions} switches`);
-    expect(text).toContain(`${(transitions / spanHours).toFixed(1)} switches / active hour`);
+    expect(text).toContain(`${(transitions / spanHours).toFixed(1)} switches / elapsed hour`);
     expect(text).not.toContain('blocks under 5 min');
     wrapper.destroy();
   });
@@ -55,6 +55,21 @@ describe('DaySummaryStrip', () => {
     expect(wrapper.text()).toContain('0 switches');
     expect(wrapper.text()).not.toContain('blocks under 5 min');
     expect(wrapper.find('svg').attributes('aria-label')).not.toContain('blocks under 5 min');
+    wrapper.destroy();
+  });
+
+  test('labels a rate including inactive gaps as elapsed hours', () => {
+    const wrapper = mount(DaySummaryStrip, {
+      propsData: {
+        events: [
+          { start_s: 9 * 3600, duration_s: 3600, app: 'a', category: 'Work' },
+          { start_s: 18 * 3600, duration_s: 3600, app: 'b', category: 'Work' },
+        ],
+      },
+    });
+    expect(wrapper.text()).toContain('2h 00m active');
+    expect(wrapper.text()).toContain('0.1 switches / elapsed hour');
+    expect(wrapper.text()).not.toContain('switches / active hour');
     wrapper.destroy();
   });
 
