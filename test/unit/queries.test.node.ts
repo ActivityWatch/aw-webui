@@ -695,6 +695,56 @@ describe('escape_doublequote', () => {
     warn.mockRestore();
   });
 
+  // The stopwatch bucket id is arbitrary text too, so it must be escaped in
+  // every query builder that interpolates it (it was passed through raw before).
+  describe('stopwatch bucket id is escaped', () => {
+    const stopwatch = 'aw-stopwatch_laptop"quoted';
+    const desktop = (): DesktopQueryParams => ({
+      bid_window: 'aw-watcher-window_host',
+      bid_afk: 'aw-watcher-afk_host',
+      bid_stopwatch: stopwatch,
+      filter_afk: true,
+      categories: [],
+      filter_categories: [],
+    });
+    const multi = (): MultiQueryParams => ({
+      hosts: ['host'],
+      host_params: {},
+      bid_stopwatch: stopwatch,
+      filter_afk: true,
+      always_active_pattern: '',
+      categories: [],
+      filter_categories: [],
+    });
+
+    test.each([
+      ['fullDesktopQuery', () => fullDesktopQuery(desktop())],
+      ['analysisContextQuery', () => analysisContextQuery(desktop())],
+      ['categoryQuery (desktop)', () => categoryQuery(desktop())],
+      ['multideviceQuery (base params)', () => multideviceQuery(multi())],
+      ['categoryQuery (multidevice)', () => categoryQuery(multi())],
+    ])('%s', (_name, build) => {
+      const query = build().join('\n');
+      // Escaped once: the literal decodes back to the original id and never
+      // closes the string early.
+      expect(query).toContain('query_bucket("aw-stopwatch_laptop\\"quoted")');
+      expect(query).not.toContain('query_bucket("aw-stopwatch_laptop"quoted")');
+    });
+
+    test('a per-host override is escaped once, not twice', () => {
+      const query = multideviceQuery({
+        hosts: ['host'],
+        host_params: { host: { bid_stopwatch: stopwatch } },
+        filter_afk: true,
+        always_active_pattern: '',
+        categories: [],
+        filter_categories: [],
+      }).join('\n');
+      expect(query).toContain('query_bucket("aw-stopwatch_laptop\\"quoted")');
+      expect(query).not.toContain('\\\\"quoted');
+    });
+  });
+
   test('multidevice bucket IDs that differ by a backslash query different buckets', () => {
     const literals = ['a"b', 'a\\"b'].map(id => {
       const query = multideviceQuery({
