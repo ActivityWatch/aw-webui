@@ -21,7 +21,6 @@
       <span>{{ summary.total_s | duration }} active</span>
       <span>{{ transitions }} switches</span>
       <span> {{ transitionsPerActiveHour.toFixed(1) }} switches / active hour </span>
-      <span> {{ summary.short_block_pct }}% of time in blocks under 5 min </span>
     </div>
     <ul class="day-summary-strip-legend">
       <li v-for="category in summary.by_category" :key="category.category">
@@ -100,8 +99,7 @@ export default {
         : '';
       return (
         `Day summary: ${formatDuration(this.summary.total_s)} active, ` +
-        `${this.transitions} switches, ` +
-        `${this.summary.short_block_pct}% of time in blocks under 5 min. ` +
+        `${this.transitions} switches. ` +
         topText
       );
     },

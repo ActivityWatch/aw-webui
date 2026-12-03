@@ -27,7 +27,7 @@ describe('DaySummaryStrip', () => {
     expect(text).toContain('active');
     expect(text).toContain(`${transitions} switches`);
     expect(text).toContain(`${(transitions / spanHours).toFixed(1)} switches / active hour`);
-    expect(text).toContain(`${summary.short_block_pct}% of time in blocks under 5 min`);
+    expect(text).not.toContain('blocks under 5 min');
     wrapper.destroy();
   });
 
@@ -40,6 +40,21 @@ describe('DaySummaryStrip', () => {
     expect(svg.attributes('aria-label')).toContain(
       `${Math.max(0, summarizeDay(day).switches - 1)} switches`
     );
+    wrapper.destroy();
+  });
+
+  test('title churn does not expose an unvalidated short-block metric', () => {
+    const events = Array.from({ length: 120 }, (_, i) => ({
+      start_s: i * 60,
+      duration_s: 60,
+      app: 'code',
+      category: 'Work',
+    }));
+    const wrapper = mount(DaySummaryStrip, { propsData: { events } });
+    expect(wrapper.text()).toContain('2h 00m active');
+    expect(wrapper.text()).toContain('0 switches');
+    expect(wrapper.text()).not.toContain('blocks under 5 min');
+    expect(wrapper.find('svg').attributes('aria-label')).not.toContain('blocks under 5 min');
     wrapper.destroy();
   });
 

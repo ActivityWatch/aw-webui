@@ -86,9 +86,20 @@ export default {
     // changes first.
     bucketKey(): string {
       const b = this.activityStore.buckets;
-      return [b.window[0] || '', b.afk[0] || '', b.android.join(','), b.browser.join(',')].join(
-        '|'
-      );
+      return JSON.stringify([b.window[0], b.afk[0], b.android, b.browser, b.stopwatch]);
+    },
+    // One watcher coalesces props changed by the same parent refresh. Separate
+    // watchers would each send a query before generation can discard its result.
+    queryKey(): string {
+      return JSON.stringify([
+        this.timeperiod,
+        this.bucketKey,
+        this.refreshKey,
+        this.filterAfk,
+        this.includeAudible,
+        this.includeStopwatch,
+        this.filterCategories,
+      ]);
     },
     categoryColors(): Record<string, string> {
       const colors: Record<string, string> = {};
@@ -101,13 +112,7 @@ export default {
     },
   },
   watch: {
-    timeperiod: 'load',
-    bucketKey: 'load',
-    refreshKey: 'load',
-    filterAfk: 'load',
-    includeAudible: 'load',
-    includeStopwatch: 'load',
-    filterCategories: 'load',
+    queryKey: 'load',
   },
   mounted() {
     this.load();
@@ -115,6 +120,9 @@ export default {
   methods: {
     async load() {
       const generation = ++this.generation;
+      // Never attribute the previous query's day/device/filter results to the
+      // new selection, including while its replacement is pending or canceled.
+      this.rawEvents = [];
       const buckets = this.activityStore.buckets;
 
       // ScreenTime (iOS) buckets carry titles; aw-watcher-android buckets do
@@ -170,7 +178,7 @@ export default {
         if (generation !== this.generation) return;
         this.rawEvents = data?.[0]?.events ?? [];
       } catch (e) {
-        if (generation !== this.generation) return;
+        if (generation !== this.generation || e.message === 'canceled') return;
         console.warn('Day summary query failed:', e);
         this.error = true;
         this.rawEvents = [];
