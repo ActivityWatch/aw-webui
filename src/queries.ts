@@ -105,6 +105,14 @@ function escapeBucketIds(ids: string[]): string[] {
   });
 }
 
+// A stopwatch bucket id is arbitrary text (like the window/AFK ids), so it
+// needs the same escaping before it is interpolated into a query literal.
+// Returns an empty object when there is no stopwatch bucket, so callers can
+// spread it unconditionally.
+function escapedStopwatch(params: BaseQueryParams): Pick<BaseQueryParams, 'bid_stopwatch'> {
+  return params.bid_stopwatch ? { bid_stopwatch: escape_doublequote(params.bid_stopwatch) } : {};
+}
+
 // Keep JSON's collection/scalar syntax, but encode each string with aw-query's
 // rules (only quotes are escaped). Undoing backslashes globally would conflate
 // real control characters with literal escape text, e.g. a tab with `\t`.
@@ -241,7 +249,7 @@ function get_params(
       }
       const value = overrides[key];
       if (typeof value === 'string' && value.length > 0) {
-        target[key] = key === 'bid_stopwatch' ? escape_doublequote(value) : value;
+        target[key] = value;
       } else if (Array.isArray(value) && value.length > 0) {
         target[key] = value;
       }
@@ -251,6 +259,10 @@ function get_params(
   new_params.bid_window = escape_doublequote(new_params.bid_window);
   new_params.bid_afk = escape_doublequote(new_params.bid_afk);
   new_params.bid_browsers = escapeBucketIds(new_params.bid_browsers || []);
+  // Escaped once, here, for both the base and the per-host override value.
+  if (new_params.bid_stopwatch) {
+    new_params.bid_stopwatch = escape_doublequote(new_params.bid_stopwatch);
+  }
   return new_params;
 }
 
@@ -761,6 +773,7 @@ export function fullDesktopQuery(params: DesktopQueryParams, limit = default_lim
       bid_window: escape_doublequote(params.bid_window),
       bid_afk: escape_doublequote(params.bid_afk),
       bid_browsers: escapeBucketIds(params.bid_browsers || []),
+      ...escapedStopwatch(params),
     })}
     title_events = sort_by_duration(merge_events_by_keys(events, ["app", "title"]));
     app_events   = sort_by_duration(merge_events_by_keys(title_events, ["app"]));
@@ -1036,6 +1049,7 @@ export function analysisContextQuery(params: DesktopQueryParams): string[] {
       bid_window: escape_doublequote(params.bid_window),
       bid_afk: escape_doublequote(params.bid_afk),
       bid_browsers: escapeBucketIds(params.bid_browsers || []),
+      ...escapedStopwatch(params),
     })}
     events = sort_by_timestamp(events);
     browser_events = split_url_events(browser_events);
@@ -1065,6 +1079,7 @@ export function categoryQuery(
               }
             : { bid_android: escape_doublequote(params.bid_android) }),
           bid_browsers: escapeBucketIds(params.bid_browsers || []),
+          ...escapedStopwatch(params),
         })
   }
   cat_events   = sort_by_duration(merge_events_by_keys(events, ["$category"]));
