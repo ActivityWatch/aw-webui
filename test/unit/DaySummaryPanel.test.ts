@@ -59,6 +59,33 @@ describe('DaySummaryPanel', () => {
     wrapper.destroy();
   });
 
+  test.each(['constructor', 'toString', '__proto__'])(
+    'passes the configured color for %s',
+    async category => {
+      useCategoryStore().load([
+        { name: [category], rule: { type: 'none' }, data: { color: '#ff0000' } },
+      ]);
+      mockQuery.mockResolvedValue([
+        {
+          events: [
+            {
+              timestamp: '2024-01-01T10:00:00Z',
+              duration: 60,
+              data: { app: 'code', $category: [category] },
+            },
+          ],
+        },
+      ]);
+      const wrapper = shallowMount(DaySummaryPanel as any, {
+        propsData: { timeperiod: { start: '2024-01-01T04:00:00Z', length: [1, 'day'] } },
+        stubs: { 'day-summary-strip': { props: ['events', 'colors'], render: h => h('div') } },
+      });
+      await new Promise(r => setTimeout(r));
+      expect((wrapper.vm as any).categoryColors[category]).toBe('#ff0000');
+      wrapper.destroy();
+    }
+  );
+
   test('a manual refresh still queries when no input changed', async () => {
     mockQuery.mockResolvedValue([{ events: [] }]);
     const wrapper = shallowMount(DaySummaryPanel as any, {

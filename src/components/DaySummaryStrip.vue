@@ -23,7 +23,7 @@
       <span> {{ transitionsPerActiveHour.toFixed(1) }} switches / elapsed hour </span>
     </div>
     <ul class="day-summary-strip-legend">
-      <li v-for="category in summary.by_category" :key="category.category">
+      <li v-for="category in summary.by_category" :key="'category:' + category.category">
         <span
           class="day-summary-strip-swatch"
           :style="{ backgroundColor: colorFor(category.category) }"
@@ -106,7 +106,9 @@ export default {
   },
   methods: {
     colorFor(category: string): string {
-      return this.colors[category] || DEFAULT_COLORS[category] || FALLBACK_COLOR;
+      const ownColor = (colors: Record<string, string>) =>
+        Object.prototype.hasOwnProperty.call(colors, category) ? colors[category] : undefined;
+      return ownColor(this.colors) || ownColor(DEFAULT_COLORS) || FALLBACK_COLOR;
     },
     segmentX(segment: CategorySegment): number {
       return ((segment.start_s - this.summary.window.start_s) / this.span) * VIEW_W;

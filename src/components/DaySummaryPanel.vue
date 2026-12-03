@@ -106,13 +106,12 @@ export default {
       ]);
     },
     categoryColors(): Record<string, string> {
-      const colors: Record<string, string> = {};
-      for (const e of this.events) {
-        if (!(e.category in colors)) {
-          colors[e.category] = this.categoryStore.get_category_color([e.category]);
-        }
-      }
-      return colors;
+      return Object.fromEntries(
+        [...new Set(this.events.map(e => e.category))].map(category => [
+          category,
+          this.categoryStore.get_category_color([category]),
+        ])
+      );
     },
   },
   watch: {

@@ -971,6 +971,8 @@ export function daySummaryQuery(params: DesktopQueryParams | AndroidQueryParams)
     ? {
         ...params,
         bid_android: escape_doublequote(params.bid_android),
+        bid_browsers: (params.bid_browsers || []).map(escape_doublequote),
+        bid_stopwatch: params.bid_stopwatch ? escape_doublequote(params.bid_stopwatch) : undefined,
         keep_event_timestamps: true,
       }
     : {

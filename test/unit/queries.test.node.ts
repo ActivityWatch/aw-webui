@@ -729,12 +729,21 @@ describe('daySummaryQuery', () => {
       expect(joined).toContain(`query_bucket(${JSON.stringify(id)})`);
     }
     expect(desktop.bid_window).toBe('window_a"b');
-    const mobile = daySummaryQuery({
+    const mobileParams = {
       bid_android: 'android_a"b',
+      bid_browsers: ['aw-watcher-web-firefox_a"b'],
+      bid_stopwatch: 'stopwatch_a"b',
       categories: [],
       filter_categories: null,
-    }).join('\n');
-    expect(mobile).toContain('query_bucket("android_a\\"b")');
+    };
+    const mobile = daySummaryQuery(mobileParams).join('\n');
+    for (const id of [
+      mobileParams.bid_android,
+      ...mobileParams.bid_browsers,
+      mobileParams.bid_stopwatch,
+    ]) {
+      expect(mobile).toContain(`query_bucket(${JSON.stringify(id)})`);
+    }
   });
 
   test('returns chronological events, not merged category totals', () => {

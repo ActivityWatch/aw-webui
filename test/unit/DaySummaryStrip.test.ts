@@ -86,6 +86,18 @@ describe('DaySummaryStrip', () => {
     wrapper.destroy();
   });
 
+  test.each(['constructor', 'toString', '__proto__'])(
+    'treats %s as a literal category color key',
+    async category => {
+      const events = [{ start_s: 0, duration_s: 60, app: 'code', category }];
+      const wrapper = mount(DaySummaryStrip, { propsData: { events } });
+      expect(wrapper.find('rect').attributes('fill')).toBe('#a0aec0');
+      await wrapper.setProps({ colors: { [category]: '#ff0000' } });
+      expect((wrapper.vm as any).colorFor(category)).toBe('#ff0000');
+      wrapper.destroy();
+    }
+  );
+
   test('accepts category color overrides', () => {
     const wrapper = mount(DaySummaryStrip, {
       propsData: { events: day, colors: { Work: '#ff0000' } },
