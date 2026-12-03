@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { shallowMount as mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import DaySummaryPanel from '~/components/DaySummaryPanel.vue';
 import { useActivityStore } from '~/stores/activity';
@@ -6,6 +6,11 @@ import { useCategoryStore } from '~/stores/categories';
 
 const mockQuery = jest.fn();
 jest.mock('~/util/awclient', () => ({ getClient: () => ({ query: mockQuery }) }));
+
+// Every panel starts on the host whose buckets the activity store resolved.
+function shallowMount(component: any, options: any) {
+  return mount(component, { ...options, propsData: { host: 'a', ...options.propsData } });
+}
 
 const desktopBuckets = {
   window: ['aw-watcher-window_a'],
@@ -20,6 +25,7 @@ describe('DaySummaryPanel', () => {
     mockQuery.mockReset();
     setActivePinia(createPinia());
     const store: any = useActivityStore();
+    store.query_hosts = ['a'];
     store.buckets = { ...store.buckets, ...desktopBuckets };
   });
 
@@ -93,6 +99,72 @@ describe('DaySummaryPanel', () => {
     wrapper.destroy();
   });
 
+  test.each(['resolved', 'pending', 'canceled'])(
+    'host changes invalidate %s results before the activity store refreshes',
+    async state => {
+      const events = [{ timestamp: '2024-01-01T10:00:00Z', duration: 3600, data: { app: 'code' } }];
+      let finish: (v: any) => void = () => undefined;
+      if (state === 'resolved') mockQuery.mockResolvedValueOnce([{ events }]);
+      else {
+        mockQuery.mockReturnValueOnce(
+          new Promise((resolve, reject) => (finish = state === 'canceled' ? reject : resolve))
+        );
+      }
+      mockQuery.mockResolvedValue([{ events: [] }]);
+      const wrapper = shallowMount(DaySummaryPanel as any, {
+        propsData: { timeperiod: { start: '2024-01-01T04:00:00Z', length: [1, 'day'] }, host: 'a' },
+      });
+      await new Promise(r => setTimeout(r));
+      if (state === 'resolved') {
+        expect(wrapper.find('[data-testid="day-summary-strip"]').exists()).toBe(true);
+      }
+
+      // A pending view save can defer Activity.refresh(): neither the buckets
+      // nor refreshKey changes when the route has already selected host B.
+      await wrapper.setProps({ host: 'b' });
+      expect(wrapper.find('[data-testid="day-summary-strip"]').exists()).toBe(false);
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      finish(state === 'canceled' ? new Error('canceled') : [{ events }]);
+      await new Promise(r => setTimeout(r));
+      expect(wrapper.find('[data-testid="day-summary-strip"]').exists()).toBe(false);
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      wrapper.destroy();
+    }
+  );
+
+  test.each(['changed', 'shared'])(
+    'waits for the selected host, then queries its %s bucket ids once',
+    async ids => {
+      mockQuery.mockResolvedValue([{ events: [] }]);
+      const wrapper = shallowMount(DaySummaryPanel as any, {
+        propsData: { timeperiod: { start: '2024-01-01T04:00:00Z', length: [1, 'day'] }, host: 'b' },
+      });
+      await wrapper.vm.$nextTick();
+      expect(mockQuery).not.toHaveBeenCalled();
+      // A filter/refresh change while waiting must not query A's buckets either.
+      await wrapper.setProps({ refreshKey: 1, filterAfk: false });
+      expect(mockQuery).not.toHaveBeenCalled();
+      const store: any = useActivityStore();
+      store.query_hosts = ['b'];
+      if (ids === 'changed') {
+        store.buckets = {
+          ...store.buckets,
+          window: ['aw-watcher-window_b'],
+          afk: ['aw-watcher-afk_b'],
+        };
+      }
+      await wrapper.vm.$nextTick();
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      expect(mockQuery.mock.calls[0][1].join('\n')).toContain(
+        ids === 'changed' ? 'aw-watcher-window_b' : 'aw-watcher-window_a'
+      );
+      if (ids === 'changed') {
+        expect(mockQuery.mock.calls[0][1].join('\n')).not.toContain('aw-watcher-window_a');
+      }
+      wrapper.destroy();
+    }
+  );
+
   test('retries a canceled query and renders its result without a refresh', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const events = [{ timestamp: '2024-01-01T10:00:00Z', duration: 3600, data: { app: 'code' } }];
@@ -161,6 +233,7 @@ describe('DaySummaryPanel', () => {
     setActivePinia(createPinia());
     const store: any = useActivityStore();
     store.buckets = { ...store.buckets, ...desktopBuckets };
+    store.query_hosts = ['a'];
     let resolve: (v: unknown) => void = () => undefined;
     mockQuery.mockReturnValue(new Promise(r => (resolve = r)));
 

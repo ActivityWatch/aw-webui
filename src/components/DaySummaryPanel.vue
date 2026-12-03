@@ -82,10 +82,8 @@ export default {
       const start = this.timeperiod ? new Date(this.timeperiod.start) : undefined;
       return daySummaryEventsFromQuery(this.rawEvents, start);
     },
-    // The bucket ids the query would use. Watching these (instead of the host
-    // name) avoids re-querying with the previous host's buckets: a device
-    // switch updates the activity store asynchronously, and the host prop
-    // changes first.
+    // The bucket ids the query would use. The store publishes query_hosts and
+    // these ids together after resolving the selected host's bucket catalogue.
     bucketKey(): string {
       const b = this.activityStore.buckets;
       return JSON.stringify([b.window[0], b.afk[0], b.android, b.browser, b.stopwatch]);
@@ -95,6 +93,8 @@ export default {
     queryKey(): string {
       return JSON.stringify([
         this.timeperiod,
+        this.host,
+        this.activityStore.query_hosts,
         this.bucketKey,
         this.refreshKey,
         this.filterAfk,
@@ -140,7 +140,15 @@ export default {
       const androidBucket = iosBucket || buckets.android[0];
       const hasDesktopSource = Boolean(buckets.window[0] && buckets.afk[0]);
 
-      if (!this.timeperiod || (!androidBucket && !hasDesktopSource)) {
+      // A route change can precede Activity.refresh() (e.g. while saving a
+      // view). Invalidate immediately, but do not query the old host's buckets.
+      const hosts = this.activityStore.query_hosts;
+      if (
+        !this.timeperiod ||
+        hosts.length !== 1 ||
+        hosts[0] !== this.host ||
+        (!androidBucket && !hasDesktopSource)
+      ) {
         // A superseded request no longer clears these itself.
         this.rawEvents = [];
         this.loading = false;
