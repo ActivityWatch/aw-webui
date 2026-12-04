@@ -660,7 +660,7 @@ export default {
     },
     categoryTree: { showPercent: 'Prozent anzeigen' },
     selectCategories: {
-      chooseTag: 'Kategorie auswählen...',
+      chooseTag: 'Tag auswählen...',
       customRegex: 'Eigener Regex',
       useExisting: 'Vorhandene Kategorien verwenden',
     },

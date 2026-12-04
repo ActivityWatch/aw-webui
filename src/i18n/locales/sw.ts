@@ -645,7 +645,7 @@ export default {
     },
     categoryTree: { showPercent: 'Onyesha asilimia' },
     selectCategories: {
-      chooseTag: 'Chagua kategoria...',
+      chooseTag: 'Chagua lebo...',
       customRegex: 'Regex maalum',
       useExisting: 'Tumia kategoria zilizopo',
     },

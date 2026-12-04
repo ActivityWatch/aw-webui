@@ -643,7 +643,7 @@ export default {
     },
     categoryTree: { showPercent: 'فیصد دکھائیں' },
     selectCategories: {
-      chooseTag: 'زمرہ منتخب کریں...',
+      chooseTag: 'ٹیگ منتخب کریں...',
       customRegex: 'حسب ضرورت regex',
       useExisting: 'موجودہ زمرے استعمال کریں',
     },

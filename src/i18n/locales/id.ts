@@ -643,7 +643,7 @@ export default {
     },
     categoryTree: { showPercent: 'Tampilkan persen' },
     selectCategories: {
-      chooseTag: 'Pilih kategori...',
+      chooseTag: 'Pilih tag...',
       customRegex: 'Regex kustom',
       useExisting: 'Gunakan kategori yang ada',
     },

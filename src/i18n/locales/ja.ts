@@ -643,7 +643,7 @@ export default {
     },
     categoryTree: { showPercent: '割合を表示' },
     selectCategories: {
-      chooseTag: 'カテゴリを選択...',
+      chooseTag: 'タグを選択...',
       customRegex: 'カスタム正規表現',
       useExisting: '既存のカテゴリを使用',
     },

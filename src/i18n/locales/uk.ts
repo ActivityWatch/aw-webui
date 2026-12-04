@@ -636,7 +636,7 @@ export default {
     },
     categoryTree: { showPercent: 'Показувати відсотки' },
     selectCategories: {
-      chooseTag: 'Оберіть категорію…',
+      chooseTag: 'Оберіть тег…',
       customRegex: 'Власний регулярний вираз',
       useExisting: 'Використати наявні категорії',
     },
