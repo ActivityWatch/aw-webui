@@ -49,6 +49,18 @@ test('a desktop host without an AFK bucket schedules no category queries', async
   expect(store.periodCategoryHistory).toEqual({});
 });
 
+test('an incomplete desktop pair falls back to available Android category data', async () => {
+  const { client, store, opts } = setup();
+  store.buckets.afk = [];
+  store.buckets.android = ['aw-watcher-android_host'];
+  const query = jest.spyOn(client, 'query').mockResolvedValue([{ cat_events: [] }]);
+  await store.ensure_period_category_history(opts.timeperiod);
+  expect(query).toHaveBeenCalled();
+  const code = (query.mock.calls[0][1] as string[]).join('\n');
+  expect(code).toContain('aw-watcher-android_host');
+  expect(code).not.toContain('window_host');
+});
+
 test('a context switch discards an in-flight category response', async () => {
   const { client, store, opts } = setup();
   jest.spyOn(client, 'query').mockImplementation(async () => {

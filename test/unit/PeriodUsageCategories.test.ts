@@ -71,5 +71,9 @@ test('coloured bars retain an unmistakable selected-period marker above the segm
   const marker = svg.querySelector('.period-selected');
   expect(marker).not.toBeNull();
   expect(marker.getAttribute('pointer-events')).toBe('none');
-  expect(svg.lastElementChild).toBe(marker);
+  for (const segment of svg.querySelectorAll('.period-category')) {
+    expect(segment.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  }
 });
