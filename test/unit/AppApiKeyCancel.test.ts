@@ -9,10 +9,14 @@ jest.mock('~/stores/server', () => ({ useServerStore: () => ({ getInfo: jest.fn(
 
 import Vue from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
-import { shallowMount } from '@vue/test-utils';
+import { createLocalVue, shallowMount } from '@vue/test-utils';
 
 import App from '~/App.vue';
 import { i18n } from '~/i18n';
+import asyncErrorCapturedMixin from '~/mixins/asyncErrorCaptured';
+
+const localVue = createLocalVue();
+localVue.mixin(asyncErrorCapturedMixin);
 
 const stubs = [
   'aw-header',
@@ -34,7 +38,7 @@ const flush = async () => {
 const unauthorized = () => Object.assign(new Error('401'), { response: { status: 401 } });
 
 function mountApp() {
-  return shallowMount(App as any, { i18n, mocks: { $route: { meta: {} } }, stubs });
+  return shallowMount(App as any, { localVue, i18n, mocks: { $route: { meta: {} } }, stubs });
 }
 
 beforeEach(() => {
@@ -66,23 +70,31 @@ describe('cancelled API key prompt', () => {
     wrapper.destroy();
   });
 
-  test('other load failures are not reported as a missing API key', async () => {
+  test.each([false, true])('reports non-auth errors to Vue (retry: %s)', async retry => {
     const failure = new Error('network down');
+    if (retry) mockGetSettings.mockRejectedValueOnce(unauthorized());
     mockGetSettings.mockRejectedValue(failure);
     jest.spyOn(console, 'error').mockImplementation(jest.fn());
     const errors: unknown[] = [];
-    const previous = Vue.config.errorHandler;
-    Vue.config.errorHandler = err => {
+    const previousGlobal = Vue.config.errorHandler;
+    const previousLocal = localVue.config.errorHandler;
+    Vue.config.errorHandler = localVue.config.errorHandler = err => {
       errors.push(err);
     };
     try {
       const wrapper = mountApp();
       await flush();
-      expect(errors).toContain(failure);
+      if (retry) {
+        expect(errors).toEqual([]);
+        wrapper.find('b-button-stub').vm.$emit('click');
+        await flush();
+      }
+      expect(errors).toEqual([failure]);
       expect(wrapper.text()).not.toContain(i18n.t('apiToken.cancelled'));
       wrapper.destroy();
     } finally {
-      Vue.config.errorHandler = previous;
+      Vue.config.errorHandler = previousGlobal;
+      localVue.config.errorHandler = previousLocal;
     }
   });
 });

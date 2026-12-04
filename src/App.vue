@@ -29,6 +29,26 @@ import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
 //import darkCssUrl from '../static/dark.css?url';
 //import darkCssContent from '../static/dark.css?inline';
 
+// Keep the load promise outside `methods`: the global async-method mixin
+// swallows rejections before Vue's lifecycle/event error handler can see them.
+async function loadApp(vm) {
+  vm.authRequired = false;
+  // Get Theme From LocalStorage
+  const settingsStore = useSettingsStore();
+  try {
+    await settingsStore.ensureLoaded();
+  } catch (error) {
+    // A 401 that reaches here means the API key prompt was cancelled.
+    if (error?.response?.status === 401) {
+      vm.authRequired = true;
+      return;
+    }
+    throw error;
+  }
+  vm.applyTheme(settingsStore.theme);
+  vm.loaded = true;
+}
+
 export default {
   data: function () {
     return {
@@ -36,6 +56,7 @@ export default {
       isNewReleaseCheckEnabled: !process.env.VUE_APP_ON_ANDROID,
       loaded: false,
       authRequired: false,
+      loadApp: () => loadApp(this),
     };
   },
 
@@ -75,24 +96,6 @@ export default {
   },
 
   methods: {
-    async loadApp() {
-      this.authRequired = false;
-      // Get Theme From LocalStorage
-      const settingsStore = useSettingsStore();
-      try {
-        await settingsStore.ensureLoaded();
-      } catch (error) {
-        // A 401 that reaches here means the API key prompt was cancelled.
-        if (error?.response?.status === 401) {
-          this.authRequired = true;
-          return;
-        }
-        throw error;
-      }
-      this.applyTheme(settingsStore.theme);
-      this.loaded = true;
-    },
-
     applyTheme(theme: string) {
       const detectedTheme = theme === 'auto' ? detectPreferredTheme() : theme;
 
