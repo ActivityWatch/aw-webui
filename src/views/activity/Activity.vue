@@ -312,7 +312,14 @@ div
     span(:title="$t('activity.allTimeSlowHint')") 🐌 {{ $t('activity.allTimeSlowHint') }}
   // Neighbouring periods of a custom range aren't meaningful, and 31 of
   // them can span decades of AFK data for long ranges.
-  aw-periodusage(v-else-if="periodLength !== 'range' && periodLength !== 'interval'", :periodusage_arr="periodusage", @update="setUsagePeriod")
+  div(v-else-if="periodLength !== 'range' && periodLength !== 'interval'")
+    aw-periodusage(:periodusage_arr="periodusage", :category_history="activityStore.periodCategoryHistory", :show_categories="showPeriodCategories", @update="setUsagePeriod")
+    b-form-checkbox.small.mt-1(v-model="showPeriodCategories", @change="loadPeriodCategories")
+      | {{ $t('activity.colourPeriodCategories') }}
+    span.small.text-muted(v-if="showPeriodCategories")
+      | {{ $t('activity.periodCategoryHint') }}
+    span.small.text-danger.ml-2(v-if="periodCategoryError", role="status")
+      | {{ $t('activity.periodCategoryError') }}
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
   aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
@@ -639,6 +646,8 @@ export default {
       deferredRolloverForce: false,
       navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
+      showPeriodCategories: false,
+      periodCategoryError: false,
       multideviceNoteDismissed: isMultideviceNoteDismissed(),
       showDeviceBreakdown: false,
       // First day with data for the host, used by All time
@@ -1169,6 +1178,26 @@ export default {
       this.navigationNow = Date.now();
       this.syncDayClock();
     },
+    async loadPeriodCategories() {
+      this.periodCategoryError = false;
+      if (!this.showPeriodCategories || ['range', 'interval', 'all'].includes(this.periodLength)) {
+        this.activityStore.periodCategoryGeneration++;
+        return;
+      }
+      if (!this.timeperiod || this.refreshing) return;
+      const loading = this.activityStore.ensure_period_category_history(this.timeperiod);
+      const generation = this.activityStore.periodCategoryGeneration;
+      try {
+        await loading;
+      } catch (e) {
+        if (
+          e.message !== 'canceled' &&
+          this.showPeriodCategories &&
+          generation === this.activityStore.periodCategoryGeneration
+        )
+          this.periodCategoryError = true;
+      }
+    },
     secondsToDuration(seconds: number): string {
       return seconds_to_duration(seconds);
     },
@@ -1524,7 +1553,10 @@ export default {
       } catch (e) {
         if (e.message !== 'canceled') throw e;
       } finally {
-        if (generation === this.refreshGeneration) this.refreshing = false;
+        if (generation === this.refreshGeneration) {
+          this.refreshing = false;
+          await this.loadPeriodCategories();
+        }
       }
     },
 
