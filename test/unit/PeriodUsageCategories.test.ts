@@ -62,3 +62,14 @@ test('wrapper opts out by default and redraws when category colouring changes', 
     wrapper.destroy();
   }
 });
+
+test('coloured bars retain an unmistakable selected-period marker above the segments', () => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  periodusage.update(svg, usage, jest.fn(), undefined, {
+    [timeperiodToStr(period)]: categories,
+  } as any);
+  const marker = svg.querySelector('.period-selected');
+  expect(marker).not.toBeNull();
+  expect(marker.getAttribute('pointer-events')).toBe('none');
+  expect(svg.lastElementChild).toBe(marker);
+});

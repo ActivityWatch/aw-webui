@@ -177,6 +177,22 @@ function update(
     }
   });
 
+  // Category fills replace the amber selected fill, so retain a distinct,
+  // non-interactive marker above every segment (including missing coverage).
+  if (Object.keys(categoryHistory).length > 0) {
+    const selectedX = center_elem * (padding + width) + 0.25 * width;
+    svg
+      .append('line')
+      .attr('class', 'period-selected')
+      .attr('x1', selectedX + '%')
+      .attr('x2', selectedX + width + '%')
+      .attr('y1', '96%')
+      .attr('y2', '96%')
+      .attr('stroke', diagramcolor_selected)
+      .attr('stroke-width', 4)
+      .attr('pointer-events', 'none');
+  }
+
   // Drawn after every bar so no bar is painted over it.
   if (todayLabelX !== null) {
     svg
