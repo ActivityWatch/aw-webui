@@ -1180,7 +1180,11 @@ export default {
     },
     async loadPeriodCategories() {
       this.periodCategoryError = false;
-      if (!this.showPeriodCategories || ['range', 'interval', 'all'].includes(this.periodLength)) {
+      if (
+        this.priorityDisposed ||
+        !this.showPeriodCategories ||
+        ['range', 'interval', 'all'].includes(this.periodLength)
+      ) {
         this.activityStore.periodCategoryGeneration++;
         return;
       }

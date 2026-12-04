@@ -49,3 +49,9 @@ test('a stale request error cannot paint an error after colours were disabled', 
   await loading;
   expect(vm.periodCategoryError).toBe(false);
 });
+
+test('a disposed Activity view never restarts category queries', async () => {
+  const vm = context({ priorityDisposed: true });
+  await load.call(vm);
+  expect(vm.activityStore.ensure_period_category_history).not.toHaveBeenCalled();
+});
