@@ -381,6 +381,12 @@ export default {
     exportFailed: 'Не вдалося експортувати: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher зупинено:',
+      lastReported: 'Останній звіт від {name}: {ago}.',
+      hint: 'Перевірте значок у треї або {link}.',
+      restart: 'перезапустіть watcher',
+    },
     title: 'Активність',
     browserAllowlistMiss:
       'Для цього періоду не знайдено відповідного вікна браузера. Якщо ви користувалися форком Chromium/Firefox, назва його застосунку може ще не розпізнаватися.',
@@ -454,6 +460,9 @@ export default {
     filterAudibleTooltip:
       'Якщо активне вікно — вкладка браузера зі звуком, рахувати як активність. Потрібен browser watcher.',
     showCategory: 'Показати категорію',
+    hideCategories: 'Приховати категорії',
+    hideCategoriesHelp:
+      'Приховані категорії та їхні підкатегорії виключаються із загальних підсумків активності та списків застосунків і категорій. В Android списки доменів і URL браузера не фільтруються. Зберігається як типове налаштування.',
     newViewTitle: 'Новий перегляд',
     viewId: 'ID',
     viewName: 'Назва',
@@ -491,6 +500,10 @@ export default {
     periodThisWeek: 'цей тиждень',
     periodThisMonth: 'цей місяць',
     periodThisYear: 'цей рік',
+    periodSelectedDay: 'за вибраний день',
+    periodSelectedWeek: 'за вибраний тиждень',
+    periodSelectedMonth: 'за вибраний місяць',
+    periodSelectedYear: 'за вибраний рік',
     periodLast7d: 'останні 7 днів',
     periodLast30d: 'останні 30 днів',
     periodCustomRange: 'за вибраний період',
@@ -532,6 +545,7 @@ export default {
     scrollHint:
       'Коліщатко — масштаб, свайп/горизонтальна прокрутка — панорама, стрілки — навігація',
     loading: 'Завантаження…',
+    categorizedRow: 'За категоріями',
   },
   stopwatch: {
     title: 'Секундомір',

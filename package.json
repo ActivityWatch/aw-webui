@@ -137,7 +137,7 @@
     "vue-router": "^3.5.3",
     "vue-style-loader": "^4.1.0",
     "webpack": "^5.112",
-    "webpack-dev-middleware": "^7.1.1",
+    "webpack-dev-middleware": "^7.4.6",
     "webpack-hot-middleware": "^2.22.2",
     "webpack-merge": "^5.8.0"
   },
@@ -153,6 +153,6 @@
     "postcss": "^8.5.10",
     "serialize-javascript": "^7.0.5",
     "webpack-dev-server": "^5.2.4",
-    "cross-spawn": "^7.0.6"
+    "cross-spawn": "^7.1.2"
   }
 }

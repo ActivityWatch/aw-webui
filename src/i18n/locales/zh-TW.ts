@@ -399,6 +399,12 @@ export default {
     exportFailed: '匯出失敗：{error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: '監測器已停止回報：',
+      lastReported: '{name} 最後一次回報於{ago}。',
+      hint: '請檢查系統匣圖示或{link}。',
+      restart: '重新啟動監測器',
+    },
     title: '活動',
     browserAllowlistMiss:
       '此期間內找不到相符的瀏覽器視窗。如果您使用的是 Chromium/Firefox 衍生版本，其應用程式名稱可能尚未被辨識。',
@@ -469,6 +475,9 @@ export default {
       '排除由閒置偵測元件（aw-watcher-afk）標記為閒置的時間（通常為一段時間沒有鍵盤或滑鼠輸入後）。缺少閒置偵測資料並不代表您處於閒置狀態。符合「一律計為使用中」比對樣式的應用程式仍會納入計算。',
     filterAudibleTooltip: '若目前前景視窗為播放聲音的瀏覽器分頁，即計為使用中。需要瀏覽器監測器。',
     showCategory: '顯示分類',
+    hideCategories: '隱藏分類',
+    hideCategoriesHelp:
+      '隱藏的分類及其子分類不會列入活動總計，也不會出現在應用程式與分類清單中。在 Android 上，瀏覽器的網域與網址清單不會被篩選。此設定會儲存為預設值。',
     newViewTitle: '新增檢視',
     viewId: 'ID',
     viewName: '名稱',
@@ -504,6 +513,10 @@ export default {
     periodThisWeek: '本週',
     periodThisMonth: '本月',
     periodThisYear: '今年',
+    periodSelectedDay: '所選日期內',
+    periodSelectedWeek: '所選週內',
+    periodSelectedMonth: '所選月份內',
+    periodSelectedYear: '所選年份內',
     periodLast7d: '最近 7 天',
     periodLast30d: '最近 30 天',
     periodCustomRange: '所選範圍內',
@@ -536,6 +549,7 @@ export default {
     topBucketData: '資料桶主要項目',
   },
   timeline: {
+    categorizedRow: '已分類',
     title: '時間軸',
     intro:
       '瀏覽各追蹤元件（監測器）所記錄的事件。「使用中」與「閒置」僅反映是否偵測到輸入操作，並非衡量生產力。缺少閒置偵測資料並不代表處於閒置狀態。',

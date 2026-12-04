@@ -388,6 +388,12 @@ export default {
     exportFailed: 'Ekspor gagal: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher berhenti:',
+      lastReported: '{name} terakhir melapor {ago}.',
+      hint: 'Periksa ikon baki sistem atau {link}.',
+      restart: 'mulai ulang watcher',
+    },
     title: 'Aktivitas',
     browserAllowlistMiss:
       'Tidak ada jendela browser yang cocok untuk periode ini. Jika Anda menjelajah dengan fork Chromium/Firefox, nama aplikasinya mungkin belum dikenali.',
@@ -460,6 +466,9 @@ export default {
     filterAudibleTooltip:
       'Jika jendela aktif adalah tab browser yang bersuara, hitung sebagai aktif. Memerlukan watcher browser.',
     showCategory: 'Tampilkan kategori',
+    hideCategories: 'Sembunyikan kategori',
+    hideCategoriesHelp:
+      'Kategori yang disembunyikan beserta subkategorinya dikecualikan dari total aktivitas serta daftar aplikasi dan kategori. Di Android, daftar domain dan URL browser tidak difilter. Disimpan sebagai default.',
     newViewTitle: 'Tampilan baru',
     viewId: 'ID',
     viewName: 'Nama',
@@ -497,6 +506,10 @@ export default {
     periodThisWeek: 'minggu ini',
     periodThisMonth: 'bulan ini',
     periodThisYear: 'tahun ini',
+    periodSelectedDay: 'pada hari yang dipilih',
+    periodSelectedWeek: 'dalam minggu yang dipilih',
+    periodSelectedMonth: 'dalam bulan yang dipilih',
+    periodSelectedYear: 'dalam tahun yang dipilih',
     periodLast7d: '7 hari terakhir',
     periodLast30d: '30 hari terakhir',
     periodCustomRange: 'dalam rentang yang dipilih',
@@ -538,6 +551,7 @@ export default {
     scrollHint:
       'Gulir untuk zoom, geser/gulir horizontal untuk menggeser, tombol panah untuk bernavigasi',
     loading: 'Memuat...',
+    categorizedRow: 'Terkategori',
   },
   stopwatch: {
     title: 'Stopwatch',

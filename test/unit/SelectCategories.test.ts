@@ -175,4 +175,22 @@ describe('structural category selectors', () => {
     expect(latest(wrapper)).toEqual([1, 2].map(i => [fixtures[i].name, fixtures[i].rule]));
     expect(wrapper.findAll('.b-form-tag')).toHaveLength(1);
   });
+  test('includeUncategorized offers Uncategorized once, after configured categories', async () => {
+    expect(
+      selector()
+        .findAll('option')
+        .wrappers.map(o => o.text())
+    ).not.toContain('Uncategorized');
+
+    const wrapper = selector({ includeUncategorized: true });
+    const texts = wrapper.findAll('option').wrappers.map(o => o.text());
+    expect(texts.filter(text => text === 'Uncategorized')).toHaveLength(1);
+    await choose(wrapper, fixtures.length);
+    expect(latest(wrapper)).toEqual([['Uncategorized']]);
+
+    useCategoryStore().classes.push({ name: ['Uncategorized'], rule: { type: null } });
+    await settle();
+    const again = wrapper.findAll('option').wrappers.map(o => o.text());
+    expect(again.filter(text => text === 'Uncategorized')).toHaveLength(1);
+  });
 });

@@ -52,6 +52,12 @@ export function timeperiodEnd(tp: TimePeriod): moment.Moment {
   return advanceTimeperiodStart(tp.start, tp.length[0], tp.length[1], tp.offset);
 }
 
+/** Whether `now` falls inside the period, i.e. it is the current day/week/month/year. */
+export function timeperiodContains(tp: TimePeriod, now: moment.MomentInput = undefined): boolean {
+  const t = moment(now);
+  return !t.isBefore(moment(tp.start)) && t.isBefore(timeperiodEnd(tp));
+}
+
 export function dateToTimeperiod(
   date: string,
   offset: string,

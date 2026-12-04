@@ -395,6 +395,12 @@ export default {
     exportFailed: 'Échec de l’exportation : {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher arrêté :',
+      lastReported: '{name} a envoyé son dernier rapport {ago}.',
+      hint: 'Vérifiez l’icône de la zone de notification ou {link}.',
+      restart: 'redémarrez le watcher',
+    },
     title: 'Activité',
     browserAllowlistMiss:
       'Aucune fenêtre de navigateur correspondante pour cette période. Si vous naviguiez avec un dérivé de Chromium/Firefox, le nom de son application n’est peut-être pas encore reconnu.',
@@ -470,6 +476,9 @@ export default {
     filterAudibleTooltip:
       'Si la fenêtre active est un onglet de navigateur audible, elle est comptée comme active. Nécessite un watcher de navigateur.',
     showCategory: 'Afficher la catégorie',
+    hideCategories: 'Masquer des catégories',
+    hideCategoriesHelp:
+      'Les catégories masquées et leurs sous-catégories sont exclues des totaux d’activité et des listes d’applications et de catégories. Sur Android, les listes de domaines et d’URL du navigateur ne sont pas filtrées. Enregistré comme réglage par défaut.',
     newViewTitle: 'Nouvelle vue',
     viewId: 'ID',
     viewName: 'Nom',
@@ -507,6 +516,10 @@ export default {
     periodThisWeek: 'cette semaine',
     periodThisMonth: 'ce mois-ci',
     periodThisYear: 'cette année',
+    periodSelectedDay: 'sur le jour sélectionné',
+    periodSelectedWeek: 'sur la semaine sélectionnée',
+    periodSelectedMonth: 'sur le mois sélectionné',
+    periodSelectedYear: 'sur l’année sélectionnée',
     periodLast7d: 'sur les 7 derniers jours',
     periodLast30d: 'sur les 30 derniers jours',
     periodCustomRange: 'sur la plage sélectionnée',
@@ -549,6 +562,7 @@ export default {
     scrollHint:
       'Faites défiler pour zoomer, balayez ou faites défiler horizontalement pour vous déplacer, utilisez les flèches pour naviguer',
     loading: 'Chargement…',
+    categorizedRow: 'Catégorisé',
   },
   stopwatch: {
     title: 'Chronomètre',

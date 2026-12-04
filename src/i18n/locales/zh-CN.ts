@@ -369,6 +369,12 @@ export default {
     exportFailed: '导出失败：{error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher 已停止：',
+      lastReported: '{name} 最后一次报告于{ago}。',
+      hint: '请检查托盘图标或{link}。',
+      restart: '重启 watcher',
+    },
     title: '活动',
     browserAllowlistMiss:
       '此时间段内未找到匹配的浏览器窗口。如果您使用的是 Chromium/Firefox 衍生浏览器，其应用名称可能尚未被识别。',
@@ -435,6 +441,9 @@ export default {
     filterAfkTooltip: '过滤空闲状态监控检测到没有键鼠输入的时段。',
     filterAudibleTooltip: '如果活动窗口是有声音的浏览器标签页，则计为活跃。需要浏览器 watcher。',
     showCategory: '显示分类',
+    hideCategories: '隐藏分类',
+    hideCategoriesHelp:
+      '隐藏的分类及其子分类不会计入活动总计，也不会出现在应用和分类列表中。在 Android 上，浏览器的域名和网址列表不会被筛选。此设置将保存为默认值。',
     newViewTitle: '新建视图',
     viewId: 'ID',
     viewName: '名称',
@@ -470,6 +479,10 @@ export default {
     periodThisWeek: '本周',
     periodThisMonth: '本月',
     periodThisYear: '今年',
+    periodSelectedDay: '在所选日期内',
+    periodSelectedWeek: '在所选周内',
+    periodSelectedMonth: '在所选月份内',
+    periodSelectedYear: '在所选年份内',
     periodLast7d: '最近 7 天',
     periodLast30d: '最近 30 天',
     periodCustomRange: '在所选范围内',
@@ -510,6 +523,7 @@ export default {
     noEvents: '没有符合筛选条件的事件。未更新时间线。',
     scrollHint: '滚动缩放，滑动/水平滚动平移，方向键导航',
     loading: '加载中...',
+    categorizedRow: '已分类',
   },
   stopwatch: {
     title: '秒表',
