@@ -134,9 +134,9 @@ function update(
     // usage events on mobile), independent of category filters;
     // the "Time active" headline additionally intersects with window events and
     // applies the active filters (see #722), so bars can be slightly higher.
-    rect
-      .append('title')
-      .text(label + '\n' + seconds_to_duration(usage_time) + '\n(device active time)');
+    const activeTimeTitle =
+      label + '\n' + seconds_to_duration(usage_time) + '\n(device active time)';
+    rect.append('title').text(activeTimeTitle);
 
     // Keep active-duration heights comparable. Missing category coverage stays
     // grey; overlapping or rounded category totals cannot exceed the bar.
@@ -165,7 +165,7 @@ function update(
       segment
         .append('title')
         .text(
-          label +
+          activeTimeTitle +
             '\n' +
             (event.data['$category'] || ['Uncategorized']).join(' > ') +
             '\n' +
