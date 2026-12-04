@@ -408,6 +408,12 @@ export default {
     exportFailed: '내보내기 실패: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: '워처가 중지됨:',
+      lastReported: '{name}의 마지막 보고: {ago}.',
+      hint: '트레이 아이콘을 확인하거나 {link}.',
+      restart: '워처를 다시 시작하세요',
+    },
     title: '활동',
     browserAllowlistMiss:
       '이 기간에 일치하는 브라우저 창이 없습니다. Chromium/Firefox 파생 브라우저를 사용했다면 해당 앱 이름을 아직 인식하지 못할 수 있습니다.',
@@ -482,6 +488,9 @@ export default {
     filterAudibleTooltip:
       '활성 창이 소리가 나는 브라우저 탭이면 활성으로 계산합니다. 브라우저 워처가 필요합니다.',
     showCategory: '카테고리 표시',
+    hideCategories: '카테고리 숨기기',
+    hideCategoriesHelp:
+      '숨긴 카테고리와 그 하위 카테고리는 활동 합계와 앱·카테고리 목록에서 제외됩니다. Android에서는 브라우저 도메인과 URL 목록이 필터링되지 않습니다. 기본값으로 저장됩니다.',
     newViewTitle: '새 보기',
     viewId: 'ID',
     viewName: '이름',
@@ -519,6 +528,10 @@ export default {
     periodThisWeek: '이번 주',
     periodThisMonth: '이번 달',
     periodThisYear: '올해',
+    periodSelectedDay: '선택한 날에',
+    periodSelectedWeek: '선택한 주에',
+    periodSelectedMonth: '선택한 달에',
+    periodSelectedYear: '선택한 해에',
     periodLast7d: '최근 7일 동안',
     periodLast30d: '최근 30일 동안',
     periodCustomRange: '선택한 범위에서',
@@ -561,6 +574,7 @@ export default {
     noEvents: '선택한 조건에 맞는 이벤트가 없습니다. 타임라인이 업데이트되지 않았습니다.',
     scrollHint: '스크롤로 확대/축소, 스와이프/가로 스크롤로 이동, 화살표 키로 탐색',
     loading: '불러오는 중...',
+    categorizedRow: '분류됨',
   },
   stopwatch: {
     title: '스톱워치',
