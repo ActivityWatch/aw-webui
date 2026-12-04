@@ -32,6 +32,28 @@ test('category stacks preserve the total bar height and keep missing coverage gr
   expect(click).toHaveBeenCalledWith(period);
 });
 
+test.each([80, 100, 200])(
+  'every category tooltip retains device active time with %i seconds of coverage',
+  duration => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const click = jest.fn();
+    periodusage.update(svg, usage, click);
+    const activeTimeTitle = svg.querySelector('rect title').textContent;
+    periodusage.update(svg, usage, click, undefined, {
+      [timeperiodToStr(period)]: [{ ...categories[0], duration }],
+    } as any);
+    const segment = svg.querySelector('.period-category');
+    expect(segment.querySelector('title').textContent).toContain(activeTimeTitle);
+    expect(segment.querySelector('title').textContent).toContain('Work');
+    segment.dispatchEvent(new MouseEvent('mouseover'));
+    expect(segment.getAttribute('opacity')).toBe('0.75');
+    segment.dispatchEvent(new MouseEvent('mouseout'));
+    expect(segment.getAttribute('opacity')).toBe('1');
+    segment.dispatchEvent(new MouseEvent('click'));
+    expect(click).toHaveBeenCalledWith(period);
+  }
+);
+
 test('empty and overlong category totals never create nonfinite or overflowing stacks', () => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   periodusage.update(svg, usage, jest.fn(), undefined, {
