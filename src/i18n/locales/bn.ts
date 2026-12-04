@@ -638,7 +638,7 @@ export default {
     },
     categoryTree: { showPercent: 'শতাংশ দেখান' },
     selectCategories: {
-      chooseTag: 'একটি ট্যাগ বেছে নিন...',
+      chooseTag: 'একটি বিভাগ বেছে নিন...',
       customRegex: 'কাস্টম রেজেক্স',
       useExisting: 'বিদ্যমান বিভাগ ব্যবহার করুন',
     },

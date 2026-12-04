@@ -613,7 +613,7 @@ export default {
     },
     categoryTree: { showPercent: '显示百分比' },
     selectCategories: {
-      chooseTag: '选择标签...',
+      chooseTag: '选择分类...',
       customRegex: '自定义正则表达式',
       useExisting: '使用现有分类',
     },
