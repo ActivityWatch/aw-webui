@@ -243,7 +243,7 @@ div
       input-date.activity-dateinput(
         v-else
         :value="_date"
-        :max="today"
+        :max="todayDate"
         :title="periodIsBrowseable ? periodReadableRange : ''"
         @input="setDate($event, periodLength)"
       )
@@ -631,7 +631,8 @@ export default {
       priorityError: false,
       bucketsStore: useBucketsStore(),
 
-      today: null,
+      dayClock: get_today_with_offset(useSettingsStore().startOfDay),
+      navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
       multideviceNoteDismissed: isMultideviceNoteDismissed(),
       showDeviceBreakdown: false,
@@ -779,6 +780,7 @@ export default {
     // All time is the range from the host's first day with data to today
     allTimeRange: function (): DateRange | null {
       if (this.periodLength !== 'all' || !this.earliestDate) return null;
+      void this.dayClock;
       const today = get_today_with_offset(this.settingsStore.startOfDay);
       return { start: this.earliestDate < today ? this.earliestDate : today, end: today };
     },
@@ -835,6 +837,8 @@ export default {
     },
     _date: function () {
       const offset = this.settingsStore.startOfDay;
+      // Invalidate the implicit Today selection when the reporting day rolls over.
+      void this.dayClock;
       if (this.periodLength === 'range') {
         return this.dateRange ? this.dateRange.start : get_today_with_offset(offset);
       }
@@ -853,6 +857,9 @@ export default {
       return baseDate;
     },
     todayDate: function () {
+      // dayClock invalidates this cache only when the reporting day changes,
+      // not on every clock tick (which would also invalidate timeperiod).
+      void this.dayClock;
       return get_today_with_offset(this.settingsStore.startOfDay);
     },
     nextDisabled: function () {
@@ -1111,6 +1118,12 @@ export default {
     },
   },
 
+  created: function () {
+    this.navigationTimer = setInterval(this.updateNavigationClock, 60000);
+    window.addEventListener('focus', this.updateNavigationClock);
+    document.addEventListener('visibilitychange', this.updateNavigationClock);
+  },
+
   mounted: async function () {
     this.viewsStore.load();
     this.categoryStore.load();
@@ -1126,12 +1139,19 @@ export default {
   },
 
   beforeDestroy: async function () {
+    if (this.navigationTimer !== null) clearInterval(this.navigationTimer);
+    window.removeEventListener('focus', this.updateNavigationClock);
+    document.removeEventListener('visibilitychange', this.updateNavigationClock);
     this.priorityDisposed = true;
     // Cancels pending requests and resets store
     await this.activityStore.reset();
   },
 
   methods: {
+    updateNavigationClock: function () {
+      this.navigationNow = Date.now();
+      this.dayClock = get_today_with_offset(this.settingsStore.startOfDay);
+    },
     secondsToDuration(seconds: number): string {
       return seconds_to_duration(seconds);
     },
@@ -1416,6 +1436,7 @@ export default {
       }
       // Invalidate the cached navigation boundary when refreshing newly recorded activity.
       this.navigationNow = Date.now();
+      this.dayClock = get_today_with_offset(this.settingsStore.startOfDay);
       if (force && this.periodLength === 'all') {
         // Cancel the running All time query now rather than after the lookup
         getClient().abort();

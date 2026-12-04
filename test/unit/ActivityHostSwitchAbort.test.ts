@@ -172,7 +172,7 @@ test('a deferred refresh handles expected activity cancellation', async () => {
     prioritySaving: false,
     viewSavePending: false,
     timeperiod: {},
-    settingsStore: {},
+    settingsStore: { startOfDay: '00:00' },
     activityStore: { ensure_loaded: jest.fn().mockRejectedValue(new Error('canceled')) },
     refreshGeneration: 0,
     refreshing: false,

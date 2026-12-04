@@ -9,6 +9,7 @@ const Activity: any = ActivityComponent;
 function vmFor() {
   const vm: any = {
     settingsStore: {
+      startOfDay: '00:00',
       activityHiddenCategories: [],
       update: jest.fn(),
       $patch: jest.fn(),

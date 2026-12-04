@@ -1,0 +1,150 @@
+import { createLocalVue, shallowMount } from '@vue/test-utils';
+import BootstrapVue from 'bootstrap-vue';
+import { createPinia, setActivePinia } from 'pinia';
+import ActivityComponent from '~/views/activity/Activity.vue';
+import { useSettingsStore } from '~/stores/settings';
+
+const Activity: any = ActivityComponent;
+let wrapper;
+
+function mountActivity(date = '2026-12-03') {
+  const localVue = createLocalVue();
+  localVue.use(BootstrapVue);
+  localVue.filter('friendlyduration', value => value);
+  localVue.filter('friendlyperiod', value => value.start);
+  wrapper = shallowMount(
+    { ...Activity, mounted: [], watch: {} },
+    {
+      localVue,
+      propsData: { host: 'test', periodLength: 'day', date },
+      stubs: ['router-view', 'aw-devonly', 'aw-periodusage', 'icon'],
+      mocks: {
+        $route: { params: {}, query: {}, meta: { subview: 'view' } },
+        $router: { push: jest.fn() },
+      },
+      computed: {
+        activityDiagnostic: () => null,
+        isMultidevice: () => false,
+        views: () => [],
+        buckets: () => [],
+        hosts: () => [],
+        periodusage: () => [],
+      },
+    }
+  );
+  jest.spyOn(wrapper.vm.activityStore, 'reset').mockResolvedValue(undefined);
+  return wrapper.vm;
+}
+
+function nextButton() {
+  return wrapper.findAll('b-input-group-append-stub b-button-stub').at(0);
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia());
+  useSettingsStore().startOfDay = '00:00';
+  jest.useFakeTimers().setSystemTime(new Date(2026, 11, 3, 23, 59, 30));
+});
+
+afterEach(() => {
+  if (wrapper) wrapper.destroy();
+  wrapper = undefined;
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
+test('enables Next after midnight without a reload, keeping the selected day', async () => {
+  const vm = mountActivity();
+  expect(vm.todayDate).toBe('2026-12-03');
+  expect(vm.nextDisabled).toBe(true);
+  expect(nextButton().attributes('disabled')).toBe('true');
+
+  jest.advanceTimersByTime(60000);
+  await vm.$nextTick();
+
+  expect(vm.todayDate).toBe('2026-12-04');
+  expect(vm._date).toBe('2026-12-03');
+  expect(vm.nextDisabled).toBe(false);
+  expect(nextButton().attributes('disabled')).toBeUndefined();
+  expect(wrapper.findComponent({ name: 'input-date' }).props('max')).toBe('2026-12-04');
+  await wrapper.setProps({ date: '2026-12-04' });
+  expect(vm.nextDisabled).toBe(true);
+});
+
+test('uses the configured start of day rather than midnight', async () => {
+  useSettingsStore().startOfDay = '04:00';
+  jest.setSystemTime(new Date(2026, 11, 4, 3, 59, 30));
+  const vm = mountActivity();
+  expect(vm.todayDate).toBe('2026-12-03');
+  expect(vm.nextDisabled).toBe(true);
+  jest.advanceTimersByTime(60000);
+  await vm.$nextTick();
+  expect(vm.todayDate).toBe('2026-12-04');
+  expect(vm.nextDisabled).toBe(false);
+});
+
+test.each(['focus', 'visibilitychange', 'refresh'])(
+  '%s rechecks the day after a sleeping tab without waiting for a timer',
+  async action => {
+    const vm = mountActivity();
+    expect(vm.nextDisabled).toBe(true);
+    // Jump the wall clock without delivering timer callbacks, like a suspended tab.
+    jest.setSystemTime(new Date(2026, 11, 4, 8));
+    if (action === 'refresh') {
+      jest.spyOn(vm.activityStore, 'ensure_loaded').mockResolvedValue(undefined);
+      jest.spyOn(vm.activityStore, 'ensure_category_history').mockResolvedValue(undefined);
+      await vm.refresh(true);
+    } else {
+      const target = action === 'focus' ? window : document;
+      target.dispatchEvent(new Event(action));
+    }
+    await vm.$nextTick();
+    expect(vm.todayDate).toBe('2026-12-04');
+    expect(vm.nextDisabled).toBe(false);
+  }
+);
+
+test('the implicit Today selection advances with the reporting day', async () => {
+  const vm = mountActivity('');
+  expect(vm._date).toBe('2026-12-03');
+  expect(vm.timeperiod.start).toContain('2026-12-03');
+  jest.advanceTimersByTime(60000);
+  await vm.$nextTick();
+  expect(vm._date).toBe('2026-12-04');
+  expect(vm.timeperiod.start).toContain('2026-12-04');
+  expect(vm.nextDisabled).toBe(true);
+});
+
+test('All time extends to the new day', async () => {
+  const vm = mountActivity();
+  await wrapper.setProps({ periodLength: 'all' });
+  await wrapper.setData({ earliestDate: '2026-12-01' });
+  expect(vm.allTimeRange).toEqual({ start: '2026-12-01', end: '2026-12-03' });
+  jest.advanceTimersByTime(60000);
+  await vm.$nextTick();
+  expect(vm.allTimeRange).toEqual({ start: '2026-12-01', end: '2026-12-04' });
+});
+
+test('clock ticks within one reporting day do not invalidate the query period', async () => {
+  jest.setSystemTime(new Date(2026, 11, 3, 12));
+  const vm = mountActivity('');
+  const period = vm.timeperiod;
+  const changed = jest.fn();
+  vm.$watch('timeperiod', changed);
+  jest.advanceTimersByTime(5 * 60000);
+  await vm.$nextTick();
+  expect(vm.timeperiod).toBe(period);
+  expect(changed).not.toHaveBeenCalled();
+});
+
+test('stops the clock and removes resume listeners when leaving Activity', () => {
+  const vm = mountActivity();
+  const now = vm.navigationNow;
+  wrapper.destroy();
+  wrapper = undefined;
+  jest.advanceTimersByTime(60000);
+  window.dispatchEvent(new Event('focus'));
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(vm.navigationNow).toBe(now);
+  expect(jest.getTimerCount()).toBe(0);
+});
