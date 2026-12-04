@@ -554,6 +554,8 @@ export default {
     scrollHint: 'Tembeza kukuza, swipe/tembeza kwa usawa kupanua, vitufe vya mshale kuelekeza',
     loading: 'Inapakia...',
     categorizedRow: 'Iliyopangwa',
+    loadError: 'Imeshindwa kupakia matukio ya masafa haya.',
+    retry: 'Jaribu tena',
   },
   stopwatch: {
     title: 'Saa ya Kuhesabu',
