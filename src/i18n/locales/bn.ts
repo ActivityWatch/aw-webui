@@ -950,6 +950,8 @@ export default {
       rule: 'নিয়ম',
       type: 'ধরন',
       pattern: 'প্যাটার্ন',
+      expandPattern: 'প্যাটার্ন প্রসারিত করুন (Shift+Enter)',
+      collapsePattern: 'প্যাটার্ন সংকুচিত করুন (Shift+Enter)',
       caseInsensitive: 'বড়/ছোট হাতের অক্ষর নির্বিশেষে',
       matchFields: 'মেলানোর ফিল্ড',
       matchFieldsHelp: 'প্রতিটি স্ট্রিং ফিল্ডের সাথে মেলাতে খালি রাখুন (ডিফল্ট)।',

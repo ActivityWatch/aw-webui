@@ -947,6 +947,8 @@ export default {
       rule: 'Правило',
       type: 'Тип',
       pattern: 'Шаблон',
+      expandPattern: 'Розгорнути шаблон (Shift+Enter)',
+      collapsePattern: 'Згорнути шаблон (Shift+Enter)',
       caseInsensitive: 'Без урахування регістру',
       matchFields: 'Поля для зіставлення',
       matchFieldsHelp: 'Залиште порожнім, щоб зіставляти всі рядкові поля (типово).',

@@ -957,6 +957,8 @@ export default {
       rule: 'ルール',
       type: '種類',
       pattern: 'パターン',
+      expandPattern: 'パターンを展開 (Shift+Enter)',
+      collapsePattern: 'パターンを折りたたむ (Shift+Enter)',
       caseInsensitive: '大文字と小文字を区別しない',
       matchFields: '一致対象のフィールド',
       matchFieldsHelp: '空欄にすると、すべての文字列フィールドに一致します (既定)。',

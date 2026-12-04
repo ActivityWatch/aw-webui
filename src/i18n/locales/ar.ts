@@ -942,6 +942,8 @@ export default {
       rule: 'القاعدة',
       type: 'النوع',
       pattern: 'النمط',
+      expandPattern: 'توسيع النمط (Shift+Enter)',
+      collapsePattern: 'طي النمط (Shift+Enter)',
       caseInsensitive: 'غير حساس لحالة الأحرف',
       matchFields: 'حقول المطابقة',
       matchFieldsHelp: 'اتركه فارغًا لمطابقة كل حقول النصوص (الافتراضي).',

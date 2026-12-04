@@ -955,6 +955,8 @@ export default {
       rule: 'नियम',
       type: 'प्रकार',
       pattern: 'पैटर्न',
+      expandPattern: 'पैटर्न फैलाएं (Shift+Enter)',
+      collapsePattern: 'पैटर्न समेटें (Shift+Enter)',
       caseInsensitive: 'अक्षर-भेद अनदेखा करें',
       matchFields: 'मिलान फ़ील्ड',
       matchFieldsHelp: 'सभी स्ट्रिंग फ़ील्ड से मिलान के लिए खाली छोड़ें (डिफ़ॉल्ट)।',
