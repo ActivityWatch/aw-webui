@@ -836,21 +836,20 @@ export default {
       return this.$t(`activity.${key}`, params).toString();
     },
     _date: function () {
-      const offset = this.settingsStore.startOfDay;
-      // Invalidate the implicit Today selection when the reporting day rolls over.
-      void this.dayClock;
+      // Only implicit Today selections depend on the clock; explicit historical
+      // dates must not invalidate timeperiod and restart their loads overnight.
       if (this.periodLength === 'range') {
-        return this.dateRange ? this.dateRange.start : get_today_with_offset(offset);
+        return this.dateRange ? this.dateRange.start : this.todayDate;
       }
       if (this.periodLength === 'interval') {
         return this.exactInterval
           ? moment(this.exactInterval.start).format('YYYY-MM-DD')
-          : get_today_with_offset(offset);
+          : this.todayDate;
       }
       // A valid day in the URL still applies when the period segment is unknown,
       // so the date picker changes what is shown while the warning is up.
       const urlDateIsDay = !!this.date && moment(this.date, 'YYYY-MM-DD', true).isValid();
-      const baseDate = urlDateIsDay ? this.date : get_today_with_offset(offset);
+      const baseDate = urlDateIsDay ? this.date : this.todayDate;
       if (['week', 'month', 'year'].includes(this.periodLength)) {
         return periodStartDate(baseDate, this.periodLength);
       }

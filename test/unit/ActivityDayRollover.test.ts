@@ -137,6 +137,25 @@ test('clock ticks within one reporting day do not invalidate the query period', 
   expect(changed).not.toHaveBeenCalled();
 });
 
+test.each(['day', 'week', 'month', 'year', 'last7d', 'last30d'])(
+  'an explicit historical %s report is not reloaded at the reporting-day boundary',
+  async periodLength => {
+    const vm = mountActivity('2026-11-15');
+    await wrapper.setProps({ periodLength });
+    const period = vm.timeperiod;
+    const refresh = jest.spyOn(vm, 'refresh').mockResolvedValue(undefined);
+    // Keep the production watcher: a new period object would restart the load.
+    vm.$watch('timeperiod', Activity.watch.timeperiod);
+
+    jest.advanceTimersByTime(60000);
+    await vm.$nextTick();
+
+    expect(vm.todayDate).toBe('2026-12-04');
+    expect(vm.timeperiod).toBe(period);
+    expect(refresh).not.toHaveBeenCalled();
+  }
+);
+
 test('stops the clock and removes resume listeners when leaving Activity', () => {
   const vm = mountActivity();
   const now = vm.navigationNow;
