@@ -40,6 +40,15 @@ test('loads category history independently of active category filters and preser
   expect(store.active.history).toEqual(active);
 });
 
+test('a desktop host without an AFK bucket schedules no category queries', async () => {
+  const { client, store, opts } = setup();
+  store.buckets.afk = [];
+  const query = jest.spyOn(client, 'query').mockResolvedValue([{ cat_events: [] }]);
+  await store.ensure_period_category_history(opts.timeperiod);
+  expect(query).not.toHaveBeenCalled();
+  expect(store.periodCategoryHistory).toEqual({});
+});
+
 test('a context switch discards an in-flight category response', async () => {
   const { client, store, opts } = setup();
   jest.spyOn(client, 'query').mockImplementation(async () => {
