@@ -1495,7 +1495,7 @@ export default {
       } finally {
         if (generation === this.refreshGeneration) {
           this.refreshing = false;
-          await this.loadPeriodCategories();
+          if (this.showPeriodCategories) await this.loadPeriodCategories();
         }
       }
     },
