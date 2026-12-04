@@ -38,6 +38,8 @@ describe('i18n', () => {
     expect(isAppLocale('id')).toBe(true);
     expect(isAppLocale('id-ID')).toBe(false);
     expect(isAppLocale('sw')).toBe(true);
+    expect(isAppLocale('ko')).toBe(true);
+    expect(isAppLocale('ko-KR')).toBe(false);
     expect(isAppLocale('zh-TW')).toBe(true);
     expect(isAppLocale('zh-Hant')).toBe(false);
     expect(isAppLocale('')).toBe(false);
@@ -493,7 +495,7 @@ describe('i18n', () => {
 
   test('initial locale falls back to en', async () => {
     Object.defineProperty(navigator, 'language', {
-      value: 'ko-KR',
+      value: 'it-IT',
       configurable: true,
     });
     const { i18n } = await loadI18n();
@@ -524,6 +526,24 @@ describe('i18n', () => {
     expect(i18n.t('common.save')).toBe('Hifadhi');
     expect(document.documentElement.lang).toBe('sw');
     expect(localStorage.getItem('locale')).toBe('sw');
+  });
+
+  test('initial locale detects Korean browser language', async () => {
+    Object.defineProperty(navigator, 'language', {
+      value: 'ko-KR',
+      configurable: true,
+    });
+    const { i18n } = await loadI18n();
+    expect(i18n.locale).toBe('ko');
+  });
+
+  test('setAppLocale switches to Korean messages', async () => {
+    const { setAppLocale, i18n } = await loadI18n();
+    await setAppLocale('ko');
+    expect(i18n.locale).toBe('ko');
+    expect(i18n.t('common.save')).toBe('저장');
+    expect(document.documentElement.lang).toBe('ko');
+    expect(localStorage.getItem('locale')).toBe('ko');
   });
 
   test.each([
