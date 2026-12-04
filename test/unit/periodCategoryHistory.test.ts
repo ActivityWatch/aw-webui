@@ -61,6 +61,20 @@ test('an incomplete desktop pair falls back to available Android category data',
   expect(code).not.toContain('window_host');
 });
 
+test.each([true, false])(
+  'stopwatch category queries respect include_stopwatch=%s',
+  async include => {
+    const { client, store, opts } = setup();
+    store.buckets.stopwatch = ['stopwatch_host'];
+    opts.include_stopwatch = include;
+    const query = jest.spyOn(client, 'query').mockResolvedValue([{ cat_events: [] }]);
+    await store.ensure_period_category_history(opts.timeperiod);
+    expect(query).toHaveBeenCalled();
+    const code = (query.mock.calls[0][1] as string[]).join('\n');
+    expect(code.includes('query_bucket("stopwatch_host")')).toBe(include);
+  }
+);
+
 test('a context switch discards an in-flight category response', async () => {
   const { client, store, opts } = setup();
   jest.spyOn(client, 'query').mockImplementation(async () => {
