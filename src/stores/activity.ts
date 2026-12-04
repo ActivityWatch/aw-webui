@@ -497,6 +497,7 @@ export const useActivityStore = defineStore('activity', {
               ...unfiltered,
               categories: useCategoryStore().classes_for_query,
               bid_browsers: this.buckets.browser,
+              bid_stopwatch: options.include_stopwatch ? this.buckets.stopwatch[0] : undefined,
               ...(mobile
                 ? { bid_android: mobile, isIos: mobile.startsWith('aw-import-screentime') }
                 : { bid_window: this.buckets.window[0], bid_afk: this.buckets.afk[0] }),
