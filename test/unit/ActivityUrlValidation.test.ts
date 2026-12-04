@@ -40,6 +40,7 @@ function makeVm(periodLength: string, date: string | undefined) {
     'periodLengths',
     'timeperiod',
     '_date',
+    'todayDate',
     'periodIsBrowseable',
     'periodReadableRange',
     'allTimeRange',
