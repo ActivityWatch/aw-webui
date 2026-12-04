@@ -476,7 +476,12 @@ export const useActivityStore = defineStore('activity', {
       const isCurrent = () => contextCurrent() && generation === this.periodCategoryGeneration;
       this.periodCategoryHistory = {};
       const mobile = this.buckets.window.length ? null : this.android_history_bucket();
-      if (!mobile && !this.buckets.window.length && this.query_hosts.length < 2) return;
+      if (
+        this.query_hosts.length < 2 &&
+        !mobile &&
+        !(this.buckets.window.length && this.buckets.afk.length)
+      )
+        return;
       const unfiltered = { ...options, filter_categories: null, exclude_categories: null };
       const params =
         this.query_hosts.length > 1
