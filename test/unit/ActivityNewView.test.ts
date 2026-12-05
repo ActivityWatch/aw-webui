@@ -139,8 +139,7 @@ test('an id kept only in saved settings (after Restore defaults) cannot be reuse
   expect(views.views.some(v => v.id === 'custom')).toBe(false);
 });
 
-// Returns the listed errors instead of the wrapper message, so a test can tell
-// which rule rejected the form.
+// Return the listed errors, not the wrapper message, to show which rule failed.
 const translate = (key: string, params?: { errors: string }) =>
   key === 'activity.invalidForm' ? params?.errors : key;
 
