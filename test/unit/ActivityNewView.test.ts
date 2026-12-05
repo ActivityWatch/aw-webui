@@ -138,3 +138,27 @@ test('an id kept only in saved settings (after Restore defaults) cannot be reuse
   expect(useSettingsStore().views).toEqual(saved);
   expect(views.views.some(v => v.id === 'custom')).toBe(false);
 });
+
+// Returns the listed errors instead of the wrapper message, so a test can tell
+// which rule rejected the form.
+const translate = (key: string, params?: { errors: string }) =>
+  key === 'activity.invalidForm' ? params?.errors : key;
+
+function validate(id: string) {
+  const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => undefined);
+  const vm: any = { viewsStore: useViewsStore(), new_view: { id, name: 'Custom' }, $t: translate };
+  return { valid: Activity.methods.checkFormValidity.call(vm), alertSpy };
+}
+
+test('the reserved id "default" is rejected with its own error', () => {
+  const { valid, alertSpy } = validate('default');
+  expect(valid).toBe(false);
+  expect(alertSpy).toHaveBeenCalledTimes(1);
+  expect(alertSpy).toHaveBeenCalledWith('activity.errIdReserved');
+});
+
+test('an ordinary custom id is accepted', () => {
+  const { valid, alertSpy } = validate('custom');
+  expect(valid).toBe(true);
+  expect(alertSpy).not.toHaveBeenCalled();
+});
