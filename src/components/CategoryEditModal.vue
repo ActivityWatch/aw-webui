@@ -6,6 +6,8 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
       b-form-input(v-model="editing.name")
     b-input-group(:prepend="$t('ui.categoryEditor.parent')")
       b-select(v-model="editing.parent", :options="allCategories")
+    small.text-danger(v-if="nameTaken")
+      | {{ $t('ui.categoryEditor.nameTaken') }}
     //| ID: {{editing.id}}
 
   hr
@@ -139,7 +141,7 @@ export default {
       return this.canSubmit;
     },
     canSubmit: function () {
-      if (!this.validScore) {
+      if (this.nameTaken || !this.validScore) {
         return false;
       }
       if (this.editing.rule.type === 'regex') {
@@ -152,6 +154,19 @@ export default {
     },
     broad_pattern: function () {
       return this.editing.rule.type === 'regex' && isRegexBroad(this.editing.rule.regex || '');
+    },
+    nameTaken: function () {
+      // Another category already has this exact path: saving would merge the two
+      // or leave a duplicate that categorize() resolves arbitrarily.
+      const isValid = s => s !== null && s !== undefined && s !== '';
+      if (!isValid(this.editing.name)) {
+        return false;
+      }
+      const parent = Array.isArray(this.editing.parent) ? this.editing.parent.filter(isValid) : [];
+      const path = parent.concat(this.editing.name);
+      return (this.categoryStore.classes || []).some(
+        c => c.id !== this.editing.id && _.isEqual(c.name, path)
+      );
     },
     validScore: function () {
       return this.editing.inherit_score || parseCategoryScore(this.editing.score) !== undefined;
@@ -204,7 +219,7 @@ export default {
       this.categoryStore.removeClass(this.categoryId);
     },
     checkFormValidity() {
-      if (!this.validScore) {
+      if (this.nameTaken || !this.validScore) {
         return false;
       }
       if (this.editing.rule.type === 'regex' && !this.validPriority) {

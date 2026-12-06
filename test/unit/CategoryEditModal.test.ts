@@ -506,3 +506,51 @@ describe('CategoryEditModal parent picker', () => {
     expect(parentChoices(['Work', 'Programming'])).toEqual(['', 'Media', 'Work', 'Workshop']);
   });
 });
+
+describe('CategoryEditModal name uniqueness', () => {
+  function setup(editingPath: string[], name: string, parent: string[] = []) {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: ['Media'], rule: { type: 'none' } },
+    ]);
+    const id = store.get_category(editingPath).id;
+    const vm: any = {
+      categoryStore: store,
+      editing: { id, name, parent, rule: { type: 'none' }, inherit_score: true },
+      validScore: true,
+      $nextTick: jest.fn(),
+      $refs: {},
+    };
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    vm.checkFormValidity = () => CategoryEditModal.methods.checkFormValidity.call(vm);
+    return { vm, store };
+  }
+
+  test('renaming onto another category is refused and nothing is saved', () => {
+    const { vm, store } = setup(['Media'], 'Work');
+    expect(vm.nameTaken).toBe(true);
+    expect(CategoryEditModal.computed.canSubmit.call(vm)).toBe(false);
+    const updateClass = jest.spyOn(store, 'updateClass');
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(false);
+    expect(updateClass).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name.join('>'))).toEqual(['Work', 'Work>Programming', 'Media']);
+  });
+
+  test('the same name under a different parent is allowed', () => {
+    const { vm } = setup(['Media'], 'Programming', ['Media']);
+    expect(vm.nameTaken).toBe(false);
+  });
+
+  test('saving a category under its own unchanged name is allowed', () => {
+    const { vm } = setup(['Work', 'Programming'], 'Programming', ['Work']);
+    expect(vm.nameTaken).toBe(false);
+  });
+
+  test('an empty name is not reported as taken', () => {
+    const { vm } = setup(['Media'], '');
+    expect(vm.nameTaken).toBe(false);
+  });
+});
