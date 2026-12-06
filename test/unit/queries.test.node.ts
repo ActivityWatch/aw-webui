@@ -1128,7 +1128,7 @@ describe('exclude_categories', () => {
       );
     });
 
-    test('combines shared and host-specific hides for stopwatch sessions', () => {
+    test('host-specific hides replace shared hides for stopwatch sessions', () => {
       const q = canonicalMultideviceEvents({
         ...multi,
         hosts: ['testhost'],
@@ -1139,7 +1139,7 @@ describe('exclude_categories', () => {
         },
       });
       expect(q).toContain(
-        'stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", [["Uncategorized"],["Media"]]);'
+        'stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", [["Media"]]);'
       );
     });
 
@@ -1161,6 +1161,27 @@ describe('exclude_categories', () => {
           q.indexOf('events = union_no_overlap(events, events_testhost_0);')
         );
         expect(q.match(new RegExp(`${transform}\\(events, "\\$category"`, 'g'))).toHaveLength(1);
+      }
+    );
+
+    test.each(['filter_categories', 'exclude_categories'] as const)(
+      'host %s overrides replace rather than intersect with shared settings',
+      key => {
+        const q = canonicalMultideviceEvents(
+          {
+            ...multi,
+            [key]: [['Games']],
+            host_params: {
+              ...multi.host_params,
+              testhost: { bid_window: desktop.bid_window, [key]: [['Work']] },
+            },
+          },
+          true
+        );
+        const union = q.indexOf('events = union_no_overlap(events, events_testhost_0);');
+        expect(q.slice(union)).not.toContain('filter_keyvals');
+        expect(q.slice(union)).not.toContain('exclude_keyvals');
+        expect(q).toContain('host_cumulative_1 = sum_durations(events);');
       }
     );
 

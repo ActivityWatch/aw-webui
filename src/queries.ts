@@ -420,20 +420,31 @@ export function canonicalMultideviceEvents(
   trackHostDurations = false,
   includeBrowsers = false
 ): string {
-  // Shared filters run after the union. Explicit desktop host overrides stay
-  // local, as get_params has always specified; they select that host's input.
-  const queries: string[] = _.map(params.hosts, (hostname, i) => {
+  // Explicit desktop category overrides replace shared settings in get_params.
+  // Keep that legacy per-host mode for callers asking for different filters on
+  // different devices; the UI's shared category selection uses the merged mode.
+  const perHostCategories = params.hosts.some(host => {
+    const overrides = params.host_params[host];
+    return (
+      overrides &&
+      !isAndroidParams(overrides) &&
+      (overrides.filter_categories?.length || overrides.exclude_categories?.length)
+    );
+  });
+  const mergedParams = perHostCategories
+    ? { ...params, filter_categories: [], exclude_categories: [] }
+    : params;
+  // Shared filters run after the union unless per-host filters were requested.
+  const queries: string[] = _.map(params.hosts, (_hostname, i) => {
     const hostParams = get_params(params, i, includeBrowsers);
-    const overrides = params.host_params[hostname];
-    const localFilter = !isAndroidParams(hostParams) ? overrides?.filter_categories : [];
-    const localHide = !isAndroidParams(hostParams) ? overrides?.exclude_categories : [];
+    if (perHostCategories) return canonicalEvents(hostParams);
     return canonicalEvents(
       {
         ...hostParams,
-        filter_categories: localFilter?.length ? localFilter : [],
-        exclude_categories: localHide?.length ? localHide : [],
+        filter_categories: [],
+        exclude_categories: [],
       },
-      [...(params.exclude_categories || []), ...(localHide || [])]
+      hostParams.exclude_categories
     );
   });
 
@@ -458,14 +469,14 @@ export function canonicalMultideviceEvents(
     `;
     }
     if (trackHostDurations) {
-      const shown = multideviceCategoryFilter(params, 'shown_events');
+      const shown = multideviceCategoryFilter(mergedParams, 'shown_events');
       query += shown
         ? `
     shown_events = events;
     ${shown}
     host_cumulative_${i} = sum_durations(shown_events);
     raw_shown_events = events_${suffix};
-    ${multideviceCategoryFilter(params, 'raw_shown_events')}
+    ${multideviceCategoryFilter(mergedParams, 'raw_shown_events')}
     host_raw_${i} = sum_durations(raw_shown_events);
     `
         : `
@@ -478,11 +489,11 @@ export function canonicalMultideviceEvents(
   // Hidden time must not stay in the browser results either: they sit beside
   // events, so clip them to what is left. The clip sits between hide and show,
   // as in canonicalEvents, so Show category does not shrink browser stats.
-  query += multideviceHide(params, 'events');
-  if (includeBrowsers && multideviceHide(params, 'events')) {
+  query += multideviceHide(mergedParams, 'events');
+  if (includeBrowsers && multideviceHide(mergedParams, 'events')) {
     query += 'browser_events = filter_period_intersect(browser_events, events);';
   }
-  query += multideviceShow(params, 'events');
+  query += multideviceShow(mergedParams, 'events');
 
   return query;
 }
