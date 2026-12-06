@@ -719,6 +719,7 @@ export default {
       duration: 'Duración',
       key: 'Clave',
       value: 'Valor',
+      endBeforeStart: 'El final es anterior al inicio. Corrija las horas para guardar.',
     },
     visualizations: { bundleIds: 'IDs de bundle' },
     eventList: {

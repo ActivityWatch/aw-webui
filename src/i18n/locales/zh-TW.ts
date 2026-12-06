@@ -725,6 +725,7 @@ export default {
       duration: '時長',
       key: '鍵',
       value: '值',
+      endBeforeStart: '結束時間早於開始時間。請更正時間後再儲存。',
     },
     visualizations: {
       bundleIds: 'Bundle ID',

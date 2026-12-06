@@ -732,6 +732,7 @@ export default {
       duration: 'Dauer',
       key: 'Schlüssel',
       value: 'Wert',
+      endBeforeStart: 'Das Ende liegt vor dem Beginn. Korrigieren Sie die Zeiten, um zu speichern.',
     },
     visualizations: { bundleIds: 'Bundle-IDs' },
     eventList: {

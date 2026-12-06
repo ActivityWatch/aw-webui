@@ -705,6 +705,7 @@ export default {
       duration: 'Длительность',
       key: 'Ключ',
       value: 'Значение',
+      endBeforeStart: 'Конец раньше начала. Исправьте время, чтобы сохранить.',
     },
     visualizations: { bundleIds: 'Идентификаторы bundle' },
     eventList: {

@@ -712,6 +712,7 @@ export default {
       duration: 'अवधि',
       key: 'कुंजी',
       value: 'मान',
+      endBeforeStart: 'समाप्ति, शुरुआत से पहले है। सहेजने के लिए समय ठीक करें।',
     },
     visualizations: { bundleIds: 'बंडल ID' },
     eventList: {
