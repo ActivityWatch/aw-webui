@@ -482,3 +482,27 @@ describe('CategoryEditModal mounted score round trip', () => {
     }
   });
 });
+
+describe('CategoryEditModal parent picker', () => {
+  const parentChoices = (editing: string[]) => {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming', 'Python'], rule: { type: 'none' } },
+      { name: ['Workshop'], rule: { type: 'none' } },
+      { name: ['Media'], rule: { type: 'none' } },
+    ]);
+    const vm = { categoryStore: store, categoryId: store.get_category(editing).id, $t: k => k };
+    return CategoryEditModal.computed.allCategories.call(vm).map(o => o.value.join('>'));
+  };
+
+  test('does not offer the category itself or any of its descendants as a parent', () => {
+    expect(parentChoices(['Work'])).toEqual(['', 'Media', 'Workshop']);
+  });
+
+  test('offers ancestors, siblings and a name that only shares a prefix', () => {
+    expect(parentChoices(['Work', 'Programming'])).toEqual(['', 'Media', 'Work', 'Workshop']);
+  });
+});

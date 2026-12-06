@@ -117,9 +117,15 @@ export default {
   },
   computed: {
     allCategories() {
+      // A category cannot be its own parent or sit under one of its
+      // descendants: updateClass renames children by path prefix, so that would
+      // nest the category inside its own path and orphan the original tree.
+      const own = this.categoryStore.get_category_by_id(this.categoryId)?.name;
+      const isOwnOrDescendant = (path: string[]) =>
+        !!own && own.length <= path.length && own.every((segment, i) => path[i] === segment);
       return [
         { value: [], text: this.$t('ui.categoryEditor.none') },
-        ...this.categoryStore.allCategoriesSelect,
+        ...this.categoryStore.allCategoriesSelect.filter(c => !isOwnOrDescendant(c.value)),
       ];
     },
     allRuleTypes: function () {
