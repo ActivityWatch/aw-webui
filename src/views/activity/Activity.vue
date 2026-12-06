@@ -288,6 +288,14 @@ div
     div.col-md-6.mt-2.mt-md-0
       b-form-group(:label="$t('activity.showCategory')" label-cols="5" label-cols-lg="4" style="font-size: 0.88em")
         b-form-select(v-model="filter_category", :options="categoryOptions" size="sm")
+      b-form-group(
+        :label="$t('activity.hideCategories')"
+        :description="$t('activity.hideCategoriesHelp')"
+        label-cols="5"
+        label-cols-lg="4"
+        style="font-size: 0.88em"
+      )
+        aw-select-categories(v-model="hidden_categories" include-uncategorized)
 
 
   // Multi-request loads (Year, All time, long custom ranges, and the
@@ -307,7 +315,7 @@ div
   aw-periodusage(v-else-if="periodLength !== 'range' && periodLength !== 'interval'", :periodusage_arr="periodusage", @update="setUsagePeriod")
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
-  aw-uncategorized-notification(:periodLength="periodLength")
+  aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
 
   div.row.mt-4.activity-view-navigation
     ul.nav.nav-tabs.activity-view-tabs
@@ -612,6 +620,10 @@ export default {
       settingsStore: useSettingsStore(),
       priorityDisposed: false,
       prioritySaving: false,
+      // Hidden-category saves in flight (see saveHiddenCategories).
+      hiddenCategorySaves: 0,
+      // The last hidden-categories choice known to be saved.
+      hiddenCategoriesConfirmed: [] as string[][],
       priorityRefreshPending: false,
       priorityRefreshForce: false,
       // A host switch on All time during a save; its abort runs once the save settles.
@@ -667,7 +679,11 @@ export default {
 
     // number of filters currently set (different from defaults)
     filters_set() {
-      return (this.filter_category ? 1 : 0) + (!this.filter_afk ? 1 : 0);
+      return (
+        (this.filter_category ? 1 : 0) +
+        (!this.filter_afk ? 1 : 0) +
+        (this.hidden_categories.length > 0 ? 1 : 0)
+      );
     },
 
     // getter and setter for filter_category, getting and setting $route.query
@@ -682,6 +698,17 @@ export default {
         } else {
           this.$router.push({ query: { ...this.$route.query, category: value.join('>') } });
         }
+      },
+    },
+
+    // Categories hidden by default, persisted in settings (not the URL) so
+    // that e.g. Uncategorized stays hidden across sessions.
+    hidden_categories: {
+      get(): string[][] {
+        return this.settingsStore.activityHiddenCategories || [];
+      },
+      set(value: string[][]) {
+        this.saveHiddenCategories(value);
       },
     },
 
@@ -856,6 +883,16 @@ export default {
       } else {
         return null;
       }
+    },
+    // exclude_keyvals matches exact paths, so hiding a category must also
+    // list its subcategories.
+    exclude_categories: function (): string[][] {
+      const hidden = this.hidden_categories;
+      if (hidden.length === 0) return [];
+      const cats = this.categoryStore.all_categories;
+      const isChild = p => c => c.length > p.length && _.isEqual(p, c.slice(0, p.length));
+      const children = _.flatMap(hidden, p => _.filter(cats, isChild(p)));
+      return _.uniqWith([...hidden, ...children], _.isEqual);
     },
     // The device selection encoded in the :host route param
     hostSelection(): HostSelection {
@@ -1043,7 +1080,8 @@ export default {
       // read that has not written yet), so a pending save defers the abort to
       // flushDeferredRefresh(), which runs it as soon as the save settles.
       if (this.periodLength === 'all') {
-        if (this.prioritySaving || this.viewSavePending) this.deferredHostAbort = true;
+        if (this.prioritySaving || this.viewSavePending || this.hiddenCategorySaves > 0)
+          this.deferredHostAbort = true;
         else getClient().abort();
       }
       this.earliestDate = null;
@@ -1062,6 +1100,9 @@ export default {
     },
     filter_category: function () {
       this.refresh();
+    },
+    exclude_categories: function (value, old) {
+      if (!_.isEqual(value, old)) this.refresh();
     },
     filter_afk: function () {
       this.refresh();
@@ -1369,7 +1410,7 @@ export default {
       // Activity loads abort the shared client, including an in-flight settings
       // read. Coalesce navigation and manual refreshes until the save settles
       // (a device priority save or a layout save).
-      if (this.prioritySaving || this.viewSavePending) {
+      if (this.prioritySaving || this.viewSavePending || this.hiddenCategorySaves > 0) {
         this.priorityRefreshPending = true;
         this.priorityRefreshForce = this.priorityRefreshForce || !!force;
         return;
@@ -1387,7 +1428,7 @@ export default {
       }
       // A save may have started while the All time lookup was awaiting.
       if (this.priorityDisposed) return;
-      if (this.prioritySaving || this.viewSavePending) {
+      if (this.prioritySaving || this.viewSavePending || this.hiddenCategorySaves > 0) {
         this.priorityRefreshPending = true;
         this.priorityRefreshForce = this.priorityRefreshForce || !!force;
         return;
@@ -1405,6 +1446,7 @@ export default {
         include_stopwatch: this.include_stopwatch,
         include_category_history: this.needsCategoryHistory,
         filter_categories: this.filter_categories,
+        exclude_categories: this.exclude_categories,
         always_active_pattern: this.always_active_pattern,
         skip_active_history:
           this.periodLength === 'range' ||
@@ -1415,11 +1457,23 @@ export default {
       const generation = ++this.refreshGeneration;
       this.refreshing = true;
       try {
-        await this.activityStore.ensure_loaded(queryOptions);
-        // The view may have changed to one that shows it while loading.
-        if (generation === this.refreshGeneration && this.needsCategoryHistory) {
-          await this.activityStore.ensure_category_history();
+        let loadError = null;
+        try {
+          await this.activityStore.ensure_loaded(queryOptions);
+        } catch (e) {
+          if (e.message === 'canceled') throw e;
+          loadError = e;
         }
+        // The view may have changed to one that shows it while loading. Fetch
+        // it even after a failed section, or Timebars stays on "Loading...".
+        if (generation === this.refreshGeneration && this.needsCategoryHistory) {
+          try {
+            await this.activityStore.ensure_category_history();
+          } catch (e) {
+            if (!loadError) throw e;
+          }
+        }
+        if (loadError) throw loadError;
       } catch (e) {
         if (e.message !== 'canceled') throw e;
       } finally {
@@ -1498,10 +1552,58 @@ export default {
       }
     },
 
+    // The store patches the value before saving, so the exclude_categories
+    // watcher refreshes at once, and a refresh aborts the shared client,
+    // cancelling this save's settings request. Count the save as pending so
+    // refresh() defers, and refresh once it settles.
+    async saveHiddenCategories(value: string[][]) {
+      if (this.hiddenCategorySaves === 0) {
+        this.hiddenCategoriesConfirmed = this.settingsStore.activityHiddenCategories || [];
+      }
+      this.hiddenCategorySaves++;
+      try {
+        await this.settingsStore.update({ activityHiddenCategories: value });
+        this.hiddenCategoriesConfirmed = value;
+      } catch (error) {
+        // Show that the change did not stick, unless a newer choice replaced
+        // it. Restore the last saved choice, not another edit still pending.
+        // This runs even after dispose: the store outlives the component, so
+        // skipping it would leave the unpersisted value as the default the
+        // next visit displays (settingsStore.update only rolls back the
+        // appearance keys).
+        // Only roll back when this is the last save in flight: a newer edit
+        // that has not patched the store yet still owns the displayed value,
+        // and its own failure restores the same baseline.
+        if (
+          this.hiddenCategorySaves === 1 &&
+          _.isEqual(this.settingsStore.activityHiddenCategories, value)
+        ) {
+          // The rejection may come from the reload after the POST landed (a
+          // refresh or reset aborts the shared client), so the server may hold
+          // this value after all. Mark settings stale so the next load shows
+          // what the server stores, as moveHost does.
+          this.settingsStore.$patch({
+            activityHiddenCategories: this.hiddenCategoriesConfirmed,
+            _loaded: false,
+          });
+        }
+        if (!this.priorityDisposed) console.error('Failed to save hidden categories', error);
+      } finally {
+        this.hiddenCategorySaves--;
+        await this.flushDeferredRefresh();
+      }
+    },
+
     // Replays the abort and refresh that a save deferred. A no-op while any
     // save is still pending: the last save to settle runs it.
     flushDeferredRefresh: async function () {
-      if (this.priorityDisposed || this.prioritySaving || this.viewSavePending) return;
+      if (
+        this.priorityDisposed ||
+        this.prioritySaving ||
+        this.viewSavePending ||
+        this.hiddenCategorySaves > 0
+      )
+        return;
       if (this.deferredHostAbort) {
         this.deferredHostAbort = false;
         if (this.periodLength === 'all') {

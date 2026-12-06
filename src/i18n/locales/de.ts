@@ -408,6 +408,12 @@ export default {
     exportFailed: 'Export fehlgeschlagen: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher gestoppt:',
+      lastReported: '{name} hat sich zuletzt {ago} gemeldet.',
+      hint: 'Prüfen Sie das Tray-Symbol oder {link}.',
+      restart: 'starten Sie den Watcher neu',
+    },
     title: 'Aktivität',
     browserAllowlistMiss:
       'Für diesen Zeitraum wurde kein passendes Browserfenster gefunden. Falls Sie in einem Chromium-/Firefox-Derivat gesurft haben, wird dessen App-Name möglicherweise noch nicht erkannt.',
@@ -481,6 +487,10 @@ export default {
     filterAudibleTooltip:
       'Aktives Fenster mit hörbarem Browser-Tab als aktiv zählen. Erfordert Browser-Watcher.',
     showCategory: 'Kategorie anzeigen',
+    hideCategories: 'Kategorien ausblenden',
+    hideCategoriesHelp:
+      'Ausgeblendete Kategorien und ihre Unterkategorien werden aus den Aktivitätssummen und den ' +
+      'App- und Kategorielisten entfernt. Unter Android werden die Domänen- und URL-Listen des Browsers nicht gefiltert. Wird als Standard gespeichert.',
     newViewTitle: 'Neue Ansicht',
     viewId: 'ID',
     viewName: 'Name',
@@ -518,6 +528,10 @@ export default {
     periodThisWeek: 'diese Woche',
     periodThisMonth: 'diesen Monat',
     periodThisYear: 'dieses Jahr',
+    periodSelectedDay: 'am gewählten Tag',
+    periodSelectedWeek: 'in der gewählten Woche',
+    periodSelectedMonth: 'im gewählten Monat',
+    periodSelectedYear: 'im gewählten Jahr',
     periodLast7d: 'die letzten 7 Tage',
     periodLast30d: 'die letzten 30 Tage',
     periodCustomRange: 'im gewählten Zeitraum',
@@ -558,6 +572,7 @@ export default {
     noEvents: 'Keine Ereignisse entsprechen den Kriterien. Zeitleiste nicht aktualisiert.',
     scrollHint: 'Scrollen zum Zoomen, Wischen zum Schwenken, Pfeiltasten zur Navigation',
     loading: 'Laden…',
+    categorizedRow: 'Kategorisiert',
   },
   stopwatch: {
     title: 'Stoppuhr',

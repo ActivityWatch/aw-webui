@@ -51,6 +51,15 @@ export function isContentWidth(value: unknown): value is number {
   );
 }
 
+// Keep only well-formed category paths (non-empty arrays of strings).
+export function cleanCategoryPaths(value: unknown): string[][] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (path): path is string[] =>
+      Array.isArray(path) && path.length > 0 && path.every(part => typeof part === 'string')
+  );
+}
+
 interface State {
   // Timestamp when user was first seen (first time webapp is run)
   initialTimestamp: Moment;
@@ -103,6 +112,9 @@ interface State {
   // Whether to hide visualizations that lack required data (default: off)
   hideUnsupportedVisualizations: boolean;
   multideviceHostOrder: string[];
+  // Categories the Activity view hides by default (e.g. Uncategorized).
+  // Each entry is a category path; its subcategories are hidden too.
+  activityHiddenCategories: string[][];
 
   // Honor-system "I already support ActivityWatch" flag. Stored in the server's
   // settings store (not localStorage) so every browser and the desktop clients
@@ -173,6 +185,7 @@ export const useSettingsStore = defineStore('settings', {
     requestTimeout: 30,
     hideUnsupportedVisualizations: false,
     multideviceHostOrder: [],
+    activityHiddenCategories: [],
 
     supporter: false,
 
@@ -256,6 +269,8 @@ export const useSettingsStore = defineStore('settings', {
               : DEFAULT_CONTENT_WIDTH
             : key === 'alerts'
             ? cleanAlertGoals(server_settings[key])
+            : key === 'activityHiddenCategories'
+            ? cleanCategoryPaths(server_settings[key])
             : server_settings[key];
         used.add(key);
       }
@@ -276,6 +291,7 @@ export const useSettingsStore = defineStore('settings', {
           key == 'saved_queries' ||
           key == 'category_builder_ignored_words' ||
           key == 'multideviceHostOrder' ||
+          key == 'activityHiddenCategories' ||
           key == 'alerts';
         try {
           if (isJsonKey) {
@@ -284,6 +300,8 @@ export const useSettingsStore = defineStore('settings', {
               parsed = parsed.map(cleanCategory);
             } else if (key == 'alerts') {
               parsed = cleanAlertGoals(parsed);
+            } else if (key == 'activityHiddenCategories') {
+              parsed = cleanCategoryPaths(parsed);
             }
             storage[key] = parsed;
           } else if (key === 'textSize' || key === 'contentWidth') {
@@ -321,7 +339,12 @@ export const useSettingsStore = defineStore('settings', {
       const localeFromLocalStorage = localStorage.getItem('locale') != null;
 
       if ((localeFromServer || localeFromLocalStorage) && isAppLocale(this.locale)) {
-        setAppLocale(this.locale);
+        // Wait for an unloaded language so the page never shows in the wrong one first.
+        // A failed download leaves the UI in the previous language, so mirror what was
+        // applied rather than the stored preference. Nothing is saved here, so the
+        // preference survives on the server and is retried on the next load.
+        const applied = await setAppLocale(this.locale);
+        if (applied !== this.locale) this.$patch({ locale: applied });
       } else if (isAppLocale(i18n.locale)) {
         this.$patch({ locale: i18n.locale as AppLocale });
       }

@@ -393,6 +393,12 @@ export default {
     exportFailed: 'Falha na exportação: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher parado:',
+      lastReported: '{name} enviou o último relatório {ago}.',
+      hint: 'Verifique o ícone na bandeja do sistema ou {link}.',
+      restart: 'reinicie o watcher',
+    },
     title: 'Atividade',
     browserAllowlistMiss:
       'Nenhuma janela de navegador correspondente neste período. Se você estava navegando em um fork do Chromium/Firefox, o nome do aplicativo pode ainda não ser reconhecido.',
@@ -466,6 +472,9 @@ export default {
     filterAudibleTooltip:
       'Se a janela ativa for uma aba do navegador com áudio, considera como ativa. Requer um watcher de navegador.',
     showCategory: 'Mostrar categoria',
+    hideCategories: 'Ocultar categorias',
+    hideCategoriesHelp:
+      'Categorias ocultas e suas subcategorias ficam de fora dos totais de atividade e das listas de aplicativos e categorias. No Android, as listas de domínios e URLs do navegador não são filtradas. Salvo como padrão.',
     newViewTitle: 'Nova visualização',
     viewId: 'ID',
     viewName: 'Nome',
@@ -503,6 +512,10 @@ export default {
     periodThisWeek: 'esta semana',
     periodThisMonth: 'este mês',
     periodThisYear: 'este ano',
+    periodSelectedDay: 'no dia selecionado',
+    periodSelectedWeek: 'na semana selecionada',
+    periodSelectedMonth: 'no mês selecionado',
+    periodSelectedYear: 'no ano selecionado',
     periodLast7d: 'nos últimos 7 dias',
     periodLast30d: 'nos últimos 30 dias',
     periodCustomRange: 'no intervalo selecionado',
@@ -545,6 +558,7 @@ export default {
     scrollHint:
       'Role para dar zoom, deslize/role na horizontal para mover, use as setas para navegar',
     loading: 'Carregando...',
+    categorizedRow: 'Categorizado',
   },
   stopwatch: {
     title: 'Cronômetro',

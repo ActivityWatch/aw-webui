@@ -381,6 +381,12 @@ export default {
     exportFailed: 'Не удалось экспортировать: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher остановлен:',
+      lastReported: 'Последний отчёт от {name}: {ago}.',
+      hint: 'Проверьте значок в трее или {link}.',
+      restart: 'перезапустите watcher',
+    },
     title: 'Активность',
     browserAllowlistMiss:
       'Для этого периода не найдено подходящее окно браузера. Если вы использовали форк Chromium/Firefox, имя его приложения может пока не распознаваться.',
@@ -453,6 +459,9 @@ export default {
     filterAudibleTooltip:
       'Если активное окно — вкладка браузера со звуком, считать активностью. Нужен browser watcher.',
     showCategory: 'Показать категорию',
+    hideCategories: 'Скрыть категории',
+    hideCategoriesHelp:
+      'Скрытые категории и их подкатегории исключаются из итогов активности и списков приложений и категорий. В Android списки доменов и URL браузера не фильтруются. Сохраняется как настройка по умолчанию.',
     newViewTitle: 'Новый просмотр',
     viewId: 'ID',
     viewName: 'Название',
@@ -490,6 +499,10 @@ export default {
     periodThisWeek: 'эту неделю',
     periodThisMonth: 'этот месяц',
     periodThisYear: 'этот год',
+    periodSelectedDay: 'за выбранный день',
+    periodSelectedWeek: 'за выбранную неделю',
+    periodSelectedMonth: 'за выбранный месяц',
+    periodSelectedYear: 'за выбранный год',
     periodLast7d: 'последние 7 дней',
     periodLast30d: 'последние 30 дней',
     periodCustomRange: 'за выбранный период',
@@ -531,6 +544,7 @@ export default {
     scrollHint:
       'Колёсико — масштаб, свайп/горизонтальная прокрутка — панорама, стрелки — навигация',
     loading: 'Загрузка…',
+    categorizedRow: 'По категориям',
   },
   stopwatch: {
     title: 'Секундомер',

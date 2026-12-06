@@ -13,6 +13,7 @@ import {
   Rule,
   hasMatchableRegex,
 } from '~/util/classes';
+import { categoryPathLabel } from '~/util/categoryLabels';
 import { getColorFromCategory } from '~/util/color';
 import { defineStore } from 'pinia';
 
@@ -55,6 +56,14 @@ function normalizeSegments(cat: string[]): string[] {
       return segment;
     }
   });
+}
+
+// Prefer the name as given: stored names are decoded, so a name that already matches
+// (e.g. a literal "Sales%20Q4") must not be decoded again. Decode only as a fallback
+// for encoded route segments.
+function resolveSegments(classes: Category[], cat: string[]): string[] {
+  if (classes.some(c => _.isEqual(c.name, cat))) return cat;
+  return normalizeSegments(cat);
 }
 
 function assignIds(classes: Category[]): Category[] {
@@ -280,12 +289,18 @@ export const useCategoryStore = defineStore('categories', {
     },
     get_category_color() {
       return (cat: string[]): string => {
-        return getColorFromCategory(this.get_category(normalizeSegments(cat)), this.classes);
+        return getColorFromCategory(
+          this.get_category(resolveSegments(this.classes, cat)),
+          this.classes
+        );
       };
     },
     get_category_score() {
       return (cat: string[]): number => {
-        return getScoreFromCategory(this.get_category(normalizeSegments(cat)), this.classes);
+        return getScoreFromCategory(
+          this.get_category(resolveSegments(this.classes, cat)),
+          this.classes
+        );
       };
     },
     category_select() {
@@ -298,11 +313,13 @@ export const useCategoryStore = defineStore('categories', {
         // A boolean comparator is never negative, so V8 leaves the input order.
         cats = _.sortBy(
           cats.map((c: string[]) => {
-            return { text: c.join(' > '), value: c };
+            return { text: categoryPathLabel(c), value: c };
           }),
           'text'
         );
         if (insertMeta) {
+          // Uncategorized is a default category and also one of the meta entries.
+          cats = cats.filter(({ value }) => !_.isEqual(value, ['Uncategorized']));
           cats = [
             { text: translate?.('common.all') || 'All', value: null },
             {

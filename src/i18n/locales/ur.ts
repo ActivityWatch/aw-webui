@@ -388,6 +388,12 @@ export default {
     exportFailed: 'برآمد ناکام ہو گئی: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'واچر رک گیا:',
+      lastReported: '{name} نے آخری بار {ago} رپورٹ کیا۔',
+      hint: 'ٹرے آئیکن چیک کریں یا {link}۔',
+      restart: 'واچر دوبارہ شروع کریں',
+    },
     title: 'سرگرمی',
     browserAllowlistMiss:
       'اس مدت کے لیے کوئی مطابقت رکھنے والی براؤزر ونڈو نہیں ملی۔ اگر آپ Chromium/Firefox کے کسی فورک میں براؤز کر رہے تھے تو ممکن ہے اس کا ایپ نام ابھی پہچانا نہ گیا ہو۔',
@@ -460,6 +466,9 @@ export default {
     filterAudibleTooltip:
       'اگر فعال ونڈو آواز والا براؤزر ٹیب ہو تو اسے فعال شمار کریں۔ براؤزر واچر درکار ہے۔',
     showCategory: 'زمرہ دکھائیں',
+    hideCategories: 'زمرے چھپائیں',
+    hideCategoriesHelp:
+      'چھپے ہوئے زمرے اور ان کے ذیلی زمرے سرگرمی کے کُل اوقات اور ایپ و زمرہ فہرستوں سے خارج رہتے ہیں۔ Android پر براؤزر کی ڈومین اور URL فہرستیں فلٹر نہیں ہوتیں۔ یہ آپ کے ڈیفالٹ کے طور پر محفوظ ہوتا ہے۔',
     newViewTitle: 'نیا ویو',
     viewId: 'ID',
     viewName: 'نام',
@@ -497,6 +506,10 @@ export default {
     periodThisWeek: 'اس ہفتے',
     periodThisMonth: 'اس مہینے',
     periodThisYear: 'اس سال',
+    periodSelectedDay: 'منتخب کردہ دن میں',
+    periodSelectedWeek: 'منتخب کردہ ہفتے میں',
+    periodSelectedMonth: 'منتخب کردہ مہینے میں',
+    periodSelectedYear: 'منتخب کردہ سال میں',
     periodLast7d: 'پچھلے 7 دنوں',
     periodLast30d: 'پچھلے 30 دنوں',
     periodCustomRange: 'منتخب کردہ حد میں',
@@ -538,6 +551,7 @@ export default {
     scrollHint:
       'زوم کے لیے اسکرول کریں، پین کے لیے سوائپ/افقی اسکرول کریں، نیویگیٹ کرنے کے لیے ایرو کیز استعمال کریں',
     loading: 'لوڈ ہو رہا ہے...',
+    categorizedRow: 'زمرہ بند',
   },
   stopwatch: {
     title: 'اسٹاپ واچ',
