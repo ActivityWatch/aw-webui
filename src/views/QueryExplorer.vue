@@ -114,10 +114,6 @@ import {
   sortSavedQueries,
 } from '~/util/savedQueries';
 
-const today = moment().startOf('day');
-// Calendar day, not 24 hours: a DST fall-back day is 25 hours long.
-const tomorrow = moment(today).add(1, 'day');
-
 // Shared across remounted explorers: hold the save lock through any recovery
 // read-back. Reject overlap instead of queueing drafts built from optimistic state.
 const pendingSavedQueryStores = new WeakSet<object>();
@@ -126,6 +122,10 @@ export default {
   name: 'QueryExplorer',
   data() {
     const settingsStore = useSettingsStore();
+    // Bound to this mount, not module load: a long-lived SPA tab can cross midnight.
+    const today = moment().startOf('day');
+    // Calendar day, not 24 hours: a DST fall-back day is 25 hours long.
+    const tomorrow = moment(today).add(1, 'day');
 
     // allow queries to be saved in a URL parameter
     let queryCode = this.$route.query.q;

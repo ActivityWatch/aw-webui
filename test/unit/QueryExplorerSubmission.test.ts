@@ -218,15 +218,33 @@ describe('Query Explorer submission ownership', () => {
   });
 
   // ActivityWatch/aw-webui#1413: a native date input ignores a max that is not YYYY-MM-DD.
+  // Local time, not UTC: the view works in local dates (same pin as ActivityUrlValidation).
   test('the start and end date inputs have a YYYY-MM-DD max', () => {
-    const wrapper = mountExplorer();
-    const max = wrapper
-      .findAll('input[type="date"]')
-      .wrappers.map(input => input.attributes('max'));
-    expect(max).toEqual([
-      moment().format('YYYY-MM-DD'),
-      moment().add(1, 'day').format('YYYY-MM-DD'),
-    ]);
+    jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 18, 0, 0));
+    try {
+      const wrapper = mountExplorer();
+      const max = wrapper
+        .findAll('input[type="date"]')
+        .wrappers.map(input => input.attributes('max'));
+      expect(max).toEqual(['2026-10-20', '2026-10-21']);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('remounting after midnight refreshes today and tomorrow', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 18, 0, 0));
+    try {
+      const first = mountExplorer();
+      expect(first.vm.today).toBe('2026-10-20');
+      expect(first.vm.tomorrow).toBe('2026-10-21');
+      jest.setSystemTime(new Date(2026, 9, 21, 1, 0, 0));
+      const second = mountExplorer();
+      expect(second.vm.today).toBe('2026-10-21');
+      expect(second.vm.tomorrow).toBe('2026-10-22');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('preserves category expansion, quoted semicolons, dates and non-event results', async () => {
