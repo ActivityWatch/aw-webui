@@ -176,6 +176,47 @@ describe('Query Explorer submission ownership', () => {
     }
   );
 
+  describe('loading a saved query', () => {
+    const preset = { id: 'p', name: 'Preset', query_code: 'RETURN = "preset";' };
+
+    beforeEach(() => {
+      mockSettings.saved_queries = [preset];
+    });
+
+    afterEach(() => {
+      mockSettings.saved_queries = [];
+    });
+
+    async function loadPreset(wrapper) {
+      await wrapper.setData({ selected_saved_query_id: preset.id });
+      wrapper.vm.loadSelectedQuery();
+      expect(wrapper.vm.query_code).toBe(preset.query_code);
+    }
+
+    test('clears the previous run so its result is not shown for the new query', async () => {
+      const wrapper = mountExplorer();
+      await wrapper.setData({ events: oldEvents, error: 'Old failure' });
+      await loadPreset(wrapper);
+      expect(wrapper.vm.events).toEqual([]);
+      expect(wrapper.vm.error).toBe('');
+    });
+
+    test.each(['success', 'failure'])(
+      'a run still pending from the previous query cannot publish its %s',
+      async outcome => {
+        const request = deferred();
+        const wrapper = mountExplorer(jest.fn().mockReturnValue(request.promise));
+        const run = wrapper.vm.query();
+        await loadPreset(wrapper);
+        if (outcome === 'success') request.resolve([oldEvents]);
+        else request.reject({ response: { data: { message: 'Old failure' } } });
+        await run;
+        expect(wrapper.vm.events).toEqual([]);
+        expect(wrapper.vm.error).toBe('');
+      }
+    );
+  });
+
   test('preserves category expansion, quoted semicolons, dates and non-event results', async () => {
     mockCategories.classes_for_query = [['Work', { type: 'regex', regex: 'Code' }]];
     const query = jest.fn().mockResolvedValue([42]);

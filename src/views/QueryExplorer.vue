@@ -235,6 +235,10 @@ RETURN = sort_by_duration(merged_events);
       this.startdate = startdate;
       this.enddate = enddate;
       this.saved_query_error = '';
+      // The previous run's result, error and any pending run belong to the old query.
+      this.query_request = null;
+      this.events = [];
+      this.error = '';
     },
     saveCurrentQuery: async function () {
       if (this.saved_query_pending) return;
