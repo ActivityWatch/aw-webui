@@ -26,7 +26,7 @@ let settingsLoadPromise: Promise<void> | null = null;
 // Order overlapping edits of the same preference, including their comparison,
 // POST and reload. Independent preferences need not wait for one another.
 // Keep request bookkeeping out of persisted/reactive settings.
-const appearanceUpdates = new WeakMap<object, Record<string, Promise<void>>>();
+const keyUpdates = new WeakMap<object, Record<string, Promise<void>>>();
 // A completed newer reload supersedes older responses, not independent writes.
 const settingsLoads = new WeakMap<object, { issued: number; applied: number }>();
 
@@ -436,25 +436,31 @@ export const useSettingsStore = defineStore('settings', {
     async update(new_state: Record<string, any>) {
       console.log('Updating state', new_state);
       await this.ensureLoaded();
-      const keys = ['textSize', 'contentWidth'].filter(key => key in new_state);
-      for (const key of keys) {
+      const appearanceKeys = ['textSize', 'contentWidth'].filter(key => key in new_state);
+      for (const key of appearanceKeys) {
         const valid =
           key === 'textSize' ? isTextSize(new_state[key]) : isContentWidth(new_state[key]);
         if (!valid) throw new Error('Invalid appearance preference: ' + key);
       }
-      const updates = appearanceUpdates.get(this) || {};
-      appearanceUpdates.set(this, updates);
+      // Serialize overlapping updates of any key: save() skips a key whose server
+      // value already equals the new one, so an A -> B -> A change that overlaps
+      // the first POST would otherwise end on B (ActivityWatch/aw-webui#1408).
+      const keys = Object.keys(new_state);
+      const updates = keyUpdates.get(this) || {};
+      keyUpdates.set(this, updates);
       const predecessors = keys.map(key => updates[key]);
       let release: () => void;
       const settled = new Promise<void>(resolve => {
         release = resolve;
       });
       for (const key of keys) updates[key] = settled;
-      await Promise.all(predecessors);
+      // Wait only when a write of the same key is in flight: keeps an uncontended
+      // update() applying its value without an extra tick.
+      if (predecessors.some(Boolean)) await Promise.all(predecessors);
       // Snapshot only after predecessors have settled: transient optimistic
       // values are not a rollback baseline. A failed predecessor releases too.
       const previousAppearance: Record<string, number> = {};
-      for (const key of keys) previousAppearance[key] = this[key];
+      for (const key of appearanceKeys) previousAppearance[key] = this[key];
       this.$patch(new_state);
       try {
         // Explicitly updated keys are saved even if never stored before. A
