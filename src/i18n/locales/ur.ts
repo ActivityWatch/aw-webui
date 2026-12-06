@@ -621,6 +621,7 @@ export default {
     nextMonth: 'اگلا مہینہ',
     nextYear: 'اگلا سال',
     today: 'آج',
+    selected: 'منتخب تاریخ',
   },
   ui: {
     activity: {

@@ -614,6 +614,7 @@ export default {
     nextMonth: 'Следующий месяц',
     nextYear: 'Следующий год',
     today: 'Сегодня',
+    selected: 'Выбранная дата',
   },
   ui: {
     activity: {

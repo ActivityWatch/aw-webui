@@ -541,6 +541,7 @@ import {
   periodStartDate,
   shiftDateRange,
   timeperiodEnd,
+  periodReadable,
 } from '~/util/timeperiod';
 import _ from 'lodash';
 
@@ -661,6 +662,10 @@ export default {
     };
   },
   computed: {
+    hostPriorityKey(): string {
+      // Settings reloads replace the array even when its contents are identical.
+      return JSON.stringify(this.settingsStore.multideviceHostOrder);
+    },
     viewSavePending() {
       return this.newViewSaving || this.viewsStore.saving;
     },
@@ -735,6 +740,11 @@ export default {
       }
       if (this.periodLength === 'all') {
         return this.$t('activity.periodAllTime');
+      }
+      // An unknown period falls back to a single day; name that day instead of
+      // leaving the heading as a bare "Activity for".
+      if (this.unknownUrlPeriod && this.timeperiod) {
+        return periodReadable(this.timeperiod);
       }
       return '';
     },
@@ -1063,13 +1073,10 @@ export default {
     },
   },
   watch: {
-    'settingsStore.multideviceHostOrder': {
-      deep: true,
-      handler() {
-        // moveHost refreshes after save: an early refresh aborts the shared
-        // client's in-flight settings request, losing persistence on reload.
-        if (this.isMultidevice && !this.prioritySaving) this.refresh();
-      },
+    hostPriorityKey() {
+      // moveHost refreshes after save: an early refresh aborts the shared
+      // client's in-flight settings request, losing persistence on reload.
+      if (this.isMultidevice && !this.prioritySaving) this.refresh();
     },
     async needsCategoryHistory(needed) {
       // Switched to a view with the timeline barchart after a load that skipped it
