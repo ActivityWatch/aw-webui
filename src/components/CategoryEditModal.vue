@@ -156,17 +156,28 @@ export default {
       return this.editing.rule.type === 'regex' && isRegexBroad(this.editing.rule.regex || '');
     },
     nameTaken: function () {
-      // Another category already has this exact path: saving would merge the two
-      // or leave a duplicate that categorize() resolves arbitrarily.
+      // Check the whole moved subtree: updateClass also renames descendants,
+      // whose destination paths must not collide with categories outside it.
       const isValid = s => s !== null && s !== undefined && s !== '';
       if (!isValid(this.editing.name)) {
         return false;
       }
       const parent = Array.isArray(this.editing.parent) ? this.editing.parent.filter(isValid) : [];
       const path = parent.concat(this.editing.name);
-      return (this.categoryStore.classes || []).some(
-        c => c.id !== this.editing.id && _.isEqual(c.name, path)
-      );
+      const classes = this.categoryStore.classes || [];
+      const own = classes.find(c => c.id === this.editing.id)?.name;
+      const isMoving = c =>
+        c.id === this.editing.id ||
+        (own && c.name.length > own.length && _.isEqual(c.name.slice(0, own.length), own));
+      const destinations = [path];
+      if (own) {
+        destinations.push(
+          ...classes
+            .filter(c => c.id !== this.editing.id && isMoving(c))
+            .map(c => path.concat(c.name.slice(own.length)))
+        );
+      }
+      return classes.some(c => !isMoving(c) && destinations.some(p => _.isEqual(c.name, p)));
     },
     validScore: function () {
       return this.editing.inherit_score || parseCategoryScore(this.editing.score) !== undefined;

@@ -555,8 +555,28 @@ describe('CategoryEditModal name uniqueness', () => {
     expect(store.classes.map(c => c.name.join('>'))).toEqual(['Work', 'Work>Programming', 'Media']);
   });
 
+  test.each([
+    { name: 'Hobby', parent: [], destination: ['Hobby'] },
+    { name: 'Work', parent: ['Media'], destination: ['Media', 'Work'] },
+  ])('refuses a subtree collision at $destination', ({ name, parent, destination }) => {
+    const { vm, store } = setup(['Work'], name, parent);
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: destination.concat('Programming'), rule: { type: 'none' } },
+    ]);
+    // Remove leaves children in place, so their parent can be implicit.
+    store.removeClass(store.get_category(destination).id);
+    vm.editing.id = store.get_category(['Work']).id;
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    expect(vm.nameTaken).toBe(true);
+    const updateClass = jest.spyOn(store, 'updateClass');
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(false);
+    expect(updateClass).not.toHaveBeenCalled();
+  });
+
   test('the same name under a different parent is allowed', () => {
-    const { vm } = setup(['Media'], 'Programming', ['Media']);
+    const { vm } = setup(['Work', 'Programming'], 'Work', ['Media']);
     expect(vm.nameTaken).toBe(false);
   });
 
