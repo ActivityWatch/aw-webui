@@ -115,7 +115,8 @@ import {
 } from '~/util/savedQueries';
 
 const today = moment().startOf('day');
-const tomorrow = moment(today).add(24, 'hours');
+// Calendar day, not 24 hours: a DST fall-back day is 25 hours long.
+const tomorrow = moment(today).add(1, 'day');
 
 // Shared across remounted explorers: hold the save lock through any recovery
 // read-back. Reject overlap instead of queueing drafts built from optimistic state.
@@ -145,8 +146,9 @@ RETURN = sort_by_duration(merged_events);
       query_code: queryCode,
       event_type: 'currentwindow',
       events: [],
-      today: today.format(),
-      tomorrow: tomorrow.format(),
+      // Native date inputs ignore a max that is not YYYY-MM-DD.
+      today: today.format('YYYY-MM-DD'),
+      tomorrow: tomorrow.format('YYYY-MM-DD'),
       error: '',
       query_request: null,
       saved_query_error: '',

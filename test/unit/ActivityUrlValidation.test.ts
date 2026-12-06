@@ -118,8 +118,8 @@ describe('Activity URL date and period validation', () => {
     });
   });
 
-  test('the unknown-period toolbar selects Day without an empty extended-period pill', async () => {
-    const vm = makeVm('foo', '2026-10-15');
+  function mountToolbar(periodLength: string, date: string) {
+    const vm = makeVm(periodLength, date);
     const localVue = createLocalVue();
     localVue.use(BootstrapVue);
     localVue.filter('friendlyduration', value => value);
@@ -129,7 +129,7 @@ describe('Activity URL date and period validation', () => {
       {
         localVue,
         stubs: ['router-view', 'aw-devonly', 'aw-periodusage', 'icon'],
-        propsData: { host: 'test', periodLength: 'foo', date: '2026-10-15' },
+        propsData: { host: 'test', periodLength, date },
         mocks: {
           $t: (k: string) => k,
           $route: { params: {}, query: {}, meta: { subview: 'view' } },
@@ -146,6 +146,11 @@ describe('Activity URL date and period validation', () => {
         },
       }
     );
+    return wrapper;
+  }
+
+  test('the unknown-period toolbar selects Day without an empty extended-period pill', async () => {
+    const wrapper = mountToolbar('foo', '2026-10-15');
     const buttons = wrapper.find('.activity-toolbar b-button-group-stub').findAll('b-button-stub');
     expect(buttons.length).toBe(3);
     expect(buttons.at(0).text()).toBe('activity.periodDay');
@@ -156,6 +161,13 @@ describe('Activity URL date and period validation', () => {
       path: '/activity/test/day/2026-10-10/view/',
       query: {},
     });
+    wrapper.destroy();
+  });
+
+  // ActivityWatch/aw-webui#1412: the day picker was bound to an unset `today`, so it had no max.
+  test('the day picker cannot select a date after today', () => {
+    const wrapper = mountToolbar('day', '2026-10-15');
+    expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-20');
     wrapper.destroy();
   });
 

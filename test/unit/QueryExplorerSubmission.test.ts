@@ -217,6 +217,18 @@ describe('Query Explorer submission ownership', () => {
     );
   });
 
+  // ActivityWatch/aw-webui#1413: a native date input ignores a max that is not YYYY-MM-DD.
+  test('the start and end date inputs have a YYYY-MM-DD max', () => {
+    const wrapper = mountExplorer();
+    const max = wrapper
+      .findAll('input[type="date"]')
+      .wrappers.map(input => input.attributes('max'));
+    expect(max).toEqual([
+      moment().format('YYYY-MM-DD'),
+      moment().add(1, 'day').format('YYYY-MM-DD'),
+    ]);
+  });
+
   test('preserves category expansion, quoted semicolons, dates and non-event results', async () => {
     mockCategories.classes_for_query = [['Work', { type: 'regex', regex: 'Code' }]];
     const query = jest.fn().mockResolvedValue([42]);
