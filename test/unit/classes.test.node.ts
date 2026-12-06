@@ -329,6 +329,7 @@ describe('category rules whose regex JS cannot compile (#1405)', () => {
       expect(() => classes.matchString('github.com', cats)).not.toThrow();
       expect(classes.matchString('github.com', cats)?.name).toEqual(['Good']);
       expect(classes.matchString('youtube', cats)).toBeNull();
+      expect(console.warn).toHaveBeenCalledTimes(1);
     }
   );
 
