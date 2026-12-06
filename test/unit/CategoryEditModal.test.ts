@@ -505,6 +505,22 @@ describe('CategoryEditModal parent picker', () => {
   test('offers ancestors, siblings and a name that only shares a prefix', () => {
     expect(parentChoices(['Work', 'Programming'])).toEqual(['', 'Media', 'Work', 'Workshop']);
   });
+
+  test('still renders parent choices after Remove deletes the edited category', () => {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Media'], rule: { type: 'none' } },
+    ]);
+    const categoryId = store.get_category(['Work']).id;
+    store.removeClass(categoryId);
+    const vm = { categoryStore: store, categoryId, $t: k => k };
+    expect(CategoryEditModal.computed.allCategories.call(vm).map(o => o.value)).toEqual([
+      [],
+      ['Media'],
+    ]);
+  });
 });
 
 describe('CategoryEditModal name uniqueness', () => {
