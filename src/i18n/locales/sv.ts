@@ -647,7 +647,7 @@ export default {
       showPercent: 'Visa procent',
     },
     selectCategories: {
-      chooseTag: 'Välj en tagg...',
+      chooseTag: 'Välj en kategori...',
       customRegex: 'Anpassat regex',
       useExisting: 'Använd befintliga kategorier',
     },

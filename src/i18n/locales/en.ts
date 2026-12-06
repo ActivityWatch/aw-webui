@@ -678,7 +678,7 @@ export default {
     },
     categoryTree: { showPercent: 'Show percent' },
     selectCategories: {
-      chooseTag: 'Choose a tag...',
+      chooseTag: 'Choose a category...',
       customRegex: 'Custom regex',
       useExisting: 'Use existing categories',
     },
