@@ -1476,11 +1476,23 @@ export default {
       const generation = ++this.refreshGeneration;
       this.refreshing = true;
       try {
-        await this.activityStore.ensure_loaded(queryOptions);
-        // The view may have changed to one that shows it while loading.
-        if (generation === this.refreshGeneration && this.needsCategoryHistory) {
-          await this.activityStore.ensure_category_history();
+        let loadError = null;
+        try {
+          await this.activityStore.ensure_loaded(queryOptions);
+        } catch (e) {
+          if (e.message === 'canceled') throw e;
+          loadError = e;
         }
+        // The view may have changed to one that shows it while loading. Fetch
+        // it even after a failed section, or Timebars stays on "Loading...".
+        if (generation === this.refreshGeneration && this.needsCategoryHistory) {
+          try {
+            await this.activityStore.ensure_category_history();
+          } catch (e) {
+            if (!loadError) throw e;
+          }
+        }
+        if (loadError) throw loadError;
       } catch (e) {
         if (e.message !== 'canceled') throw e;
       } finally {
