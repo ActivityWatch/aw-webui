@@ -1194,8 +1194,34 @@ describe('exclude_categories', () => {
       expect(q).toContain('host_raw_1 = sum_durations(raw_shown_events);');
     });
 
+    test.each([true, false])(
+      'preserves mobile browser time without app overlap when hiding (isIos=%s)',
+      isIos => {
+        const q = canonicalMultideviceEvents(
+          {
+            ...multi,
+            host_params: {
+              phone: {
+                bid_android: isIos ? 'aw-import-screentime_phone' : 'aw-watcher-android_phone',
+                isIos,
+                bid_browsers: ['aw-watcher-custom_phone'],
+              },
+            },
+          },
+          false,
+          true
+        );
+        expect(q).toContain('query_bucket("aw-watcher-custom_phone")');
+        expect(q).not.toContain('filter_period_intersect(browser_events_phone_1,');
+        expect(q).not.toContain('filter_period_intersect(browser_events, events)');
+        expect(q).toContain(
+          'browser_events = union_no_overlap(browser_events, browser_events_phone_1);'
+        );
+      }
+    );
+
     test.each([false, true])(
-      'clips merged browsers after Hide but before Show (trackHostDurations=%s)',
+      'clips desktop browsers after Hide but before Show (trackHostDurations=%s)',
       trackHostDurations => {
         const q = canonicalMultideviceEvents(
           { ...multi, exclude_categories: [['Games']], filter_categories: [['Work']] },
@@ -1203,7 +1229,9 @@ describe('exclude_categories', () => {
           true
         );
         const hide = q.indexOf('events = exclude_keyvals(events, "$category", [["Games"]]);');
-        const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
+        const clip = q.indexOf(
+          'browser_events_testhost_0 = filter_period_intersect(browser_events_testhost_0, events);'
+        );
         const show = q.indexOf('events = filter_keyvals(events, "$category", [["Work"]]);');
         expect(hide).toBeGreaterThan(
           q.lastIndexOf('events = union_no_overlap(events, events_phone_1);')
@@ -1211,7 +1239,9 @@ describe('exclude_categories', () => {
         expect(clip).toBeGreaterThan(hide);
         expect(show).toBeGreaterThan(clip);
         expect(
-          q.match(/browser_events = filter_period_intersect\(browser_events, events\);/g)
+          q.match(
+            /browser_events_testhost_0 = filter_period_intersect\(browser_events_testhost_0, events\);/g
+          )
         ).toHaveLength(1);
       }
     );
@@ -1222,7 +1252,9 @@ describe('exclude_categories', () => {
         false,
         true
       );
-      const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
+      const clip = q.indexOf(
+        'browser_events_testhost_0 = filter_period_intersect(browser_events_testhost_0, events);'
+      );
       expect(clip).toBeGreaterThan(q.indexOf(HIDE));
       expect(q.indexOf('events = filter_keyvals(events, "$category"')).toBeGreaterThan(clip);
     });
@@ -1243,14 +1275,17 @@ describe('exclude_categories', () => {
       expect(q).not.toContain('events_testhost_0 = exclude_keyvals');
     });
 
-    test('clips merged browser results to what is left when hiding', () => {
+    test('clips desktop browser results to what is left when hiding', () => {
       const q = canonicalMultideviceEvents(multi, false, true);
-      expect(
-        q.indexOf('browser_events = filter_period_intersect(browser_events, events);')
-      ).toBeGreaterThan(q.indexOf(HIDE));
+      const clip =
+        'browser_events_testhost_0 = filter_period_intersect(browser_events_testhost_0, events);';
+      expect(q.indexOf(clip)).toBeGreaterThan(q.indexOf(HIDE));
+      expect(q.indexOf(clip)).toBeLessThan(
+        q.indexOf('browser_events = union_no_overlap(browser_events, browser_events_testhost_0);')
+      );
       expect(
         canonicalMultideviceEvents({ ...multi, exclude_categories: [] }, false, true)
-      ).not.toContain('filter_period_intersect(browser_events, events)');
+      ).not.toContain(clip);
     });
   });
 

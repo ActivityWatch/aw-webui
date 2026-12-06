@@ -463,21 +463,6 @@ export function canonicalMultideviceEvents(
     events = union_no_overlap(events, events_${suffix});
     not_afk = union_no_overlap(not_afk, not_afk_${suffix});
     `;
-    if (includeBrowsers) {
-      // Hide against this browser's own host, not another host's overlapping
-      // visible window. Keep the unfiltered window stream for host priority.
-      if (mergedParams.exclude_categories?.length) {
-        query += `
-    browser_visible_events = exclude_keyvals(events_${suffix}, "$category", ${JSON.stringify(
-          mergedParams.exclude_categories
-        )});
-    browser_events_${suffix} = filter_period_intersect(browser_events_${suffix}, browser_visible_events);
-    `;
-      }
-      query += `
-    browser_events = union_no_overlap(browser_events, browser_events_${suffix});
-    `;
-    }
     if (trackHostDurations) {
       const shown = multideviceCategoryFilter(mergedParams, 'shown_events');
       query += shown
@@ -496,13 +481,28 @@ export function canonicalMultideviceEvents(
     }
   }
 
-  // Hidden time must not stay in the browser results either: they sit beside
-  // events, so clip them to what is left. The clip sits between hide and show,
-  // as in canonicalEvents, so Show category does not shrink browser stats.
   query += multideviceHide(mergedParams, 'events');
-  if (includeBrowsers && multideviceHide(mergedParams, 'events')) {
-    query += 'browser_events = filter_period_intersect(browser_events, events);';
+  if (includeBrowsers) {
+    for (let i = 0; i < queries.length; i++) {
+      const suffix = hostVariableSuffix(params, i);
+      // Match canonicalEvents: only desktop browsers are clipped by category
+      // hides. iOS and custom Android buckets need not overlap app periods.
+      // Clip desktops before merging browsers so mobile-only time survives.
+      if (mergedParams.exclude_categories?.length && isDesktopParams(get_params(params, i, true))) {
+        query += `
+    browser_visible_events = exclude_keyvals(events_${suffix}, "$category", ${JSON.stringify(
+          mergedParams.exclude_categories
+        )});
+    browser_events_${suffix} = filter_period_intersect(browser_events_${suffix}, browser_visible_events);
+    browser_events_${suffix} = filter_period_intersect(browser_events_${suffix}, events);
+    `;
+      }
+      query += `
+    browser_events = union_no_overlap(browser_events, browser_events_${suffix});
+    `;
+    }
   }
+  // Show category must not narrow browser statistics, even with a hide set.
   query += multideviceShow(mergedParams, 'events');
 
   return query;
