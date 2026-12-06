@@ -523,6 +523,21 @@ export const useCategoryStore = defineStore('categories', {
       const old_name = old_class.name;
       const parent_depth = old_class.name.length;
 
+      // A legal move may land on generated parents. Drop only the destination
+      // placeholders, not their children or any entries in the moving subtree;
+      // the moved categories retain their ids, rules and metadata.
+      const moving = this.classes.filter(
+        c =>
+          c.id === new_class.id ||
+          (c.name.length > parent_depth && _.isEqual(old_name, c.name.slice(0, parent_depth)))
+      );
+      const destinations = new Set(
+        moving.map(c => JSON.stringify(new_class.name.concat(c.name.slice(parent_depth))))
+      );
+      this.classes = this.classes.filter(
+        c => c.rule.type !== null || moving.includes(c) || !destinations.has(JSON.stringify(c.name))
+      );
+
       if (new_class.id === undefined || new_class.id === null) {
         new_class.id = (_.max(_.map(this.classes, 'id')) ?? -1) + 1;
         this.classes.push(new_class);

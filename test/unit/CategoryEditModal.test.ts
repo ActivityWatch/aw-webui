@@ -587,11 +587,43 @@ describe('CategoryEditModal name uniqueness', () => {
     expect(vm.nameTaken).toBe(false);
     expect(CategoryEditModal.computed.canSubmit.call(vm)).toBe(true);
     expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(true);
-    expect(store.classes.filter(c => c.rule.type !== null).map(c => c.name)).toEqual([
-      ['Hobby'],
-      ['Hobby', 'Programming'],
-    ]);
+    expect(store.classes.map(c => c.name)).toEqual([['Hobby'], ['Hobby', 'Programming']]);
   });
+
+  test.each([
+    { name: 'Hobby', parent: [], destination: ['Hobby'] },
+    { name: 'Work', parent: ['Media'], destination: ['Media', 'Work'] },
+  ])(
+    'merges implicit destinations throughout a moved subtree at $destination',
+    ({ name, parent, destination }) => {
+      const { vm, store } = setup(['Work'], name, parent);
+      store.load([
+        { name: ['Work'], rule: { type: 'none' }, data: { score: 2 } },
+        { name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'editor' } },
+        { name: destination.concat('Other'), rule: { type: 'none' } },
+        { name: destination.concat('Programming', 'Python'), rule: { type: 'none' } },
+      ]);
+      const sourceId = store.get_category(['Work']).id;
+      const childId = store.get_category(['Work', 'Programming']).id;
+      const unrelatedId = store.get_category(destination.concat('Other')).id;
+      vm.editing.id = sourceId;
+      vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+      expect(vm.nameTaken).toBe(false);
+      expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(true);
+      const names = store.classes.map(c => JSON.stringify(c.name));
+      expect(new Set(names).size).toBe(names.length);
+      expect(store.get_category(destination).id).toBe(sourceId);
+      expect(store.get_category(destination.concat('Programming')).id).toBe(childId);
+      expect(store.get_category(destination.concat('Programming')).rule).toEqual({
+        type: 'regex',
+        regex: 'editor',
+      });
+      expect(store.get_category(destination.concat('Other')).id).toBe(unrelatedId);
+      expect(store.get_category(destination.concat('Programming', 'Python')).rule.type).toBe(
+        'none'
+      );
+    }
+  );
 
   test('the same name under a different parent is allowed', () => {
     const { vm } = setup(['Work', 'Programming'], 'Work', ['Media']);
