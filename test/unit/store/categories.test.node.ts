@@ -234,6 +234,38 @@ describe('categories store', () => {
     expect(encoded).toEqual(42);
   });
 
+  test('score and color lookups keep a stored name that contains a literal %XX', () => {
+    // The stored name is already decoded; decoding it again would miss it.
+    categoryStore.load([
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales' },
+        data: { color: '#654321', score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_color(['Sales%20Q4'])).toEqual('#654321');
+  });
+
+  test('an exact stored name wins over its decoded form', () => {
+    categoryStore.load([
+      {
+        name: ['Sales Q4'],
+        rule: { type: 'regex', regex: 'sales q4' },
+        data: { score: 1 },
+      } as Category,
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales%20q4' },
+        data: { score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_score(['Sales Q4'])).toEqual(1);
+  });
+
   test('addClass after clearAll assigns id 0, not NaN/null', () => {
     // Regression test for #427: _.max([]) returns undefined, so
     // `_.max(_.map(this.classes, 'id')) + 1` evaluated to NaN for an empty

@@ -57,6 +57,14 @@ function normalizeSegments(cat: string[]): string[] {
   });
 }
 
+// Prefer the name as given: stored names are decoded, so a name that already matches
+// (e.g. a literal "Sales%20Q4") must not be decoded again. Decode only as a fallback
+// for encoded route segments.
+function resolveSegments(classes: Category[], cat: string[]): string[] {
+  if (classes.some(c => _.isEqual(c.name, cat))) return cat;
+  return normalizeSegments(cat);
+}
+
 function assignIds(classes: Category[]): Category[] {
   let i = 0;
   return classes.map(c => Object.assign(c, { id: i++ }));
@@ -280,12 +288,18 @@ export const useCategoryStore = defineStore('categories', {
     },
     get_category_color() {
       return (cat: string[]): string => {
-        return getColorFromCategory(this.get_category(normalizeSegments(cat)), this.classes);
+        return getColorFromCategory(
+          this.get_category(resolveSegments(this.classes, cat)),
+          this.classes
+        );
       };
     },
     get_category_score() {
       return (cat: string[]): number => {
-        return getScoreFromCategory(this.get_category(normalizeSegments(cat)), this.classes);
+        return getScoreFromCategory(
+          this.get_category(resolveSegments(this.classes, cat)),
+          this.classes
+        );
       };
     },
     category_select() {
