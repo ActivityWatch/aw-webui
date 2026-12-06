@@ -1,6 +1,7 @@
 import { isEqual } from 'lodash';
 import { setActivePinia, createPinia } from 'pinia';
 
+import { i18n } from '~/i18n';
 import { useCategoryStore } from '~/stores/categories';
 import {
   createMissingParents,
@@ -40,6 +41,25 @@ describe('categories store', () => {
       'Media > Games',
       'Work',
     ]);
+  });
+
+  test('category_select lists Uncategorized once and translates default names', () => {
+    categoryStore.restoreDefaultClasses();
+    const isUncategorized = o => isEqual(o.value, ['Uncategorized']);
+    expect(categoryStore.category_select(true).filter(isUncategorized)).toHaveLength(1);
+    // Without the meta entries it is an ordinary category and stays listed.
+    expect(categoryStore.category_select(false).filter(isUncategorized)).toHaveLength(1);
+
+    i18n.setLocaleMessage('sv', { categoryNames: { work: 'Arbete' } });
+    i18n.locale = 'sv';
+    try {
+      expect(categoryStore.category_select(true)).toContainEqual({
+        text: 'Arbete',
+        value: ['Work'],
+      });
+    } finally {
+      i18n.locale = 'en';
+    }
   });
 
   test('loads default categories', async () => {
