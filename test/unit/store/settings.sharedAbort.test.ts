@@ -33,17 +33,7 @@ function installAdapter() {
         const data = JSON.parse(JSON.stringify(serverSettings));
         return { data, status: 200, statusText: 'OK', headers: {}, config };
       };
-      let t: ReturnType<typeof setTimeout>;
-      const abort = () => {
-        clearTimeout(t);
-        config.signal?.removeEventListener('abort', abort);
-        if (method === 'get') cancelledGets++;
-        const e: any = new Error('canceled');
-        e.code = 'ERR_CANCELED';
-        e.config = config;
-        reject(e);
-      };
-      t = setTimeout(() => {
+      const t = setTimeout(() => {
         config.signal?.removeEventListener('abort', abort);
         try {
           resolve(respond());
@@ -51,6 +41,16 @@ function installAdapter() {
           reject(e);
         }
       }, 0);
+      // Hoisted so the timer callback can unregister it before it is declared.
+      function abort() {
+        clearTimeout(t);
+        config.signal?.removeEventListener('abort', abort);
+        if (method === 'get') cancelledGets++;
+        const e: any = new Error('canceled');
+        e.code = 'ERR_CANCELED';
+        e.config = config;
+        reject(e);
+      }
       config.signal?.addEventListener('abort', abort);
       if (method === 'get') onGet(++issuedGets);
     });
