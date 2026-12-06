@@ -10,6 +10,7 @@ import {
   formatDateRange,
   hourlyLabels,
   parseDateRange,
+  periodReadable,
   periodStartDate,
   shiftDateRange,
   splitTimeperiodStrs,
@@ -259,5 +260,26 @@ describe('timeperiodContains', () => {
   test('the selected day contains an instant inside it, end-exclusive', () => {
     expect(timeperiodContains(day, '2026-11-28T23:59:59+00:00')).toBe(true);
     expect(timeperiodContains(day, '2026-11-29T00:00:00+00:00')).toBe(false);
+  });
+});
+
+describe('periodReadable week labels (#1406)', () => {
+  const week = (start: string, count = 1) =>
+    periodReadable({ start, length: [count, 'week'], offset: '00:00' } as any);
+
+  test.each([
+    // Monday-start weeks carry their real ISO year and week.
+    ['2024-12-30T00:00:00+00:00', '2025 W01'],
+    ['2026-09-28T00:00:00+00:00', '2026 W40'],
+    ['2021-01-04T00:00:00+00:00', '2021 W01'],
+    // Sunday-start weeks are named after the ISO week most of their days fall in.
+    ['2023-01-01T00:00:00+00:00', '2023 W01'],
+    ['2026-12-06T00:00:00+00:00', '2026 W50'],
+  ])('a week starting %s is labelled %s', (start, label) => {
+    expect(week(start)).toBe(label);
+  });
+
+  test('a multi-week range labels the last week by the same scheme', () => {
+    expect(week('2024-12-16T00:00:00+00:00', 3)).toBe('2024 W51 to 2025 W01');
   });
 });
