@@ -27,6 +27,9 @@ let settingsLoadPromise: Promise<void> | null = null;
 // POST and reload. Independent preferences need not wait for one another.
 // Keep request bookkeeping out of persisted/reactive settings.
 const keyUpdates = new WeakMap<object, Record<string, Promise<void>>>();
+// Auto-saving controls read these values to compose their next edit. Reloads
+// must not replace pending local intent with an earlier server snapshot.
+const pendingValues = new WeakMap<object, Record<string, any>>();
 // A completed newer reload supersedes older responses, not independent writes.
 const settingsLoads = new WeakMap<object, { issued: number; applied: number }>();
 
@@ -331,6 +334,7 @@ export const useSettingsStore = defineStore('settings', {
       this.$patch({
         supporter: false,
         ...storage,
+        ...pendingValues.get(this),
         _loaded: true,
         _storedKeys: Object.keys(storage),
       });
@@ -358,7 +362,7 @@ export const useSettingsStore = defineStore('settings', {
       }
     },
     // Omitted keys retain full-save/migration behavior; [] deliberately saves nothing.
-    async save(explicitKeys?: string[]) {
+    async save(explicitKeys?: string[], explicitValues: Record<string, any> = {}) {
       // Important check, to avoid saving settings before they are loaded (potentially overwriting them with defaults)
       if (!this.loaded) {
         console.error('Settings not loaded, not saving');
@@ -366,7 +370,7 @@ export const useSettingsStore = defineStore('settings', {
       }
       // Capture intent before any transport wait: another save's reload can
       // replace shared state while this save is still pending.
-      const settings = cloneDeep(this.$state);
+      const settings = cloneDeep({ ...this.$state, ...explicitValues });
       const keys = explicitKeys?.slice();
 
       // We want to avoid saving to localStorage to not accidentally mess up pre-migration data
@@ -454,18 +458,26 @@ export const useSettingsStore = defineStore('settings', {
         release = resolve;
       });
       for (const key of keys) updates[key] = settled;
-      // Wait only when a write of the same key is in flight: keeps an uncontended
-      // update() applying its value without an extra tick.
+      const intent = cloneDeep(new_state);
+      const optimistic = pendingValues.get(this) || {};
+      pendingValues.set(this, optimistic);
+      for (const key of keys) {
+        if (!appearanceKeys.includes(key)) optimistic[key] = intent[key];
+      }
+      // Publish auto-saved edits before waiting, so callers comparing or spreading
+      // the store see the latest requested value. Appearance drafts retain their
+      // ordered patch/rollback behavior.
+      this.$patch(optimistic);
       if (predecessors.some(Boolean)) await Promise.all(predecessors);
       // Snapshot only after predecessors have settled: transient optimistic
       // values are not a rollback baseline. A failed predecessor releases too.
       const previousAppearance: Record<string, number> = {};
       for (const key of appearanceKeys) previousAppearance[key] = this[key];
-      this.$patch(new_state);
+      for (const key of appearanceKeys) this.$patch({ [key]: intent[key] });
       try {
         // Explicitly updated keys are saved even if never stored before. A
         // successful save reloads _storedKeys from the server.
-        await this.save(Object.keys(new_state));
+        await this.save(keys, intent);
       } catch (error) {
         // Appearance edits are drafts until Save. Roll back their applied values
         // on rejection so a failed request cannot masquerade as a saved layout.
@@ -473,7 +485,10 @@ export const useSettingsStore = defineStore('settings', {
         throw error;
       } finally {
         for (const key of keys) {
-          if (updates[key] === settled) delete updates[key];
+          if (updates[key] === settled) {
+            delete updates[key];
+            delete optimistic[key];
+          }
         }
         release();
       }
