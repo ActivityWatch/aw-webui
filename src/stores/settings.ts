@@ -459,6 +459,12 @@ export const useSettingsStore = defineStore('settings', {
       });
       for (const key of keys) updates[key] = settled;
       const intent = cloneDeep(new_state);
+      // Pending values override reloads, so apply the same sanitizers before
+      // publishing or capturing them rather than restoring unclean input.
+      if ('activityHiddenCategories' in intent) {
+        intent.activityHiddenCategories = cleanCategoryPaths(intent.activityHiddenCategories);
+      }
+      if ('alerts' in intent) intent.alerts = cleanAlertGoals(intent.alerts);
       const optimistic = pendingValues.get(this) || {};
       pendingValues.set(this, optimistic);
       for (const key of keys) {
@@ -472,7 +478,7 @@ export const useSettingsStore = defineStore('settings', {
       // preference, not the partial input, before a later edit can change it.
       for (const key of keys) {
         if (!appearanceKeys.includes(key)) {
-          intent[key] = cloneDeep(this[key]);
+          intent[key] = cloneDeep(this.$state[key]);
           optimistic[key] = intent[key];
         }
       }

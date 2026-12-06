@@ -63,7 +63,16 @@ describe('overlapping settings update() on one key (#1408)', () => {
     });
   });
 
-  // Hold the first write until all three user edits have reached the caller.
+  test('updates to dynamically loaded keys retain their complete value', async () => {
+    server.futureSetting = { enabled: true, mode: 'custom' };
+    const store = useSettingsStore(createPinia());
+    await store.load();
+    await store.update({ futureSetting: { enabled: false } });
+    expect(server.futureSetting).toEqual({ enabled: false, mode: 'custom' });
+    expect(store.$state['futureSetting']).toEqual(server.futureSetting);
+  });
+
+  // Hold the first write until pending edits or a reload have reached the caller.
   const holdFirstPost = () => {
     let release!: () => void;
     let started!: () => void;
@@ -77,6 +86,28 @@ describe('overlapping settings update() on one key (#1408)', () => {
     });
     return { release, entered };
   };
+
+  test.each([
+    ['activityHiddenCategories', [[], ['Work']], [['Work']]],
+    [
+      'alerts',
+      [{ name: ' Work ', category: ['Work'], goal: '10' }, { name: '' }],
+      [{ name: 'Work', category: ['Work'], goal: 10 }],
+    ],
+  ])('pending %s values cannot bypass reload sanitization', async (key, input, expected) => {
+    const store = useSettingsStore(createPinia());
+    await store.load();
+    const gate = holdFirstPost();
+    const update = store.update({ [key as string]: input });
+    await gate.entered;
+    await store.load();
+    const visible = jsonCopy(store[key as string]);
+    gate.release();
+    await update;
+    expect(visible).toEqual(expected);
+    expect(store[key as string]).toEqual(expected);
+    expect(server[key as string]).toEqual(expected);
+  });
 
   test('queued values remain visible even across an unrelated reload', async () => {
     const store = useSettingsStore(createPinia());
