@@ -1106,6 +1106,64 @@ describe('exclude_categories', () => {
       expect(q).not.toContain('filter_keyvals(events, "$category"');
     });
 
+    test('hides stopwatch sessions before they can replace underlying window time', () => {
+      const q = canonicalMultideviceEvents({
+        ...multi,
+        bid_stopwatch: 'aw-stopwatch',
+        exclude_categories: [['Uncategorized']],
+      });
+      const stopwatchHide = q.indexOf(
+        'stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", [["Uncategorized"]]);'
+      );
+      expect(stopwatchHide).toBeGreaterThan(-1);
+      expect(q.indexOf('events = union_no_overlap(stopwatch_shown, events);')).toBeGreaterThan(
+        stopwatchHide
+      );
+      expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+      // Only stopwatch sessions are hidden per host; windows still reserve
+      // their priority until the shared hide runs after the host union.
+      expect(q.match(/events = exclude_keyvals\(events, "\$category"/g)).toHaveLength(1);
+      expect(q.indexOf('events = exclude_keyvals(events, "$category"')).toBeGreaterThan(
+        q.lastIndexOf('events = union_no_overlap(events, events_phone_1);')
+      );
+    });
+
+    test('combines shared and host-specific hides for stopwatch sessions', () => {
+      const q = canonicalMultideviceEvents({
+        ...multi,
+        hosts: ['testhost'],
+        bid_stopwatch: 'aw-stopwatch',
+        exclude_categories: [['Uncategorized']],
+        host_params: {
+          testhost: { bid_window: desktop.bid_window, exclude_categories: [['Media']] },
+        },
+      });
+      expect(q).toContain(
+        'stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", [["Uncategorized"],["Media"]]);'
+      );
+    });
+
+    test.each(['filter_categories', 'exclude_categories'] as const)(
+      'preserves explicit desktop host %s overrides',
+      key => {
+        const q = canonicalMultideviceEvents({
+          ...multi,
+          exclude_categories: [],
+          host_params: {
+            ...multi.host_params,
+            testhost: { bid_window: desktop.bid_window, [key]: [['Work']] },
+          },
+        });
+        const transform = key === 'filter_categories' ? 'filter_keyvals' : 'exclude_keyvals';
+        const hostFilter = q.indexOf(`events = ${transform}(events, "$category", [["Work"]]);`);
+        expect(hostFilter).toBeGreaterThan(-1);
+        expect(hostFilter).toBeLessThan(
+          q.indexOf('events = union_no_overlap(events, events_testhost_0);')
+        );
+        expect(q.match(new RegExp(`${transform}\\(events, "\\$category"`, 'g'))).toHaveLength(1);
+      }
+    );
+
     test('per-host durations count only what the filter and hide leave', () => {
       const q = canonicalMultideviceEvents(multi, true);
       expect(q).toContain('shown_events = events;');
