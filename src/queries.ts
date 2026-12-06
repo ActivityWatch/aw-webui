@@ -380,20 +380,24 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
 // each host first lets a lower-priority host's overlapping event through where
 // the higher-priority host's event was filtered away, so a filter or hide would
 // hand time to another category. Hide runs before show, as in canonicalEvents.
+function multideviceHide(params: MultiQueryParams, target: string): string {
+  return params.exclude_categories && params.exclude_categories.length > 0
+    ? `${target} = exclude_keyvals(${target}, "$category", ${JSON.stringify(
+        params.exclude_categories
+      )});`
+    : '';
+}
+
+function multideviceShow(params: MultiQueryParams, target: string): string {
+  return params.filter_categories && params.filter_categories.length > 0
+    ? `${target} = filter_keyvals(${target}, "$category", ${JSON.stringify(
+        params.filter_categories
+      )});`
+    : '';
+}
+
 function multideviceCategoryFilter(params: MultiQueryParams, target: string): string {
-  const hide =
-    params.exclude_categories && params.exclude_categories.length > 0
-      ? `${target} = exclude_keyvals(${target}, "$category", ${JSON.stringify(
-          params.exclude_categories
-        )});`
-      : '';
-  const show =
-    params.filter_categories && params.filter_categories.length > 0
-      ? `${target} = filter_keyvals(${target}, "$category", ${JSON.stringify(
-          params.filter_categories
-        )});`
-      : '';
-  return hide + show;
+  return multideviceHide(params, target) + multideviceShow(params, target);
 }
 
 // With trackHostDurations, also records per-host durations for the
@@ -454,12 +458,14 @@ export function canonicalMultideviceEvents(
     }
   }
 
-  query += multideviceCategoryFilter(params, 'events');
   // Hidden time must not stay in the browser results either: they sit beside
-  // events, so clip them to what is left.
-  if (includeBrowsers && params.exclude_categories && params.exclude_categories.length > 0) {
+  // events, so clip them to what is left. The clip sits between hide and show,
+  // as in canonicalEvents, so Show category does not shrink browser stats.
+  query += multideviceHide(params, 'events');
+  if (includeBrowsers && multideviceHide(params, 'events')) {
     query += 'browser_events = filter_period_intersect(browser_events, events);';
   }
+  query += multideviceShow(params, 'events');
 
   return query;
 }

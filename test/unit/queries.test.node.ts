@@ -1115,6 +1115,39 @@ describe('exclude_categories', () => {
       expect(q).toContain('host_raw_1 = sum_durations(raw_shown_events);');
     });
 
+    test.each([false, true])(
+      'clips merged browsers after Hide but before Show (trackHostDurations=%s)',
+      trackHostDurations => {
+        const q = canonicalMultideviceEvents(
+          { ...multi, exclude_categories: [['Games']], filter_categories: [['Work']] },
+          trackHostDurations,
+          true
+        );
+        const hide = q.indexOf('events = exclude_keyvals(events, "$category", [["Games"]]);');
+        const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
+        const show = q.indexOf('events = filter_keyvals(events, "$category", [["Work"]]);');
+        expect(hide).toBeGreaterThan(
+          q.lastIndexOf('events = union_no_overlap(events, events_phone_1);')
+        );
+        expect(clip).toBeGreaterThan(hide);
+        expect(show).toBeGreaterThan(clip);
+        expect(
+          q.match(/browser_events = filter_period_intersect\(browser_events, events\);/g)
+        ).toHaveLength(1);
+      }
+    );
+
+    test('clips browser results before Show category narrows events', () => {
+      const q = canonicalMultideviceEvents(
+        { ...multi, filter_categories: [['Games']] },
+        false,
+        true
+      );
+      const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
+      expect(clip).toBeGreaterThan(q.indexOf(HIDE));
+      expect(q.indexOf('events = filter_keyvals(events, "$category"')).toBeGreaterThan(clip);
+    });
+
     test('clips merged browser results to what is left when hiding', () => {
       const q = canonicalMultideviceEvents(multi, false, true);
       expect(
