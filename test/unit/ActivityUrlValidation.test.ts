@@ -123,9 +123,10 @@ describe('Activity URL date and period validation', () => {
     const localVue = createLocalVue();
     localVue.use(BootstrapVue);
     localVue.filter('friendlyduration', value => value);
-    // Render the real template, without starting queries or installing its watchers.
+    localVue.filter('friendlyperiod', value => value.start);
+    // Keep the production clock lifecycle, without starting queries or installing watchers.
     const wrapper = shallowMount(
-      { ...Activity, created: [], mounted: [], beforeDestroy: [], watch: {} },
+      { ...Activity, mounted: [], watch: {} },
       {
         localVue,
         stubs: ['router-view', 'aw-devonly', 'aw-periodusage', 'icon'],
@@ -146,6 +147,7 @@ describe('Activity URL date and period validation', () => {
         },
       }
     );
+    jest.spyOn((wrapper.vm as any).activityStore, 'reset').mockResolvedValue(undefined);
     return wrapper;
   }
 
@@ -170,6 +172,38 @@ describe('Activity URL date and period validation', () => {
     expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-20');
     wrapper.destroy();
   });
+
+  test('the mounted day picker advances at the configured start of day', async () => {
+    jest.setSystemTime(new Date(2026, 9, 21, 3, 59, 30));
+    const wrapper = mountToolbar('day', '2026-10-15');
+    (wrapper.vm as any).settingsStore.startOfDay = '04:00';
+    await wrapper.vm.$nextTick();
+    try {
+      expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-20');
+      jest.advanceTimersByTime(60000);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-21');
+      expect(wrapper.props('date')).toBe('2026-10-15');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test.each(['focus', 'visibilitychange', 'focusin'])(
+    'the mounted day picker resyncs on %s after suspension',
+    async event => {
+      const wrapper = mountToolbar('day', '2026-10-15');
+      try {
+        expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-20');
+        jest.setSystemTime(new Date(2026, 9, 22, 9));
+        (event === 'focus' ? window : document).dispatchEvent(new Event(event));
+        await wrapper.vm.$nextTick();
+        expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-22');
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
 
   // Object.prototype names are inherited, so a plain `in` check accepted them and
   // the duration lookup then returned Object's constructor instead of a duration.

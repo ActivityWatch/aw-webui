@@ -247,6 +247,62 @@ describe('Query Explorer submission ownership', () => {
     }
   });
 
+  test('refreshes date caps overnight without remounting or changing the selected dates', async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 23, 59, 30));
+    const wrapper = mountExplorer();
+    try {
+      await wrapper.setData({ startdate: '2026-10-01', enddate: '2026-10-03' });
+      jest.advanceTimersByTime(60000);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.findAll('input[type="date"]').wrappers.map(i => i.attributes('max'))).toEqual([
+        '2026-10-21',
+        '2026-10-22',
+      ]);
+      expect(wrapper.vm.startdate).toBe('2026-10-01');
+      expect(wrapper.vm.enddate).toBe('2026-10-03');
+    } finally {
+      wrapper.destroy();
+      jest.useRealTimers();
+    }
+  });
+
+  test.each(['focus', 'visibilitychange', 'focusin'])(
+    'refreshes date caps on %s after a suspended clock',
+    async event => {
+      jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 18));
+      const wrapper = mountExplorer();
+      try {
+        expect(wrapper.vm.today).toBe('2026-10-20');
+        jest.setSystemTime(new Date(2026, 9, 22, 9));
+        (event === 'focus' ? window : document).dispatchEvent(new Event(event));
+        await wrapper.vm.$nextTick();
+        expect(wrapper.vm.today).toBe('2026-10-22');
+        expect(wrapper.vm.tomorrow).toBe('2026-10-23');
+      } finally {
+        wrapper.destroy();
+        jest.useRealTimers();
+      }
+    }
+  );
+
+  test('destroying the explorer removes its clock timer and event listeners', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 18));
+    const wrapper = mountExplorer();
+    const vm = wrapper.vm;
+    try {
+      wrapper.destroy();
+      const stoppedAt = vm.dateClock;
+      jest.setSystemTime(new Date(2026, 9, 22, 9));
+      jest.advanceTimersByTime(60000);
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('focusin'));
+      expect(vm.dateClock).toBe(stoppedAt);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('preserves category expansion, quoted semicolons, dates and non-event results', async () => {
     mockCategories.classes_for_query = [['Work', { type: 'regex', regex: 'Code' }]];
     const query = jest.fn().mockResolvedValue([42]);

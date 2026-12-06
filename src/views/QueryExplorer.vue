@@ -105,6 +105,7 @@ import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { isEventArray } from '~/util/queryResult';
+import dateClock from '~/mixins/dateClock';
 import {
   buildSavedQuery,
   buildSavedQueryId,
@@ -120,9 +121,10 @@ const pendingSavedQueryStores = new WeakSet<object>();
 
 export default {
   name: 'QueryExplorer',
+  mixins: [dateClock],
   data() {
     const settingsStore = useSettingsStore();
-    // Bound to this mount, not module load: a long-lived SPA tab can cross midnight.
+    // Initial selections belong to this mount; the caps below keep advancing.
     const today = moment().startOf('day');
     // Calendar day, not 24 hours: a DST fall-back day is 25 hours long.
     const tomorrow = moment(today).add(1, 'day');
@@ -146,9 +148,6 @@ RETURN = sort_by_duration(merged_events);
       query_code: queryCode,
       event_type: 'currentwindow',
       events: [],
-      // Native date inputs ignore a max that is not YYYY-MM-DD.
-      today: today.format('YYYY-MM-DD'),
-      tomorrow: tomorrow.format('YYYY-MM-DD'),
       error: '',
       query_request: null,
       saved_query_error: '',
@@ -165,6 +164,13 @@ RETURN = sort_by_duration(merged_events);
     };
   },
   computed: {
+    // Native date inputs ignore a max that is not YYYY-MM-DD.
+    today: function () {
+      return moment(this.dateClock).format('YYYY-MM-DD');
+    },
+    tomorrow: function () {
+      return moment(this.dateClock).add(1, 'day').format('YYYY-MM-DD');
+    },
     savedQueries: function (): SavedQuery[] {
       return sortSavedQueries(this.settingsStore.saved_queries || []);
     },
