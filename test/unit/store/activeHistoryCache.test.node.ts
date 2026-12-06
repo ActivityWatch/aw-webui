@@ -99,6 +99,34 @@ describe('query_active_history caching', () => {
     }
   });
 
+  test('a period cached while open is refetched once it has closed (#1398)', async () => {
+    // Report each period's elapsed seconds at query time, as the real query would.
+    query.mockImplementation(async (periods: string[]) =>
+      periods.map((tp: string) => {
+        const [start, end] = tp.split('/').map((d: string) => new Date(d).getTime());
+        const seconds = (Math.min(Date.now(), end) - start) / 1000;
+        return [{ timestamp: tp.split('/')[0], duration: seconds, data: {} }];
+      })
+    );
+    const dayDuration = () => {
+      const hist: Record<string, any[]> = activityStore.active.history;
+      const key = Object.keys(hist).find(tp => tp.startsWith('2026-09-10T00:00:00'));
+      return key ? hist[key][0].duration : undefined;
+    };
+
+    await run(); // 12:00 on 09-10: the day is half done
+    expect(dayDuration()).toBe(43200);
+
+    jest.setSystemTime(new Date('2026-09-11T08:00:00Z'));
+    await run();
+    expect(dayDuration()).toBe(86400);
+
+    // Fetched after it closed, so it is complete and not queried again.
+    await run();
+    const lastAsked: string[] = query.mock.calls[query.mock.calls.length - 1][0];
+    expect(lastAsked.some(tp => tp.startsWith('2026-09-10T00:00:00'))).toBe(false);
+  });
+
   test('a cached empty result is not refetched', async () => {
     query.mockImplementation(async (periods: string[]) =>
       periods.map((tp: string) => [{ timestamp: tp.split('/')[0], duration: 0, data: {} }])
