@@ -14,6 +14,22 @@ describe('findCommonPhrases', () => {
     expect(findCommonPhrases([], [])).toEqual(new Map());
   });
 
+  test('counts a word repeated within one title once for that event (#1400)', () => {
+    const event = makeEvent('Inbox - Inbox', 100);
+    const result = findCommonPhrases([event], []);
+    expect(result.get('Inbox')?.duration).toBe(100);
+    expect(result.get('Inbox')?.events).toEqual([event]);
+  });
+
+  test('counts a repeated bigram once per event, so promotion still needs >50% of real time', () => {
+    // "Alpha Beta" appears twice in one 100 s event; Beta also has 150 s elsewhere.
+    // Real share of Beta is 100/250 = 40%, which must not promote the bigram.
+    const events = [makeEvent('Alpha Beta Alpha Beta', 100), makeEvent('Beta', 150)];
+    const result = findCommonPhrases(events, []);
+    expect(result.has('Alpha Beta')).toBe(false);
+    expect(result.get('Beta')?.duration).toBe(250);
+  });
+
   test('falls back to app name for events without a title (Android)', () => {
     const events: IEvent[] = [
       { timestamp: new Date().toISOString(), duration: 100, data: { app: 'Firefox' } },

@@ -34,7 +34,9 @@ export function findCommonPhrases(
 
   // Step 1: Build word duration dictionary
   for (const event of events) {
-    for (const word of eventText(event).split(SPLIT_REGEX)) {
+    // A word repeated within one title still only accounts for that event's
+    // duration once, otherwise "Inbox - Inbox" would count twice the real time.
+    for (const word of new Set(eventText(event).split(SPLIT_REGEX))) {
       if (word.length <= 2 || ignored_words.includes(word)) {
         continue;
       }
@@ -51,12 +53,15 @@ export function findCommonPhrases(
   // Step 2: Build bigram duration dictionary (skip bigrams with filtered words)
   for (const event of events) {
     const parts = eventText(event).split(SPLIT_REGEX);
+    const seen = new Set<string>(); // count each bigram once per event, as with words
     for (let i = 0; i < parts.length - 1; i++) {
       const w1 = parts[i];
       const w2 = parts[i + 1];
       if (w1.length <= 2 || ignored_words.includes(w1)) continue;
       if (w2.length <= 2 || ignored_words.includes(w2)) continue;
       const bigram = `${w1} ${w2}`;
+      if (seen.has(bigram)) continue;
+      seen.add(bigram);
       const entry = bigrams.get(bigram);
       if (entry) {
         entry.duration += event.duration;
