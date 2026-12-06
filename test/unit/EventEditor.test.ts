@@ -91,9 +91,32 @@ describe('EventEditor end before start', () => {
     wrapper.vm.end = '2026-09-10T14:00:00+00:00';
     await wrapper.vm.$nextTick();
     expect(document.querySelector('[data-testid="end-before-start"]')).toBeNull();
+    const enabledSaveButton = Array.from(document.querySelectorAll('button')).find(
+      b => b.textContent.trim() === 'Save'
+    );
+    expect(enabledSaveButton.disabled).toBe(false);
     await wrapper.vm.save();
     expect($aw.replaceEvent).toHaveBeenCalledTimes(1);
     expect($aw.replaceEvent.mock.calls[0][1].duration).toBeGreaterThan(0);
+    wrapper.destroy();
+  });
+});
+
+describe('EventEditor invalid datetime input', () => {
+  test.each(['start', 'end'])('%s ignores empty, invalid, and native input events', async field => {
+    const { wrapper, $aw } = mountEditor();
+    await flush();
+    await showModal(wrapper);
+    const original = JSON.parse(JSON.stringify(wrapper.vm.editedEvent));
+    for (const value of ['', 'not-a-datetime', new Event('input')]) {
+      wrapper.vm[field] = value;
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.editedEvent.duration).toBe(original.duration);
+      expect(wrapper.vm.editedEvent.timestamp).toBe(original.timestamp);
+    }
+
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).toHaveBeenCalledWith('test-bucket', original);
     wrapper.destroy();
   });
 });

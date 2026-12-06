@@ -144,6 +144,8 @@ export default {
         return moment(this.editedEvent.timestamp).format();
       },
       set: function (dt) {
+        // vue-datetime can emit empty values or forward native input events.
+        if (typeof dt !== 'string' || !moment(dt, moment.ISO_8601, true).isValid()) return;
         // Duration needs to be set first since otherwise the computed for end will use the new timestamp
         this.editedEvent.duration = moment(this.end).diff(dt, 'seconds');
         this.editedEvent.timestamp = new Date(dt);
@@ -155,6 +157,7 @@ export default {
         return end.format();
       },
       set: function (dt) {
+        if (typeof dt !== 'string' || !moment(dt, moment.ISO_8601, true).isValid()) return;
         this.editedEvent.duration = moment(dt).diff(this.editedEvent.timestamp, 'seconds');
       },
     },
