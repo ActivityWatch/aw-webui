@@ -312,3 +312,30 @@ describe('default category carry for common apps (#495)', () => {
     expect(JSON.stringify(classes.defaultCategories)).toBe(defaultsBefore);
   });
 });
+
+describe('category rules whose regex JS cannot compile (#1405)', () => {
+  const cat = (name: string, regex: string): Category => ({
+    name: [name],
+    rule: { type: 'regex', regex },
+  });
+
+  beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => undefined));
+  afterEach(() => jest.restoreAllMocks());
+
+  test.each(['(?i)youtube', '['])(
+    'matchString skips the uncompilable rule %s and still matches other categories',
+    bad => {
+      const cats = [cat('Good', 'github'), cat('Bad', bad)];
+      expect(() => classes.matchString('github.com', cats)).not.toThrow();
+      expect(classes.matchString('github.com', cats)?.name).toEqual(['Good']);
+      expect(classes.matchString('youtube', cats)).toBeNull();
+    }
+  );
+
+  test('an edited rule is recompiled once its pattern becomes valid', () => {
+    const rule = cat('Fixable', '[');
+    expect(classes.matchString('abc', [rule])).toBeNull();
+    rule.rule.regex = 'abc';
+    expect(classes.matchString('abc', [rule])?.name).toEqual(['Fixable']);
+  });
+});
