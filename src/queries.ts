@@ -356,6 +356,13 @@ export function canonicalEvents(
           ? 'browser_events = filter_period_intersect(browser_events, events);'
           : '')
       : '',
+    // In multidevice merged mode, window hiding is deferred, but browser
+    // provenance must be checked before shown stopwatch sessions replace it.
+    !hide_str && stopwatch_hide_str && isDesktopParams(params) && params.bid_browsers
+      ? 'browser_visible_events = events;' +
+        `browser_visible_events = exclude_keyvals(browser_visible_events, "$category", ${stopwatch_hide_str});` +
+        'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
+      : '',
     // Stopwatch sessions are categorized and hidden on their own, then
     // unioned over the window events that stay: hiding an Uncategorized
     // session must not remove the window time under it.
@@ -490,10 +497,6 @@ export function canonicalMultideviceEvents(
       // Clip desktops before merging browsers so mobile-only time survives.
       if (mergedParams.exclude_categories?.length && isDesktopParams(get_params(params, i, true))) {
         query += `
-    browser_visible_events = exclude_keyvals(events_${suffix}, "$category", ${JSON.stringify(
-          mergedParams.exclude_categories
-        )});
-    browser_events_${suffix} = filter_period_intersect(browser_events_${suffix}, browser_visible_events);
     browser_events_${suffix} = filter_period_intersect(browser_events_${suffix}, events);
     `;
       }

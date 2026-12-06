@@ -1262,10 +1262,10 @@ describe('exclude_categories', () => {
     test('hides browser time using its own host before another host can keep it alive', () => {
       const q = canonicalMultideviceEvents(multi, false, true);
       const hide = q.indexOf(
-        'browser_visible_events = exclude_keyvals(events_testhost_0, "$category", [["Work"]]);'
+        'browser_visible_events = exclude_keyvals(browser_visible_events, "$category", [["Work"]]);'
       );
       const clip = q.indexOf(
-        'browser_events_testhost_0 = filter_period_intersect(browser_events_testhost_0, browser_visible_events);'
+        'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
       );
       expect(hide).toBeGreaterThan(-1);
       expect(clip).toBeGreaterThan(hide);
@@ -1273,6 +1273,19 @@ describe('exclude_categories', () => {
         q.indexOf('browser_events = union_no_overlap(browser_events, browser_events_testhost_0);')
       );
       expect(q).not.toContain('events_testhost_0 = exclude_keyvals');
+    });
+
+    test('hides desktop browser time before a shown stopwatch can cover its hidden window', () => {
+      const q = canonicalMultideviceEvents(
+        { ...multi, bid_stopwatch: 'aw-stopwatch' },
+        false,
+        true
+      );
+      const clip = q.indexOf(
+        'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
+      );
+      expect(clip).toBeGreaterThan(-1);
+      expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
     });
 
     test('clips desktop browser results to what is left when hiding', () => {
