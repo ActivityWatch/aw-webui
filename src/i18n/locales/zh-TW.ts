@@ -628,6 +628,7 @@ export default {
     nextMonth: '下個月',
     nextYear: '下一年',
     today: '今天',
+    selected: '所選日期',
   },
   ui: {
     activity: {
