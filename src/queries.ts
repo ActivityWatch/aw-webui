@@ -464,6 +464,16 @@ export function canonicalMultideviceEvents(
     not_afk = union_no_overlap(not_afk, not_afk_${suffix});
     `;
     if (includeBrowsers) {
+      // Hide against this browser's own host, not another host's overlapping
+      // visible window. Keep the unfiltered window stream for host priority.
+      if (mergedParams.exclude_categories?.length) {
+        query += `
+    browser_visible_events = exclude_keyvals(events_${suffix}, "$category", ${JSON.stringify(
+          mergedParams.exclude_categories
+        )});
+    browser_events_${suffix} = filter_period_intersect(browser_events_${suffix}, browser_visible_events);
+    `;
+      }
       query += `
     browser_events = union_no_overlap(browser_events, browser_events_${suffix});
     `;

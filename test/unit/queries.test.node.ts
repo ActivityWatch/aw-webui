@@ -1227,6 +1227,22 @@ describe('exclude_categories', () => {
       expect(q.indexOf('events = filter_keyvals(events, "$category"')).toBeGreaterThan(clip);
     });
 
+    test('hides browser time using its own host before another host can keep it alive', () => {
+      const q = canonicalMultideviceEvents(multi, false, true);
+      const hide = q.indexOf(
+        'browser_visible_events = exclude_keyvals(events_testhost_0, "$category", [["Work"]]);'
+      );
+      const clip = q.indexOf(
+        'browser_events_testhost_0 = filter_period_intersect(browser_events_testhost_0, browser_visible_events);'
+      );
+      expect(hide).toBeGreaterThan(-1);
+      expect(clip).toBeGreaterThan(hide);
+      expect(clip).toBeLessThan(
+        q.indexOf('browser_events = union_no_overlap(browser_events, browser_events_testhost_0);')
+      );
+      expect(q).not.toContain('events_testhost_0 = exclude_keyvals');
+    });
+
     test('clips merged browser results to what is left when hiding', () => {
       const q = canonicalMultideviceEvents(multi, false, true);
       expect(
