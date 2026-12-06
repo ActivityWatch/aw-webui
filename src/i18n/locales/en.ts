@@ -748,6 +748,7 @@ export default {
       duration: 'Duration',
       key: 'Key',
       value: 'Value',
+      endBeforeStart: 'The end is before the start. Fix the times to save.',
     },
     visualizations: { bundleIds: 'Bundle IDs' },
     eventList: {

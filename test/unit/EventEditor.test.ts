@@ -63,6 +63,41 @@ function mountEditor({ event = makeEvent(), getEvent, replaceEvent, deleteEvent 
   return { wrapper, $aw };
 }
 
+// ActivityWatch/aw-webui#1402: end before start was saved as a negative duration.
+describe('EventEditor end before start', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  test.each([
+    ['end set before start', vm => (vm.end = '2026-09-10T11:00:00+00:00')],
+    ['start moved past end', vm => (vm.start = '2026-09-10T13:00:00+00:00')],
+  ])('%s blocks saving and says why', async (_case, edit) => {
+    const { wrapper, $aw } = mountEditor();
+    await flush();
+    await showModal(wrapper);
+    edit(wrapper.vm);
+    await wrapper.vm.$nextTick();
+
+    expect(document.querySelector('[data-testid="end-before-start"]')).not.toBeNull();
+    const saveButton = Array.from(document.querySelectorAll('button')).find(
+      b => b.textContent.trim() === 'Save'
+    );
+    expect(saveButton.disabled).toBe(true);
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).not.toHaveBeenCalled();
+
+    // Fixing the times re-enables saving.
+    wrapper.vm.end = '2026-09-10T14:00:00+00:00';
+    await wrapper.vm.$nextTick();
+    expect(document.querySelector('[data-testid="end-before-start"]')).toBeNull();
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).toHaveBeenCalledTimes(1);
+    expect($aw.replaceEvent.mock.calls[0][1].duration).toBeGreaterThan(0);
+    wrapper.destroy();
+  });
+});
+
 describe('EventEditor save', () => {
   beforeEach(() => {
     document.body.innerHTML = '';

@@ -25,6 +25,8 @@ b-modal(v-if="event && event.id", :id="'edit-modal-' + event.id", ref="eventEdit
       tr
         th {{ $t('ui.eventEditor.duration') }}
         td {{ editedEvent.duration | friendlyduration }}
+    b-alert.mt-2(v-if="endBeforeStart" show variant="warning" data-testid="end-before-start")
+      | {{ $t('ui.eventEditor.endBeforeStart') }}
 
     hr
 
@@ -64,7 +66,7 @@ b-modal(v-if="event && event.id", :id="'edit-modal-' + event.id", ref="eventEdit
       b-button.mx-1(@click="close", :disabled="busy")
         icon.mx-1(name="times")
         | {{ $t('common.cancel') }}
-      b-button.mx-1(@click="save", variant="primary", :disabled="busy")
+      b-button.mx-1(@click="save", variant="primary", :disabled="busy || endBeforeStart")
         icon.mx-1(name="save")
         | {{ $t('common.save') }}
 </template>
@@ -133,6 +135,10 @@ export default {
     busy() {
       return this.pending !== null;
     },
+    // Editing start or end keeps the other fixed, so either can make this negative.
+    endBeforeStart() {
+      return this.editedEvent !== null && this.editedEvent.duration < 0;
+    },
     start: {
       get: function () {
         return moment(this.editedEvent.timestamp).format();
@@ -167,7 +173,7 @@ export default {
   },
   methods: {
     async save() {
-      if (!this.draftReady || this.disposed) return;
+      if (!this.draftReady || this.disposed || this.endBeforeStart) return;
       // Capture before any async suspension: another selection can change
       // this.editedEvent or this.bucket_id while replaceEvent is in-flight.
       const savedEvent = _.cloneDeep(this.editedEvent);
