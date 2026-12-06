@@ -47,6 +47,22 @@ describe('overlapping settings update() on one key (#1408)', () => {
     expect(store.startOfWeek).toBe('Monday');
   });
 
+  test('partial nested updates preserve the other configured fields', async () => {
+    server.uncategorizedNotificationData = {
+      isEnabled: true,
+      minTotalSeconds: 5400,
+      minRatio: 0.5,
+    };
+    const store = useSettingsStore(createPinia());
+    await store.load();
+    await store.update({ uncategorizedNotificationData: { isEnabled: false } });
+    expect(server.uncategorizedNotificationData).toEqual({
+      isEnabled: false,
+      minTotalSeconds: 5400,
+      minRatio: 0.5,
+    });
+  });
+
   // Hold the first write until all three user edits have reached the caller.
   const holdFirstPost = () => {
     let release!: () => void;

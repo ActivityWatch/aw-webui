@@ -468,6 +468,14 @@ export const useSettingsStore = defineStore('settings', {
       // the store see the latest requested value. Appearance drafts retain their
       // ordered patch/rollback behavior.
       this.$patch(optimistic);
+      // Pinia recursively patches nested objects. Capture the resulting complete
+      // preference, not the partial input, before a later edit can change it.
+      for (const key of keys) {
+        if (!appearanceKeys.includes(key)) {
+          intent[key] = cloneDeep(this[key]);
+          optimistic[key] = intent[key];
+        }
+      }
       if (predecessors.some(Boolean)) await Promise.all(predecessors);
       // Snapshot only after predecessors have settled: transient optimistic
       // values are not a rollback baseline. A failed predecessor releases too.
