@@ -177,7 +177,11 @@ export default {
             .map(c => path.concat(c.name.slice(own.length)))
         );
       }
-      return classes.some(c => !isMoving(c) && destinations.some(p => _.isEqual(c.name, p)));
+      // createMissingParents synthesizes rule-less entries for implicit paths;
+      // they may be used as destinations, but their explicit children may not.
+      return classes.some(
+        c => c.rule.type !== null && !isMoving(c) && destinations.some(p => _.isEqual(c.name, p))
+      );
     },
     validScore: function () {
       return this.editing.inherit_score || parseCategoryScore(this.editing.score) !== undefined;

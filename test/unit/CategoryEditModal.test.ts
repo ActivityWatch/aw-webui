@@ -565,14 +565,32 @@ describe('CategoryEditModal name uniqueness', () => {
       { name: ['Work', 'Programming'], rule: { type: 'none' } },
       { name: destination.concat('Programming'), rule: { type: 'none' } },
     ]);
-    // Remove leaves children in place, so their parent can be implicit.
-    store.removeClass(store.get_category(destination).id);
+    // Keep the generated parent from load: it must not hide a child collision.
+    expect(store.get_category(destination).rule.type).toBeNull();
     vm.editing.id = store.get_category(['Work']).id;
     vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
     expect(vm.nameTaken).toBe(true);
     const updateClass = jest.spyOn(store, 'updateClass');
     expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(false);
     expect(updateClass).not.toHaveBeenCalled();
+  });
+
+  test('renaming onto a generated implicit parent is allowed', () => {
+    const { vm, store } = setup(['Media'], 'Hobby');
+    store.load([
+      { name: ['Media'], rule: { type: 'none' } },
+      { name: ['Hobby', 'Programming'], rule: { type: 'none' } },
+    ]);
+    expect(store.get_category(['Hobby']).rule.type).toBeNull();
+    vm.editing.id = store.get_category(['Media']).id;
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    expect(vm.nameTaken).toBe(false);
+    expect(CategoryEditModal.computed.canSubmit.call(vm)).toBe(true);
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(true);
+    expect(store.classes.filter(c => c.rule.type !== null).map(c => c.name)).toEqual([
+      ['Hobby'],
+      ['Hobby', 'Programming'],
+    ]);
   });
 
   test('the same name under a different parent is allowed', () => {
