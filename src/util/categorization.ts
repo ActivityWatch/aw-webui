@@ -82,6 +82,7 @@ export function findCommonPhrases(
   const originalDurations = new Map<string, number>(
     Array.from(words.entries(), ([w, e]) => [w, e.duration])
   );
+  const promotedEvents = new Map<string, Set<IEvent>>();
   for (const [bigram, bigramEntry] of bigrams) {
     const spaceIdx = bigram.indexOf(' ');
     const word1 = bigram.slice(0, spaceIdx);
@@ -97,9 +98,23 @@ export function findCommonPhrases(
     if (bigram_duration / w1OrigDuration > 0.5 && bigram_duration / w2OrigDuration > 0.5) {
       // Promote bigram, reduce constituent word durations
       words.set(bigram, { word: bigram, duration: bigram_duration, events: bigramEntry.events });
-      w1Entry.duration -= bigram_duration;
-      w2Entry.duration -= bigram_duration;
+      for (const word of [word1, word2]) {
+        const covered = promotedEvents.get(word) ?? new Set<IEvent>();
+        for (const event of bigramEntry.events) covered.add(event);
+        promotedEvents.set(word, covered);
+      }
     }
+  }
+
+  // Identical words and overlapping promoted phrases can cover the same event.
+  // Retain only uncovered time, rather than subtracting that event twice.
+  for (const [word, entry] of words) {
+    const covered = promotedEvents.get(word);
+    if (!covered) continue;
+    entry.duration = entry.events.reduce(
+      (duration, event) => duration + (covered.has(event) ? 0 : event.duration),
+      0
+    );
   }
 
   return words;

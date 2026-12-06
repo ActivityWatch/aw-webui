@@ -30,6 +30,40 @@ describe('findCommonPhrases', () => {
     expect(result.get('Beta')?.duration).toBe(250);
   });
 
+  test('subtracts identical phrase words only once, preserving independent word time', () => {
+    const events = [makeEvent('Inbox Inbox', 100), makeEvent('Inbox', 80)];
+    const result = findCommonPhrases(events, []);
+    expect(result.get('Inbox Inbox')?.duration).toBe(100);
+    expect(result.get('Inbox Inbox')?.events).toEqual([events[0]]);
+    expect(result.get('Inbox')?.duration).toBe(80);
+  });
+
+  test('subtracts overlapping promoted phrases once per event and word', () => {
+    const events = [makeEvent('Alpha Beta Alpha', 100)];
+    const result = findCommonPhrases(events, []);
+    expect(result.get('Alpha Beta')?.duration).toBe(100);
+    expect(result.get('Beta Alpha')?.duration).toBe(100);
+    expect(result.get('Alpha')?.duration).toBe(0);
+    expect(result.get('Beta')?.duration).toBe(0);
+  });
+
+  test('subtracts the union of promoted phrase events, preserving uncovered word time', () => {
+    const events = [
+      makeEvent('Alpha Beta Gamma', 100),
+      makeEvent('Alpha Beta', 30),
+      makeEvent('Beta Gamma', 20),
+      makeEvent('Beta', 80),
+    ];
+    const result = findCommonPhrases(events, []);
+    expect(result.get('Alpha Beta')?.duration).toBe(130);
+    expect(result.get('Beta Gamma')?.duration).toBe(120);
+    expect(result.get('Alpha Beta')?.events).toEqual([events[0], events[1]]);
+    expect(result.get('Beta Gamma')?.events).toEqual([events[0], events[2]]);
+    expect(result.get('Alpha')?.duration).toBe(0);
+    expect(result.get('Beta')?.duration).toBe(80);
+    expect(result.get('Gamma')?.duration).toBe(0);
+  });
+
   test('falls back to app name for events without a title (Android)', () => {
     const events: IEvent[] = [
       { timestamp: new Date().toISOString(), duration: 100, data: { app: 'Firefox' } },
