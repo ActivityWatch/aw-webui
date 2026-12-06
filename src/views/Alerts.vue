@@ -152,6 +152,13 @@ export default {
         this.error = 'A goal needs a name, a category, and a positive number of minutes.';
         return;
       }
+      // Goals are identified by name (delete filters on it, and it is the list
+      // key), so a second goal with the same name would be deleted along with
+      // the first.
+      if (this.alerts.some(a => a.name === goal.name)) {
+        this.error = `A goal named "${goal.name}" already exists. Choose a different name.`;
+        return;
+      }
       if (await this.persistAlerts(this.alerts.concat(goal))) {
         this.editing_alert = {};
       }
