@@ -135,13 +135,17 @@ export function getTitleAttr(bucket: { type?: string }, e: IEvent) {
   if (bucket.type == 'currentwindow') {
     return e.data.app;
   } else if (bucket.type == 'web.tab.current') {
+    // Imported or hand-edited events can omit url (ActivityWatch/aw-webui#1411).
+    const url = e.data.url;
+    if (typeof url !== 'string') return '';
     const domainRegex = /^.+:\/\/(?:www.)?([^/]+)/;
-    const match = e.data.url.match(domainRegex);
-    return match ? match[1] : e.data.url;
+    const match = url.match(domainRegex);
+    return match ? match[1] : url;
   } else if (bucket.type == 'afkstatus') {
     return e.data.status;
   } else if (bucket.type?.startsWith('app.editor')) {
-    return _.last(e.data.file.split('/'));
+    const file = e.data.file;
+    return typeof file === 'string' ? _.last(file.split('/')) : '';
   } else if (bucket.type?.startsWith('general.stopwatch')) {
     return e.data.label;
   } else {

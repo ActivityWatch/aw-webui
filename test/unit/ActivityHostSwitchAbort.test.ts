@@ -320,3 +320,34 @@ test('a refresh during a layout save is coalesced instead of aborting the save',
   expect(v.priorityRefreshForce).toBe(true);
   expect(abort).not.toHaveBeenCalled();
 });
+
+test('a failed load section still fetches the category history for Timebars (#1390)', async () => {
+  const ensureHistory = jest.fn().mockResolvedValue(undefined);
+  const v = {
+    priorityDisposed: false,
+    prioritySaving: false,
+    viewSavePending: false,
+    timeperiod: {},
+    settingsStore: {},
+    needsCategoryHistory: true,
+    activityStore: {
+      ensure_loaded: jest.fn().mockRejectedValue(new Error('window query failed')),
+      ensure_category_history: ensureHistory,
+    },
+    refreshGeneration: 0,
+    refreshing: false,
+  };
+  await expect(Activity.methods.refresh.call(v, false)).rejects.toThrow('window query failed');
+  expect(ensureHistory).toHaveBeenCalledTimes(1);
+  expect(v.refreshing).toBe(false);
+
+  // A history failure after a failed load still reports the load error.
+  ensureHistory.mockRejectedValueOnce(new Error('history failed'));
+  await expect(Activity.methods.refresh.call(v, false)).rejects.toThrow('window query failed');
+
+  // A cancelled load does not start the history query.
+  ensureHistory.mockClear();
+  v.activityStore.ensure_loaded.mockRejectedValueOnce(new Error('canceled'));
+  await expect(Activity.methods.refresh.call(v, false)).resolves.toBeUndefined();
+  expect(ensureHistory).not.toHaveBeenCalled();
+});

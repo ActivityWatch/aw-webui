@@ -384,6 +384,12 @@ export default {
     exportFailed: 'এক্সপোর্ট ব্যর্থ হয়েছে: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'ওয়াচার বন্ধ হয়ে গেছে:',
+      lastReported: '{name} শেষবার রিপোর্ট করেছে {ago}।',
+      hint: 'ট্রে আইকন পরীক্ষা করুন অথবা {link}।',
+      restart: 'ওয়াচার পুনরায় চালু করুন',
+    },
     title: 'কার্যকলাপ',
     browserAllowlistMiss:
       'এই সময়কালের জন্য কোনো মিলে যাওয়া ব্রাউজার উইন্ডো পাওয়া যায়নি। আপনি যদি Chromium/Firefox এর কোনো ফর্কে ব্রাউজ করে থাকেন, তবে এর অ্যাপের নাম হয়তো এখনও চেনা যায়নি।',
@@ -456,6 +462,9 @@ export default {
     filterAudibleTooltip:
       'সক্রিয় উইন্ডো যদি শব্দ হচ্ছে এমন ব্রাউজার ট্যাব হয়, তবে সক্রিয় হিসেবে গণ্য করুন। ব্রাউজার ওয়াচার প্রয়োজন।',
     showCategory: 'বিভাগ দেখান',
+    hideCategories: 'বিভাগ লুকান',
+    hideCategoriesHelp:
+      'লুকানো বিভাগ এবং তাদের উপবিভাগ কার্যকলাপের মোট সময় এবং অ্যাপ ও বিভাগের তালিকা থেকে বাদ যায়। Android-এ ব্রাউজারের ডোমেইন ও URL তালিকা ফিল্টার করা হয় না। এটি আপনার ডিফল্ট হিসেবে সংরক্ষিত হয়।',
     newViewTitle: 'নতুন ভিউ',
     viewId: 'ID',
     viewName: 'নাম',
@@ -493,6 +502,10 @@ export default {
     periodThisWeek: 'এই সপ্তাহের',
     periodThisMonth: 'এই মাসের',
     periodThisYear: 'এই বছরের',
+    periodSelectedDay: 'নির্বাচিত দিনের',
+    periodSelectedWeek: 'নির্বাচিত সপ্তাহের',
+    periodSelectedMonth: 'নির্বাচিত মাসের',
+    periodSelectedYear: 'নির্বাচিত বছরের',
     periodLast7d: 'গত 7 দিনের',
     periodLast30d: 'গত 30 দিনের',
     periodCustomRange: 'নির্বাচিত সময়সীমার',
@@ -534,6 +547,7 @@ export default {
     scrollHint:
       'জুম করতে স্ক্রল করুন, প্যান করতে সোয়াইপ/অনুভূমিক স্ক্রল করুন, নেভিগেট করতে অ্যারো কী ব্যবহার করুন',
     loading: 'লোড হচ্ছে...',
+    categorizedRow: 'বিভাগযুক্ত',
   },
   stopwatch: {
     title: 'স্টপওয়াচ',
