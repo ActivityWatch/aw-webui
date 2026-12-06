@@ -328,7 +328,7 @@ test('a failed load section still fetches the category history for Timebars (#13
     prioritySaving: false,
     viewSavePending: false,
     timeperiod: {},
-    settingsStore: {},
+    settingsStore: { startOfDay: '00:00' },
     needsCategoryHistory: true,
     activityStore: {
       ensure_loaded: jest.fn().mockRejectedValue(new Error('window query failed')),
