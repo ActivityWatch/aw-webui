@@ -6,6 +6,7 @@ import {
   getDefaultClasses,
   build_category_hierarchy,
   createMissingParents,
+  isEmptyCategoryParent,
   mergeCategorySets,
   annotate,
   Category,
@@ -535,7 +536,10 @@ export const useCategoryStore = defineStore('categories', {
         moving.map(c => JSON.stringify(new_class.name.concat(c.name.slice(parent_depth))))
       );
       this.classes = this.classes.filter(
-        c => c.rule.type !== null || moving.includes(c) || !destinations.has(JSON.stringify(c.name))
+        c =>
+          !isEmptyCategoryParent(c) ||
+          moving.includes(c) ||
+          !destinations.has(JSON.stringify(c.name))
       );
 
       if (new_class.id === undefined || new_class.id === null) {

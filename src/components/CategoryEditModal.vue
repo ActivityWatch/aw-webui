@@ -87,7 +87,7 @@ import ColorPicker from '~/components/ColorPicker.vue';
 import { parseCategoryScore } from '~/util/categoryScore';
 import { useCategoryStore } from '~/stores/categories';
 import { validateRegex, isRegexBroad } from '~/util/validate';
-import { CANONICAL_SELECT_KEYS, normalizeSelectKeys } from '~/util/classes';
+import { CANONICAL_SELECT_KEYS, normalizeSelectKeys, isEmptyCategoryParent } from '~/util/classes';
 
 import 'vue-awesome/icons/trash';
 
@@ -177,10 +177,11 @@ export default {
             .map(c => path.concat(c.name.slice(own.length)))
         );
       }
-      // createMissingParents synthesizes rule-less entries for implicit paths;
-      // they may be used as destinations, but their explicit children may not.
+      // Empty generated parents may be replaced, but a rule-less parent with
+      // user metadata is a real collision, just like an explicit category.
       return classes.some(
-        c => c.rule.type !== null && !isMoving(c) && destinations.some(p => _.isEqual(c.name, p))
+        c =>
+          !isEmptyCategoryParent(c) && !isMoving(c) && destinations.some(p => _.isEqual(c.name, p))
       );
     },
     validScore: function () {

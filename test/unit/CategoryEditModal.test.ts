@@ -591,6 +591,46 @@ describe('CategoryEditModal name uniqueness', () => {
   });
 
   test.each([
+    { data: { score: 0 }, descendant: false },
+    { data: { color: '#123456' }, descendant: false },
+    { data: { score: 0 }, descendant: true },
+    { data: { color: '#123456' }, descendant: true },
+  ])('refuses to overwrite a rule-less parent with metadata: %j', ({ data, descendant }) => {
+    const { vm, store } = setup(['Work'], 'Hobby');
+    const destination = descendant ? ['Hobby', 'Programming'] : ['Hobby'];
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: destination.concat('Other'), rule: { type: 'none' } },
+    ]);
+    // Edit the generated parent through the modal, just as a user would.
+    vm.priorityFromRule = CategoryEditModal.methods.priorityFromRule;
+    vm.categoryId = store.get_category(destination).id;
+    CategoryEditModal.methods.resetModal.call(vm);
+    vm.editing.inherit_score = data.score === undefined;
+    vm.editing.score = data.score;
+    vm.editing.inherit_color = data.color === undefined;
+    vm.editing.color = data.color;
+    vm.priorityFromInput = CategoryEditModal.methods.priorityFromInput;
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(true);
+    expect(store.get_category(destination).rule.type).toBeNull();
+    expect(store.get_category(destination).data).toEqual(data);
+
+    vm.categoryId = store.get_category(['Work']).id;
+    CategoryEditModal.methods.resetModal.call(vm);
+    vm.editing.name = 'Hobby';
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    expect(vm.nameTaken).toBe(true);
+    expect(CategoryEditModal.computed.canSubmit.call(vm)).toBe(false);
+    const updateClass = jest.spyOn(store, 'updateClass');
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(false);
+    expect(updateClass).not.toHaveBeenCalled();
+    expect(store.get_category(destination).data).toEqual(data);
+    expect(store.get_category(['Work']).name).toEqual(['Work']);
+  });
+
+  test.each([
     { name: 'Hobby', parent: [], destination: ['Hobby'] },
     { name: 'Work', parent: ['Media'], destination: ['Media', 'Work'] },
   ])(
