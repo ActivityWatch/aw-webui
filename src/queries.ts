@@ -375,20 +375,46 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
   ].join('\n');
 }
 
+// Hide and "Show category" steps for a multidevice query, applied to `target`
+// after the host-priority union. They must run on the merged events: filtering
+// each host first lets a lower-priority host's overlapping event through where
+// the higher-priority host's event was filtered away, so a filter or hide would
+// hand time to another category. Hide runs before show, as in canonicalEvents.
+function multideviceCategoryFilter(params: MultiQueryParams, target: string): string {
+  const hide =
+    params.exclude_categories && params.exclude_categories.length > 0
+      ? `${target} = exclude_keyvals(${target}, "$category", ${JSON.stringify(
+          params.exclude_categories
+        )});`
+      : '';
+  const show =
+    params.filter_categories && params.filter_categories.length > 0
+      ? `${target} = filter_keyvals(${target}, "$category", ${JSON.stringify(
+          params.filter_categories
+        )});`
+      : '';
+  return hide + show;
+}
+
 // With trackHostDurations, also records per-host durations for the
 // per-device breakdown: host_cumulative_<i> is the merged duration after host
 // i is added (its credited share is the difference from host i-1, so shares add
 // up to the merged total), and host_raw_<i> is the host's own duration before
-// overlap resolution.
+// overlap resolution. Both count only what the category filter and hide leave.
 export function canonicalMultideviceEvents(
   params: MultiQueryParams,
   trackHostDurations = false,
   includeBrowsers = false
 ): string {
-  // First, query each device individually
-  const queries: string[] = _.map(params.hosts, (_hostname, i) => {
-    return canonicalEvents(get_params(params, i, includeBrowsers));
-  });
+  // First, query each device individually. The category filter and hide are
+  // left out here and applied once after the union below.
+  const queries: string[] = _.map(params.hosts, (_hostname, i) =>
+    canonicalEvents({
+      ...get_params(params, i, includeBrowsers),
+      filter_categories: [],
+      exclude_categories: [],
+    })
+  );
 
   // Now we need to combine the queries to get a single series of events.
   // To do this, we can use the union_no_overlap function, which merges events
@@ -411,11 +437,28 @@ export function canonicalMultideviceEvents(
     `;
     }
     if (trackHostDurations) {
-      query += `
+      const shown = multideviceCategoryFilter(params, 'shown_events');
+      query += shown
+        ? `
+    shown_events = events;
+    ${shown}
+    host_cumulative_${i} = sum_durations(shown_events);
+    raw_shown_events = events_${suffix};
+    ${multideviceCategoryFilter(params, 'raw_shown_events')}
+    host_raw_${i} = sum_durations(raw_shown_events);
+    `
+        : `
     host_cumulative_${i} = sum_durations(events);
     host_raw_${i} = sum_durations(events_${suffix});
     `;
     }
+  }
+
+  query += multideviceCategoryFilter(params, 'events');
+  // Hidden time must not stay in the browser results either: they sit beside
+  // events, so clip them to what is left.
+  if (includeBrowsers && params.exclude_categories && params.exclude_categories.length > 0) {
+    query += 'browser_events = filter_period_intersect(browser_events, events);';
   }
 
   return query;

@@ -78,6 +78,7 @@ import {
   editorActivityQuery,
   fullDesktopQuery,
   multideviceQuery,
+  canonicalMultideviceEvents,
   querystr_to_array,
   replaceOutsideStrings,
 } from '~/queries';
@@ -1067,7 +1068,7 @@ describe('exclude_categories', () => {
     expect(canonicalEvents(desktop)).not.toContain('exclude_keyvals');
   });
 
-  test('applies to every host of a multidevice query', () => {
+  describe('multidevice', () => {
     const multi: MultiQueryParams = {
       hosts: ['testhost', 'phone'],
       host_params: { phone: { bid_android: 'aw-watcher-android-test' } },
@@ -1077,8 +1078,52 @@ describe('exclude_categories', () => {
       filter_categories: [],
       exclude_categories: [['Work']],
     };
-    const q = multideviceQuery(multi).join('\n');
-    expect(q.match(/exclude_keyvals\(events, "\$category", \[\["Work"\]\]\)/g)).toHaveLength(2);
+    const HIDE = 'exclude_keyvals(events, "$category", [["Work"]])';
+
+    test('hides once on the merged events, not per host before the union', () => {
+      const q = multideviceQuery(multi).join('\n');
+      expect(q.match(/exclude_keyvals\(events, "\$category"/g)).toHaveLength(1);
+      // Per-host filtering would let a lower-priority host's overlapping event
+      // through where the priority host's hidden event was removed.
+      const lastUnion = q.lastIndexOf('events = union_no_overlap(events, events_phone_1);');
+      expect(lastUnion).toBeGreaterThan(-1);
+      expect(q.indexOf(HIDE)).toBeGreaterThan(lastUnion);
+    });
+
+    test('applies Show category once, after the union and after hide', () => {
+      const q = multideviceQuery({ ...multi, filter_categories: [['Games']] }).join('\n');
+      const show = 'events = filter_keyvals(events, "$category", [["Games"]]);';
+      expect(q.match(/filter_keyvals\(events, "\$category"/g)).toHaveLength(1);
+      expect(q.indexOf(show)).toBeGreaterThan(q.indexOf(HIDE));
+      expect(q.indexOf(HIDE)).toBeGreaterThan(
+        q.lastIndexOf('events = union_no_overlap(events, events_phone_1);')
+      );
+    });
+
+    test('emits no category step without a filter or hide', () => {
+      const q = multideviceQuery({ ...multi, exclude_categories: [] }).join('\n');
+      expect(q).not.toContain('exclude_keyvals');
+      expect(q).not.toContain('filter_keyvals(events, "$category"');
+    });
+
+    test('per-host durations count only what the filter and hide leave', () => {
+      const q = canonicalMultideviceEvents(multi, true);
+      expect(q).toContain('shown_events = events;');
+      expect(q).toContain('shown_events = exclude_keyvals(shown_events, "$category", [["Work"]]);');
+      expect(q).toContain('host_cumulative_1 = sum_durations(shown_events);');
+      expect(q).toContain('raw_shown_events = events_phone_1;');
+      expect(q).toContain('host_raw_1 = sum_durations(raw_shown_events);');
+    });
+
+    test('clips merged browser results to what is left when hiding', () => {
+      const q = canonicalMultideviceEvents(multi, false, true);
+      expect(
+        q.indexOf('browser_events = filter_period_intersect(browser_events, events);')
+      ).toBeGreaterThan(q.indexOf(HIDE));
+      expect(
+        canonicalMultideviceEvents({ ...multi, exclude_categories: [] }, false, true)
+      ).not.toContain('filter_period_intersect(browser_events, events)');
+    });
   });
 
   test('clips desktop browser results to the remaining window events, before the stopwatch union', () => {
