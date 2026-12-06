@@ -13,6 +13,7 @@ import {
   Rule,
   hasMatchableRegex,
 } from '~/util/classes';
+import { categoryPathLabel } from '~/util/categoryLabels';
 import { getColorFromCategory } from '~/util/color';
 import { defineStore } from 'pinia';
 
@@ -298,11 +299,13 @@ export const useCategoryStore = defineStore('categories', {
         // A boolean comparator is never negative, so V8 leaves the input order.
         cats = _.sortBy(
           cats.map((c: string[]) => {
-            return { text: c.join(' > '), value: c };
+            return { text: categoryPathLabel(c), value: c };
           }),
           'text'
         );
         if (insertMeta) {
+          // Uncategorized is a default category and also one of the meta entries.
+          cats = cats.filter(({ value }) => !_.isEqual(value, ['Uncategorized']));
           cats = [
             { text: translate?.('common.all') || 'All', value: null },
             {

@@ -380,6 +380,12 @@ export default {
     exportFailed: 'فشل التصدير: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'توقف watcher:',
+      lastReported: 'آخر تقرير من {name} كان {ago}.',
+      hint: 'تحقق من أيقونة شريط المهام أو {link}.',
+      restart: 'أعد تشغيل watcher',
+    },
     title: 'النشاط',
     browserAllowlistMiss:
       'لا توجد نافذة متصفح مطابقة لهذه الفترة. إذا كنت تتصفح باستخدام نسخة مشتقة من Chromium/Firefox، فقد لا يكون اسم تطبيقها معروفًا بعد.',
@@ -452,6 +458,9 @@ export default {
     filterAudibleTooltip:
       'إذا كانت النافذة النشطة علامة تبويب متصفح تُشغّل صوتًا، فسيتم احتسابها كنشطة. يتطلب watcher للمتصفح.',
     showCategory: 'عرض الفئة',
+    hideCategories: 'إخفاء الفئات',
+    hideCategoriesHelp:
+      'تُستبعد الفئات المخفية وفئاتها الفرعية من إجماليات النشاط وقوائم التطبيقات والفئات. في Android لا تُصفّى قوائم نطاقات المتصفح وعناوين URL. يُحفظ هذا الاختيار كإعداد افتراضي.',
     newViewTitle: 'عرض جديد',
     viewId: 'المعرّف',
     viewName: 'الاسم',
@@ -489,6 +498,10 @@ export default {
     periodThisWeek: 'هذا الأسبوع',
     periodThisMonth: 'هذا الشهر',
     periodThisYear: 'هذه السنة',
+    periodSelectedDay: 'في اليوم المحدد',
+    periodSelectedWeek: 'في الأسبوع المحدد',
+    periodSelectedMonth: 'في الشهر المحدد',
+    periodSelectedYear: 'في السنة المحددة',
     periodLast7d: 'آخر 7 أيام',
     periodLast30d: 'آخر 30 يومًا',
     periodCustomRange: 'في النطاق المحدد',
@@ -529,6 +542,7 @@ export default {
     noEvents: 'لا توجد أحداث تطابق المعايير المحددة. لم يتم تحديث المخطط الزمني.',
     scrollHint: 'مرّر للتكبير والتصغير، واسحب أو مرّر أفقيًا للتحريك، واستخدم مفاتيح الأسهم للتنقل',
     loading: 'جارٍ التحميل...',
+    categorizedRow: 'مصنّف',
   },
   stopwatch: {
     title: 'ساعة الإيقاف',

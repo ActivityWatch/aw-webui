@@ -386,6 +386,12 @@ export default {
     exportFailed: 'एक्सपोर्ट विफल रहा: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'watcher रुक गया:',
+      lastReported: '{name} ने आख़िरी बार {ago} रिपोर्ट किया।',
+      hint: 'ट्रे आइकन जाँचें या {link}।',
+      restart: 'watcher को फिर से शुरू करें',
+    },
     title: 'गतिविधि',
     browserAllowlistMiss:
       'इस अवधि के लिए कोई मेल खाती ब्राउज़र विंडो नहीं मिली। अगर आप Chromium/Firefox के किसी फ़ोर्क में ब्राउज़ कर रहे थे, तो हो सकता है उसका ऐप नाम अभी पहचाना न जाता हो।',
@@ -458,6 +464,9 @@ export default {
     filterAudibleTooltip:
       'अगर सक्रिय विंडो आवाज़ वाला ब्राउज़र टैब है, तो उसे सक्रिय गिनें। इसके लिए ब्राउज़र watcher ज़रूरी है।',
     showCategory: 'श्रेणी दिखाएँ',
+    hideCategories: 'श्रेणियाँ छिपाएँ',
+    hideCategoriesHelp:
+      'छिपाई गई श्रेणियाँ और उनकी उप-श्रेणियाँ गतिविधि के कुल समय और ऐप व श्रेणी सूचियों से बाहर रखी जाती हैं। Android पर ब्राउज़र की डोमेन और URL सूचियाँ फ़िल्टर नहीं होतीं। यह आपके डिफ़ॉल्ट के रूप में सहेजा जाता है।',
     newViewTitle: 'नया व्यू',
     viewId: 'ID',
     viewName: 'नाम',
@@ -495,6 +504,10 @@ export default {
     periodThisWeek: 'इस सप्ताह',
     periodThisMonth: 'इस महीने',
     periodThisYear: 'इस साल',
+    periodSelectedDay: 'चुने गए दिन',
+    periodSelectedWeek: 'चुने गए सप्ताह',
+    periodSelectedMonth: 'चुने गए महीने',
+    periodSelectedYear: 'चुने गए साल',
     periodLast7d: 'पिछले 7 दिनों',
     periodLast30d: 'पिछले 30 दिनों',
     periodCustomRange: 'चुनी गई अवधि',
@@ -536,6 +549,7 @@ export default {
     scrollHint:
       'ज़ूम के लिए स्क्रॉल करें, पैन के लिए स्वाइप/क्षैतिज स्क्रॉल करें, नेविगेट करने के लिए तीर कुंजियाँ दबाएँ',
     loading: 'लोड हो रहा है...',
+    categorizedRow: 'वर्गीकृत',
   },
   stopwatch: {
     title: 'स्टॉपवॉच',
