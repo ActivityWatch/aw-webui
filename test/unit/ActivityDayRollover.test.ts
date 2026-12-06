@@ -167,3 +167,46 @@ test('stops the clock and removes resume listeners when leaving Activity', () =>
   expect(vm.navigationNow).toBe(now);
   expect(jest.getTimerCount()).toBe(0);
 });
+
+test('a start-of-day change is not mistaken for a day change by the next tick', async () => {
+  useSettingsStore().startOfDay = '04:00';
+  jest.setSystemTime(new Date(2026, 11, 4, 2, 0, 30));
+  const vm = mountActivity('');
+  expect(vm.todayDate).toBe('2026-12-03');
+  // Settings finishing to load with another offset moves the reporting day once.
+  useSettingsStore().startOfDay = '00:00';
+  expect(vm.todayDate).toBe('2026-12-04');
+  const period = vm.timeperiod;
+  const changed = jest.fn();
+  vm.$watch('timeperiod', changed);
+  jest.advanceTimersByTime(60000);
+  await vm.$nextTick();
+  expect(vm.timeperiod).toBe(period);
+  expect(changed).not.toHaveBeenCalled();
+});
+
+test('a refresh that crosses the day boundary leaves the load to the timeperiod watcher', async () => {
+  const vm = mountActivity('');
+  const load = jest.spyOn(vm.activityStore, 'ensure_loaded').mockResolvedValue(undefined);
+  jest.spyOn(vm.activityStore, 'ensure_category_history').mockResolvedValue(undefined);
+  // Sleeping tab: the wall clock moved on but no tick has run yet.
+  jest.setSystemTime(new Date(2026, 11, 4, 8));
+  await vm.refresh(true);
+  expect(load).not.toHaveBeenCalled();
+  expect(vm.timeperiod.start).toContain('2026-12-04');
+  // The watcher's follow-up refresh does the single load and inherits the force flag.
+  await vm.refresh();
+  expect(load).toHaveBeenCalledTimes(1);
+  expect(load.mock.calls[0][0]).toMatchObject({ force: true });
+  await vm.refresh();
+  expect(load.mock.calls[1][0]).toMatchObject({ force: undefined });
+});
+
+test('a refresh whose period does not depend on the day still loads across the boundary', async () => {
+  const vm = mountActivity('2026-11-15');
+  const load = jest.spyOn(vm.activityStore, 'ensure_loaded').mockResolvedValue(undefined);
+  jest.spyOn(vm.activityStore, 'ensure_category_history').mockResolvedValue(undefined);
+  jest.setSystemTime(new Date(2026, 11, 4, 8));
+  await vm.refresh(true);
+  expect(load).toHaveBeenCalledTimes(1);
+});

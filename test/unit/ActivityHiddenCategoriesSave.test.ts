@@ -8,6 +8,7 @@ const Activity: any = ActivityComponent;
 // save's settings request, so refresh() must wait until the save settles.
 function vmFor() {
   const vm: any = {
+    syncDayClock: () => false,
     settingsStore: {
       startOfDay: '00:00',
       activityHiddenCategories: [],

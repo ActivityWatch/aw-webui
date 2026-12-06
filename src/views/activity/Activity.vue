@@ -632,7 +632,11 @@ export default {
       priorityError: false,
       bucketsStore: useBucketsStore(),
 
-      dayClock: get_today_with_offset(useSettingsStore().startOfDay),
+      // Bumped only when the reporting day really changes (see syncDayClock), so
+      // computeds that read it are invalidated at the day boundary and nowhere else.
+      dayClock: 0,
+      // Force flag handed from a refresh() that deferred to the timeperiod watcher.
+      deferredRolloverForce: false,
       navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
       multideviceNoteDismissed: isMultideviceNoteDismissed(),
@@ -1154,9 +1158,16 @@ export default {
   },
 
   methods: {
+    // Compares against the cached todayDate, which tracks startOfDay reactively,
+    // so a settings change never counts as a day change. Returns true on a change.
+    syncDayClock: function (): boolean {
+      if (get_today_with_offset(this.settingsStore.startOfDay) === this.todayDate) return false;
+      this.dayClock++;
+      return true;
+    },
     updateNavigationClock: function () {
       this.navigationNow = Date.now();
-      this.dayClock = get_today_with_offset(this.settingsStore.startOfDay);
+      this.syncDayClock();
     },
     secondsToDuration(seconds: number): string {
       return seconds_to_duration(seconds);
@@ -1442,7 +1453,17 @@ export default {
       }
       // Invalidate the cached navigation boundary when refreshing newly recorded activity.
       this.navigationNow = Date.now();
-      this.dayClock = get_today_with_offset(this.settingsStore.startOfDay);
+      if (this.deferredRolloverForce) {
+        force = true;
+        this.deferredRolloverForce = false;
+      }
+      const periodBefore = this.timeperiod;
+      if (this.syncDayClock() && this.timeperiod !== periodBefore) {
+        // The new day changed the timeperiod; its watcher refreshes. Loading here
+        // as well would start a second, competing load, so hand over the force flag.
+        this.deferredRolloverForce = !!force;
+        return;
+      }
       if (force && this.periodLength === 'all') {
         // Cancel the running All time query now rather than after the lookup
         getClient().abort();
