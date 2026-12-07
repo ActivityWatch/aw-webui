@@ -36,6 +36,11 @@ function mountActivity(date = '2026-12-03') {
   return wrapper.vm;
 }
 
+// Fake timers stall setTimeout, so drain the watcher queue and the awaits in refresh().
+async function flushPromises() {
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+}
+
 function nextButton() {
   return wrapper.findAll('b-input-group-append-stub b-button-stub').at(0);
 }
@@ -209,4 +214,40 @@ test('a refresh whose period does not depend on the day still loads across the b
   jest.setSystemTime(new Date(2026, 11, 4, 8));
   await vm.refresh(true);
   expect(load).toHaveBeenCalledTimes(1);
+});
+
+describe.each([
+  ['00:00', new Date(2026, 11, 3, 23, 59, 30), new Date(2026, 11, 4, 0, 0, 10)],
+  ['04:00', new Date(2026, 11, 4, 3, 59, 30), new Date(2026, 11, 4, 4, 0, 10)],
+])('All time across an undelivered rollover (start of day %s)', (offset, before, after) => {
+  test.each(['entering All time', 'the earliest-date lookup finishing'])(
+    'loads once after %s and the following tick',
+    async trigger => {
+      useSettingsStore().startOfDay = offset;
+      jest.setSystemTime(before);
+      const vm = mountActivity('');
+      if (trigger === 'entering All time') await wrapper.setData({ earliestDate: '2026-12-01' });
+      else await wrapper.setProps({ periodLength: 'all' });
+      const load = jest.spyOn(vm.activityStore, 'ensure_loaded').mockResolvedValue(undefined);
+      jest.spyOn(vm.activityStore, 'ensure_category_history').mockResolvedValue(undefined);
+      // Keep the production watcher: a new period object would restart the load.
+      vm.$watch('timeperiod', Activity.watch.timeperiod);
+      expect(vm.todayDate).toBe('2026-12-03');
+
+      // Sleeping tab: the wall clock passes the boundary, no tick has run yet.
+      jest.setSystemTime(after);
+      if (trigger === 'entering All time') await wrapper.setProps({ periodLength: 'all' });
+      else await wrapper.setData({ earliestDate: '2026-12-01' });
+      await flushPromises();
+      jest.advanceTimersByTime(60000);
+      await flushPromises();
+
+      expect(vm.todayDate).toBe('2026-12-04');
+      expect(load).toHaveBeenCalledTimes(1);
+      // The one load already covers the new reporting day.
+      const { timeperiod } = load.mock.calls[0][0];
+      expect(timeperiod.start).toContain(`2026-12-01T${offset}`);
+      expect(timeperiod.length).toEqual([4, 'days']);
+    }
+  );
 });
