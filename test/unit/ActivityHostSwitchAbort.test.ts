@@ -30,6 +30,7 @@ function dateVm(getDate) {
     earliestDate: null,
     earliestDateGeneration: 0,
     settingsStore: { startOfDay: '00:00' },
+    syncDayClock: () => false,
     activityStore: { get_earliest_date: getDate },
   };
 }
@@ -172,7 +173,8 @@ test('a deferred refresh handles expected activity cancellation', async () => {
     prioritySaving: false,
     viewSavePending: false,
     timeperiod: {},
-    settingsStore: {},
+    settingsStore: { startOfDay: '00:00' },
+    syncDayClock: () => false,
     activityStore: { ensure_loaded: jest.fn().mockRejectedValue(new Error('canceled')) },
     refreshGeneration: 0,
     refreshing: false,
@@ -328,7 +330,8 @@ test('a failed load section still fetches the category history for Timebars (#13
     prioritySaving: false,
     viewSavePending: false,
     timeperiod: {},
-    settingsStore: {},
+    settingsStore: { startOfDay: '00:00' },
+    syncDayClock: () => false,
     needsCategoryHistory: true,
     activityStore: {
       ensure_loaded: jest.fn().mockRejectedValue(new Error('window query failed')),

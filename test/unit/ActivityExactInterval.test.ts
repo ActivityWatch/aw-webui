@@ -96,7 +96,7 @@ describe('Activity exact interval period', () => {
         todayDate: Activity.computed.todayDate,
         nextDisabled: Activity.computed.nextDisabled,
       },
-      methods: { refresh: Activity.methods.refresh },
+      methods: { refresh: Activity.methods.refresh, syncDayClock: Activity.methods.syncDayClock },
     });
     expect(vm.nextDisabled).toBe(true);
     jest.setSystemTime(new Date('2026-10-20T18:01:00Z'));

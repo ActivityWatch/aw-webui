@@ -8,7 +8,9 @@ const Activity: any = ActivityComponent;
 function vmFor() {
   const vm: any = {
     selectableHosts: ['desktop', 'laptop', 'phone'],
+    syncDayClock: () => false,
     settingsStore: {
+      startOfDay: '00:00',
       multideviceHostOrder: ['desktop', 'laptop', 'phone', 'offline'],
       ensureLoaded: jest.fn().mockResolvedValue(undefined),
       update: jest.fn().mockResolvedValue(undefined),
