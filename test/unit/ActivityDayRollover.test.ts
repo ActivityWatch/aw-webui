@@ -36,9 +36,10 @@ function mountActivity(date = '2026-12-03') {
   return wrapper.vm;
 }
 
-// Fake timers stall setTimeout, so drain the watcher queue and the awaits in refresh().
-async function flushPromises() {
-  for (let i = 0; i < 10; i++) await Promise.resolve();
+// Fake timers stall setTimeout. A real macrotask runs only after every pending
+// microtask (watcher queue, the awaits in refresh()), however deep the chain.
+function flushPromises() {
+  return new Promise(resolve => jest.requireActual('timers').setImmediate(resolve));
 }
 
 function nextButton() {
