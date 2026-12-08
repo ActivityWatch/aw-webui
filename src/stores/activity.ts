@@ -504,23 +504,34 @@ export const useActivityStore = defineStore('activity', {
             };
       const query = queries.categoryQuery(params);
       const periods = timeperiodsAroundTimeperiod(timeperiod);
+      const errors: unknown[] = [];
       for (const period of periods) {
         const key = timeperiodToStr(period);
         if (!selectPeriodsToQuery([key], {}).length) continue;
         const events: IEvent[] = [];
-        // Bound each request just like the existing category timeline. A
-        // neighbouring Year bar must not become one year-sized query.
-        for (const chunk of periodsForFullDesktopQuery(period)) {
+        try {
+          // Bound each request just like the existing category timeline. A
+          // neighbouring Year bar must not become one year-sized query.
+          for (const chunk of periodsForFullDesktopQuery(period)) {
+            if (!isCurrent()) return;
+            const result = await getClient().query([chunk], query);
+            if (!isCurrent()) return;
+            events.push(...(result[0].cat_events || []));
+          }
+        } catch (error) {
           if (!isCurrent()) return;
-          const result = await getClient().query([chunk], query);
-          if (!isCurrent()) return;
-          events.push(...(result[0].cat_events || []));
+          // Leave the entire failed period grey, never publish partial totals.
+          // Independent neighbours can still load after one day times out.
+          errors.push(error);
+          continue;
         }
         this.periodCategoryHistory = {
           ...this.periodCategoryHistory,
           [key]: colorCategories(mergeEventsByKeys(events, ['$category'])),
         };
       }
+      // Preserve the view's error feedback after publishing healthy neighbours.
+      if (errors.length && isCurrent()) throw errors[0];
     },
 
     async ensure_loaded(query_options: QueryOptions) {

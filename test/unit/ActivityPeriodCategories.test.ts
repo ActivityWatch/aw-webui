@@ -88,6 +88,27 @@ test.each(['range', 'interval', 'all'])(
   }
 );
 
+test('partial category failure preserves healthy neighbours and shows an error', async () => {
+  setActivePinia(createPinia());
+  const client = createClient(true);
+  const store = useActivityStore();
+  store.buckets.window = ['window_host'];
+  store.buckets.afk = ['afk_host'];
+  store.query_hosts = ['host'];
+  const vm = context({ activityStore: store });
+  store.query_options = { host: 'host', timeperiod: vm.timeperiod } as any;
+  const query = jest
+    .spyOn(client, 'query')
+    .mockRejectedValueOnce(new Error('one day timed out'))
+    .mockResolvedValue([{ cat_events: [] }]);
+
+  await load.call(vm);
+
+  expect(query).toHaveBeenCalledTimes(31);
+  expect(Object.keys(store.periodCategoryHistory)).toHaveLength(30);
+  expect(vm.periodCategoryError).toBe(true);
+});
+
 test('a disposed Activity view never restarts category queries', async () => {
   const vm = context({ priorityDisposed: true });
   await load.call(vm);

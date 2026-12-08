@@ -104,6 +104,37 @@ test('skip_active_history refuses hidden-chart queries defensively', async () =>
   expect(query).not.toHaveBeenCalled();
 });
 
+test('a failed chunk leaves its week grey but later weeks still load before reporting the error', async () => {
+  const { client, store, opts } = setup();
+  opts.timeperiod = { start: '2020-01-06T04:00:00', length: [1, 'week'] };
+  const failure = new Error('one day timed out');
+  const result = [{ cat_events: [{ duration: 60, data: { $category: ['Work'] } }] }];
+  const query = jest
+    .spyOn(client, 'query')
+    .mockResolvedValueOnce(result)
+    .mockRejectedValueOnce(failure)
+    .mockResolvedValue(result);
+  await expect(store.ensure_period_category_history(opts.timeperiod)).rejects.toBe(failure);
+  const failedWeek = String(query.mock.calls[0][0][0]).split('/')[0];
+  expect(Object.keys(store.periodCategoryHistory).some(key => key.startsWith(failedWeek))).toBe(
+    false
+  );
+  expect(store.periodCategoryHistory[timeperiodToStr(opts.timeperiod)][0].duration).toBe(420);
+  expect(Object.keys(store.periodCategoryHistory)).toHaveLength(30);
+  expect(query).toHaveBeenCalledTimes(2 + 30 * 7);
+});
+
+test('invalidation during a failed request stops the loop without reporting a stale error', async () => {
+  const { client, store, opts } = setup();
+  const query = jest.spyOn(client, 'query').mockImplementation(async () => {
+    store.periodCategoryGeneration++;
+    throw new Error('old timeout');
+  });
+  await expect(store.ensure_period_category_history(opts.timeperiod)).resolves.toBeUndefined();
+  expect(query).toHaveBeenCalledTimes(1);
+  expect(store.periodCategoryHistory).toEqual({});
+});
+
 test('daily chunks of a neighbouring week are merged into one category total', async () => {
   const { client, store, opts } = setup();
   opts.timeperiod = { start: '2020-01-06T04:00:00', length: [1, 'week'] };
