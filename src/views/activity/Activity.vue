@@ -1114,6 +1114,13 @@ export default {
       this.refresh();
     },
     periodLength: function () {
+      if (['range', 'interval', 'all'].includes(this.periodLength)) {
+        // All time has no timeperiod until the earliest date arrives, so
+        // refresh() can return before its finally block cancels category work.
+        // Leave the shared client alone: it may be saving settings or looking up that date.
+        this.activityStore.periodCategoryGeneration++;
+        this.periodCategoryError = false;
+      }
       this.loadEarliestDate();
     },
     viewSavePending(isPending) {

@@ -1,3 +1,6 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { useActivityStore } from '~/stores/activity';
+import { createClient } from '~/util/awclient';
 import ActivityComponent from '~/views/activity/Activity.vue';
 const Activity: any = ActivityComponent;
 const load = Activity.methods.loadPeriodCategories;
@@ -49,6 +52,41 @@ test('a stale request error cannot paint an error after colours were disabled', 
   await loading;
   expect(vm.periodCategoryError).toBe(false);
 });
+
+test.each(['range', 'interval', 'all'])(
+  'switching to %s stops an in-flight neighbour loop before the next request',
+  async periodLength => {
+    setActivePinia(createPinia());
+    const client = createClient(true);
+    const store = useActivityStore();
+    store.buckets.window = ['window_host'];
+    store.buckets.afk = ['afk_host'];
+    store.query_hosts = ['host'];
+    const vm = context({ activityStore: store, loadEarliestDate: jest.fn() });
+    store.query_options = { host: 'host', timeperiod: vm.timeperiod } as any;
+    let finish;
+    const query = jest
+      .spyOn(client, 'query')
+      .mockImplementationOnce(() => new Promise(resolve => (finish = resolve)))
+      .mockResolvedValue([{ cat_events: [] }]);
+    const signal = client.controller.signal;
+    const loading = load.call(vm);
+    expect(query).toHaveBeenCalledTimes(1);
+
+    vm.periodLength = periodLength;
+    // All time has no range while its earliest-date lookup is pending.
+    if (periodLength === 'all') vm.timeperiod = null;
+    Activity.watch.periodLength.call(vm);
+    finish([{ cat_events: [] }]);
+    await loading;
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(store.periodCategoryHistory).toEqual({});
+    // Invalidate only the category loop, not a settings save or date lookup.
+    expect(signal.aborted).toBe(false);
+    expect(vm.loadEarliestDate).toHaveBeenCalledTimes(1);
+  }
+);
 
 test('a disposed Activity view never restarts category queries', async () => {
   const vm = context({ priorityDisposed: true });
