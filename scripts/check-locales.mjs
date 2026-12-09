@@ -25,6 +25,8 @@ const ENGLISH_FALLBACK_KEYS = new Set([
   'apiToken.rejected',
   'apiToken.storageNote',
   'apiToken.connect',
+  'apiToken.cancelled',
+  'apiToken.enterKey',
   'common.retry',
   'settings.language.machineTranslatedNote',
   'settings.language.contributeTranslation',

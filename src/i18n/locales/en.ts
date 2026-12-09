@@ -48,6 +48,8 @@ export default {
     rejected: 'The server rejected that key. Check it and try again.',
     storageNote: 'The key is kept for this browser tab only.',
     connect: 'Connect',
+    cancelled: 'The dashboard cannot load without the API key.',
+    enterKey: 'Enter API key',
   },
   common: {
     retry: 'Retry',
@@ -655,6 +657,7 @@ export default {
     nextMonth: 'Next month',
     nextYear: 'Next year',
     today: 'Today',
+    selected: 'Selected date',
   },
   ui: {
     activity: {

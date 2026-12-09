@@ -619,6 +619,7 @@ export default {
     nextMonth: 'अगला महीना',
     nextYear: 'अगला वर्ष',
     today: 'आज',
+    selected: 'चयनित तिथि',
   },
   ui: {
     activity: {

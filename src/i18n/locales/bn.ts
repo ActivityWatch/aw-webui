@@ -616,6 +616,7 @@ export default {
     nextMonth: 'পরের মাস',
     nextYear: 'পরের বছর',
     today: 'আজ',
+    selected: 'নির্বাচিত তারিখ',
   },
   ui: {
     activity: {

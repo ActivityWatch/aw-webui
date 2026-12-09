@@ -40,7 +40,9 @@ function makeVm(periodLength: string, date: string | undefined) {
     'periodLengths',
     'timeperiod',
     '_date',
+    'todayDate',
     'periodIsBrowseable',
+    'periodLengthTitle',
     'periodReadableRange',
     'allTimeRange',
     'link_prefix',
@@ -79,6 +81,8 @@ describe('Activity URL date and period validation', () => {
     expect(vm.periodReadableRange).toBe('2026-10-15—2026-10-15');
     // Previous/Next build day links, otherwise they would keep re-entering `foo`.
     expect(vm.link_prefix).toBe('/activity/all/day');
+    // The heading names the fallback day instead of reading just "Activity for".
+    expect(vm.periodLengthTitle).toBe('2026-10-15');
   });
 
   test.each(['foo', 'constructor'])('the date picker escapes the unknown period %p', period => {
