@@ -13,9 +13,13 @@ const MAX_WAIT_TIME = 20000; //ms - max time to wait for "Loading..." to disappe
 // AW_E2E_BASE_URL points the suite at a server that serves a production webui
 // build itself, such as a packaged release bundle on :5600 or :5667. A production
 // build calls the API on its own origin, so the API URL follows the base URL
-// unless AW_E2E_API_URL overrides it.
-const baseURL = process.env.AW_E2E_BASE_URL || 'http://127.0.0.1:27180';
-const apiURL = process.env.AW_E2E_API_URL || process.env.AW_E2E_BASE_URL || 'http://127.0.0.1:5666';
+// unless AW_E2E_API_URL overrides it. Trailing slashes are stripped because every
+// use appends a path starting with `/`.
+const stripSlash = (url: string) => url.replace(/\/+$/, '');
+const baseURL = stripSlash(process.env.AW_E2E_BASE_URL || 'http://127.0.0.1:27180');
+const apiURL = stripSlash(
+  process.env.AW_E2E_API_URL || process.env.AW_E2E_BASE_URL || 'http://127.0.0.1:5666'
+);
 const HTTPLogger = RequestLogger(/^(?:(?!\.js|\.css|\.png|\.woff2).)+$/, {
   logRequestHeaders: true,
   logResponseHeaders: true,
