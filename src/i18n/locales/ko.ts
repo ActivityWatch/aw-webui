@@ -643,6 +643,7 @@ export default {
     nextMonth: '다음 달',
     nextYear: '다음 해',
     today: '오늘',
+    selected: '선택한 날짜',
   },
   ui: {
     activity: {
