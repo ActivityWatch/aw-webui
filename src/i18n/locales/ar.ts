@@ -634,7 +634,7 @@ export default {
     },
     categoryTree: { showPercent: 'عرض النسبة المئوية' },
     selectCategories: {
-      chooseTag: 'اختر وسمًا...',
+      chooseTag: 'اختر فئة...',
       customRegex: 'regex مخصص',
       useExisting: 'استخدام الفئات الحالية',
     },
