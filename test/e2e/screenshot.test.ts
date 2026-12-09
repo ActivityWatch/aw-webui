@@ -9,7 +9,13 @@ const MAX_REFRESH = 2; // the max number of times to refresh if "Loading..." dos
 const REFRESH_TIMEPERIOD = 5000; //ms - refresh page after waiting for this amount of ms for "Loading..." to disappear
 const MAX_WAIT_TIME = 20000; //ms - max time to wait for "Loading..." to disappear after all refreshes
 
-const baseURL = 'http://127.0.0.1:27180';
+// Defaults target the dev setup (webui dev server + `aw-server --testing`).
+// AW_E2E_BASE_URL points the suite at a server that serves a production webui
+// build itself, such as a packaged release bundle on :5600 or :5667. A production
+// build calls the API on its own origin, so the API URL follows the base URL
+// unless AW_E2E_API_URL overrides it.
+const baseURL = process.env.AW_E2E_BASE_URL || 'http://127.0.0.1:27180';
+const apiURL = process.env.AW_E2E_API_URL || process.env.AW_E2E_BASE_URL || 'http://127.0.0.1:5666';
 const HTTPLogger = RequestLogger(/^(?:(?!\.js|\.css|\.png|\.woff2).)+$/, {
   logRequestHeaders: true,
   logResponseHeaders: true,
@@ -87,9 +93,9 @@ async function applyTheme(t, theme) {
   await t.eval(
     () => {
       window.localStorage.setItem('theme', theme);
-      // Match createClient()'s default development/test API, not the webui
-      // dev server at baseURL, which does not proxy /api requests.
-      return fetch('http://127.0.0.1:5666/api/0/settings/theme', {
+      // The API the webui talks to (see apiURL), not the webui dev server at
+      // baseURL, which does not proxy /api requests.
+      return fetch(`${apiURL}/api/0/settings/theme`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(theme),
@@ -99,7 +105,7 @@ async function applyTheme(t, theme) {
         }
       });
     },
-    { dependencies: { theme } }
+    { dependencies: { theme, apiURL } }
   );
   await t.eval(() => location.reload());
   // App.vue only renders the wrapper after settings have loaded and the theme
@@ -249,7 +255,7 @@ test.clientScripts({
 // Kept as a single fixture; the mobile-overflow test already covers the mobile
 // layout assertion, and timeline-initial.png captures the loading state.
 
-const timelineBucketURL = `http://127.0.0.1:5666/api/0/buckets/aw-watcher-window_timeline-e2e-${process.pid}`;
+const timelineBucketURL = `${apiURL}/api/0/buckets/aw-watcher-window_timeline-e2e-${process.pid}`;
 
 fixture(`Timeline view`)
   .page(`${baseURL}/#/timeline`)
