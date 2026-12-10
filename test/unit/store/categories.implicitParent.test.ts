@@ -163,6 +163,37 @@ describe('implicit category parent identity across save and reload (#1430)', () 
     expect(modalForRename(reloaded, ['Media'], 'Leisure').nameTaken).toBe(true);
   });
 
+  test.each([false, true])(
+    'a saved explicit parent survives another rename (remove last child: %s)',
+    async removeLastChild => {
+      const store = await loadFreshStore();
+      store.updateClass({
+        ...store.get_category(['Hobby']),
+        name: ['Leisure'],
+        data: { score: 0 },
+      });
+      await store.save();
+      store.updateClass({ ...store.get_category(['Leisure']), data: {} });
+      await store.save();
+
+      // Do not reload: the live parent must have the same explicit identity.
+      expect(modalForRename(store, ['Media'], 'Leisure').nameTaken).toBe(true);
+      store.updateClass({ ...store.get_category(['Leisure']), name: ['Pastimes'] });
+      if (removeLastChild) {
+        store.removeClass(store.get_category(['Pastimes', 'Programming']).id);
+      }
+      for (let i = 0; i < 2; i++) {
+        await store.save();
+        expect(server.category_sets[0].categories).toContainEqual(
+          expect.objectContaining({ name: ['Pastimes'], rule: { type: 'none' } })
+        );
+      }
+      const reloaded = await loadFreshStore();
+      expect(isEmptyCategoryParent(reloaded.get_category(['Pastimes']))).toBe(false);
+      expect(modalForRename(reloaded, ['Media'], 'Pastimes').nameTaken).toBe(true);
+    }
+  );
+
   test('an orphaned implicit parent stays implicit across repeated saves', async () => {
     const store = await loadFreshStore();
     store.removeClass(store.get_category(['Hobby', 'Programming']).id);

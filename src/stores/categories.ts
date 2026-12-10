@@ -167,6 +167,13 @@ function syncToPrimarySet(state: State, importedBaseline?: Category[]) {
           isEmptyCategoryParent(c)
         )
     );
+    // Once persisted, a parent is explicit in memory as well as on disk.
+    // Otherwise clearing its metadata and renaming again can mistake the old
+    // null rule for an untouched placeholder and drop an owned category.
+    for (const c of explicit) {
+      if (c.rule.type === null) c.rule = { type: 'none' };
+      renamedImplicitParents.delete(c);
+    }
     primarySet.categories = explicit.map(cleanCategory);
     // Drop orphaned placeholders from the live view too. Otherwise the next
     // save has no child in its baseline to identify them as generated parents.
