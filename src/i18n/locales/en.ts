@@ -48,6 +48,8 @@ export default {
     rejected: 'The server rejected that key. Check it and try again.',
     storageNote: 'The key is kept for this browser tab only.',
     connect: 'Connect',
+    cancelled: 'The dashboard cannot load without the API key.',
+    enterKey: 'Enter API key',
   },
   common: {
     retry: 'Retry',
@@ -511,6 +513,7 @@ export default {
     invalidForm: 'Invalid form input: {errors}',
     errIdNotUnique: 'ID is not unique',
     errMissingId: 'Missing ID',
+    errIdReserved: '"default" is reserved',
     errMissingName: 'Missing name',
   },
   activityView: {
@@ -655,6 +658,7 @@ export default {
     nextMonth: 'Next month',
     nextYear: 'Next year',
     today: 'Today',
+    selected: 'Selected date',
   },
   ui: {
     activity: {
@@ -677,7 +681,7 @@ export default {
     },
     categoryTree: { showPercent: 'Show percent' },
     selectCategories: {
-      chooseTag: 'Choose a tag...',
+      chooseTag: 'Choose a category...',
       customRegex: 'Custom regex',
       useExisting: 'Use existing categories',
     },
@@ -1001,6 +1005,7 @@ export default {
       score: 'Score',
       invalidScore:
         'Enter a finite number or choose Inherit parent score. Use 1.125 for a decimal or 1125 for a whole number instead of 1,125.',
+      nameTaken: 'Another category already has this name under this parent.',
       remove: 'Remove category',
       noRule: 'No rule',
       none: 'None',

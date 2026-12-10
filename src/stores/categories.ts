@@ -6,6 +6,7 @@ import {
   getDefaultClasses,
   build_category_hierarchy,
   createMissingParents,
+  isEmptyCategoryParent,
   mergeCategorySets,
   annotate,
   Category,
@@ -13,6 +14,7 @@ import {
   Rule,
   hasMatchableRegex,
 } from '~/util/classes';
+import { categoryPathLabel } from '~/util/categoryLabels';
 import { getColorFromCategory } from '~/util/color';
 import { defineStore } from 'pinia';
 
@@ -55,6 +57,14 @@ function normalizeSegments(cat: string[]): string[] {
       return segment;
     }
   });
+}
+
+// Prefer the name as given: stored names are decoded, so a name that already matches
+// (e.g. a literal "Sales%20Q4") must not be decoded again. Decode only as a fallback
+// for encoded route segments.
+function resolveSegments(classes: Category[], cat: string[]): string[] {
+  if (classes.some(c => _.isEqual(c.name, cat))) return cat;
+  return normalizeSegments(cat);
 }
 
 function assignIds(classes: Category[]): Category[] {
@@ -280,12 +290,18 @@ export const useCategoryStore = defineStore('categories', {
     },
     get_category_color() {
       return (cat: string[]): string => {
-        return getColorFromCategory(this.get_category(normalizeSegments(cat)), this.classes);
+        return getColorFromCategory(
+          this.get_category(resolveSegments(this.classes, cat)),
+          this.classes
+        );
       };
     },
     get_category_score() {
       return (cat: string[]): number => {
-        return getScoreFromCategory(this.get_category(normalizeSegments(cat)), this.classes);
+        return getScoreFromCategory(
+          this.get_category(resolveSegments(this.classes, cat)),
+          this.classes
+        );
       };
     },
     category_select() {
@@ -298,11 +314,13 @@ export const useCategoryStore = defineStore('categories', {
         // A boolean comparator is never negative, so V8 leaves the input order.
         cats = _.sortBy(
           cats.map((c: string[]) => {
-            return { text: c.join(' > '), value: c };
+            return { text: categoryPathLabel(c), value: c };
           }),
           'text'
         );
         if (insertMeta) {
+          // Uncategorized is a default category and also one of the meta entries.
+          cats = cats.filter(({ value }) => !_.isEqual(value, ['Uncategorized']));
           cats = [
             { text: translate?.('common.all') || 'All', value: null },
             {
@@ -522,6 +540,24 @@ export const useCategoryStore = defineStore('categories', {
       const old_class = this.classes.find((c: Category) => c.id === new_class.id);
       const old_name = old_class.name;
       const parent_depth = old_class.name.length;
+
+      // A legal move may land on generated parents. Drop only the destination
+      // placeholders, not their children or any entries in the moving subtree;
+      // the moved categories retain their ids, rules and metadata.
+      const moving = this.classes.filter(
+        c =>
+          c.id === new_class.id ||
+          (c.name.length > parent_depth && _.isEqual(old_name, c.name.slice(0, parent_depth)))
+      );
+      const destinations = new Set(
+        moving.map(c => JSON.stringify(new_class.name.concat(c.name.slice(parent_depth))))
+      );
+      this.classes = this.classes.filter(
+        c =>
+          !isEmptyCategoryParent(c) ||
+          moving.includes(c) ||
+          !destinations.has(JSON.stringify(c.name))
+      );
 
       if (new_class.id === undefined || new_class.id === null) {
         new_class.id = (_.max(_.map(this.classes, 'id')) ?? -1) + 1;

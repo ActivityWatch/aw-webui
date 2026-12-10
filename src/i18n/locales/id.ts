@@ -477,6 +477,7 @@ export default {
     invalidForm: 'Input formulir tidak valid: {errors}',
     errIdNotUnique: 'ID tidak unik',
     errMissingId: 'ID belum diisi',
+    errIdReserved: '"default" dicadangkan',
     errMissingName: 'Nama belum diisi',
   },
   activityView: {
@@ -621,6 +622,7 @@ export default {
     nextMonth: 'Bulan berikutnya',
     nextYear: 'Tahun berikutnya',
     today: 'Hari ini',
+    selected: 'Tanggal yang dipilih',
   },
   ui: {
     activity: {
@@ -643,7 +645,7 @@ export default {
     },
     categoryTree: { showPercent: 'Tampilkan persen' },
     selectCategories: {
-      chooseTag: 'Pilih tag...',
+      chooseTag: 'Pilih kategori...',
       customRegex: 'Regex kustom',
       useExisting: 'Gunakan kategori yang ada',
     },

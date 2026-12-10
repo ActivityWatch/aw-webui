@@ -482,3 +482,201 @@ describe('CategoryEditModal mounted score round trip', () => {
     }
   });
 });
+
+describe('CategoryEditModal parent picker', () => {
+  const parentChoices = (editing: string[]) => {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming', 'Python'], rule: { type: 'none' } },
+      { name: ['Workshop'], rule: { type: 'none' } },
+      { name: ['Media'], rule: { type: 'none' } },
+    ]);
+    const vm = { categoryStore: store, categoryId: store.get_category(editing).id, $t: k => k };
+    return CategoryEditModal.computed.allCategories.call(vm).map(o => o.value.join('>'));
+  };
+
+  test('does not offer the category itself or any of its descendants as a parent', () => {
+    expect(parentChoices(['Work'])).toEqual(['', 'Media', 'Workshop']);
+  });
+
+  test('offers ancestors, siblings and a name that only shares a prefix', () => {
+    expect(parentChoices(['Work', 'Programming'])).toEqual(['', 'Media', 'Work', 'Workshop']);
+  });
+
+  test('still renders parent choices after Remove deletes the edited category', () => {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Media'], rule: { type: 'none' } },
+    ]);
+    const categoryId = store.get_category(['Work']).id;
+    store.removeClass(categoryId);
+    const vm = { categoryStore: store, categoryId, $t: k => k };
+    expect(CategoryEditModal.computed.allCategories.call(vm).map(o => o.value)).toEqual([
+      [],
+      ['Media'],
+    ]);
+  });
+});
+
+describe('CategoryEditModal name uniqueness', () => {
+  function setup(editingPath: string[], name: string, parent: string[] = []) {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: ['Media'], rule: { type: 'none' } },
+    ]);
+    const id = store.get_category(editingPath).id;
+    const vm: any = {
+      categoryStore: store,
+      editing: { id, name, parent, rule: { type: 'none' }, inherit_score: true },
+      validScore: true,
+      $nextTick: jest.fn(),
+      $refs: {},
+    };
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    vm.checkFormValidity = () => CategoryEditModal.methods.checkFormValidity.call(vm);
+    return { vm, store };
+  }
+
+  test('renaming onto another category is refused and nothing is saved', () => {
+    const { vm, store } = setup(['Media'], 'Work');
+    expect(vm.nameTaken).toBe(true);
+    expect(CategoryEditModal.computed.canSubmit.call(vm)).toBe(false);
+    const updateClass = jest.spyOn(store, 'updateClass');
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(false);
+    expect(updateClass).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name.join('>'))).toEqual(['Work', 'Work>Programming', 'Media']);
+  });
+
+  test.each([
+    { name: 'Hobby', parent: [], destination: ['Hobby'] },
+    { name: 'Work', parent: ['Media'], destination: ['Media', 'Work'] },
+  ])('refuses a subtree collision at $destination', ({ name, parent, destination }) => {
+    const { vm, store } = setup(['Work'], name, parent);
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: destination.concat('Programming'), rule: { type: 'none' } },
+    ]);
+    // Keep the generated parent from load: it must not hide a child collision.
+    expect(store.get_category(destination).rule.type).toBeNull();
+    vm.editing.id = store.get_category(['Work']).id;
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    expect(vm.nameTaken).toBe(true);
+    const updateClass = jest.spyOn(store, 'updateClass');
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(false);
+    expect(updateClass).not.toHaveBeenCalled();
+  });
+
+  test('renaming onto a generated implicit parent is allowed', () => {
+    const { vm, store } = setup(['Media'], 'Hobby');
+    store.load([
+      { name: ['Media'], rule: { type: 'none' } },
+      { name: ['Hobby', 'Programming'], rule: { type: 'none' } },
+    ]);
+    expect(store.get_category(['Hobby']).rule.type).toBeNull();
+    vm.editing.id = store.get_category(['Media']).id;
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    expect(vm.nameTaken).toBe(false);
+    expect(CategoryEditModal.computed.canSubmit.call(vm)).toBe(true);
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(true);
+    expect(store.classes.map(c => c.name)).toEqual([['Hobby'], ['Hobby', 'Programming']]);
+  });
+
+  test.each([
+    { data: { score: 0 }, descendant: false },
+    { data: { color: '#123456' }, descendant: false },
+    { data: { score: 0 }, descendant: true },
+    { data: { color: '#123456' }, descendant: true },
+  ])('refuses to overwrite a rule-less parent with metadata: %j', ({ data, descendant }) => {
+    const { vm, store } = setup(['Work'], 'Hobby');
+    const destination = descendant ? ['Hobby', 'Programming'] : ['Hobby'];
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: destination.concat('Other'), rule: { type: 'none' } },
+    ]);
+    // Edit the generated parent through the modal, just as a user would.
+    vm.priorityFromRule = CategoryEditModal.methods.priorityFromRule;
+    vm.categoryId = store.get_category(destination).id;
+    CategoryEditModal.methods.resetModal.call(vm);
+    vm.editing.inherit_score = data.score === undefined;
+    vm.editing.score = data.score;
+    vm.editing.inherit_color = data.color === undefined;
+    vm.editing.color = data.color;
+    vm.priorityFromInput = CategoryEditModal.methods.priorityFromInput;
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(true);
+    expect(store.get_category(destination).rule.type).toBeNull();
+    expect(store.get_category(destination).data).toEqual(data);
+
+    vm.categoryId = store.get_category(['Work']).id;
+    CategoryEditModal.methods.resetModal.call(vm);
+    vm.editing.name = 'Hobby';
+    vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+    expect(vm.nameTaken).toBe(true);
+    expect(CategoryEditModal.computed.canSubmit.call(vm)).toBe(false);
+    const updateClass = jest.spyOn(store, 'updateClass');
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(false);
+    expect(updateClass).not.toHaveBeenCalled();
+    expect(store.get_category(destination).data).toEqual(data);
+    expect(store.get_category(['Work']).name).toEqual(['Work']);
+  });
+
+  test.each([
+    { name: 'Hobby', parent: [], destination: ['Hobby'] },
+    { name: 'Work', parent: ['Media'], destination: ['Media', 'Work'] },
+  ])(
+    'merges implicit destinations throughout a moved subtree at $destination',
+    ({ name, parent, destination }) => {
+      const { vm, store } = setup(['Work'], name, parent);
+      store.load([
+        { name: ['Work'], rule: { type: 'none' }, data: { score: 2 } },
+        { name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'editor' } },
+        { name: destination.concat('Other'), rule: { type: 'none' } },
+        { name: destination.concat('Programming', 'Python'), rule: { type: 'none' } },
+      ]);
+      const sourceId = store.get_category(['Work']).id;
+      const childId = store.get_category(['Work', 'Programming']).id;
+      const unrelatedId = store.get_category(destination.concat('Other')).id;
+      vm.editing.id = sourceId;
+      vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
+      expect(vm.nameTaken).toBe(false);
+      expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(true);
+      const names = store.classes.map(c => JSON.stringify(c.name));
+      expect(new Set(names).size).toBe(names.length);
+      expect(store.get_category(destination).id).toBe(sourceId);
+      expect(store.get_category(destination.concat('Programming')).id).toBe(childId);
+      expect(store.get_category(destination.concat('Programming')).rule).toEqual({
+        type: 'regex',
+        regex: 'editor',
+      });
+      expect(store.get_category(destination.concat('Other')).id).toBe(unrelatedId);
+      expect(store.get_category(destination.concat('Programming', 'Python')).rule.type).toBe(
+        'none'
+      );
+    }
+  );
+
+  test('the same name under a different parent is allowed', () => {
+    const { vm } = setup(['Work', 'Programming'], 'Work', ['Media']);
+    expect(vm.nameTaken).toBe(false);
+  });
+
+  test('saving a category under its own unchanged name is allowed', () => {
+    const { vm } = setup(['Work', 'Programming'], 'Programming', ['Work']);
+    expect(vm.nameTaken).toBe(false);
+  });
+
+  test('an empty name is not reported as taken', () => {
+    const { vm } = setup(['Media'], '');
+    expect(vm.nameTaken).toBe(false);
+  });
+});

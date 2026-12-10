@@ -326,6 +326,9 @@ interface State {
     // Bumped whenever the cache is invalidated, so a response that was already
     // in flight for the previous context cannot populate the new one.
     history_generation: number;
+    // When each cached period's query was issued (ms). A period fetched before
+    // it ended is partial and gets refetched once it has closed.
+    history_fetched_at: Record<string, number>;
   };
 
   android: {
@@ -406,6 +409,7 @@ export const useActivityStore = defineStore('activity', {
       history: {},
       history_key: null,
       history_generation: 0,
+      history_fetched_at: {},
     },
 
     android: {
@@ -1166,10 +1170,15 @@ export const useActivityStore = defineStore('activity', {
 
       const periods = selectPeriodsToQuery(
         timeperiodStrsAroundTimeperiod(timeperiod),
-        this.active.history
+        this.active.history,
+        new Date(),
+        this.active.history_fetched_at
       );
       // Nothing missing: no request at all.
       if (periods.length === 0) return;
+      // Record when the query is issued, not when it returns: a response that
+      // lands after the period closed was still measured before it ended.
+      const queried_at = Date.now();
 
       const query = queries.activeDurationQuery(sources, query_options);
       const client = getClient();
@@ -1192,7 +1201,7 @@ export const useActivityStore = defineStore('activity', {
         periods,
         data.map(events => events.map(e => ({ ...e, data: { ...e.data, status: 'not-afk' } })))
       );
-      this.query_active_history_completed({ active_history });
+      this.query_active_history_completed({ active_history, fetched_at: queried_at });
     },
 
     async query_category_time_by_period(
@@ -1327,9 +1336,14 @@ export const useActivityStore = defineStore('activity', {
       });
       const periods = selectPeriodsToQuery(
         timeperiodStrsAroundTimeperiod(timeperiod),
-        this.active.history
+        this.active.history,
+        new Date(),
+        this.active.history_fetched_at
       );
       if (periods.length === 0) return;
+      // Record when the query is issued, not when it returns: a response that
+      // lands after the period closed was still measured before it ended.
+      const queried_at = Date.now();
 
       // Browser/audible evidence is unavailable in the multidevice view.
       const query = queries.activeDurationQuery(sources, {
@@ -1356,7 +1370,7 @@ export const useActivityStore = defineStore('activity', {
         periods,
         data.map(events => events.map(e => ({ ...e, data: { ...e.data, status: 'not-afk' } })))
       );
-      this.query_active_history_completed({ active_history });
+      this.query_active_history_completed({ active_history, fetched_at: queried_at });
     },
 
     async query_active_history_android({ timeperiod, ...query_options }: QueryOptions) {
@@ -1370,9 +1384,14 @@ export const useActivityStore = defineStore('activity', {
       // Same freshness policy as desktop, including skipping future periods.
       const periods = selectPeriodsToQuery(
         timeperiodStrsAroundTimeperiod(timeperiod),
-        this.active.history
+        this.active.history,
+        new Date(),
+        this.active.history_fetched_at
       );
       if (periods.length === 0) return;
+      // Record when the query is issued, not when it returns: a response that
+      // lands after the period closed was still measured before it ended.
+      const queried_at = Date.now();
 
       const data = await getClient().query(
         periods,
@@ -1386,7 +1405,10 @@ export const useActivityStore = defineStore('activity', {
           return [{ timestamp: key.split('/')[0], duration, data: { status: 'not-afk' } }];
         }
       );
-      this.query_active_history_completed({ active_history: active_history_events });
+      this.query_active_history_completed({
+        active_history: active_history_events,
+        fetched_at: queried_at,
+      });
     },
 
     set_available(this: State) {
@@ -1607,17 +1629,30 @@ export const useActivityStore = defineStore('activity', {
     invalidate_active_history(this: State, { cache_key, force = false }) {
       if (force || this.active.history_key !== cache_key) {
         this.active.history = {};
+        this.active.history_fetched_at = {};
         this.active.history_key = cache_key;
         this.active.history_generation += 1;
       }
       return this.active.history_generation;
     },
 
-    query_active_history_completed(this: State, { active_history } = { active_history: {} }) {
+    query_active_history_completed(
+      this: State,
+      {
+        active_history,
+        fetched_at,
+      }: { active_history: Record<string, IEvent[]>; fetched_at?: number } = {
+        active_history: {},
+      }
+    ) {
       this.active.history = {
         ...this.active.history,
         ...active_history,
       };
+      if (fetched_at !== undefined) {
+        const stamped = _.mapValues(active_history, () => fetched_at);
+        this.active.history_fetched_at = { ...this.active.history_fetched_at, ...stamped };
+      }
     },
 
     query_category_time_by_period_completed(this: State, { by_period } = { by_period: [] }) {

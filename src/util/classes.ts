@@ -230,6 +230,11 @@ export function annotate(c: Category) {
   return c;
 }
 
+/** Only rule-less parents without stored metadata may be replaced by a move. */
+export function isEmptyCategoryParent(c: Category): boolean {
+  return c.rule.type === null && Object.values(c.data || {}).every(v => v == null);
+}
+
 export function createMissingParents(classes: Category[]): Category[] {
   // Creates parents for categories that are missing theirs (implicit parents)
   classes = _.cloneDeep(classes);

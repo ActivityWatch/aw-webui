@@ -105,6 +105,7 @@ import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { isEventArray } from '~/util/queryResult';
+import dateClock from '~/mixins/dateClock';
 import {
   buildSavedQuery,
   buildSavedQueryId,
@@ -114,17 +115,19 @@ import {
   sortSavedQueries,
 } from '~/util/savedQueries';
 
-const today = moment().startOf('day');
-const tomorrow = moment(today).add(24, 'hours');
-
 // Shared across remounted explorers: hold the save lock through any recovery
 // read-back. Reject overlap instead of queueing drafts built from optimistic state.
 const pendingSavedQueryStores = new WeakSet<object>();
 
 export default {
   name: 'QueryExplorer',
+  mixins: [dateClock],
   data() {
     const settingsStore = useSettingsStore();
+    // Initial selections belong to this mount; the caps below keep advancing.
+    const today = moment().startOf('day');
+    // Calendar day, not 24 hours: a DST fall-back day is 25 hours long.
+    const tomorrow = moment(today).add(1, 'day');
 
     // allow queries to be saved in a URL parameter
     let queryCode = this.$route.query.q;
@@ -145,8 +148,6 @@ RETURN = sort_by_duration(merged_events);
       query_code: queryCode,
       event_type: 'currentwindow',
       events: [],
-      today: today.format(),
-      tomorrow: tomorrow.format(),
       error: '',
       query_request: null,
       saved_query_error: '',
@@ -163,6 +164,13 @@ RETURN = sort_by_duration(merged_events);
     };
   },
   computed: {
+    // Native date inputs ignore a max that is not YYYY-MM-DD.
+    today: function () {
+      return moment(this.dateClock).format('YYYY-MM-DD');
+    },
+    tomorrow: function () {
+      return moment(this.dateClock).add(1, 'day').format('YYYY-MM-DD');
+    },
     savedQueries: function (): SavedQuery[] {
       return sortSavedQueries(this.settingsStore.saved_queries || []);
     },
@@ -235,6 +243,10 @@ RETURN = sort_by_duration(merged_events);
       this.startdate = startdate;
       this.enddate = enddate;
       this.saved_query_error = '';
+      // The previous run's result, error and any pending run belong to the old query.
+      this.query_request = null;
+      this.events = [];
+      this.error = '';
     },
     saveCurrentQuery: async function () {
       if (this.saved_query_pending) return;

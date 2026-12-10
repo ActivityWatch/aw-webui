@@ -499,6 +499,7 @@ export default {
     invalidForm: 'Ungültige Eingabe: {errors}',
     errIdNotUnique: 'ID ist nicht eindeutig',
     errMissingId: 'ID fehlt',
+    errIdReserved: '"default" ist reserviert',
     errMissingName: 'Name fehlt',
   },
   activityView: {
@@ -638,6 +639,7 @@ export default {
     nextMonth: 'Nächster Monat',
     nextYear: 'Nächstes Jahr',
     today: 'Heute',
+    selected: 'Ausgewähltes Datum',
   },
   ui: {
     activity: {
@@ -660,7 +662,7 @@ export default {
     },
     categoryTree: { showPercent: 'Prozent anzeigen' },
     selectCategories: {
-      chooseTag: 'Tag auswählen...',
+      chooseTag: 'Kategorie auswählen...',
       customRegex: 'Eigener Regex',
       useExisting: 'Vorhandene Kategorien verwenden',
     },
