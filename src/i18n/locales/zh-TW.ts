@@ -1055,12 +1055,8 @@ export default {
       id: 'ID',
     },
     userPoll: {
-      question:
-        '您好！您已經使用 ActivityWatch 一段時間了。如果以 1 到 10 分來評估，您有多大意願向朋友或同事推薦它？（10 分代表非常願意）',
       dontShowAgain: '不再顯示',
-      submit: '送出',
       positiveIntro: '很高興聽到您喜歡 ActivityWatch，但我們還能做得更好！',
-      positiveHelp: '您可以透過以下幾種方式幫助我們持續改進：',
       support: '在以下平台贊助我們：',
       tellFriends: '分享給您的朋友與同事！',
       social: '在社群媒體上分享，歡迎追蹤我們的',
@@ -1071,7 +1067,6 @@ export default {
         '很遺憾聽到您對 ActivityWatch 不甚滿意，但我們非常希望能改進！若您能透過以下方式協助我們，我們將萬分感激：',
       feedback: '填寫',
       vote: '為新功能投票：',
-      feedbackPrefix: '填寫',
       feedbackForm: '意見回饋表單',
     },
   },
