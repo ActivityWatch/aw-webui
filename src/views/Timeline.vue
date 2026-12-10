@@ -296,11 +296,19 @@ export default {
       const range = this.daterange;
       if (this.fetchedRange !== range) {
         this.fetchedRange = range;
+        const refreshBuckets = this.loadError;
         this.loadError = false;
-        this.bucketsRequest = useBucketsStore().getBucketsWithEvents({
-          start: range[0].format(),
-          end: range[1].format(),
-        });
+        const store = useBucketsStore();
+        const fetchEvents = () =>
+          store.getBucketsWithEvents({
+            start: range[0].format(),
+            end: range[1].format(),
+          });
+        // A bucket may have been deleted in another tab. Retrying events against
+        // the cached catalogue would fail again even though the server recovered.
+        this.bucketsRequest = refreshBuckets
+          ? store.loadBuckets().then(fetchEvents)
+          : fetchEvents();
         // Let the next call retry a failed fetch
         this.bucketsRequest.catch(() => {
           if (this.fetchedRange === range) this.fetchedRange = null;
