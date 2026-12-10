@@ -668,7 +668,7 @@ export default {
       showPercent: '백분율 표시',
     },
     selectCategories: {
-      chooseTag: '태그 선택...',
+      chooseTag: '카테고리 선택...',
       customRegex: '사용자 지정 정규식',
       useExisting: '기존 카테고리 사용',
     },
