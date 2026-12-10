@@ -416,24 +416,48 @@ describe('poll in the host', () => {
     wrapper.destroy();
   });
 
-  test('closing the host while an answer is saving discards the follow-up', async () => {
-    const { wrapper, vm, notices } = await mountPoll();
-    let finishSave;
-    vm.saveData = jest.fn(() => new Promise(resolve => (finishSave = () => resolve(true))));
-    vm.isPollVisible = true;
-    await wrapper.vm.$nextTick();
-    notices.open();
-    await wrapper.vm.$nextTick();
-    const answered = vm.choose(true);
-    notices.close();
-    await wrapper.vm.$nextTick();
-    finishSave();
-    await answered;
-    await wrapper.vm.$nextTick();
-    expect(vm.isPosFollowUpVisible).toBe(false);
-    expect(notices.ids).toEqual([]);
-    wrapper.destroy();
-  });
+  test.each([false, true])(
+    'an answer saved after a delay shows its follow-up unless the host closed (%s)',
+    async closeWhileSaving => {
+      const { wrapper, vm, notices } = await mountPoll();
+      vm.isPollVisible = true;
+      await wrapper.vm.$nextTick();
+      notices.open();
+      await wrapper.vm.$nextTick();
+      // Settle the display save before delaying the answer's real persistence path.
+      await Promise.resolve();
+      expect(vm.saveData).toHaveBeenCalledTimes(1);
+      const UserSatisfactionPoll = (await import('~/components/UserSatisfactionPoll.vue')).default;
+      const { useSettingsStore } = await import('~/stores/settings');
+      const settings = useSettingsStore();
+      let finishSave!: () => void;
+      const update = jest.spyOn(settings, 'update').mockImplementationOnce(async data => {
+        await new Promise<void>(resolve => {
+          finishSave = resolve;
+        });
+        settings.$patch(data);
+      });
+      vm.saveData = UserSatisfactionPoll.methods.saveData.bind(vm);
+      const answered = vm.choose(true);
+      await wrapper.vm.$nextTick();
+      expect(vm.isSaving).toBe(true);
+      expect(wrapper.find('[data-testid="poll-positive"]').attributes('disabled')).toBeDefined();
+      if (closeWhileSaving) {
+        notices.close();
+        await wrapper.vm.$nextTick();
+      }
+      finishSave();
+      await answered;
+      await wrapper.vm.$nextTick();
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(settings.userSatisfactionPollData.isEnabled).toBe(false);
+      expect(vm.isSaving).toBe(false);
+      expect(vm.isPosFollowUpVisible).toBe(!closeWhileSaving);
+      expect(notices.ids).toEqual(closeWhileSaving ? [] : ['poll']);
+      update.mockRestore();
+      wrapper.destroy();
+    }
+  );
 
   test('the answer only routes: positive goes to the attributed support page', async () => {
     const { wrapper, vm, notices } = await mountPoll();

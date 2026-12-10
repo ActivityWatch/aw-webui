@@ -220,18 +220,24 @@ describe('notification settings persistence', () => {
     }
   );
 
-  test('a failed display save withdraws the poll without consuming its persisted allowance', async () => {
-    server.userSatisfactionPollData = pollData();
-    const wrapper = mountNotification(UserSatisfactionPoll);
-    await flush();
-    mockPost.mockRejectedValueOnce(new Error('read-only settings'));
-    useNoticesStore().open();
-    await flush();
-    expect(wrapper.vm.isPollVisible).toBe(false);
-    expect(useNoticesStore().ids).not.toContain('poll');
-    expect(server.userSatisfactionPollData).toEqual(pollData());
-    expect(useSettingsStore().userSatisfactionPollData.timesPollIsShown).toBe(0);
-  });
+  test.each([false, true])(
+    'a failed display save withdraws the poll and preserves another notice (%s)',
+    async otherNotice => {
+      server.userSatisfactionPollData = pollData();
+      const wrapper = mountNotification(UserSatisfactionPoll);
+      await flush();
+      const notices = useNoticesStore();
+      if (otherNotice) notices.publish('release');
+      mockPost.mockRejectedValueOnce(new Error('read-only settings'));
+      notices.open();
+      await flush();
+      expect(wrapper.vm.isPollVisible).toBe(false);
+      expect(notices.ids).toEqual(otherNotice ? ['release'] : []);
+      expect(notices.isOpen).toBe(otherNotice);
+      expect(server.userSatisfactionPollData).toEqual(pollData());
+      expect(useSettingsStore().userSatisfactionPollData.timesPollIsShown).toBe(0);
+    }
+  );
 
   test('a poll offered but never displayed does not use up a show', async () => {
     server.userSatisfactionPollData = pollData({ timesPollIsShown: 2 });
