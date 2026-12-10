@@ -980,6 +980,8 @@ export default {
       rule: 'Regel',
       type: 'Typ',
       pattern: 'Muster',
+      expandPattern: 'Muster aufklappen (Umschalt+Eingabe)',
+      collapsePattern: 'Muster zuklappen (Umschalt+Eingabe)',
       caseInsensitive: 'Groß-/Kleinschreibung ignorieren',
       matchFields: 'Zu prüfende Felder',
       matchFieldsHelp: 'Leer lassen, um alle Textfelder zu prüfen (Standard).',

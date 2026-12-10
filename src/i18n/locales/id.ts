@@ -959,6 +959,8 @@ export default {
       rule: 'Aturan',
       type: 'Tipe',
       pattern: 'Pola',
+      expandPattern: 'Perluas pola (Shift+Enter)',
+      collapsePattern: 'Ciutkan pola (Shift+Enter)',
       caseInsensitive: 'Tidak peka huruf besar/kecil',
       matchFields: 'Kolom yang dicocokkan',
       matchFieldsHelp: 'Biarkan kosong untuk mencocokkan semua kolom string (default).',

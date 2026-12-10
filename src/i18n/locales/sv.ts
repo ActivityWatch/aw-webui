@@ -970,6 +970,8 @@ export default {
       rule: 'Regel',
       type: 'Typ',
       pattern: 'Mönster',
+      expandPattern: 'Expandera mönster (Skift+Retur)',
+      collapsePattern: 'Fäll ihop mönster (Skift+Retur)',
       caseInsensitive: 'Skiftlägesokänslig',
       matchFields: 'Matchningsfält',
       matchFieldsHelp: 'Lämna tomt för att matcha alla strängfält (standard).',

@@ -994,6 +994,8 @@ export default {
       rule: 'Rule',
       type: 'Type',
       pattern: 'Pattern',
+      expandPattern: 'Expand pattern (Shift+Enter)',
+      collapsePattern: 'Collapse pattern (Shift+Enter)',
       caseInsensitive: 'Case insensitive',
       matchFields: 'Match fields',
       matchFieldsHelp: 'Leave blank to match every string field (default).',

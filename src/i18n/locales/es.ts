@@ -968,6 +968,8 @@ export default {
       rule: 'Regla',
       type: 'Tipo',
       pattern: 'Patrón',
+      expandPattern: 'Expandir patrón (Mayús+Intro)',
+      collapsePattern: 'Contraer patrón (Mayús+Intro)',
       caseInsensitive: 'No distinguir mayúsculas y minúsculas',
       matchFields: 'Campos de coincidencia',
       matchFieldsHelp:

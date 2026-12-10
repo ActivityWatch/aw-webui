@@ -951,6 +951,8 @@ export default {
       rule: 'Правило',
       type: 'Тип',
       pattern: 'Шаблон',
+      expandPattern: 'Развернуть шаблон (Shift+Enter)',
+      collapsePattern: 'Свернуть шаблон (Shift+Enter)',
       caseInsensitive: 'Без учёта регистра',
       matchFields: 'Поля для сопоставления',
       matchFieldsHelp: 'Оставьте пустым, чтобы проверять все строковые поля (по умолчанию).',

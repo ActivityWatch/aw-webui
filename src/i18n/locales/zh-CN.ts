@@ -918,6 +918,8 @@ export default {
       rule: '规则',
       type: '类型',
       pattern: '模式',
+      expandPattern: '展开模式 (Shift+Enter)',
+      collapsePattern: '收起模式 (Shift+Enter)',
       caseInsensitive: '忽略大小写',
       matchFields: '匹配字段',
       matchFieldsHelp: '留空则匹配所有字符串字段（默认）。',
