@@ -22,6 +22,7 @@ jobs:
   build-webpack:
     name: Build webpack (node-${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     strategy:
       matrix:
@@ -37,6 +38,7 @@ jobs:
       uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
+        cache: 'npm'
     - name: Install
       run: npm ci
     - name: Build
@@ -50,6 +52,7 @@ jobs:
   build-vite:
     name: Build vite (node-${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     strategy:
       matrix:
@@ -65,6 +68,7 @@ jobs:
       uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
+        cache: 'npm'
     - name: Install
       run: npm ci
     - name: Build
@@ -75,23 +79,54 @@ jobs:
         name: build-vite
         path: dist/*
 
+  unit-test:
+    name: Unit tests (node-20)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: 'recursive'
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: '20'
+        cache: 'npm'
+    - name: Test screenshot comment publication
+      run: python3 .github/tests/test_screenshot_comment.py -v
+    - name: Install
+      run: npm ci
+    - name: Run tests
+      run: npm test
+    # jsdom inherits the process timezone. Run the real renderer on both a
+    # short and long reporting day instead of skipping DST cases on UTC runners.
+    - name: Test clock DST geometry
+      env:
+        TZ: Europe/Stockholm
+      run: npm test -- --selectProjects jsdom --runInBand --coverage=false --runTestsByPath test/unit/SunburstClockGeometry.test.ts test/unit/SunburstClockMounted.test.ts test/unit/SunburstClock.test.ts
+    - uses: codecov/codecov-action@v7
+      timeout-minutes: 2
+      continue-on-error: true
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        fail_ci_if_error: false
+
   test:
     name: Test (node-${{ matrix.node-version }}, py-${{ matrix.python-version }}, ${{ matrix.aw-server }} ${{ matrix.aw-version }})
     # Python 3.9 is unavailable on Ubuntu 26.04 (ubuntu-latest).
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
+    # On PRs, run E2E against aw-server-rust master only; keep the full
+    # 3-server matrix on push, merge_group, schedule, and workflow_dispatch.
     strategy:
       fail-fast: false
       matrix:
-        node-version: [20]
-        python-version: ['3.9']
-        aw-server: ["aw-server", "aw-server-rust"]
-        aw-version: ["v0.12.3b18"]
-        include:
-        - node-version: '20'
-          python-version: '3.9'
-          aw-server: "aw-server-rust"
-          aw-version: "master"
+        include: >-
+          ${{ fromJson(github.event_name == 'pull_request' &&
+            '[{"node-version":"20","python-version":"3.9","aw-server":"aw-server-rust","aw-version":"master"}]' ||
+            '[{"node-version":"20","python-version":"3.9","aw-server":"aw-server","aw-version":"v0.12.3b18"},{"node-version":"20","python-version":"3.9","aw-server":"aw-server-rust","aw-version":"v0.12.3b18"},{"node-version":"20","python-version":"3.9","aw-server":"aw-server-rust","aw-version":"master"}]') }}
 
     steps:
     - uses: actions/checkout@v7
@@ -102,13 +137,11 @@ jobs:
       uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
+        cache: 'npm'
     - name: Set up Python
       uses: actions/setup-python@v7
       with:
         python-version: ${{ matrix.python-version }}
-
-    - name: Test screenshot comment publication
-      run: python3 .github/tests/test_screenshot_comment.py -v
 
     # TODO: Refactor out getting ActivityWatch builds (both release and nightly) into an action
     - name: Install and run ActivityWatch
@@ -159,23 +192,12 @@ jobs:
 
     - name: Install
       run: npm ci
-    - name: Run tests
+    # Server-independent unit tests run once in the unit-test job; keep the
+    # live-server query regression test here so it runs against each server.
+    - name: Run server query tests
       env:
         AW_QUERY_TEST_SERVER_URL: http://localhost:5666
-      run: |
-        npm test
-    # jsdom inherits the process timezone. Run the real renderer on both a
-    # short and long reporting day instead of skipping DST cases on UTC runners.
-    - name: Test clock DST geometry
-      env:
-        TZ: Europe/Stockholm
-      run: npm test -- --selectProjects jsdom --runInBand --coverage=false --runTestsByPath test/unit/SunburstClockGeometry.test.ts test/unit/SunburstClockMounted.test.ts test/unit/SunburstClock.test.ts
-    - uses: codecov/codecov-action@v7
-      timeout-minutes: 2
-      continue-on-error: true
-      with:
-        token: ${{ secrets.CODECOV_TOKEN }}
-        fail_ci_if_error: false
+      run: npx jest --selectProjects node --coverage=false --runTestsByPath test/unit/browserRegexServer.test.node.ts
     - name: Serve webui
       run: |
           npm run serve &
@@ -261,7 +283,7 @@ jobs:
   # their names, so requiring them directly would block every PR on a version bump.
   required:
     name: Build / required
-    needs: [build-webpack, build-vite, test]
+    needs: [build-webpack, build-vite, unit-test, test]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
