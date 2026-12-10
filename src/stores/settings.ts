@@ -22,6 +22,21 @@ function jsonEq(a: any, b: any) {
   }
 }
 
+// Views cancel their in-flight requests with getClient().abort() (see
+// stores/activity.ts), which aborts every request on the shared client. A
+// settings read belongs to a load or a save, not to a view, so retry it against
+// the fresh controller instead of failing the save half-done.
+const SETTINGS_CANCEL_RETRIES = 3;
+async function getServerSettings(client: ReturnType<typeof getClient>) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await client.get_settings();
+    } catch (error) {
+      if (error?.code !== 'ERR_CANCELED' || attempt >= SETTINGS_CANCEL_RETRIES) throw error;
+    }
+  }
+}
+
 let settingsLoadPromise: Promise<void> | null = null;
 // Order overlapping edits of the same preference, including their comparison,
 // POST and reload. Independent preferences need not wait for one another.
@@ -236,7 +251,7 @@ export const useSettingsStore = defineStore('settings', {
       settingsLoads.set(this, loads);
       const request = ++loads.issued;
       // Fetch from server, fall back to localStorage
-      const server_settings = await client.get_settings();
+      const server_settings = await getServerSettings(client);
       if (request < loads.applied) {
         // A newer response already applied. The state is up-to-date, but if
         // this call requested persistence we must still honour that intent.
@@ -382,7 +397,7 @@ export const useSettingsStore = defineStore('settings', {
       const client = getClient();
 
       // Fetch current settings from server
-      const server_settings = await client.get_settings();
+      const server_settings = await getServerSettings(client);
 
       // Save settings
       for (const key of Object.keys(settings)) {
