@@ -162,6 +162,7 @@ function syncToPrimarySet(state: State, importedBaseline?: Category[]) {
     const explicit = state.classes.filter(
       c =>
         !(
+          !primaryNames.has(key(c)) &&
           (synthesizedNames.has(key(c)) || renamedImplicitParents.has(c)) &&
           isEmptyCategoryParent(c)
         )

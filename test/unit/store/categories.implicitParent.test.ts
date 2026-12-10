@@ -149,6 +149,20 @@ describe('implicit category parent identity across save and reload (#1430)', () 
     expect(reloaded.classes.map(c => c.name)).toEqual([['Media']]);
   });
 
+  test('a renamed parent remains explicit after saved metadata is cleared', async () => {
+    const store = await loadFreshStore();
+    const hobby = store.get_category(['Hobby']);
+    store.updateClass({ ...hobby, name: ['Leisure'], data: { score: 0 } });
+    await store.save();
+    store.updateClass({ ...store.get_category(['Leisure']), data: {} });
+    await store.save();
+
+    expect(server.category_sets[0].categories.map(c => c.name)).toContainEqual(['Leisure']);
+    const reloaded = await loadFreshStore();
+    expect(isEmptyCategoryParent(reloaded.get_category(['Leisure']))).toBe(false);
+    expect(modalForRename(reloaded, ['Media'], 'Leisure').nameTaken).toBe(true);
+  });
+
   test('an orphaned implicit parent stays implicit across repeated saves', async () => {
     const store = await loadFreshStore();
     store.removeClass(store.get_category(['Hobby', 'Programming']).id);
