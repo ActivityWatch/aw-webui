@@ -26,7 +26,10 @@ let settingsLoadPromise: Promise<void> | null = null;
 // Order overlapping edits of the same preference, including their comparison,
 // POST and reload. Independent preferences need not wait for one another.
 // Keep request bookkeeping out of persisted/reactive settings.
-const appearanceUpdates = new WeakMap<object, Record<string, Promise<void>>>();
+const keyUpdates = new WeakMap<object, Record<string, Promise<void>>>();
+// Auto-saving controls read these values to compose their next edit. Reloads
+// must not replace pending local intent with an earlier server snapshot.
+const pendingValues = new WeakMap<object, Record<string, any>>();
 // A completed newer reload supersedes older responses, not independent writes.
 const settingsLoads = new WeakMap<object, { issued: number; applied: number }>();
 
@@ -331,6 +334,7 @@ export const useSettingsStore = defineStore('settings', {
       this.$patch({
         supporter: false,
         ...storage,
+        ...pendingValues.get(this),
         _loaded: true,
         _storedKeys: Object.keys(storage),
       });
@@ -358,7 +362,7 @@ export const useSettingsStore = defineStore('settings', {
       }
     },
     // Omitted keys retain full-save/migration behavior; [] deliberately saves nothing.
-    async save(explicitKeys?: string[]) {
+    async save(explicitKeys?: string[], explicitValues: Record<string, any> = {}) {
       // Important check, to avoid saving settings before they are loaded (potentially overwriting them with defaults)
       if (!this.loaded) {
         console.error('Settings not loaded, not saving');
@@ -366,7 +370,7 @@ export const useSettingsStore = defineStore('settings', {
       }
       // Capture intent before any transport wait: another save's reload can
       // replace shared state while this save is still pending.
-      const settings = cloneDeep(this.$state);
+      const settings = cloneDeep({ ...this.$state, ...explicitValues });
       const keys = explicitKeys?.slice();
 
       // We want to avoid saving to localStorage to not accidentally mess up pre-migration data
@@ -436,30 +440,58 @@ export const useSettingsStore = defineStore('settings', {
     async update(new_state: Record<string, any>) {
       console.log('Updating state', new_state);
       await this.ensureLoaded();
-      const keys = ['textSize', 'contentWidth'].filter(key => key in new_state);
-      for (const key of keys) {
+      const appearanceKeys = ['textSize', 'contentWidth'].filter(key => key in new_state);
+      for (const key of appearanceKeys) {
         const valid =
           key === 'textSize' ? isTextSize(new_state[key]) : isContentWidth(new_state[key]);
         if (!valid) throw new Error('Invalid appearance preference: ' + key);
       }
-      const updates = appearanceUpdates.get(this) || {};
-      appearanceUpdates.set(this, updates);
+      // Serialize overlapping updates of any key: save() skips a key whose server
+      // value already equals the new one, so an A -> B -> A change that overlaps
+      // the first POST would otherwise end on B (ActivityWatch/aw-webui#1408).
+      const keys = Object.keys(new_state);
+      const updates = keyUpdates.get(this) || {};
+      keyUpdates.set(this, updates);
       const predecessors = keys.map(key => updates[key]);
       let release: () => void;
       const settled = new Promise<void>(resolve => {
         release = resolve;
       });
       for (const key of keys) updates[key] = settled;
-      await Promise.all(predecessors);
+      const intent = cloneDeep(new_state);
+      // Pending values override reloads, so apply the same sanitizers before
+      // publishing or capturing them rather than restoring unclean input.
+      if ('activityHiddenCategories' in intent) {
+        intent.activityHiddenCategories = cleanCategoryPaths(intent.activityHiddenCategories);
+      }
+      if ('alerts' in intent) intent.alerts = cleanAlertGoals(intent.alerts);
+      const optimistic = pendingValues.get(this) || {};
+      pendingValues.set(this, optimistic);
+      for (const key of keys) {
+        if (!appearanceKeys.includes(key)) optimistic[key] = intent[key];
+      }
+      // Publish auto-saved edits before waiting, so callers comparing or spreading
+      // the store see the latest requested value. Appearance drafts retain their
+      // ordered patch/rollback behavior.
+      this.$patch(optimistic);
+      // Pinia recursively patches nested objects. Capture the resulting complete
+      // preference, not the partial input, before a later edit can change it.
+      for (const key of keys) {
+        if (!appearanceKeys.includes(key)) {
+          intent[key] = cloneDeep(this.$state[key]);
+          optimistic[key] = intent[key];
+        }
+      }
+      if (predecessors.some(Boolean)) await Promise.all(predecessors);
       // Snapshot only after predecessors have settled: transient optimistic
       // values are not a rollback baseline. A failed predecessor releases too.
       const previousAppearance: Record<string, number> = {};
-      for (const key of keys) previousAppearance[key] = this[key];
-      this.$patch(new_state);
+      for (const key of appearanceKeys) previousAppearance[key] = this[key];
+      for (const key of appearanceKeys) this.$patch({ [key]: intent[key] });
       try {
         // Explicitly updated keys are saved even if never stored before. A
         // successful save reloads _storedKeys from the server.
-        await this.save(Object.keys(new_state));
+        await this.save(keys, intent);
       } catch (error) {
         // Appearance edits are drafts until Save. Roll back their applied values
         // on rejection so a failed request cannot masquerade as a saved layout.
@@ -467,7 +499,10 @@ export const useSettingsStore = defineStore('settings', {
         throw error;
       } finally {
         for (const key of keys) {
-          if (updates[key] === settled) delete updates[key];
+          if (updates[key] === settled) {
+            delete updates[key];
+            delete optimistic[key];
+          }
         }
         release();
       }
