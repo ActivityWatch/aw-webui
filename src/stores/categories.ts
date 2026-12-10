@@ -110,6 +110,9 @@ function comparableCategory(c: Category): Category {
 // otherwise compare against the pre-reset primary set. Remember the restored
 // defaults until that sync (or a discard) consumes them.
 const pendingRestoredPrimary = new WeakMap<State, Category[]>();
+// A renamed generated parent may lose its last child before the next sync.
+// Remember its identity so it cannot become a new explicit standalone category.
+const renamedImplicitParents = new WeakSet<Category>();
 
 /**
  * Copy current effective classes back into the primary active set.
@@ -148,13 +151,20 @@ function syncToPrimarySet(state: State, importedBaseline?: Category[]) {
     // Untouched parents synthesized by createMissingParents stay implicit on
     // save, so reload recreates them as replaceable placeholders instead of
     // turning them into explicit `type: 'none'` categories (#1430).
+    // Renames retain generated-parent identity even when the new path is not
+    // in the baseline, including when its last child was deleted before save.
     const synthesizedNames = new Set(
       createMissingParents(_.cloneDeep(primaryBaseline))
         .map(key)
         .filter(k => !primaryNames.has(k))
     );
+
     const explicit = state.classes.filter(
-      c => !(synthesizedNames.has(key(c)) && isEmptyCategoryParent(c))
+      c =>
+        !(
+          (synthesizedNames.has(key(c)) || renamedImplicitParents.has(c)) &&
+          isEmptyCategoryParent(c)
+        )
     );
     primarySet.categories = explicit.map(cleanCategory);
     // Drop orphaned placeholders from the live view too. Otherwise the next
@@ -564,6 +574,17 @@ export const useCategoryStore = defineStore('categories', {
       const old_class = this.classes.find((c: Category) => c.id === new_class.id);
       const old_name = old_class.name;
       const parent_depth = old_class.name.length;
+      if (!_.isEqual(old_name, new_class.name)) {
+        for (const c of this.classes) {
+          if (
+            isEmptyCategoryParent(c) &&
+            (c.id === old_class.id ||
+              (c.name.length > parent_depth && _.isEqual(old_name, c.name.slice(0, parent_depth))))
+          ) {
+            renamedImplicitParents.add(c);
+          }
+        }
+      }
 
       // A legal move may land on generated parents. Drop only the destination
       // placeholders, not their children or any entries in the moving subtree;

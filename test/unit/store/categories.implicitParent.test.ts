@@ -113,6 +113,42 @@ describe('implicit category parent identity across save and reload (#1430)', () 
     expect(reloaded.get_category(['Hobby']).rule).toEqual({ type: 'regex', regex: 'YouTube' });
   });
 
+  test('renamed implicit parents stay implicit across saves and reload', async () => {
+    const store = await loadFreshStore();
+    const hobby = store.get_category(['Hobby']);
+    store.updateClass({ ...hobby, name: ['Leisure'] });
+
+    expect(modalForRename(store, ['Media'], 'Leisure').nameTaken).toBe(false);
+    for (let i = 0; i < 2; i++) {
+      await store.save();
+      expect(server.category_sets[0].categories.map(c => c.name)).toEqual([
+        ['Media'],
+        ['Leisure', 'Programming'],
+      ]);
+    }
+
+    const reloaded = await loadFreshStore();
+    expect(isEmptyCategoryParent(reloaded.get_category(['Leisure']))).toBe(true);
+    const vm = modalForRename(reloaded, ['Media'], 'Leisure');
+    expect(vm.nameTaken).toBe(false);
+    expect(CategoryEditModal.methods.handleSubmit.call(vm)).toBe(true);
+    expect(reloaded.get_category(['Leisure']).rule).toEqual({ type: 'regex', regex: 'YouTube' });
+  });
+
+  test('a renamed implicit parent is removed when its last child is deleted before saving', async () => {
+    const store = await loadFreshStore();
+    const hobby = store.get_category(['Hobby']);
+    store.updateClass({ ...hobby, name: ['Leisure'] });
+    store.removeClass(store.get_category(['Leisure', 'Programming']).id);
+
+    for (let i = 0; i < 2; i++) {
+      await store.save();
+      expect(server.category_sets[0].categories.map(c => c.name)).toEqual([['Media']]);
+    }
+    const reloaded = await loadFreshStore();
+    expect(reloaded.classes.map(c => c.name)).toEqual([['Media']]);
+  });
+
   test('an orphaned implicit parent stays implicit across repeated saves', async () => {
     const store = await loadFreshStore();
     store.removeClass(store.get_category(['Hobby', 'Programming']).id);
