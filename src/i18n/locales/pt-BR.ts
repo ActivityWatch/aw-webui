@@ -723,6 +723,7 @@ export default {
       duration: 'Duração',
       key: 'Chave',
       value: 'Valor',
+      endBeforeStart: 'O fim está antes do início. Corrija os horários para salvar.',
     },
     visualizations: { bundleIds: 'IDs de pacote' },
     eventList: {

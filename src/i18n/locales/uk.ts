@@ -707,6 +707,7 @@ export default {
       duration: 'Тривалість',
       key: 'Ключ',
       value: 'Значення',
+      endBeforeStart: 'Кінець раніше за початок. Виправте час, щоб зберегти.',
     },
     visualizations: { bundleIds: 'Bundle ID-и' },
     eventList: {

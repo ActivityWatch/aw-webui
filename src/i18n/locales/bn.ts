@@ -711,6 +711,7 @@ export default {
       duration: 'সময়কাল',
       key: 'কী',
       value: 'মান',
+      endBeforeStart: 'শেষের সময় শুরুর আগে। সংরক্ষণ করতে সময় ঠিক করুন।',
     },
     visualizations: { bundleIds: 'বান্ডল ID' },
     eventList: {

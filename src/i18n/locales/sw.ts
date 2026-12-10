@@ -719,6 +719,7 @@ export default {
       duration: 'Muda',
       key: 'Ufunguo',
       value: 'Thamani',
+      endBeforeStart: 'Mwisho uko kabla ya mwanzo. Rekebisha nyakati ili kuhifadhi.',
     },
     visualizations: { bundleIds: 'Vitambulisho vya Bundle' },
     eventList: {

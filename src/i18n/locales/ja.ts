@@ -716,6 +716,7 @@ export default {
       duration: '期間',
       key: 'キー',
       value: '値',
+      endBeforeStart: '終了が開始より前です。保存するには時刻を修正してください。',
     },
     visualizations: { bundleIds: 'バンドル ID' },
     eventList: {

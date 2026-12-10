@@ -716,6 +716,7 @@ export default {
       duration: 'دورانیہ',
       key: 'کلید',
       value: 'قدر',
+      endBeforeStart: 'اختتام آغاز سے پہلے ہے۔ محفوظ کرنے کے لیے اوقات درست کریں۔',
     },
     visualizations: { bundleIds: 'بنڈل IDs' },
     eventList: {

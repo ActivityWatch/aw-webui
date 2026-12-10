@@ -716,6 +716,7 @@ export default {
       duration: 'Durasi',
       key: 'Kunci',
       value: 'Nilai',
+      endBeforeStart: 'Akhir berada sebelum awal. Perbaiki waktunya untuk menyimpan.',
     },
     visualizations: { bundleIds: 'ID Bundle' },
     eventList: {

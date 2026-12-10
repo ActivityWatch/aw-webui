@@ -683,6 +683,7 @@ export default {
       duration: '时长',
       key: '键',
       value: '值',
+      endBeforeStart: '结束时间早于开始时间。请更正时间后再保存。',
     },
     visualizations: { bundleIds: 'Bundle ID' },
     eventList: {
