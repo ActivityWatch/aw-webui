@@ -507,6 +507,23 @@ describe('poll in the host', () => {
     wrapper.destroy();
   });
 
+  test.each([false, true])(
+    'opting out closes the host only when no other notice remains (%s)',
+    async otherNotice => {
+      const { wrapper, vm, notices } = await mountPoll();
+      vm.isPollVisible = true;
+      await wrapper.vm.$nextTick();
+      if (otherNotice) notices.publish('release');
+      notices.open();
+      await wrapper.vm.$nextTick();
+      await wrapper.find('[data-testid="poll-dont-ask"]').trigger('click');
+      await wrapper.vm.$nextTick();
+      expect(notices.ids).toEqual(otherNotice ? ['release'] : []);
+      expect(notices.isOpen).toBe(otherNotice);
+      wrapper.destroy();
+    }
+  );
+
   test('"Don\'t ask again" disables the poll', async () => {
     const { wrapper, vm } = await mountPoll();
     vm.isPollVisible = true;
