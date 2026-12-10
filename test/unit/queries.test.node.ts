@@ -1329,6 +1329,39 @@ describe('exclude_categories', () => {
       );
     });
 
+    test.each(['Dev\\Ops', 'Work \nProject', 'Work\\nProject'])(
+      'encodes merged and stopwatch filters for category %j like categorization',
+      name => {
+        const q = canonicalMultideviceEvents(
+          {
+            ...multi,
+            bid_stopwatch: 'aw-stopwatch',
+            categories: [[[name], { type: 'regex', regex: 'vim' }]],
+            filter_categories: [[name]],
+            exclude_categories: [[name]],
+          },
+          true,
+          true
+        );
+        const encoded = jsonForQuery([[name]]);
+        expect(q).toContain(`events = categorize(events, [[${encoded.slice(1, -1)},`);
+        expect(q).toContain(`events = exclude_keyvals(events, "$category", ${encoded});`);
+        expect(q).toContain(`events = filter_keyvals(events, "$category", ${encoded});`);
+        expect(q).toContain(
+          `shown_events = exclude_keyvals(shown_events, "$category", ${encoded});`
+        );
+        expect(q).toContain(
+          `shown_events = filter_keyvals(shown_events, "$category", ${encoded});`
+        );
+        expect(q).toContain(
+          `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${encoded});`
+        );
+        expect(q).toContain(
+          `browser_visible_events = exclude_keyvals(browser_visible_events, "$category", ${encoded});`
+        );
+      }
+    );
+
     test('emits no category step without a filter or hide', () => {
       const q = multideviceQuery({ ...multi, exclude_categories: [] }).join('\n');
       expect(q).not.toContain('exclude_keyvals');

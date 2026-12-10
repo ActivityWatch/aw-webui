@@ -319,7 +319,7 @@ export function canonicalEvents(
   // hidden stopwatch sessions must never replace the window time below them.
   const stopwatch_hide_str =
     stopwatchExcludeCategories && stopwatchExcludeCategories.length > 0
-      ? JSON.stringify(stopwatchExcludeCategories)
+      ? jsonForQuery(stopwatchExcludeCategories)
       : '';
 
   // For simplicity, we assume that bid_window and bid_android are exchangeable (note however it needs special treatment)
@@ -463,7 +463,7 @@ export function canonicalEvents(
 // hand time to another category. Hide runs before show, as in canonicalEvents.
 function multideviceHide(params: MultiQueryParams, target: string): string {
   return params.exclude_categories && params.exclude_categories.length > 0
-    ? `${target} = exclude_keyvals(${target}, "$category", ${JSON.stringify(
+    ? `${target} = exclude_keyvals(${target}, "$category", ${jsonForQuery(
         params.exclude_categories
       )});`
     : '';
@@ -471,7 +471,7 @@ function multideviceHide(params: MultiQueryParams, target: string): string {
 
 function multideviceShow(params: MultiQueryParams, target: string): string {
   return params.filter_categories && params.filter_categories.length > 0
-    ? `${target} = filter_keyvals(${target}, "$category", ${JSON.stringify(
+    ? `${target} = filter_keyvals(${target}, "$category", ${jsonForQuery(
         params.filter_categories
       )});`
     : '';
