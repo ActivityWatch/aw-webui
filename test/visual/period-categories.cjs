@@ -14,6 +14,8 @@ const output = process.argv[3] || 'screenshots/period-categories';
   try {
     for (const width of [1280, 393]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
+      // All 31 fixture periods must have started, regardless of the run date.
+      await page.clock.setFixedTime(new Date('2026-12-10T12:00:00Z'));
       const errors = [];
       let categoryQueries = 0;
       page.on('pageerror', e => errors.push(e.message));
