@@ -968,6 +968,8 @@ export default {
       rule: '規則',
       type: '類型',
       pattern: '比對樣式',
+      addPattern: '新增比對樣式',
+      removePattern: '移除比對樣式 {number}',
       caseInsensitive: '不分大小寫',
       matchFields: '比對欄位',
       matchFieldsHelp: '留空以比對所有字串欄位（預設）。',
