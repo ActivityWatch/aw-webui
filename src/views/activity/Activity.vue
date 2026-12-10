@@ -313,13 +313,14 @@ div
   // Neighbouring periods of a custom range aren't meaningful, and 31 of
   // them can span decades of AFK data for long ranges.
   div(v-else-if="periodLength !== 'range' && periodLength !== 'interval'")
-    aw-periodusage(:periodusage_arr="periodusage", :category_history="activityStore.periodCategoryHistory", :show_categories="showPeriodCategories", @update="setUsagePeriod")
-    b-form-checkbox.small.mt-1(v-model="showPeriodCategories", @change="loadPeriodCategories")
-      | {{ $t('activity.colourPeriodCategories') }}
-    span.small.text-muted(v-if="showPeriodCategories")
-      | {{ $t('activity.periodCategoryHint') }}
-    span.small.text-danger.ml-2(v-if="periodCategoryError", role="status")
-      | {{ $t('activity.periodCategoryError') }}
+    aw-periodusage(:periodusage_arr="periodusage", :category_history="activityStore.periodCategoryHistory", :show_categories="showPeriodCategories && periodCategoriesAvailable", @update="setUsagePeriod")
+    template(v-if="periodCategoriesAvailable")
+      b-form-checkbox.small.mt-1(v-model="showPeriodCategories", @change="loadPeriodCategories")
+        | {{ $t('activity.colourPeriodCategories') }}
+      span.small.text-muted(v-if="showPeriodCategories")
+        | {{ $t('activity.periodCategoryHint') }}
+      span.small.text-danger.ml-2(v-if="periodCategoryError", role="status")
+        | {{ $t('activity.periodCategoryError') }}
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
   aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
@@ -598,6 +599,12 @@ import {
   activityDiagnostic as diagnoseActivity,
 } from '~/util/activityDiagnostics';
 
+// Category colours query every neighbouring bar in daily chunks: 31 bars x 7
+// days is ~217 requests on Week, but ~930 on Month and ~11k on Year, which
+// never finishes in practice. Offer them only where the request count stays
+// bounded.
+const PERIOD_CATEGORY_LENGTHS = ['day', 'week', 'last7d'];
+
 export default {
   name: 'Activity',
   components: {
@@ -675,6 +682,9 @@ export default {
     };
   },
   computed: {
+    periodCategoriesAvailable(): boolean {
+      return PERIOD_CATEGORY_LENGTHS.includes(this.periodLength);
+    },
     hostPriorityKey(): string {
       // Settings reloads replace the array even when its contents are identical.
       return JSON.stringify(this.settingsStore.multideviceHostOrder);
@@ -1190,7 +1200,7 @@ export default {
       if (
         this.priorityDisposed ||
         !this.showPeriodCategories ||
-        ['range', 'interval', 'all'].includes(this.periodLength)
+        !PERIOD_CATEGORY_LENGTHS.includes(this.periodLength)
       ) {
         this.activityStore.periodCategoryGeneration++;
         return;

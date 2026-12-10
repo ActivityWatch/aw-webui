@@ -27,14 +27,34 @@ test('turning colours off invalidates an in-flight load', async () => {
   expect(vm.activityStore.ensure_period_category_history).not.toHaveBeenCalled();
 });
 
-test.each(['range', 'interval', 'all'])(
-  'hidden chart mode %s never queries neighbouring categories',
+test.each(['range', 'interval', 'all', 'month', 'year', 'last30d'])(
+  'unbounded or hidden mode %s never queries neighbouring categories',
   async periodLength => {
     const vm = context({ periodLength });
     await load.call(vm);
     expect(vm.activityStore.ensure_period_category_history).not.toHaveBeenCalled();
   }
 );
+
+test.each(['day', 'week', 'last7d'])(
+  'bounded mode %s queries neighbouring categories',
+  async periodLength => {
+    const vm = context({ periodLength });
+    await load.call(vm);
+    expect(vm.activityStore.ensure_period_category_history).toHaveBeenCalledTimes(1);
+  }
+);
+
+test.each([
+  ['day', true],
+  ['week', true],
+  ['last7d', true],
+  ['month', false],
+  ['year', false],
+  ['last30d', false],
+])('the colour toggle is offered on %s: %s', (periodLength, offered) => {
+  expect(Activity.computed.periodCategoriesAvailable.call({ periodLength })).toBe(offered);
+});
 
 test('a stale request error cannot paint an error after colours were disabled', async () => {
   let reject;
