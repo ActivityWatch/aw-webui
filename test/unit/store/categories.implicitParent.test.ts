@@ -113,6 +113,43 @@ describe('implicit category parent identity across save and reload (#1430)', () 
     expect(reloaded.get_category(['Hobby']).rule).toEqual({ type: 'regex', regex: 'YouTube' });
   });
 
+  test('an orphaned implicit parent stays implicit across repeated saves', async () => {
+    const store = await loadFreshStore();
+    store.removeClass(store.get_category(['Hobby', 'Programming']).id);
+
+    await store.save();
+    expect(server.category_sets[0].categories.map(c => c.name)).toEqual([['Media']]);
+    await store.save();
+    expect(server.category_sets[0].categories.map(c => c.name)).toEqual([['Media']]);
+
+    const reloaded = await loadFreshStore();
+    expect(reloaded.classes.map(c => c.name)).toEqual([['Media']]);
+  });
+
+  test('imports distinguish generated parents from explicit legacy null categories on repeated saves', async () => {
+    // An explicit old parent must not make the imported placeholder explicit.
+    server.category_sets[0].categories.push({ name: ['Hobby'], rule: { type: 'none' } });
+    const store = await loadFreshStore();
+    store.import([
+      { name: ['Hobby', 'Programming'], rule: { type: 'regex', regex: 'vim' } },
+      { name: ['Explicit'], rule: { type: null } },
+    ]);
+
+    expect(isEmptyCategoryParent(store.get_category(['Hobby']))).toBe(true);
+    expect(isEmptyCategoryParent(store.get_category(['Explicit']))).toBe(false);
+    for (let i = 0; i < 2; i++) {
+      await store.save();
+      expect(server.category_sets[0].categories.map(c => c.name)).toEqual([
+        ['Hobby', 'Programming'],
+        ['Explicit'],
+      ]);
+    }
+
+    const reloaded = await loadFreshStore();
+    expect(isEmptyCategoryParent(reloaded.get_category(['Hobby']))).toBe(true);
+    expect(reloaded.get_category(['Explicit']).rule).toEqual({ type: 'none' });
+  });
+
   test('user-edited parent metadata (including score 0) is persisted and protected after reload', async () => {
     const store = await loadFreshStore();
     const hobby = store.get_category(['Hobby']);
