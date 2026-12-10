@@ -87,12 +87,75 @@ Then, in another terminal (with your venv activated) run:
 python3 -m http.server --bind 127.0.0.1 27180 --directory ../aw-server/static
 ```
 
+### Shipping preset categories in a build
+
+Distributions that need their own categorization scheme (a research build, a
+company-wide deployment, ...) can ship one or more *preset category sets* with
+the bundle, instead of patching the built-in defaults:
+
+```bash
+AW_PRESET_CATEGORY_SETS="$(cat mypreset.json)" npm run build
+```
+
+where `mypreset.json` holds a list of category sets (the same shape the
+categorization settings page imports/exports):
+
+```json
+[
+  {
+    "id": "mypreset",
+    "categories": [
+      {
+        "name": ["Work"],
+        "rule": { "type": "regex", "regex": "^Work$" },
+        "data": { "color": "#0F0" }
+      }
+    ]
+  }
+]
+```
+
+When a build ships presets, the **first** preset in the list is active by
+default on installs with no stored categorization. Remaining presets are
+available in Settings → Categorization for the user to enable. Users who
+already configured categories keep theirs — presets only show up as additional
+sets. A set the user has edited and saved always wins over the preset definition
+with the same id.
+
+Embedders that can set a global before the app boots (Tauri, Android WebView,
+custom launchers) may instead assign the same payload to
+`window.__AW_PRESET_CATEGORY_SETS__`, which avoids rebuilding the bundle.
+
+**Regex compatibility note**: preset regexes are validated against JavaScript
+syntax, but they are also passed to the Python-backed categorization engine for
+server-side queries. Use patterns compatible with both engines: basic groups,
+quantifiers, character classes, and anchors are safe. Avoid JS-only
+constructs such as named-capture-group syntax (`(?<name>...)`) — use the
+Python form (`(?P<name>...)`) or omit named groups entirely.
+
+Malformed presets are logged and ignored rather than breaking the UI.
+See `src/util/presetCategories.ts`.
+
 ## Tests
 
 Tests can be run with:
 
 ```bash
 npm test
+```
+
+The Sunburst Clock uses local wall-clock coordinates, even when the reporting
+day starts after midnight. On DST changes, missing local hours remain empty
+and repeated local hours overlap on the same dial sector. Arcs split at offset
+transitions; event data and elapsed hover durations are unchanged. The query
+window still runs from the selected start to the same time on the next calendar
+day (not a fixed 24 elapsed hours).
+
+Run its deterministic DST regressions in a separate timezone-configured process
+(the CI test matrix also runs this command):
+
+```bash
+TZ=Europe/Stockholm npm test -- --selectProjects jsdom --runInBand --coverage=false --runTestsByPath test/unit/SunburstClockGeometry.test.ts test/unit/SunburstClockMounted.test.ts test/unit/SunburstClock.test.ts
 ```
 
 There are also E2E tests. You need to have an aw-server and the web UI running in development mode (with `npm run serve`, as instructed above). After you have that setup, you can run the tests with:

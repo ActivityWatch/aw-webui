@@ -1,46 +1,71 @@
 <template lang="pug">
 div
-  h2 Stopwatch
-  p
-    | Using bucket: {{bucket_id}}
-
-  b-alert(show)
-    | This is an early experiment. Data entered here is not shown in the Activity view, yet.
+  div.d-flex.align-items-center.mb-3
+    h3.mb-0 {{ $t('stopwatch.title') }}
+    button.btn.btn-link.p-0.ml-2.text-muted(
+      id="stopwatch-help"
+      type="button"
+      :aria-label="$t('stopwatch.aboutTitle')"
+    )
+      icon(name="question-circle")
+    b-popover(
+      target="stopwatch-help"
+      triggers="hover focus click blur"
+      placement="bottom"
+      :title="$t('stopwatch.aboutTitle')"
+    )
+      | {{ $t('stopwatch.aboutBody') }}
 
   b-input-group(size="lg")
-    b-input(v-model="label" placeholder="What are you working on?")
+    b-input(
+      v-model="label"
+      :placeholder="$t('stopwatch.placeholder')"
+      :aria-label="$t('stopwatch.placeholder')"
+      @keyup.enter="startTimer(label)"
+    )
     b-input-group-append
       b-button(@click="startTimer(label)", variant="success")
         icon(name="play")
-        | Start
+        | {{ $t('stopwatch.start') }}
+
+  b-form-group.mt-2(:label="$t('stopwatch.tagsLabel')" label-for="stopwatch-tags")
+    b-input(id="stopwatch-tags" data-testid="stopwatch-tags" v-model="tags" placeholder="work, meeting")
 
   hr
 
-  div(v-if="loading")
-    span.text-muted.center.aw-loading Loading...
-  div.row(v-else)
-    div.col-md-12
-      h3 Running
-      div(v-if="runningTimers.length > 0")
-        div(v-for="e in runningTimers" :key="e.id")
-          stopwatch-entry(:event="e", :bucket_id="bucket_id", :now="now",
-            @delete="removeTimer", @update="updateTimer")
-          hr(style="margin: 0")
-      div(v-else)
-        span(style="color: #555") No stopwatch running
-        hr
+  b-alert(v-if="error" show variant="danger")
+    | {{ error }}
+    b-button.ml-2(size="sm" :disabled="refreshing" @click="getEvents()") Retry
 
-      div(v-if="stoppedTimers.length > 0")
-        h3.mt-4.mb-4 History
-        div(v-for="k in Object.keys(timersByDate).sort().reverse()")
-          h5.mt-2.mb-1 {{ k }}
-          div(v-for="e in timersByDate[k]" :key="e.id")
-            stopwatch-entry(:event="e", :bucket_id="bucket_id", :now="now",
-              @delete="removeTimer", @update="updateTimer", @new="startTimer(e.data.label)")
-            hr(style="margin: 0")
-      div(v-else)
-        span(style="color: #555") No history to show
-        hr
+  div(v-if="loading")
+    b-spinner.mr-2(small)
+    span.text-muted {{ $t('common.loading') }}
+  div(v-else)
+    h3.mt-3 {{ $t('stopwatch.running') }}
+    div(v-if="runningTimers.length > 0")
+      div(v-for="e in runningTimers" :key="e.id")
+        stopwatch-entry(:event="e", :bucket_id="bucket_id", :now="now",
+          @delete="removeTimer", @update="updateTimer")
+    p.text-muted.mb-0(v-else) {{ $t('stopwatch.noRunning') }}
+
+    b-button.mt-2(
+      v-if="hasMoreRunning" :disabled="refreshing"
+      @click="getEvents(runningLimit + 100, historyLimit)"
+      variant="outline-secondary"
+    ) Show more running timers
+
+    div(v-if="stoppedTimers.length > 0")
+      h3.mt-4.mb-2 {{ $t('stopwatch.history') }}
+      div(v-for="k in Object.keys(timersByDate).sort().reverse()" :key="k")
+        h5.mt-3.mb-1 {{ k }}
+        div(v-for="e in timersByDate[k]" :key="e.id")
+          stopwatch-entry(:event="e", :bucket_id="bucket_id", :now="now",
+            @delete="removeTimer", @update="updateTimer", @new="startTimer(e.data.label, e.data.tags || [])")
+      b-button.mt-3(
+        v-if="hasMoreHistory" :disabled="refreshing"
+        @click="getEvents(runningLimit, historyLimit + 100)"
+        variant="outline-secondary"
+      ) Show more history
 </template>
 
 <style scoped lang="scss">
@@ -57,10 +82,12 @@ div
 <script lang="ts">
 import _ from 'lodash';
 import moment from 'moment';
+import { parseTags } from '../util/tags';
 
 import StopwatchEntry from '../components/StopwatchEntry.vue';
 import 'vue-awesome/icons/play';
 import 'vue-awesome/icons/trash';
+import 'vue-awesome/icons/question-circle';
 
 export default {
   name: 'Stopwatch',
@@ -70,9 +97,19 @@ export default {
   data: () => {
     return {
       loading: true,
+      refreshing: false,
+      error: null,
+      requestId: 0,
+      runningLimit: 100,
+      historyLimit: 100,
+      requestedRunningLimit: 100,
+      requestedHistoryLimit: 100,
+      hasMoreRunning: false,
+      hasMoreHistory: false,
       bucket_id: 'aw-stopwatch',
       events: [],
       label: '',
+      tags: '',
       now: moment(),
     };
   },
@@ -88,24 +125,32 @@ export default {
     },
   },
   mounted: async function () {
+    // Start the clock before any await so beforeDestroy can always clear it,
+    // even if the view is left while the initial load is still pending.
+    this.clockInterval = setInterval(() => (this.now = moment()), 1000);
+
     // TODO: List all possible timer buckets
     //this.getBuckets();
 
     // Create default timer bucket
     await this.$aw.ensureBucket(this.bucket_id, 'general.stopwatch', 'unknown');
 
-    // TODO: Get all timer events
     await this.getEvents();
-
-    setInterval(() => (this.now = moment()), 1000);
+  },
+  beforeDestroy: function () {
+    clearInterval(this.clockInterval);
   },
   methods: {
-    startTimer: async function (label) {
+    startTimer: async function (label, tags = parseTags(this.tags)) {
+      // Old events may carry comma-separated text or an unsupported shape.
+      // Normalize only the new timer; never rewrite the historical event.
+      tags = Array.isArray(tags) ? tags : typeof tags === 'string' ? parseTags(tags) : [];
       const event = {
         timestamp: new Date(),
         data: {
           running: true,
           label: label,
+          tags: [...tags],
         },
       };
       await this.$aw.heartbeat(this.bucket_id, 1, event);
@@ -121,15 +166,58 @@ export default {
       } else {
         console.error(':(');
       }
+      await this.getEvents();
     },
 
-    removeTimer: function (event) {
+    removeTimer: async function (event) {
       this.events = _.filter(this.events, e => e.id != event.id);
+      await this.getEvents();
     },
 
-    getEvents: async function () {
-      this.events = await this.$aw.getEvents(this.bucket_id, { limit: 100 });
-      this.loading = false;
+    getEvents: async function (
+      runningLimit = this.requestedRunningLimit,
+      historyLimit = this.requestedHistoryLimit
+    ) {
+      this.requestedRunningLimit = runningLimit;
+      this.requestedHistoryLimit = historyLimit;
+      const requestId = ++this.requestId;
+      this.refreshing = true;
+      this.error = null;
+      try {
+        // Filter before limiting: an old running timer must not compete with history.
+        // The server scans the bucket, but only the requested prefixes (+ one sentinel)
+        // cross the wire. Growing prefixes also preserve events with tied timestamps.
+        const query = `events = query_bucket(${JSON.stringify(this.bucket_id)});
+          RETURN = {
+            "running": limit_events(filter_keyvals(events, "running", [true]), ${runningLimit + 1}),
+            "history": limit_events(exclude_keyvals(events, "running", [true]), ${historyLimit + 1})
+          };`;
+        // Stay within older Rust servers' nanosecond timestamp range. A broad interval
+        // keeps real stopwatch timestamps/durations intact instead of clipping a page.
+        // Use POST directly: aw-client 0.3.x's query(cache:false) returns no results.
+        const response = await this.$aw.req.post('/0/query/', {
+          timeperiods: ['1677-09-22T00:00:00Z/2262-04-11T00:00:00Z'],
+          query: [query],
+        });
+        if (requestId !== this.requestId) return;
+        const { running, history: stopped } = response.data[0];
+        this.events = [...running.slice(0, runningLimit), ...stopped.slice(0, historyLimit)].map(
+          e => ({ ...e, timestamp: new Date(e.timestamp) })
+        );
+        this.runningLimit = runningLimit;
+        this.historyLimit = historyLimit;
+        this.hasMoreRunning = running.length > runningLimit;
+        this.hasMoreHistory = stopped.length > historyLimit;
+      } catch (error) {
+        if (requestId === this.requestId) {
+          this.error = 'Unable to load stopwatch timers. Please retry.';
+        }
+      } finally {
+        if (requestId === this.requestId) {
+          this.loading = false;
+          this.refreshing = false;
+        }
+      }
     },
   },
 };

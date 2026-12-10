@@ -1,26 +1,33 @@
 <template lang="pug">
 div
-  h4.mb-3 Developer settings
-  b-alert(show) #[b Note:] These settings are meant for developers who (hopefully) know what they are doing, and as such, may break things unexpectedly.
+  b-alert(show variant="warning") #[b {{ $t('settings.developer.note') }}] {{ $t('settings.developer.noteBody') }}
 
-  b-form-group(label="Force devmode" label-cols-md=3 description="Devmode enables some features that are still work-in-progress.")
+  div.d-flex.justify-content-between.align-items-center
     div
-      b-form-checkbox.float-right.ml-2(v-model="devmode" switch)
-
-  b-form-group(label="Show yearly time range" label-cols-md=3 description="Querying an entire year is a very heavy operation, and is likely to lead to timeouts. However, the query might be fast enough if you're running aw-server-rust.")
+      h5.mb-0#devmode-label {{ $t('settings.developer.forceDevmode') }}
     div
-      b-form-checkbox.float-right.ml-2(v-model="showYearly" switch)
+      b-form-checkbox(v-model="devmode" switch aria-labelledby="devmode-label")
+  small.text-muted
+    | {{ $t('settings.developer.forceDevmodeHelp') }}
 
-  b-form-group(label="Use multidevice query" label-cols-md=3 description="Multidevice query is where events are collected from several hosts in the Activity view. It is an early experiment, that currently does not support browser buckets (or the audible-as-active feature).")
+  div.mt-3.d-sm-flex.justify-content-between
     div
-      b-form-checkbox.float-right.ml-2(v-model="useMultidevice" switch)
-
-  b-form-group(label="Request timeout" label-cols-md=3 description="The maximum amount of time a server request can take before timing out. Setting this to a high value can be useful for large queries. Note that you need to reload the web UI for it to apply.")
+      h5.mt-1.mb-2.mb-sm-0#request-timeout-label {{ $t('settings.developer.requestTimeout') }}
     div
-      b-input.float-right.ml-2(v-model="requestTimeout" type="number")
+      b-input(v-model="requestTimeout" type="number" size="sm" aria-labelledby="request-timeout-label")
+  small.text-muted
+    | {{ $t('settings.developer.requestTimeoutHelp') }}
 
-  div
-    | Web UI commit hash: {{ COMMIT_HASH }}
+  div.mt-3.d-flex.justify-content-between.align-items-center
+    div.mr-2
+      h5.mb-0#hide-unsupported-label {{ $t('settings.developer.hideUnsupported') }}
+    div
+      b-form-checkbox(v-model="hideUnsupportedVisualizations" switch aria-labelledby="hide-unsupported-label")
+  small.text-muted
+    | {{ $t('settings.developer.hideUnsupportedHelp') }}
+
+  div.mt-3
+    | {{ $t('settings.developer.commitHash') }} {{ COMMIT_HASH }}
 </template>
 
 <script lang="ts">
@@ -41,28 +48,20 @@ export default {
         useSettingsStore().update({ devmode });
       },
     },
-    showYearly: {
-      get() {
-        return useSettingsStore().showYearly;
-      },
-      set(showYearly) {
-        useSettingsStore().update({ showYearly });
-      },
-    },
-    useMultidevice: {
-      get() {
-        return useSettingsStore().useMultidevice;
-      },
-      set(useMultidevice) {
-        useSettingsStore().update({ useMultidevice });
-      },
-    },
     requestTimeout: {
       get() {
         return useSettingsStore().requestTimeout;
       },
       set(requestTimeout) {
         useSettingsStore().update({ requestTimeout });
+      },
+    },
+    hideUnsupportedVisualizations: {
+      get() {
+        return useSettingsStore().hideUnsupportedVisualizations;
+      },
+      set(hideUnsupportedVisualizations) {
+        useSettingsStore().update({ hideUnsupportedVisualizations });
       },
     },
   },

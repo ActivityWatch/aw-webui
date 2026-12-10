@@ -5,11 +5,24 @@ on:
     branches: [ master ]
   pull_request:
     branches: [ master ]
+  # Required for the merge queue: without it the queued commit gets no checks.
+  merge_group:
+    types: [ checks_requested ]
+  # Dispatched by dependabot-automerge.yml after it merges (see there).
+  workflow_dispatch:
+
+# One run per workflow and ref. On PRs a new push cancels the superseded run.
+# On master the running build finishes, and queued intermediates collapse to
+# the newest commit, so a burst of merges doesn't queue a full build each.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-webpack:
     name: Build webpack (node-${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     strategy:
       matrix:
@@ -18,13 +31,14 @@ jobs:
         - node-version: '20'
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         submodules: 'recursive'
     - name: Setup Node.js
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
+        cache: 'npm'
     - name: Install
       run: npm ci
     - name: Build
@@ -38,6 +52,7 @@ jobs:
   build-vite:
     name: Build vite (node-${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     strategy:
       matrix:
@@ -46,13 +61,14 @@ jobs:
         - node-version: '20'
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         submodules: 'recursive'
     - name: Setup Node.js
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
+        cache: 'npm'
     - name: Install
       run: npm ci
     - name: Build
@@ -63,34 +79,67 @@ jobs:
         name: build-vite
         path: dist/*
 
+  unit-test:
+    name: Unit tests (node-20)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: 'recursive'
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: '20'
+        cache: 'npm'
+    - name: Test screenshot comment publication
+      run: python3 .github/tests/test_screenshot_comment.py -v
+    - name: Install
+      run: npm ci
+    - name: Run tests
+      run: npm test
+    # jsdom inherits the process timezone. Run the real renderer on both a
+    # short and long reporting day instead of skipping DST cases on UTC runners.
+    - name: Test clock DST geometry
+      env:
+        TZ: Europe/Stockholm
+      run: npm test -- --selectProjects jsdom --runInBand --coverage=false --runTestsByPath test/unit/SunburstClockGeometry.test.ts test/unit/SunburstClockMounted.test.ts test/unit/SunburstClock.test.ts
+    - uses: codecov/codecov-action@v7
+      timeout-minutes: 2
+      continue-on-error: true
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        fail_ci_if_error: false
+
   test:
     name: Test (node-${{ matrix.node-version }}, py-${{ matrix.python-version }}, ${{ matrix.aw-server }} ${{ matrix.aw-version }})
-    runs-on: ubuntu-latest
+    # Python 3.9 is unavailable on Ubuntu 26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
+    # On PRs, run E2E against aw-server-rust master only; keep the full
+    # 3-server matrix on push, merge_group, schedule, and workflow_dispatch.
     strategy:
       fail-fast: false
       matrix:
-        node-version: [20]
-        python-version: ['3.9']
-        aw-server: ["aw-server", "aw-server-rust"]
-        aw-version: ["v0.12.3b18"]
-        include:
-        - node-version: '20'
-          python-version: '3.9'
-          aw-server: "aw-server-rust"
-          aw-version: "master"
+        include: >-
+          ${{ fromJson(github.event_name == 'pull_request' &&
+            '[{"node-version":"20","python-version":"3.9","aw-server":"aw-server-rust","aw-version":"master"}]' ||
+            '[{"node-version":"20","python-version":"3.9","aw-server":"aw-server","aw-version":"v0.12.3b18"},{"node-version":"20","python-version":"3.9","aw-server":"aw-server-rust","aw-version":"v0.12.3b18"},{"node-version":"20","python-version":"3.9","aw-server":"aw-server-rust","aw-version":"master"}]') }}
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         submodules: 'recursive'
         fetch-depth: 0
     - name: Setup Node.js
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
+        cache: 'npm'
     - name: Set up Python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@v7
       with:
         python-version: ${{ matrix.python-version }}
 
@@ -105,7 +154,7 @@ jobs:
 
     - name: Download aw-server-rust nightly
       if: ${{ matrix.aw-server == 'aw-server-rust' && matrix.aw-version == 'master' }}
-      uses: dawidd6/action-download-artifact@v19
+      uses: dawidd6/action-download-artifact@v28
       with:
         repo: ActivityWatch/aw-server-rust
         # Required, workflow file name or ID
@@ -143,24 +192,39 @@ jobs:
 
     - name: Install
       run: npm ci
-    - name: Run tests
-      run: |
-        npm test
-    - uses: codecov/codecov-action@v5
-      timeout-minutes: 2
-      with:
-        token: ${{ secrets.CODECOV_TOKEN }}
-        fail_ci_if_error: false
+    # Server-independent unit tests run once in the unit-test job; keep the
+    # live-server query regression test here so it runs against each server.
+    - name: Run server query tests
+      env:
+        AW_QUERY_TEST_SERVER_URL: http://localhost:5666
+      run: npx jest --selectProjects node --coverage=false --runTestsByPath test/unit/browserRegexServer.test.node.ts
     - name: Serve webui
       run: |
           npm run serve &
           sleep 3  # give a few seconds
+    # Run e2e on Chrome for Testing, not the runner image's preinstalled Chrome
+    # (aw-webui#1122). Image 20261012 ships Google Chrome 155.0.8059.39, which
+    # intermittently wedges TestCafe native automation: the run goes silent
+    # between two tests until the step timeout. The same build from Chrome for
+    # Testing hangs too, while the later 155.0.8059.84 point release runs clean,
+    # so this is a defect in that one Chrome build. Pin the last passing CfT
+    # release: stable moved to Chrome 158 on 2026-11-17 and all three e2e legs
+    # hung in the first Home fixture. Chrome 157.0.8103.78 passed all 25 tests
+    # on master in run 44088679583. Revalidate e2e before updating this pin.
+    - name: Set up Chrome for e2e
+      id: setup-chrome
+      uses: browser-actions/setup-chrome@v2
+      with:
+        chrome-version: '157.0.8103.78'
     - name: Run e2e tests with testcafe
       id: e2e
+      timeout-minutes: 10
       uses: DevExpress/testcafe-action@latest
       with:
         # NOTE: --skip-js-errors should be removed when things work properly
-        args: "--skip-js-errors chrome test/e2e/"
+        # NOTE: --no-sandbox is needed for a Chrome for Testing binary on
+        # Ubuntu 24.04 runners; without it the browser never connects.
+        args: "--skip-js-errors --ts-config-path test/e2e/tsconfig.json \"chrome:${{ steps.setup-chrome.outputs.chrome-path }} --no-sandbox\" test/e2e/"
     - name: Move screenshots to subdir
       # Run this step even if e2e tests flag failure
       if: ${{ success() || steps.e2e.conclusion == 'failure'}}
@@ -176,23 +240,58 @@ jobs:
       with:
         name: screenshots-${{ matrix.aw-server }}-${{ matrix.aw-version }}
         path: screenshots/dist/*
+    # NOTE: the glob covers both cache roots. Since ActivityWatch/aw-server-rust#652
+    # a --testing server on a machine with no legacy testing data logs under
+    # ~/.cache/activitywatch-testing/, while released builds still use
+    # ~/.cache/activitywatch/. These are diagnostic steps, so a missing log
+    # directory must never fail the job.
     - name: Print server logs to console
       if: ${{ always() }}
       shell: bash
-      run:
-        for file in ~/.cache/activitywatch/log/*/*.log; do echo $file; cat $file; echo; done
+      run: |
+        shopt -s nullglob
+        logs=(~/.cache/activitywatch*/log/*/*.log)
+        if [ ${#logs[@]} -eq 0 ]; then
+          echo "No server logs found under ~/.cache/activitywatch*/log/"
+          exit 0
+        fi
+        for file in "${logs[@]}"; do echo "$file"; cat "$file"; echo; done
     - name: Move logs to subdir
       # Run this step even if e2e tests flag failure
       if: ${{ always() }}
+      shell: bash
       env:
         aw_server: ${{ matrix.aw-server }}
         aw_version: ${{ matrix.aw-version }}
       run: |
-        mkdir -p logs/dist/$aw_server/$aw_version
-        mv ~/.cache/activitywatch/log/*/*.log logs/dist/$aw_server/$aw_version
+        shopt -s nullglob
+        logs=(~/.cache/activitywatch*/log/*/*.log)
+        if [ ${#logs[@]} -eq 0 ]; then
+          echo "No server logs to move"
+          exit 0
+        fi
+        mkdir -p "logs/dist/$aw_server/$aw_version"
+        mv "${logs[@]}" "logs/dist/$aw_server/$aw_version"
     - name: Upload logs
       if: ${{ always() }}
       uses: actions/upload-artifact@v7
       with:
         name: logs-${{ matrix.aw-server }}-${{ matrix.aw-version }}
         path: logs/dist/*
+
+  # One stable name for branch rules. The jobs above carry matrix versions in
+  # their names, so requiring them directly would block every PR on a version bump.
+  required:
+    name: Build / required
+    needs: [build-webpack, build-vite, unit-test, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Check needed jobs
+      env:
+        RESULTS: ${{ toJSON(needs.*.result) }}
+        PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+      run: |
+        echo "Needed job results: $RESULTS"
+        [[ "$PASSED" == "true" ]]

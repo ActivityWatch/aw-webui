@@ -1,31 +1,41 @@
 <template lang="pug">
 div
-  div.row.px-3.py-2.stopwatch-entry#root
-    div.flex-fill
-      span #[b {{event.data.label || 'No label'}}]
-      span(style="color: #888") &nbsp;|&nbsp;
+  div.d-flex.flex-wrap.align-items-center.px-3.py-2.stopwatch-entry
+    div.flex-fill.mr-2
+      span #[b {{ event.data.label || $t('ui.stopwatchEntry.noLabel') }}]
+      span.text-muted &nbsp;|&nbsp;
       span(v-if="event.data.running")
-        | Running for #[span(:title="event.timestamp") {{event.data.running ? (now - event.timestamp) / 1000 : event.duration | friendlyduration}}]
-        | &nbsp;(Started {{ event.timestamp | shorttime }})
+        | {{ $t('ui.stopwatchEntry.runningFor') }} #[span(:title="event.timestamp") {{event.data.running ? (now - event.timestamp) / 1000 : event.duration | friendlyduration}}]
+        | &nbsp;({{ $t('ui.stopwatchEntry.started') }} {{ event.timestamp | shorttime }})
       span(v-else)
-        | Started #[span(:title="event.timestamp") {{event.timestamp | friendlytime}}]
+        | {{ $t('ui.stopwatchEntry.started') }} #[span(:title="event.timestamp") {{event.timestamp | friendlytime}}]
         | &nbsp;({{event.data.running ? (now - event.timestamp) / 1000 : event.duration | friendlyduration}})
-    div
+      div.text-muted.small(v-if="Array.isArray(event.data.tags) && event.data.tags.length") {{ event.data.tags.join(', ') }}
+    div.stopwatch-entry__actions
       b-button.mx-1(v-if="event.data.running", @click="stop", variant="outline-primary", size="sm")
         icon.ml-0.mr-1(name="stop")
-        | Stop
+        | {{ $t('ui.stopwatchEntry.stop') }}
       b-button.mx-1(v-if="!event.data.running", @click="$emit('new')", variant="outline-primary", size="sm")
         icon.ml-0.mr-1(name="play")
-        | Start new
+        | {{ $t('ui.stopwatchEntry.startNew') }}
       b-button.mx-1(v-b-modal="'edit-modal-' + event.id", variant="outline-dark", size="sm")
         icon.ml-0.mr-1(name="edit")
-        | Edit
-  event-editor(:event="event", :bucket_id="bucket_id", @save="save", @delete="delete_")
+        | {{ $t('ui.stopwatchEntry.edit') }}
+  event-editor(:event="event", :bucket_id="bucket_id", editable-tags, @saved="save", @deleted="delete_")
 </template>
 
 <style scoped lang="scss">
-#root:hover {
-  background-color: #eee;
+.stopwatch-entry {
+  border-bottom: 1px solid #eee;
+}
+
+.stopwatch-entry:hover {
+  background-color: #f8f9fa;
+}
+
+.stopwatch-entry__actions {
+  display: flex;
+  flex-wrap: nowrap;
 }
 </style>
 

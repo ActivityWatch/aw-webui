@@ -1,114 +1,167 @@
 <template lang="pug">
 div
-  h2 Buckets
+  h3
+    | {{ $t('buckets.title') }}
+    button#buckets-help.btn.btn-link.p-0.ml-2.text-muted(type="button" :aria-label="$t('common.moreInformation')")
+      icon(name="question-circle")
+  b-popover(target="buckets-help" triggers="hover focus click blur" placement="bottom")
+    | {{ $t('buckets.intro') }}
+    p.mb-0.mt-2
+      a(href="https://docs.activitywatch.net/en/latest/buckets-and-events.html" target="_blank" rel="noopener") {{ $t('home.documentation') }}
 
-  b-alert(show)
-    | Are you looking to collect more data? Check out #[a(href="https://activitywatch.readthedocs.io/en/latest/watchers.html") the docs] for more watchers.
-
-  // By device
-  b-card.mb-3(v-for="device in bucketsStore.bucketsByDevice", :key="device.hostname || device.device_id")
-    div.mb-3
-      div.d-flex
+  b-card.bucket-card.mb-3(
+    v-for="device in bucketsStore.bucketsByDevice",
+    :key="device.hostname || device.device_id",
+    :class="{'bucket-card--unknown': device.hostname === 'unknown'}"
+  )
+    div.d-flex.justify-content-between.align-items-start.mb-2
+      div.d-flex.align-items-center
+        icon.mr-2.text-muted(v-if="device.hostname === 'unknown'" name="question" scale="1.2")
+        icon.mr-2.text-secondary(v-else-if="bucketsStore.available(device.hostname).android" name="mobile" scale="1.2")
+        icon.mr-2.text-secondary(v-else name="desktop" scale="1.2")
         div
-          icon(v-if="device.hostname === 'unknown'" name="question")
-          // TODO: detect device type somewhere else (should unify with store logic)
-          icon(v-else, name="desktop")
-          | &nbsp;
-        div
-          b {{ device.hostname }}
-          span.small.ml-2(v-if="serverStore.info.hostname == device.hostname")
-            | (the current device)
-          div.small
-            div(v-if="device.hostname !== device.device_id", style="color: #666")
-              | ID: {{ device.id }}
-            div
-              | Last updated:&nbsp;
-              time(:style="{'color': isRecent(device.last_updated) ? 'green' : 'inherit'}",
-                   :datetime="device.last_updated",
-                   :title="device.last_updated")
-                | {{ device.last_updated | friendlytime }}
-            div
-              | First seen:&nbsp;
-              time(:datetime="device.first_seen",
-                   :title="device.first_seen")
-                | {{ device.first_seen | friendlytime }}
+          span.font-weight-bold {{ device.hostname }}
+          b-badge.ml-2(v-if="serverStore.info && serverStore.info.hostname == device.hostname" variant="info") {{ $t('buckets.thisDevice') }}
+          div.small.text-muted(v-if="device.device_id && device.hostname !== device.device_id")
+            | {{ $t('ui.buckets.id') }}: {{ device.device_id }}
+          div.small(v-if="deviceHasEvents(device)")
+            span.text-muted {{ $t('buckets.lastUpdatedInline') }}&nbsp;
+            time(:class="{'text-success': isRecent(device.last_updated)}",
+                 :datetime="device.last_updated",
+                 :title="device.last_updated")
+              | {{ device.last_updated | friendlytime }}
+          div.small.text-muted(v-else)
+            | {{ $t('buckets.noEventsYet') }}
+      b-dropdown.kebab-dropdown(
+        size="sm",
+        variant="outline-secondary",
+        toggle-class="border-0",
+        no-caret,
+        right,
+        boundary="window",
+        :title="$t('buckets.moreActionsFor', { hostname: device.hostname })",
+        :aria-label="$t('buckets.moreActionsFor', { hostname: device.hostname })"
+      )
+        template(v-slot:button-content)
+          icon(name="ellipsis-v")
+        b-dropdown-item-button(
+          @click="openDeleteHostModal(device)",
+          button-class="text-danger",
+          :title="$t('buckets.deleteAllTitle', { count: device.buckets.length, hostname: device.hostname })"
+        )
+          icon.mr-1(name="trash")
+          | {{ $t('buckets.deleteAllForHost') }}
 
-    b-row
-      b-col
-        b-table.mb-0(small, hover, :items="device.buckets", :fields="fields", responsive="md")
-          template(v-slot:cell(last_updated)="data")
-            small(v-if="data.item.last_updated", :style="{'color': isRecent(data.item.last_updated) ? 'green' : 'inherit'}")
-              | {{ data.item.last_updated | friendlytime }}
-          template(v-slot:cell(actions)="data")
-            b-button-toolbar.float-right
-              b-button-group(size="sm", class="mx-1")
-                b-button(variant="primary", :to="'/buckets/' + data.item.id")
-                  icon(name="folder-open").d-none.d-md-inline-block
-                  | Open
-                b-dropdown(variant="outline-secondary", size="sm", text="More")
-                  // FIXME: These also exist as almost-copies in the Bucket view, can maybe be shared/reused instead.
-                  b-dropdown-item(
-                             @click="export_bucket_json(data.item.id)",
-                             title="Export bucket to JSON",
-                             variant="secondary")
-                      icon(name="download")
-                      | Export bucket as JSON
-                  b-dropdown-item(
-                              @click="export_csv(data.item.id)",
-                             title="Export events to CSV",
-                             variant="secondary")
-                      icon(name="download")
-                      | Export events as CSV
-                  b-dropdown-divider
-                  b-dropdown-item-button(@click="openDeleteBucketModal(data.item.id)",
-                           title="Delete this bucket permanently",
-                           variant="danger")
-                    | #[icon(name="trash")] Delete bucket
+    //- A list rather than a table: the name opens the bucket, the timestamp
+    //- takes only the width it needs, and per-bucket actions live in the kebab.
+    ul.list-unstyled.mb-0.bucket-list
+      li.bucket-row(v-for="bucket in sortedBuckets(device)", :key="bucket.id")
+        router-link.bucket-link(:to="'/buckets/' + bucket.id", :title="$t('buckets.openBucket') + ': ' + bucket.id")
+          small.text-monospace.bucket-id {{ bucket.id }}
+          time.small.bucket-updated(v-if="bucketHasEvents(bucket)",
+                                   :class="{'text-success': isRecent(bucket.last_updated)}",
+                                   :datetime="bucket.last_updated",
+                                   :title="bucket.last_updated")
+            span.d-md-none {{ compactRelativeTime(bucket.last_updated, true) }}
+            span.d-none.d-md-inline {{ compactRelativeTime(bucket.last_updated) }}
+          small.text-muted.bucket-updated(v-else) {{ $t('buckets.noEvents') }}
+        b-dropdown.kebab-dropdown(variant="outline-secondary", toggle-class="border-0", size="sm", right, no-caret, boundary="window", :title="$t('common.more')")
+          template(v-slot:button-content)
+            icon(name="ellipsis-v")
+          b-dropdown-item(@click="export_bucket_json(bucket.id)", :title="$t('buckets.exportBucketJson')")
+            icon.mr-1(name="download")
+            | {{ $t('buckets.exportBucketJson') }}
+          b-dropdown-item(@click="export_csv(bucket.id)", :title="$t('buckets.exportEventsCsv')")
+            icon.mr-1(name="download")
+            | {{ $t('buckets.exportEventsCsv') }}
+          b-dropdown-divider
+          b-dropdown-item-button(@click="openDeleteBucketModal(bucket.id)", :title="$t('buckets.deleteBucket')", button-class="text-danger")
+            icon.mr-1(name="trash")
+            | {{ $t('buckets.deleteBucket') }}
 
-    // Checks
-    hr.mt-1(v-if="runChecks(device).length > 0")
-    div.small.text-muted(v-for="msg in runChecks(device)", style="color: #333")
-      icon(name="exclamation-triangle")
-      | &nbsp;
-      | {{ msg }}
+    div(v-for="msg in runChecks(device)" :key="msg")
+      b-alert.mt-2.mb-0.py-1.px-2.small(show variant="warning")
+        icon(name="exclamation-triangle")
+        | &nbsp;
+        | {{ msg }}
 
-  b-modal(id="delete-modal", title="Danger!", centered, hide-footer)
-    | Are you sure you want to delete bucket "{{delete_bucket_selected}}"?
+  b-modal(id="delete-modal", :title="$t('buckets.deleteBucketTitle')", centered, hide-footer)
+    | {{ $t('buckets.deleteConfirm', { id: delete_bucket_selected }) }}
     br
     br
-    b This is permanent and cannot be undone!
+    b {{ $t('buckets.deletePermanent') }}
     hr
     div.float-right
       b-button.mx-2(@click="$root.$emit('bv::hide::modal','delete-modal')")
-        | Cancel
+        | {{ $t('common.cancel') }}
       b-button(@click="deleteBucket(delete_bucket_selected)", variant="danger")
-        | Confirm
+        | {{ $t('common.confirm') }}
 
-  h3 Import and export buckets
+  b-modal(id="delete-host-modal", :title="deleteHostModalTitle", centered, hide-footer, @hidden="delete_host_selected = null; delete_host_error = null")
+    template(v-if="delete_host_selected")
+      | {{ $t('buckets.deleteHostConfirmPrefix') }}
+      |
+      b {{ $t('buckets.deleteHostConfirmCount', { count: delete_host_selected.bucketCount }) }}
+      |
+      | {{ $t('buckets.deleteHostConfirmSuffix', { hostname: delete_host_selected.hostname }) }}
+      br
+      br
+      b {{ $t('buckets.deletePermanent') }}
+      div.small.text-muted.mt-2(style="max-height: 200px; overflow-y: auto;")
+        | {{ $t('buckets.bucketsToDelete') }}
+        ul.mb-0
+          li(v-for="bucketId in delete_host_selected.bucketIds", :key="bucketId")
+            code {{ bucketId }}
+      b-alert.mt-2(v-if="delete_host_error" show variant="danger")
+        | {{ delete_host_error }}
+      hr
+      div.float-right
+        b-button.mx-2(@click="$root.$emit('bv::hide::modal','delete-host-modal')")
+          | {{ $t('common.cancel') }}
+        b-button(@click="deleteBucketsForSelectedHost()",
+                 :disabled="deleting_host",
+                 variant="danger")
+          template(v-if="deleting_host")
+            | {{ $t('buckets.deleting') }}
+          template(v-else)
+            | {{ $t('common.confirm') }}
+
+  h4.mt-4 {{ $t('buckets.importExportTitle') }}
 
   b-card-group.deck
-    b-card(header="Import buckets")
-      b-alert(v-if="import_error" show variant="danger" dismissable)
+    b-card(:header="$t('buckets.importBuckets')")
+      b-alert(v-if="import_success" show variant="success" dismissible @dismissed="import_success = false")
+        | {{ $t('buckets.importSuccess') }}
+      b-alert(v-if="import_error" show variant="danger" dismissible @dismissed="import_error = null")
         | {{ import_error }}
-      b-form-file(v-model="import_file"
-                  placeholder="Choose or drop a file here..."
-                  drop-placeholder="Drop file here...")
-      // TODO: This spinner could be placed in a more suitable place
-      div(v-if="import_file" class="spinner-border" role="status")
-      span
-        | A valid file to import is a JSON file from either an export of a single bucket or an export from multiple buckets.
-        | If there are buckets with the same name the import will fail.
-    b-card(header="Export buckets")
+      b-form-file(:value="import_file"
+                  @input="onImportFile"
+                  :placeholder="$t('buckets.importPlaceholder')"
+                  :drop-placeholder="$t('buckets.importDrop')")
+      div.mt-2(v-if="import_file")
+        b-spinner.mr-2(small)
+        small.text-muted {{ $t('buckets.importing') }}
+      small.d-block.mt-2.text-muted
+        | {{ $t('buckets.importHelpNew') }}
+    b-card(:header="$t('buckets.exportBuckets')")
+      p.small.text-muted {{ $t('buckets.exportHelp') }}
       b-button(@click="export_all_buckets_json()",
-               title="Export all buckets to JSON",
+               :title="$t('buckets.exportAllJson')",
+               :disabled="exporting",
                variant="outline-secondary")
-        icon(name="download")
-        | Export all buckets as JSON
+        b-spinner.mr-1(v-if="exporting", small)
+        icon.mr-1(v-else, name="download")
+        | {{ exporting ? $t('buckets.exporting') : $t('buckets.exportAllJson') }}
+      b-alert.mt-2(v-if="export_error", variant="danger", show, dismissible, @dismissed="export_error = null")
+        | {{ export_error }}
 
   hr
 
-  aw-devonly(reason="This section is still under development")
-    h2.p-2 Tools
+  b-alert(show)
+    | {{ $t('buckets.moreWatchers') }} #[a(href="https://docs.activitywatch.net/en/latest/watchers.html") {{ $t('buckets.docsLink') }}].
+
+  aw-devonly(:reason="$t('ui.devOnly.bucketTools')")
+    h4.p-2 {{ $t('buckets.tools') }}
 
     hr
 
@@ -120,7 +173,6 @@ div
 </template>
 
 <style lang="scss">
-// This won't work if scoped
 .bucket-card {
   .card-header,
   .card-footer {
@@ -138,6 +190,65 @@ div
   margin-bottom: 1em;
 }
 
+// No `opacity` here: opacity < 1 makes the card a stacking context, which
+// traps its dropdown menus underneath the cards below it.
+.bucket-card--unknown {
+  background: #fbfbfb;
+}
+
+.bucket-row {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid #dee2e6;
+}
+
+.bucket-row:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.bucket-link {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  min-width: 0;
+  padding: 0.4rem 0.3rem;
+  color: inherit;
+}
+
+.bucket-link:hover {
+  text-decoration: none;
+}
+
+.bucket-link:hover .bucket-id {
+  text-decoration: underline;
+}
+
+.bucket-id {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bucket-updated {
+  flex: none;
+  margin-left: 0.75rem;
+  white-space: nowrap;
+}
+
+::v-deep .kebab-dropdown > .btn {
+  color: #6c757d;
+  background: transparent;
+}
+
+::v-deep .kebab-dropdown > .btn:hover,
+::v-deep .kebab-dropdown > .btn:focus,
+::v-deep .kebab-dropdown.show > .btn {
+  background: #f0f1f3;
+  color: #212529;
+}
+
 .bucket-last-updated {
   color: #666;
 }
@@ -150,15 +261,48 @@ import 'vue-awesome/icons/folder-open';
 import 'vue-awesome/icons/desktop';
 import 'vue-awesome/icons/mobile';
 import 'vue-awesome/icons/question';
+import 'vue-awesome/icons/question-circle';
 import 'vue-awesome/icons/exclamation-triangle';
+import 'vue-awesome/icons/ellipsis-v';
 
 import _ from 'lodash';
-import Papa from 'papaparse';
 import moment from 'moment';
 
 import { useServerStore } from '~/stores/server';
 import { useBucketsStore } from '~/stores/buckets';
-import { downloadFile } from '~/util/export';
+import { getStoredApiToken } from '~/util/awclient';
+import { androidExportFromUrl, downloadBlob } from '~/util/export';
+import { compact_relative_time } from '~/util/time';
+
+// NOTE: keep this out of the component's `methods`. The global
+// `asyncErrorCapturedMixin` wraps every async method so that its rejection is
+// reported to the global `ErrorBoundary` and the *returned* promise resolves.
+// A wrapped `importBuckets` would therefore never reject inside the
+// `onImportFile` handler below, and a failed import would still set
+// `import_success = true` (showing a success alert next to the error).
+async function importBuckets(aw, importFile) {
+  const formData = new FormData();
+  formData.append('buckets.json', importFile);
+  const headers = { 'Content-Type': 'multipart/form-data' };
+  return aw.req.post('/0/import', formData, { headers });
+}
+
+// Like importBuckets, keep rejection observable by the caller's local catch.
+async function reconcileHostDeletion(vm, selection) {
+  if (!selection.reconcileIds.length) return;
+  // ID-only DELETE acknowledgements cannot identify the incarnation removed.
+  await vm.bucketsStore.loadBuckets();
+  selection.bucketIds = selection.bucketIds.filter(id => {
+    if (!selection.reconcileIds.includes(id)) return true;
+    const bucket = vm.bucketsStore.getBucket(id);
+    return bucket && bucket.created?.valueOf() === selection.bucketCreated[id];
+  });
+  selection.bucketCount = selection.bucketIds.length;
+  vm.delete_host_reconcile_ids = vm.delete_host_reconcile_ids.filter(
+    id => !selection.reconcileIds.includes(id)
+  );
+  selection.reconcileIds = [];
+}
 
 export default {
   name: 'Buckets',
@@ -173,43 +317,80 @@ export default {
       serverStore: useServerStore(),
 
       import_file: null,
+      import_request_id: 0,
       import_error: null,
+      import_success: false,
       delete_bucket_selected: null,
-      fields: [
-        { key: 'id', label: 'Bucket ID', sortable: true },
-        { key: 'hostname', sortable: true },
-        { key: 'last_updated', label: 'Updated', sortable: true },
-        { key: 'actions', label: '' },
-      ],
+      delete_host_selected: null,
+      deleting_host: false,
+      delete_host_error: null,
+      delete_host_reconcile_ids: [] as string[],
+      export_inflight: 0,
+      export_error: null as string | null,
     };
   },
-  watch: {
-    import_file: async function (_new_value, _old_value) {
-      if (this.import_file != null) {
-        console.log('Importing file');
-        try {
-          await this.importBuckets(this.import_file);
-          console.log('Import successful');
-          this.import_error = null;
-        } catch (err) {
-          console.log('Import failed');
-          // TODO: Make aw-server report error message so it can be shown in the web-ui
-          this.import_error = 'Import failed, see aw-server logs for more info';
-        }
-        // We need to reload buckets even if we fail because imports can be partial
-        // (first bucket succeeds, second fails for example when importing multiple)
-        await this.bucketsStore.loadBuckets();
-        this.import_file = null;
+  computed: {
+    exporting() {
+      return this.export_inflight > 0;
+    },
+    deleteHostModalTitle() {
+      if (this.delete_host_selected) {
+        return this.$t('buckets.deleteHostTitleNamed', {
+          hostname: this.delete_host_selected.hostname,
+        });
       }
+      return this.$t('buckets.deleteHostTitle');
     },
   },
   mounted: async function () {
-    // load or reload buckets on mount
     await this.bucketsStore.loadBuckets();
   },
   methods: {
+    async onImportFile(importFile) {
+      // BFormFile emits null again when our completed selection resets it.
+      // Preserve that outcome, but handle user selection/clear events immediately.
+      if (importFile === this.import_file) return;
+      const requestId = ++this.import_request_id;
+      this.import_file = importFile;
+      this.import_success = false;
+      this.import_error = null;
+      if (importFile == null) return;
+
+      try {
+        await importBuckets(this.$aw, importFile);
+        if (requestId === this.import_request_id) {
+          this.import_success = true;
+        }
+      } catch (err) {
+        if (requestId === this.import_request_id) {
+          const serverMessage = err?.response?.data?.message;
+          this.import_error = serverMessage || this.$t('buckets.importFailedGeneric');
+        }
+      }
+      // Submitted imports still finish and reconcile the catalogue even when
+      // another selection owns the UI. Refresh errors keep reaching ErrorBoundary.
+      try {
+        await this.bucketsStore.loadBuckets();
+      } finally {
+        if (requestId === this.import_request_id) {
+          this.import_file = null;
+        }
+      }
+    },
+    sortedBuckets: function (device) {
+      return [...device.buckets].sort((a, b) => a.id.localeCompare(b.id));
+    },
+    compactRelativeTime: function (timestamp: string, unitOnly = false) {
+      return compact_relative_time(timestamp, this.$i18n.locale, unitOnly);
+    },
     isRecent: function (date) {
       return moment().diff(date) / 1000 < 120;
+    },
+    bucketHasEvents: function (bucket) {
+      return Boolean(bucket && bucket.last_updated);
+    },
+    deviceHasEvents: function (device) {
+      return _.some(device.buckets, b => this.bucketHasEvents(b));
     },
     runChecks: function (device) {
       const checks = [
@@ -231,10 +412,6 @@ export default {
           },
           failed: () => _.isEqual(device.hostnames, ['unknown']),
         },
-        //{
-        //  msg: () => 'just a test',
-        //  failed: () => true,
-        //},
       ];
       const failedChecks = _.filter(checks, c => c.failed());
       return _.map(failedChecks, c => c.msg());
@@ -247,41 +424,161 @@ export default {
       await this.bucketsStore.deleteBucket({ bucketId });
       this.$root.$emit('bv::hide::modal', 'delete-modal');
     },
-    importBuckets: async function (importFile) {
-      const formData = new FormData();
-      formData.append('buckets.json', importFile);
-      const headers = { 'Content-Type': 'multipart/form-data' };
-      return this.$aw.req.post('/0/import', formData, { headers });
+    openDeleteHostModal: function (device) {
+      this.delete_host_error = null;
+      this.delete_host_selected = {
+        hostname: device.hostname,
+        bucketCount: device.buckets.length,
+        bucketIds: device.buckets.map(b => b.id),
+        bucketCreated: Object.fromEntries(device.buckets.map(b => [b.id, b.created?.valueOf()])),
+        reconcileIds: device.buckets
+          .map(b => b.id)
+          .filter(id => this.delete_host_reconcile_ids.includes(id)),
+      };
+      this.$root.$emit('bv::show::modal', 'delete-host-modal');
+    },
+
+    deleteBucketsForSelectedHost: async function () {
+      if (!this.delete_host_selected || this.deleting_host) return;
+      const selection = this.delete_host_selected;
+      const deletedIds = new Set<string>();
+      this.deleting_host = true;
+      this.delete_host_error = null;
+      try {
+        // A failed reconciliation is retried before any further DELETE is sent.
+        if (selection.reconcileIds.length) await reconcileHostDeletion(this, selection);
+        await this.bucketsStore.deleteBucketsByHost({
+          bucketIds: [...selection.bucketIds],
+          onDeleted: bucketId => {
+            deletedIds.add(bucketId);
+            // Dismissal can outlive this operation, including its final reload.
+            // Retain the acknowledgement before consulting the current modal.
+            if (!this.delete_host_reconcile_ids.includes(bucketId)) {
+              this.delete_host_reconcile_ids.push(bucketId);
+            }
+            if (this.delete_host_selected !== selection) return;
+            selection.bucketIds = selection.bucketIds.filter(id => id !== bucketId);
+            selection.bucketCount = selection.bucketIds.length;
+          },
+        });
+        if (this.delete_host_selected === selection) {
+          this.$root.$emit('bv::hide::modal', 'delete-host-modal');
+        }
+      } catch (err) {
+        if (this.delete_host_selected === selection) {
+          this.delete_host_error = err?.message || this.$t('buckets.deleteFailed');
+        }
+      } finally {
+        // Remove acknowledged stale entries. Reconfirmed replacements need a fresh
+        // read: the old request may have deleted them, or they may still exist.
+        // Old errors and close events still belong exclusively to their selection.
+        let current = this.delete_host_selected;
+        while (current && current !== selection) {
+          current.reconcileIds = [
+            ...new Set([
+              ...current.reconcileIds.filter(
+                id =>
+                  !deletedIds.has(id) || current.bucketCreated[id] !== selection.bucketCreated[id]
+              ),
+              ...current.bucketIds.filter(
+                id =>
+                  deletedIds.has(id) && current.bucketCreated[id] !== selection.bucketCreated[id]
+              ),
+            ]),
+          ];
+          this.delete_host_reconcile_ids = [
+            ...new Set([...this.delete_host_reconcile_ids, ...current.reconcileIds]),
+          ];
+          current.bucketIds = current.bucketIds.filter(
+            id => !deletedIds.has(id) || current.reconcileIds.includes(id)
+          );
+          current.bucketCount = current.bucketIds.length;
+          try {
+            await reconcileHostDeletion(this, current);
+          } catch (err) {
+            if (this.delete_host_selected === current) {
+              this.delete_host_error = err?.message || this.$t('buckets.deleteFailed');
+            }
+          }
+          if (this.delete_host_selected === current) break;
+          current = this.delete_host_selected;
+        }
+        // Single-flight spans dismiss/reopen; an old operation cannot overlap a new one.
+        this.deleting_host = false;
+      }
     },
 
     async export_bucket_json(bucketId: string) {
-      const response = await this.$aw.req.get(`/0/buckets/${bucketId}/export`);
-      const data = JSON.stringify(response.data, null, 2);
-      await downloadFile(`aw-bucket-export-${bucketId}.json`, data, 'application/json');
+      await this.export_json(`/0/buckets/${bucketId}/export`, `aw-bucket-export-${bucketId}.json`);
     },
 
     async export_all_buckets_json() {
-      const response = await this.$aw.req.get('/0/export');
-      const data = JSON.stringify(response.data, null, 2);
-      await downloadFile('aw-bucket-export.json', data, 'application/json');
+      await this.export_json('/0/export', 'aw-buckets-export.json');
+    },
+
+    async export_json(path: string, filename: string) {
+      const url = `${this.$aw.req.defaults.baseURL || ''}${path}`;
+      if (androidExportFromUrl(url, filename)) {
+        return;
+      }
+      this.export_inflight += 1;
+      this.export_error = null;
+      try {
+        // Keep the axios client so Authorization: Bearer is sent. blob
+        // skips JSON.parse/pretty-print. A 5-minute timeout beats the 30s
+        // default without leaving the spinner stuck if the server stalls.
+        const response = await this.$aw.req.get(path, {
+          timeout: 300_000,
+          responseType: 'blob',
+        });
+        await downloadBlob(filename, response.data, 'application/json');
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        this.export_error = this.$t('buckets.exportFailed', { error: msg });
+        console.error('JSON export failed:', e);
+      } finally {
+        this.export_inflight = Math.max(0, this.export_inflight - 1);
+      }
     },
 
     async export_csv(bucketId: string) {
-      const bucket = await this.bucketsStore.getBucketWithEvents({ id: bucketId });
-      const events = bucket.events;
-      const datakeys = events.length > 0 ? Object.keys(events[0].data) : [];
-      const columns = ['timestamp', 'duration'].concat(datakeys);
-      const data = events.map(e => {
-        return Object.assign(
-          { timestamp: e.timestamp, duration: e.duration },
-          Object.fromEntries(datakeys.map(k => [k, e.data[k]]))
-        );
-      });
-      const csv = Papa.unparse(data, { columns, header: true });
-      const filename = `aw-events-export-${bucketId}-${new Date()
-        .toISOString()
-        .substring(0, 10)}.csv`;
-      await downloadFile(filename, csv, 'text/csv');
+      const filename = `aw-events-export-${bucketId}.csv`;
+      const path = `/0/buckets/${encodeURIComponent(bucketId)}/export/csv`;
+      const url = `${this.$aw.req.defaults.baseURL || ''}${path}`;
+      // Android WebView: native URL download so the CSV never enters JS memory.
+      if (androidExportFromUrl(url, filename)) {
+        return;
+      }
+      this.export_inflight += 1;
+      this.export_error = null;
+      try {
+        // Default local installs have no API token. Let the browser stream the
+        // download from the server endpoint so 200 OK lands immediately and
+        // the CSV never enters JS memory. Tauri cannot use <a download>, and
+        // token-authenticated deployments need Authorization: Bearer, so those
+        // still go through the blob client.
+        if (!('__TAURI__' in window) && !getStoredApiToken()) {
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          return;
+        }
+        const response = await this.$aw.req.get(path, {
+          timeout: 300_000,
+          responseType: 'blob',
+        });
+        await downloadBlob(filename, response.data, 'text/csv');
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        this.export_error = this.$t('buckets.exportFailed', { error: msg });
+        console.error('CSV export failed:', e);
+      } finally {
+        this.export_inflight = Math.max(0, this.export_inflight - 1);
+      }
     },
   },
 };

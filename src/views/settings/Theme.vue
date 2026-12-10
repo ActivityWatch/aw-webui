@@ -1,26 +1,44 @@
 <template lang="pug">
 div
-  div.d-sm-flex.justify-content-between
+  div.d-sm-flex.justify-content-between.align-items-center
     div
-      h5.mt-1.mb-2.mb-sm-0 Theme
+      h5.mt-1.mb-2.mb-sm-0 {{ $t('settings.theme.title') }}
     div
-      b-select.landingpage(v-if="_loaded" size="sm" :value="theme", @change="theme = $event")
-        option(value="auto") Auto (System)
-        option(value="light") Light
-        option(value="dark") Dark
+      b-button-group(v-if="_loaded" size="sm")
+        b-button(
+          v-for="opt in themeOptions"
+          :key="opt.value"
+          :pressed="theme === opt.value"
+          @click="theme = opt.value"
+          variant="outline-dark"
+        )
+          icon.mr-1(:name="opt.icon")
+          | {{ $t(`settings.theme.${opt.value}`) }}
       span(v-else)
-        .aw-loading Loading...
-  small
-    | Change color theme of the application (you need to change categories colors manually to be suitable with dark mode).
+        .aw-loading {{ $t('common.loading') }}
+  small.text-muted
+    | {{ $t('settings.theme.help') }}
 </template>
 
 <script lang="ts">
+import 'vue-awesome/icons/desktop';
+import 'vue-awesome/icons/sun';
+import 'vue-awesome/icons/moon';
 import { mapState } from 'pinia';
 import { useSettingsStore } from '~/stores/settings';
-import { detectPreferredTheme } from '~/util/theme';
+import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
 
 export default {
   name: 'Theme',
+  data() {
+    return {
+      themeOptions: [
+        { value: 'auto', icon: 'desktop' },
+        { value: 'light', icon: 'sun' },
+        { value: 'dark', icon: 'moon' },
+      ],
+    };
+  },
   computed: {
     ...mapState(useSettingsStore, ['_loaded']),
     theme: {
@@ -41,7 +59,7 @@ export default {
         // Apply newly set theme
         // Create Dark Theme Element
         const themeLink = document.createElement('link');
-        themeLink.href = '/dark.css';
+        themeLink.href = DARK_THEME_HREF;
         themeLink.rel = 'stylesheet';
 
         // Remove existing theme link if present

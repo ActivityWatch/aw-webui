@@ -4,6 +4,7 @@ import { IBucket } from '~/util/interfaces';
 import { defineStore } from 'pinia';
 import { getClient } from '~/util/awclient';
 import { useServerStore } from '~/stores/server';
+import { deviceHostnames } from '~/util/hostnames';
 
 function select_buckets(
   buckets: IBucket[],
@@ -31,13 +32,35 @@ export const useBucketsStore = defineStore('buckets', {
     hosts(state: State): string[] {
       // TODO: Include consideration of device_id UUID
       let hosts = _.uniq(_.map(state.buckets, bucket => bucket.hostname || bucket.data.hostname));
-      // sort by last_updated, such that the most recently updated host is first (likely the current host)
+
+      // Sort priority:
+      //   1. Host that matches the server's own hostname (the device the
+      //      webui is running on) — almost always what the user wants by
+      //      default in views like Alerts/Trends.
+      //   2. Hosts that actually have the buckets we typically query against
+      //      (window + AFK), so views don't pick a stale legacy hostname
+      //      with only one orphan bucket and then immediately error out.
+      //   3. Then by last_updated, newest first (legacy behavior).
+      const serverStore = useServerStore();
+      const selfHost = serverStore.info && serverStore.info.hostname;
       hosts = _.orderBy(
         hosts,
-        host => _.max(_.map(this.bucketsByHostname[host], b => b.last_updated)),
-        ['desc']
+        [
+          host => (host && host === selfHost ? 1 : 0),
+          host => {
+            const hasWindow = this.bucketsWindow(host).length > 0;
+            const hasAfk = this.bucketsAFK(host).length > 0;
+            return hasWindow && hasAfk ? 2 : hasWindow || hasAfk ? 1 : 0;
+          },
+          host => _.max(_.map(this.bucketsByHostname[host], b => b.last_updated)) || '',
+        ],
+        ['desc', 'desc', 'desc']
       );
       return hosts;
+    },
+    // Hosts to offer in device pickers (excludes the "unknown" pseudo-host).
+    knownHosts(): string[] {
+      return deviceHostnames(this.hosts);
     },
     // Uses device_id instead of hostname
     devices(this: State): string[] {
@@ -56,7 +79,7 @@ export const useBucketsStore = defineStore('buckets', {
       // Returns a map of which kinds of buckets are available
       //
       // 'window' requires ((currentwindow + afkstatus) or android) buckets
-      // 'browser' requires (currentwindow + afk + browser) buckets
+      // 'browser' requires browser buckets (aw-watcher-web); independent of window/afk
       // 'editor' requires editor buckets
       return hostname => {
         const windowAvail =
@@ -65,7 +88,7 @@ export const useBucketsStore = defineStore('buckets', {
 
         return {
           window: windowAvail,
-          browser: windowAvail && this.bucketsBrowser(hostname).length > 0,
+          browser: this.bucketsBrowser(hostname).length > 0,
           editor: this.bucketsEditor(hostname).length > 0,
           android: androidAvail,
           category: windowAvail || androidAvail,
@@ -97,11 +120,28 @@ export const useBucketsStore = defineStore('buckets', {
           (id: string) => !id.startsWith('aw-watcher-android')
         );
     },
+    // The window/afk bucket ids to query for a desktop host. Buckets synced
+    // from another device carry a "-synced-from-<device>" suffix, so the
+    // "aw-watcher-window_<host>" id only exists for local buckets. Falls back
+    // to that conventional id when no matching bucket is loaded.
+    desktopBucketIds(): (host: string) => { bid_window: string; bid_afk: string } {
+      return host => ({
+        bid_window: this.bucketsWindow(host)[0] || 'aw-watcher-window_' + host,
+        bid_afk: this.bucketsAFK(host)[0] || 'aw-watcher-afk_' + host,
+      });
+    },
     bucketsAndroid(): (host: string) => string[] {
-      return host =>
-        this.bucketsByType(host, 'currentwindow').filter((id: string) =>
+      return host => {
+        const android = this.bucketsByType(host, 'currentwindow').filter((id: string) =>
           id.startsWith('aw-watcher-android')
         );
+        // aw-import-screentime uses bucket type 'app'; filter by name prefix to avoid
+        // matching unrelated 'app'-type buckets from other sources.
+        const ios = this.bucketsByType(host, 'app').filter((id: string) =>
+          id.startsWith('aw-import-screentime')
+        );
+        return [...android, ...ios];
+      };
     },
     bucketsEditor(): (host: string) => string[] {
       // fallback to a bucket with 'unknown' host, if one exists.
@@ -137,9 +177,22 @@ export const useBucketsStore = defineStore('buckets', {
         d => {
           const hostnames = _.uniq(_.map(d, b => b.hostname || b.data.hostname));
           const device_ids = _.uniq(_.map(d, b => b.data.device_id || b.hostname));
+          // Prefer a real UUID over a hostname fallback: if any device_id in the
+          // group differs from the hostname, use that one. A mixed group (some
+          // buckets without data.device_id) would otherwise surface the hostname
+          // fallback first and hide the ID label in the Buckets view.
+          // Prefer a real UUID-shaped device_id, then anything that isn't one
+          // of the group's hostnames (case-insensitively: data.hostname can
+          // differ in case from bucket.hostname), then the first entry.
+          const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          const hostnameSet = new Set(hostnames.map(h => (h || '').toLowerCase()));
+          const device_id =
+            device_ids.find(id => UUID_RE.test(id)) ||
+            device_ids.find(id => !hostnameSet.has(id.toLowerCase())) ||
+            device_ids[0];
           return {
             buckets: d,
-            device_id: device_ids[0],
+            device_id,
             device_ids,
             hostname: hostnames[0],
             hostnames,
@@ -221,6 +274,28 @@ export const useBucketsStore = defineStore('buckets', {
       console.log(`Deleting bucket ${bucketId}`);
       await getClient().deleteBucket(bucketId);
       await this.loadBuckets();
+    },
+
+    async deleteBucketsByHost({
+      bucketIds,
+      onDeleted,
+    }: {
+      bucketIds: string[];
+      onDeleted?: (bucketId: string) => void;
+    }): Promise<string[]> {
+      console.log(`Deleting ${bucketIds.length} buckets`);
+      try {
+        for (const bucketId of bucketIds) {
+          await getClient().deleteBucket(bucketId);
+          // Report acknowledgements before the next deletion or catalogue refresh can fail.
+          onDeleted?.(bucketId);
+        }
+      } finally {
+        await this.loadBuckets().catch(err => {
+          console.warn('Failed to reload buckets after deletion:', err);
+        });
+      }
+      return bucketIds;
     },
 
     // mutations

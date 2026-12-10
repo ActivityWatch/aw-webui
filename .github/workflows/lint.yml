@@ -5,24 +5,58 @@ on:
     branches: [ master ]
   pull_request:
     branches: [ master ]
+  # Required for the merge queue: without it the queued commit gets no checks.
+  merge_group:
+    types: [ checks_requested ]
+  # Dispatched by dependabot-automerge.yml after it merges (see there).
+  workflow_dispatch:
+
+# One run per workflow and ref. On PRs a new push cancels the superseded run.
+# On master the running build finishes, and queued intermediates collapse to
+# the newest commit, so a burst of merges doesn't queue a full build each.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     strategy:
       matrix:
         node-version: [20.x]
 
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
       with:
         submodules: 'recursive'
     - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
+        cache: 'npm'
     - name: Install
       run: npm ci
     - name: Run linting
       run: make lint
+    - name: Check locales
+      run: npm run check:locales
+
+  # One stable name for branch rules. GitHub appends the matrix value to a
+  # matrix job's check name (`lint (<node-version>)`), so requiring the job
+  # directly would block every PR on a node version bump.
+  required:
+    name: Lint / required
+    needs: [lint]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Check needed jobs
+      env:
+        RESULTS: ${{ toJSON(needs.*.result) }}
+        PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+      run: |
+        echo "Needed job results: $RESULTS"
+        [[ "$PASSED" == "true" ]]

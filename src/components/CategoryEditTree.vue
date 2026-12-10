@@ -8,7 +8,7 @@ div
         span(v-else style="opacity: 0.6")
           icon(name="circle" scale="0.4" style="margin-left: 1em; margin-right: 1.22em;")
         | {{ _class.name.slice(depth).join(" ➤ ")}}
-        icon.ml-1(v-if="_class.data && _class.data.color" name="circle" :style="'color: ' + _class.data.color")
+        icon.ml-1(v-if="_class.data && _class.data.color" name="circle" :style="{ color: _class.data.color }")
         span.ml-1(v-if="_class.children.length > 0" style="opacity: 0.5") ({{totalChildren}})
         span.d-none.d-md-inline
           span(v-if="_class.data && _class.data.score !== undefined" :style="'color: ' + (_class.data.score > 0 ? 'green' : 'red')")
@@ -16,8 +16,11 @@ div
 
     div.col-4.col-md-8
       span.d-none.d-md-inline
-        span(v-if="_class.rule.type === 'regex'") Rule ({{_class.rule.type}}): #[code {{_class.rule.regex}}]
-        span(v-else, style="color: #888") No rule
+        span(v-if="_class.rule.type === 'regex'")
+          | {{ $t('ui.categoryEditor.rule') }} ({{_class.rule.type}}): #[code {{_class.rule.regex}}]
+          span.text-muted(v-if="_class.rule.select_keys && _class.rule.select_keys.length")
+            |  [{{ _class.rule.select_keys.join(', ') }}]
+        span.text-muted(v-else) {{ $t('ui.categoryEditor.noRule') }}
       span.float-right
         b-btn.ml-1.border-0(size="sm", variant="outline-secondary", @click="showEditModal(_class.id)" pill)
           icon(name="edit")
@@ -76,7 +79,7 @@ export default {
   methods: {
     addSubclass: function (parent) {
       // Generate a unique default name to prevent duplicate name conflicts (#702)
-      const baseName = 'New class';
+      const baseName = this.$t('ui.categoryEditor.newClass');
       let name = baseName;
       let counter = 2;
       const existingNames = this.categoryStore.classes.map(c => JSON.stringify(c.name));
@@ -85,13 +88,11 @@ export default {
         counter++;
       }
 
-      this.categoryStore.addClass({
+      const lastId = this.categoryStore.addClass({
         name: parent.name.concat([name]),
-        rule: { type: 'regex', regex: 'FILL ME' },
+        rule: { type: 'regex', regex: this.$t('ui.categoryEditor.regexPlaceholder') },
       });
 
-      // Find the category with the max ID, and open an editor for it
-      const lastId = _.max(_.map(this.categoryStore.classes, 'id'));
       this.editingId = lastId;
     },
     showEditModal: function () {

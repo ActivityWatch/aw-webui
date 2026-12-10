@@ -1,11 +1,11 @@
 <template lang="pug">
 div(v-if="datasets && datasets.length > 0")
   // Height set here to avoid elements jumping when loading Activity view
-  bar(:chart-data="chartData" :chart-options="chartOptions" :height="330")
+  bar(:chart-data="chartData" :chart-options="chartOptions" :height="height")
 div.small(v-else-if="datasets === null", style="font-size: 16pt; color: #aaa;")
-  | No data
+  | {{ $t('visualizations.noData') }}
 div.small(v-else, style="font-size: 16pt; color: #aaa;")
-  .aw-loading Loading...
+  .aw-loading {{ $t('common.loading') }}
 </template>
 
 <script lang="ts">
@@ -13,7 +13,23 @@ import _ from 'lodash';
 import { ChartOptions } from 'chart.js';
 import 'chart.js/auto';
 import { Bar } from 'vue-chartjs/legacy';
-import { get_hour_offset } from '~/util/time';
+import {
+  format_date_short,
+  format_weekday_short,
+  get_hour_offset,
+  get_short_month_labels,
+} from '~/util/time';
+import {
+  EXACT_HOURLY_MAX_MS,
+  MAX_DAILY_BUCKETS,
+  exactBucketLabels,
+  hourlyLabels,
+  timeperiodsCalendarMonthsOfPeriod,
+  timeperiodsHoursOfPeriod,
+  timeperiodStartDate,
+} from '~/util/timeperiod';
+import { i18n } from '~/i18n';
+import { clampStackedHours } from '~/util/timelineClamp';
 
 function hourToTick(hours: number): string {
   if (hours > 1) {
@@ -37,7 +53,7 @@ export default {
       type: Array,
       default: () => [
         {
-          label: 'Total time',
+          label: i18n.t('ui.timeline.totalTime'),
           backgroundColor: '#6699ff',
           data: Array.from({ length: 40 }, () => Math.floor(Math.random() * 40)),
         },
@@ -51,63 +67,123 @@ export default {
       type: Array,
       default: () => [1, 'day'],
     },
+    // The start of day the period was requested with; without it a DST-gap day
+    // would get a bucket per wall-clock hour instead of per elapsed hour.
+    timeperiod_offset: {
+      type: String,
+      default: undefined,
+    },
+    // Only hourly activity views (single-day or exact interval) should trim overlapping stacks.
+    // Other callers (Trends, Report, multi-day Activity) reuse the default
+    // `[1, 'day']` timeperiod but pass per-day values, which must not be clamped.
+    clamp_hourly: {
+      type: Boolean,
+      default: false,
+    },
+    height: {
+      type: Number,
+      default: 330,
+    },
   },
   computed: {
     labels() {
       const start = this.timeperiod_start;
       const [count, resolution] = this.timeperiod_length;
+      // Use the same nominal date as calendar query advancement. A day start
+      // in Nuuk's 23:00 gap resolves to the following date, not the first label.
+      const calendarStart = () =>
+        new Date(`${timeperiodStartDate(start, this.timeperiod_offset)}T12:00:00`);
+      if (resolution === 'milliseconds') {
+        // Exact interval: the same clipped buckets the category query uses
+        return start ? exactBucketLabels({ start, length: [count, resolution] }) : [];
+      }
       if (resolution.startsWith('day') && count == 1) {
+        if (start) {
+          return hourlyLabels({
+            start,
+            length: [count, resolution],
+            offset: this.timeperiod_offset,
+          });
+        }
+        // Reports aggregate by wall-clock hour without a selected calendar day.
         const hourOffset = get_hour_offset();
         return _.range(0, 24).map(h => `${(h + hourOffset) % 24}`);
+      } else if (resolution.startsWith('day') && count > MAX_DAILY_BUCKETS) {
+        // Long custom ranges are bucketed by calendar month (see timeperiodsForBarchart)
+        const fmt = new Intl.DateTimeFormat(i18n.locale, { month: 'short', year: 'numeric' });
+        return timeperiodsCalendarMonthsOfPeriod({
+          start,
+          length: [count, resolution],
+          offset: this.timeperiod_offset,
+        }).map(p => fmt.format(new Date(p.start)));
       } else if (resolution.startsWith('day')) {
-        return _.range(count).map(d => `${d + 1}`);
+        return _.range(count).map(d => {
+          const date = calendarStart();
+          date.setDate(date.getDate() + d);
+          return format_date_short(date, i18n.locale);
+        });
+      } else if (resolution === 'weeks') {
+        // One bar per week (Trends), labelled with each week's start date
+        return _.range(count).map(w => {
+          const date = calendarStart();
+          date.setDate(date.getDate() + 7 * w);
+          return format_date_short(date, i18n.locale);
+        });
       } else if (resolution.startsWith('week')) {
         // Look up days of the week from `start`
         return _.range(7).map(d => {
-          const date = new Date(start);
+          const date = calendarStart();
           date.setDate(date.getDate() + d);
-          return date.toLocaleDateString('en-US', { weekday: 'short' });
+          return format_weekday_short(date);
         });
       } else if (resolution.startsWith('month')) {
-        // FIXME: Needs access to the timeperiod start to know which month
-        // How many days are in the given month?
+        // How many days are in the month containing `start`?
         const date = new Date(start);
         const daysInMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-        const ordinalsEnUS = {
-          one: 'st',
-          two: 'nd',
-          few: 'rd',
-          many: 'th',
-          zero: 'th',
-          other: 'th',
-        };
-        const toOrdinalSuffix = (num: number, locale = 'en-US', ordinals = ordinalsEnUS) => {
-          const pluralRules = new Intl.PluralRules(locale, { type: 'ordinal' });
-          return `${num}${ordinals[pluralRules.select(num)]}`;
-        };
-        return _.range(1, daysInMonth + 1).map(d => toOrdinalSuffix(d));
+        return _.range(1, daysInMonth + 1).map(d =>
+          format_date_short(new Date(date.getFullYear(), date.getMonth(), d, 12))
+        );
       } else if (resolution == 'year') {
-        return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return get_short_month_labels();
       } else {
         console.error(`Invalid resolution: ${resolution}`);
         return [];
       }
     },
     chartData() {
+      let datasets = _.sortBy(this.datasets, d => d.label);
+      const [count, resolution] = this.timeperiod_length;
+      if (this.clamp_hourly) {
+        if (
+          (resolution.startsWith('day') && count === 1) ||
+          (resolution === 'milliseconds' && count <= EXACT_HOURLY_MAX_MS)
+        ) {
+          const bucketHours = timeperiodsHoursOfPeriod({
+            start: this.timeperiod_start,
+            length: [count, resolution],
+            offset: this.timeperiod_offset,
+          }).map(period => period.length[0]);
+          datasets = clampStackedHours(datasets, bucketHours);
+        }
+      }
       return {
         labels: this.labels,
-        datasets: _.sortBy(this.datasets, d => d.label),
+        datasets,
         title: {
           display: true,
-          text: 'Timeline',
+          text: i18n.t('timeline.title'),
         },
-        responsive: true,
-        maintainAspectRatio: false,
       };
     },
     chartOptions(): ChartOptions {
-      const resolution = this.timeperiod_length[1];
+      const [count, resolution] = this.timeperiod_length;
+      // Hourly buckets: a single day, or an exact interval of at most one day
+      const singleDay =
+        (resolution.startsWith('day') && count === 1) ||
+        (resolution === 'milliseconds' && count <= EXACT_HOURLY_MAX_MS);
       return {
+        responsive: true,
+        maintainAspectRatio: false,
         plugins: {
           tooltip: {
             mode: 'point',
@@ -122,7 +198,10 @@ export default {
                   hours += 1;
                 }
                 const minutes_str = minutes.toString().padStart(2, '0');
-                return `${hours}:${minutes_str}`;
+                const duration = `${hours}:${minutes_str}`;
+                // Keep the category name: without it, every bar segment reads the same.
+                const name = context.dataset.label;
+                return name ? `${name}: ${duration}` : duration;
               },
             },
           },
@@ -137,10 +216,10 @@ export default {
           y: {
             stacked: true,
             min: 0,
-            suggestedMax: resolution.startsWith('day') ? 1 : undefined,
+            suggestedMax: singleDay ? 1 : undefined,
             ticks: {
               callback: hourToTick,
-              stepSize: resolution.startsWith('day') ? 0.25 : 1,
+              stepSize: singleDay ? 0.25 : undefined,
             },
           },
         },

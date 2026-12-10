@@ -1,9 +1,9 @@
 import path from 'path';
 import webpack from 'webpack';
 import CopyWebpackPlugin from 'copy-webpack-plugin';
-import argv from 'yargs';
 import child_process from 'child_process';
 import { fileURLToPath } from 'url';
+import { parseArgs } from 'util';
 
 const __filename = fileURLToPath(import.meta.url); // get the resolved path to the file
 const __dirname = path.dirname(__filename); // get the name of the directory
@@ -12,10 +12,22 @@ const __dirname = path.dirname(__filename); // get the name of the directory
 const _COMMIT_HASH = child_process.execSync('git rev-parse --short HEAD').toString().trim();
 console.info('Commit hash:', _COMMIT_HASH);
 
+// `make build ON_ANDROID=1` runs `vue-cli-service build --os=android`.
+// The ESM default export of yargs is its factory, not parsed argv, so the
+// previous `import argv from 'yargs'; argv.os` was always undefined and every
+// Android build shipped the desktop defaults (aw-android#321).
+const { values: cliArgs } = parseArgs({
+  args: process.argv.slice(2),
+  options: { os: { type: 'string' } },
+  strict: false,
+  allowPositionals: true,
+});
+const onAndroid = cliArgs.os === 'android';
+
 export default {
   pages: {
     index: {
-      entry: './src/main.js',
+      entry: './src/main.ts',
       template: './index.html',
       templateParameters: {
         cspDefaultSrc: process.env.NODE_ENV === 'production' ? '' : '*:5600 *:5666 ws://*:27180',
@@ -24,7 +36,7 @@ export default {
   },
   chainWebpack: config => {
     config.plugin('define').tap(options => {
-      options[0]['process.env'].VUE_APP_ON_ANDROID = argv.os == 'android';
+      options[0]['process.env'].VUE_APP_ON_ANDROID = onAndroid;
       return options;
     });
   },
@@ -44,12 +56,21 @@ export default {
     },
     plugins: [
       new webpack.IgnorePlugin({ resourceRegExp: /^\.\/locale$/, contextRegExp: /moment$/ }),
+      // @unicode/unicode-13.0.0/Names uses zlib.gunzipSync which is not polyfilled
+      // in webpack 5 browser builds. Exclude it so the require() in validate.ts
+      // throws at runtime and the try/catch falls back to no-op name validation.
+      new webpack.IgnorePlugin({ resourceRegExp: /^@unicode\/unicode-13\.0\.0/ }),
       new webpack.DefinePlugin({
         PRODUCTION: process.env.NODE_ENV === 'production',
         AW_SERVER_URL: process.env.AW_SERVER_URL,
         COMMIT_HASH: JSON.stringify(_COMMIT_HASH),
+        AW_RESEARCH_EDITION: process.env.AW_RESEARCH_EDITION === 'true',
+        // Optional JSON preset category sets shipped by this build (see src/util/presetCategories.ts)
+        AW_PRESET_CATEGORY_SETS: JSON.stringify(process.env.AW_PRESET_CATEGORY_SETS || ''),
       }),
-      new CopyWebpackPlugin([{ from: 'static/', to: '' }]),
+      new CopyWebpackPlugin({
+        patterns: [{ from: 'static/', to: '' }],
+      }),
     ],
   },
   devServer: {
