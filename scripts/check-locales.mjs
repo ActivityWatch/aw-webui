@@ -52,6 +52,7 @@ const ENGLISH_FALLBACK_KEYS = new Set([
   'buckets.intro',
   'ui.bucketDetail.help',
   'ui.categoryEditor.nameTaken',
+  'ui.categoryEditor.descendantTaken',
 ]);
 const SRC_DIR = path.join(__dirname, '../src');
 const INDEX_PATH = path.join(SRC_DIR, 'i18n/index.ts');

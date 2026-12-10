@@ -540,6 +540,9 @@ describe('CategoryEditModal name uniqueness', () => {
       $nextTick: jest.fn(),
       $refs: {},
     };
+    Object.defineProperty(vm, 'nameCollision', {
+      get: () => CategoryEditModal.computed.nameCollision.call(vm),
+    });
     vm.nameTaken = CategoryEditModal.computed.nameTaken.call(vm);
     vm.checkFormValidity = () => CategoryEditModal.methods.checkFormValidity.call(vm);
     return { vm, store };
@@ -682,6 +685,15 @@ describe('CategoryEditModal name uniqueness', () => {
 });
 
 describe('CategoryEditModal collision feedback', () => {
+  test.each([null, { path: ['Work'], descendant: false }])(
+    'the submit gate reuses the computed collision %j',
+    nameCollision => {
+      expect(CategoryEditModal.computed.nameTaken.call({ nameCollision })).toBe(
+        nameCollision !== null
+      );
+    }
+  );
+
   function collision(editingPath: string[], name: string, parent: string[], categories: any[]) {
     setActivePinia(createPinia());
     const store = useCategoryStore();

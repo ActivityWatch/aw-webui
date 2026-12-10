@@ -191,7 +191,7 @@ export default {
       return this.editing.rule.type === 'regex' && isRegexBroad(this.editing.rule.regex || '');
     },
     nameTaken: function () {
-      return findNameCollision(this.categoryStore.classes || [], this.editing) !== null;
+      return this.nameCollision !== null;
     },
     nameCollision: function () {
       return findNameCollision(this.categoryStore.classes || [], this.editing);
