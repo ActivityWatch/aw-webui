@@ -164,6 +164,10 @@ export default {
       if (!saved) {
         this.isShownRecorded = false;
         this.isPollVisible = false;
+        // Let the poll withdraw before deciding whether the shared host is empty.
+        await this.$nextTick();
+        const notices = useNoticesStore();
+        if (notices.ids.length === 0) notices.close();
       }
     },
     scheduleSpontaneousOpen() {
