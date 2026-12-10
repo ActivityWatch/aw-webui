@@ -53,8 +53,38 @@ test.each([
   ['year', false],
   ['last30d', false],
 ])('the colour toggle is offered on %s: %s', (periodLength, offered) => {
-  expect(Activity.computed.periodCategoriesAvailable.call({ periodLength })).toBe(offered);
+  expect(
+    Activity.computed.periodCategoriesAvailable.call({
+      periodLength,
+      activityStore: { category: { available: true } },
+    })
+  ).toBe(offered);
 });
+
+test.each([
+  ['AFK only', [], ['afk_host'], [], false],
+  ['window only', ['window_host'], [], [], false],
+  ['browser only', [], [], [], false],
+  ['desktop', ['window_host'], ['afk_host'], [], true],
+  ['Android fallback', ['window_host'], [], ['aw-watcher-android_host'], true],
+  ['iOS', [], [], ['aw-import-screentime_host'], true],
+])(
+  'the colour toggle reflects category-source availability for %s',
+  (_name, windowBuckets, afk, android, offered) => {
+    setActivePinia(createPinia());
+    const store = useActivityStore();
+    store.buckets.window = windowBuckets as string[];
+    store.buckets.afk = afk as string[];
+    store.buckets.android = android as string[];
+    store.set_available();
+    expect(
+      Activity.computed.periodCategoriesAvailable.call({
+        periodLength: 'day',
+        activityStore: store,
+      })
+    ).toBe(offered);
+  }
+);
 
 test('a stale request error cannot paint an error after colours were disabled', async () => {
   let reject;

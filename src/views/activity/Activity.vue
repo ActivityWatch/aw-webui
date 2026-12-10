@@ -683,7 +683,9 @@ export default {
   },
   computed: {
     periodCategoriesAvailable(): boolean {
-      return PERIOD_CATEGORY_LENGTHS.includes(this.periodLength);
+      return (
+        PERIOD_CATEGORY_LENGTHS.includes(this.periodLength) && this.activityStore.category.available
+      );
     },
     hostPriorityKey(): string {
       // Settings reloads replace the array even when its contents are identical.
