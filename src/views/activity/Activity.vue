@@ -243,7 +243,7 @@ div
       input-date.activity-dateinput(
         v-else
         :value="_date"
-        :max="today"
+        :max="todayDate"
         :title="periodIsBrowseable ? periodReadableRange : ''"
         @input="setDate($event, periodLength)"
       )
@@ -541,6 +541,7 @@ import {
   periodStartDate,
   shiftDateRange,
   timeperiodEnd,
+  periodReadable,
 } from '~/util/timeperiod';
 import _ from 'lodash';
 
@@ -631,7 +632,12 @@ export default {
       priorityError: false,
       bucketsStore: useBucketsStore(),
 
-      today: null,
+      // Bumped only when the reporting day really changes (see syncDayClock), so
+      // computeds that read it are invalidated at the day boundary and nowhere else.
+      dayClock: 0,
+      // Force flag handed from a refresh() that deferred to the timeperiod watcher.
+      deferredRolloverForce: false,
+      navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
       multideviceNoteDismissed: isMultideviceNoteDismissed(),
       showDeviceBreakdown: false,
@@ -660,6 +666,10 @@ export default {
     };
   },
   computed: {
+    hostPriorityKey(): string {
+      // Settings reloads replace the array even when its contents are identical.
+      return JSON.stringify(this.settingsStore.multideviceHostOrder);
+    },
     viewSavePending() {
       return this.newViewSaving || this.viewsStore.saving;
     },
@@ -735,6 +745,11 @@ export default {
       if (this.periodLength === 'all') {
         return this.$t('activity.periodAllTime');
       }
+      // An unknown period falls back to a single day; name that day instead of
+      // leaving the heading as a bare "Activity for".
+      if (this.unknownUrlPeriod && this.timeperiod) {
+        return periodReadable(this.timeperiod);
+      }
       return '';
     },
     periodLengthsButtons: function () {
@@ -779,6 +794,7 @@ export default {
     // All time is the range from the host's first day with data to today
     allTimeRange: function (): DateRange | null {
       if (this.periodLength !== 'all' || !this.earliestDate) return null;
+      void this.dayClock;
       const today = get_today_with_offset(this.settingsStore.startOfDay);
       return { start: this.earliestDate < today ? this.earliestDate : today, end: today };
     },
@@ -834,25 +850,29 @@ export default {
       return this.$t(`activity.${key}`, params).toString();
     },
     _date: function () {
-      const offset = this.settingsStore.startOfDay;
+      // Only implicit Today selections depend on the clock; explicit historical
+      // dates must not invalidate timeperiod and restart their loads overnight.
       if (this.periodLength === 'range') {
-        return this.dateRange ? this.dateRange.start : get_today_with_offset(offset);
+        return this.dateRange ? this.dateRange.start : this.todayDate;
       }
       if (this.periodLength === 'interval') {
         return this.exactInterval
           ? moment(this.exactInterval.start).format('YYYY-MM-DD')
-          : get_today_with_offset(offset);
+          : this.todayDate;
       }
       // A valid day in the URL still applies when the period segment is unknown,
       // so the date picker changes what is shown while the warning is up.
       const urlDateIsDay = !!this.date && moment(this.date, 'YYYY-MM-DD', true).isValid();
-      const baseDate = urlDateIsDay ? this.date : get_today_with_offset(offset);
+      const baseDate = urlDateIsDay ? this.date : this.todayDate;
       if (['week', 'month', 'year'].includes(this.periodLength)) {
         return periodStartDate(baseDate, this.periodLength);
       }
       return baseDate;
     },
     todayDate: function () {
+      // dayClock invalidates this cache only when the reporting day changes,
+      // not on every clock tick (which would also invalidate timeperiod).
+      void this.dayClock;
       return get_today_with_offset(this.settingsStore.startOfDay);
     },
     nextDisabled: function () {
@@ -1057,13 +1077,10 @@ export default {
     },
   },
   watch: {
-    'settingsStore.multideviceHostOrder': {
-      deep: true,
-      handler() {
-        // moveHost refreshes after save: an early refresh aborts the shared
-        // client's in-flight settings request, losing persistence on reload.
-        if (this.isMultidevice && !this.prioritySaving) this.refresh();
-      },
+    hostPriorityKey() {
+      // moveHost refreshes after save: an early refresh aborts the shared
+      // client's in-flight settings request, losing persistence on reload.
+      if (this.isMultidevice && !this.prioritySaving) this.refresh();
     },
     async needsCategoryHistory(needed) {
       // Switched to a view with the timeline barchart after a load that skipped it
@@ -1111,6 +1128,13 @@ export default {
     },
   },
 
+  created: function () {
+    this.navigationTimer = setInterval(this.updateNavigationClock, 60000);
+    window.addEventListener('focus', this.updateNavigationClock);
+    document.addEventListener('visibilitychange', this.updateNavigationClock);
+    document.addEventListener('focusin', this.updateNavigationClock);
+  },
+
   mounted: async function () {
     this.viewsStore.load();
     this.categoryStore.load();
@@ -1126,12 +1150,27 @@ export default {
   },
 
   beforeDestroy: async function () {
+    if (this.navigationTimer !== null) clearInterval(this.navigationTimer);
+    window.removeEventListener('focus', this.updateNavigationClock);
+    document.removeEventListener('visibilitychange', this.updateNavigationClock);
+    document.removeEventListener('focusin', this.updateNavigationClock);
     this.priorityDisposed = true;
     // Cancels pending requests and resets store
     await this.activityStore.reset();
   },
 
   methods: {
+    // Compares against the cached todayDate, which tracks startOfDay reactively,
+    // so a settings change never counts as a day change. Returns true on a change.
+    syncDayClock: function (): boolean {
+      if (get_today_with_offset(this.settingsStore.startOfDay) === this.todayDate) return false;
+      this.dayClock++;
+      return true;
+    },
+    updateNavigationClock: function () {
+      this.navigationNow = Date.now();
+      this.syncDayClock();
+    },
     secondsToDuration(seconds: number): string {
       return seconds_to_duration(seconds);
     },
@@ -1416,6 +1455,17 @@ export default {
       }
       // Invalidate the cached navigation boundary when refreshing newly recorded activity.
       this.navigationNow = Date.now();
+      if (this.deferredRolloverForce) {
+        force = true;
+        this.deferredRolloverForce = false;
+      }
+      const periodBefore = this.timeperiod;
+      if (this.syncDayClock() && this.timeperiod !== periodBefore) {
+        // The new day changed the timeperiod; its watcher refreshes. Loading here
+        // as well would start a second, competing load, so hand over the force flag.
+        this.deferredRolloverForce = !!force;
+        return;
+      }
       if (force && this.periodLength === 'all') {
         // Cancel the running All time query now rather than after the lookup
         getClient().abort();
@@ -1456,11 +1506,23 @@ export default {
       const generation = ++this.refreshGeneration;
       this.refreshing = true;
       try {
-        await this.activityStore.ensure_loaded(queryOptions);
-        // The view may have changed to one that shows it while loading.
-        if (generation === this.refreshGeneration && this.needsCategoryHistory) {
-          await this.activityStore.ensure_category_history();
+        let loadError = null;
+        try {
+          await this.activityStore.ensure_loaded(queryOptions);
+        } catch (e) {
+          if (e.message === 'canceled') throw e;
+          loadError = e;
         }
+        // The view may have changed to one that shows it while loading. Fetch
+        // it even after a failed section, or Timebars stays on "Loading...".
+        if (generation === this.refreshGeneration && this.needsCategoryHistory) {
+          try {
+            await this.activityStore.ensure_category_history();
+          } catch (e) {
+            if (!loadError) throw e;
+          }
+        }
+        if (loadError) throw loadError;
       } catch (e) {
         if (e.message !== 'canceled') throw e;
       } finally {
@@ -1627,6 +1689,8 @@ export default {
           this.viewsStore.isViewIdTaken(this.new_view.id),
         ],
         [this.$t('activity.errMissingId').toString(), this.new_view.id === ''],
+        // The view route treats "default" as an alias for the first view
+        [this.$t('activity.errIdReserved').toString(), this.new_view.id === 'default'],
         [this.$t('activity.errMissingName').toString(), this.new_view.name === ''],
       ];
       const errors = checks.filter(([, v]) => v).map(([k]) => k);

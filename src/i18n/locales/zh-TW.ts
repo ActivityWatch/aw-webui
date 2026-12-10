@@ -485,6 +485,7 @@ export default {
     invalidForm: '表單輸入無效：{errors}',
     errIdNotUnique: 'ID 重複',
     errMissingId: '缺少 ID',
+    errIdReserved: '"default" 是保留的 ID',
     errMissingName: '缺少名稱',
   },
   activityView: {
@@ -628,6 +629,7 @@ export default {
     nextMonth: '下個月',
     nextYear: '下一年',
     today: '今天',
+    selected: '所選日期',
   },
   ui: {
     activity: {

@@ -469,6 +469,7 @@ export default {
     invalidForm: 'إدخال النموذج غير صالح: {errors}',
     errIdNotUnique: 'المعرّف غير فريد',
     errMissingId: 'المعرّف مفقود',
+    errIdReserved: '"default" محجوز',
     errMissingName: 'الاسم مفقود',
   },
   activityView: {
@@ -611,6 +612,7 @@ export default {
     nextMonth: 'الشهر التالي',
     nextYear: 'السنة التالية',
     today: 'اليوم',
+    selected: 'التاريخ المحدد',
   },
   ui: {
     activity: {
@@ -633,7 +635,7 @@ export default {
     },
     categoryTree: { showPercent: 'عرض النسبة المئوية' },
     selectCategories: {
-      chooseTag: 'اختر وسمًا...',
+      chooseTag: 'اختر فئة...',
       customRegex: 'regex مخصص',
       useExisting: 'استخدام الفئات الحالية',
     },

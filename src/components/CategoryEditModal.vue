@@ -6,6 +6,8 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
       b-form-input(v-model="editing.name")
     b-input-group(:prepend="$t('ui.categoryEditor.parent')")
       b-select(v-model="editing.parent", :options="allCategories")
+    small.text-danger(v-if="nameTaken")
+      | {{ $t('ui.categoryEditor.nameTaken') }}
     //| ID: {{editing.id}}
 
   hr
@@ -85,7 +87,7 @@ import ColorPicker from '~/components/ColorPicker.vue';
 import { parseCategoryScore } from '~/util/categoryScore';
 import { useCategoryStore } from '~/stores/categories';
 import { validateRegex, isRegexBroad } from '~/util/validate';
-import { CANONICAL_SELECT_KEYS, normalizeSelectKeys } from '~/util/classes';
+import { CANONICAL_SELECT_KEYS, normalizeSelectKeys, isEmptyCategoryParent } from '~/util/classes';
 
 import 'vue-awesome/icons/trash';
 
@@ -117,9 +119,15 @@ export default {
   },
   computed: {
     allCategories() {
+      // A category cannot be its own parent or sit under one of its
+      // descendants: updateClass renames children by path prefix, so that would
+      // nest the category inside its own path and orphan the original tree.
+      const own = this.categoryStore.classes.find(c => c.id === this.categoryId)?.name;
+      const isOwnOrDescendant = (path: string[]) =>
+        !!own && own.length <= path.length && own.every((segment, i) => path[i] === segment);
       return [
         { value: [], text: this.$t('ui.categoryEditor.none') },
-        ...this.categoryStore.allCategoriesSelect,
+        ...this.categoryStore.allCategoriesSelect.filter(c => !isOwnOrDescendant(c.value)),
       ];
     },
     allRuleTypes: function () {
@@ -133,7 +141,7 @@ export default {
       return this.canSubmit;
     },
     canSubmit: function () {
-      if (!this.validScore) {
+      if (this.nameTaken || !this.validScore) {
         return false;
       }
       if (this.editing.rule.type === 'regex') {
@@ -146,6 +154,35 @@ export default {
     },
     broad_pattern: function () {
       return this.editing.rule.type === 'regex' && isRegexBroad(this.editing.rule.regex || '');
+    },
+    nameTaken: function () {
+      // Check the whole moved subtree: updateClass also renames descendants,
+      // whose destination paths must not collide with categories outside it.
+      const isValid = s => s !== null && s !== undefined && s !== '';
+      if (!isValid(this.editing.name)) {
+        return false;
+      }
+      const parent = Array.isArray(this.editing.parent) ? this.editing.parent.filter(isValid) : [];
+      const path = parent.concat(this.editing.name);
+      const classes = this.categoryStore.classes || [];
+      const own = classes.find(c => c.id === this.editing.id)?.name;
+      const isMoving = c =>
+        c.id === this.editing.id ||
+        (own && c.name.length > own.length && _.isEqual(c.name.slice(0, own.length), own));
+      const destinations = [path];
+      if (own) {
+        destinations.push(
+          ...classes
+            .filter(c => c.id !== this.editing.id && isMoving(c))
+            .map(c => path.concat(c.name.slice(own.length)))
+        );
+      }
+      // Empty generated parents may be replaced, but a rule-less parent with
+      // user metadata is a real collision, just like an explicit category.
+      return classes.some(
+        c =>
+          !isEmptyCategoryParent(c) && !isMoving(c) && destinations.some(p => _.isEqual(c.name, p))
+      );
     },
     validScore: function () {
       return this.editing.inherit_score || parseCategoryScore(this.editing.score) !== undefined;
@@ -198,7 +235,7 @@ export default {
       this.categoryStore.removeClass(this.categoryId);
     },
     checkFormValidity() {
-      if (!this.validScore) {
+      if (this.nameTaken || !this.validScore) {
         return false;
       }
       if (this.editing.rule.type === 'regex' && !this.validPriority) {

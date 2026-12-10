@@ -451,6 +451,7 @@ export default {
     invalidForm: '表单输入无效：{errors}',
     errIdNotUnique: 'ID 不唯一',
     errMissingId: '缺少 ID',
+    errIdReserved: '"default" 是保留的 ID',
     errMissingName: '缺少名称',
   },
   activityView: {
@@ -591,6 +592,7 @@ export default {
     nextMonth: '下个月',
     nextYear: '下一年',
     today: '今天',
+    selected: '所选日期',
   },
   ui: {
     activity: {
@@ -613,7 +615,7 @@ export default {
     },
     categoryTree: { showPercent: '显示百分比' },
     selectCategories: {
-      chooseTag: '选择标签...',
+      chooseTag: '选择分类...',
       customRegex: '自定义正则表达式',
       useExisting: '使用现有分类',
     },

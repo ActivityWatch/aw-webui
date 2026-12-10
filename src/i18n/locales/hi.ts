@@ -475,6 +475,7 @@ export default {
     invalidForm: 'फ़ॉर्म इनपुट अमान्य है: {errors}',
     errIdNotUnique: 'ID अद्वितीय नहीं है',
     errMissingId: 'ID नहीं है',
+    errIdReserved: '"default" आरक्षित है',
     errMissingName: 'नाम नहीं है',
   },
   activityView: {
@@ -619,6 +620,7 @@ export default {
     nextMonth: 'अगला महीना',
     nextYear: 'अगला वर्ष',
     today: 'आज',
+    selected: 'चयनित तिथि',
   },
   ui: {
     activity: {
@@ -641,7 +643,7 @@ export default {
     },
     categoryTree: { showPercent: 'प्रतिशत दिखाएँ' },
     selectCategories: {
-      chooseTag: 'टैग चुनें...',
+      chooseTag: 'श्रेणी चुनें...',
       customRegex: 'कस्टम regex',
       useExisting: 'मौजूदा श्रेणियाँ इस्तेमाल करें',
     },

@@ -473,6 +473,7 @@ export default {
     invalidForm: 'ফর্মের ইনপুট অবৈধ: {errors}',
     errIdNotUnique: 'ID অনন্য নয়',
     errMissingId: 'ID নেই',
+    errIdReserved: '"default" সংরক্ষিত',
     errMissingName: 'নাম নেই',
   },
   activityView: {
@@ -616,6 +617,7 @@ export default {
     nextMonth: 'পরের মাস',
     nextYear: 'পরের বছর',
     today: 'আজ',
+    selected: 'নির্বাচিত তারিখ',
   },
   ui: {
     activity: {
@@ -638,7 +640,7 @@ export default {
     },
     categoryTree: { showPercent: 'শতাংশ দেখান' },
     selectCategories: {
-      chooseTag: 'একটি ট্যাগ বেছে নিন...',
+      chooseTag: 'একটি বিভাগ বেছে নিন...',
       customRegex: 'কাস্টম রেজেক্স',
       useExisting: 'বিদ্যমান বিভাগ ব্যবহার করুন',
     },

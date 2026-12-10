@@ -478,6 +478,7 @@ export default {
     invalidForm: 'フォームの入力が無効です：{errors}',
     errIdNotUnique: 'ID が重複しています',
     errMissingId: 'ID がありません',
+    errIdReserved: '"default" は予約されています',
     errMissingName: '名前がありません',
   },
   activityView: {
@@ -621,6 +622,7 @@ export default {
     nextMonth: '翌月',
     nextYear: '翌年',
     today: '今日',
+    selected: '選択した日付',
   },
   ui: {
     activity: {
@@ -643,7 +645,7 @@ export default {
     },
     categoryTree: { showPercent: '割合を表示' },
     selectCategories: {
-      chooseTag: 'タグを選択...',
+      chooseTag: 'カテゴリを選択...',
       customRegex: 'カスタム正規表現',
       useExisting: '既存のカテゴリを使用',
     },

@@ -471,6 +471,7 @@ export default {
     invalidForm: 'Некоректні дані форми: {errors}',
     errIdNotUnique: 'ID не унікальний',
     errMissingId: 'Немає ID',
+    errIdReserved: 'ID "default" зарезервований',
     errMissingName: 'Немає назви',
   },
   activityView: {
@@ -614,6 +615,7 @@ export default {
     nextMonth: 'Наступний місяць',
     nextYear: 'Наступний рік',
     today: 'Сьогодні',
+    selected: 'Вибрана дата',
   },
   ui: {
     activity: {
@@ -636,7 +638,7 @@ export default {
     },
     categoryTree: { showPercent: 'Показувати відсотки' },
     selectCategories: {
-      chooseTag: 'Оберіть тег…',
+      chooseTag: 'Оберіть категорію…',
       customRegex: 'Власний регулярний вираз',
       useExisting: 'Використати наявні категорії',
     },

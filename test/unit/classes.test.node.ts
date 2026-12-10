@@ -2,6 +2,27 @@ import * as classes from '~/util/classes';
 import { IEvent } from '~/util/interfaces';
 import { Category } from '~/util/classes';
 
+describe('empty category parents', () => {
+  test.each([
+    [undefined, true],
+    [{}, true],
+    [{ color: undefined, score: undefined }, true],
+    [{ color: null, score: null }, true],
+    [{ score: 0 }, false],
+    [{ color: '#123456' }, false],
+    [{ custom: false }, false],
+    [{ custom: '' }, false],
+  ])('only considers unset metadata disposable: %j', (data, empty) => {
+    expect(classes.isEmptyCategoryParent({ name: ['Parent'], rule: { type: null }, data })).toBe(
+      empty
+    );
+  });
+
+  test('an explicit category is never disposable, even without metadata', () => {
+    expect(classes.isEmptyCategoryParent({ name: ['Parent'], rule: { type: 'none' } })).toBe(false);
+  });
+});
+
 const testClasses: Category[] = [
   { name: ['Test', 'Subtest'], rule: { type: 'regex', regex: 'subtest' } },
   { name: ['Test', 'Subtest', 'Subsubtest'], rule: { type: 'regex', regex: 'subsubtest' } },

@@ -459,6 +459,7 @@ export default {
     invalidForm: 'Entrada de formulario no válida: {errors}',
     errIdNotUnique: 'El ID no es único',
     errMissingId: 'Falta el ID',
+    errIdReserved: '"default" está reservado',
     errMissingName: 'Falta el nombre',
     periodExactInterval: 'horas exactas',
     intervalStart: 'Hora de inicio',
@@ -626,6 +627,7 @@ export default {
     nextMonth: 'Mes siguiente',
     nextYear: 'Año siguiente',
     today: 'Hoy',
+    selected: 'Fecha seleccionada',
   },
   ui: {
     activity: {
@@ -648,7 +650,7 @@ export default {
     },
     categoryTree: { showPercent: 'Mostrar porcentaje' },
     selectCategories: {
-      chooseTag: 'Elija una etiqueta...',
+      chooseTag: 'Elija una categoría...',
       customRegex: 'Regex personalizada',
       useExisting: 'Usar categorías existentes',
     },
