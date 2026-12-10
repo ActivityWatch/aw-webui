@@ -220,6 +220,19 @@ describe('notification settings persistence', () => {
     }
   );
 
+  test('a failed display save withdraws the poll without consuming its persisted allowance', async () => {
+    server.userSatisfactionPollData = pollData();
+    const wrapper = mountNotification(UserSatisfactionPoll);
+    await flush();
+    mockPost.mockRejectedValueOnce(new Error('read-only settings'));
+    useNoticesStore().open();
+    await flush();
+    expect(wrapper.vm.isPollVisible).toBe(false);
+    expect(useNoticesStore().ids).not.toContain('poll');
+    expect(server.userSatisfactionPollData).toEqual(pollData());
+    expect(useSettingsStore().userSatisfactionPollData.timesPollIsShown).toBe(0);
+  });
+
   test('a poll offered but never displayed does not use up a show', async () => {
     server.userSatisfactionPollData = pollData({ timesPollIsShown: 2 });
     const left = mountNotification(UserSatisfactionPoll);
@@ -265,6 +278,8 @@ describe('notification settings persistence', () => {
       const wrapper = mountNotification(component);
       await flush();
       expect(wrapper.vm[visible]).toBe(true);
+      useNoticesStore().open();
+      await flush();
       mockPost.mockRejectedValueOnce(new Error('offline'));
       // Components may report the failure locally or propagate it to their caller.
       await Promise.resolve()
@@ -282,6 +297,7 @@ describe('notification settings persistence', () => {
       await wrapper.vm[action]();
       expect(server[key].isEnabled).toBe(false);
       expect(wrapper.vm[visible]).toBe(false);
+      if (action === 'choose') expect(wrapper.vm.isNegFollowUpVisible).toBe(true);
     }
   );
 });

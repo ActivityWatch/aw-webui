@@ -161,7 +161,10 @@ export default {
         nextPollTime: moment().add(BACKOFF_PERIOD, 'seconds'),
         isEnabled: timesPollIsShown < 3,
       });
-      if (!saved) this.isShownRecorded = false;
+      if (!saved) {
+        this.isShownRecorded = false;
+        this.isPollVisible = false;
+      }
     },
     scheduleSpontaneousOpen() {
       this.cancelDwell();
@@ -191,7 +194,10 @@ export default {
     async dontShowAgain() {
       if (!(await this.saveData({ ...this.data, isEnabled: false }))) return;
       this.isPollVisible = false;
-      useNoticesStore().close();
+      // Let the notice watcher withdraw the poll before checking the shared host.
+      await this.$nextTick();
+      const notices = useNoticesStore();
+      if (notices.ids.length === 0) notices.close();
     },
   },
 };
