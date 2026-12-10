@@ -680,3 +680,65 @@ describe('CategoryEditModal name uniqueness', () => {
     expect(vm.nameTaken).toBe(false);
   });
 });
+
+describe('CategoryEditModal collision feedback', () => {
+  function collision(editingPath: string[], name: string, parent: string[], categories: any[]) {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load(categories);
+    const vm: any = {
+      categoryStore: store,
+      editing: { id: store.get_category(editingPath).id, name, parent, rule: { type: 'none' } },
+    };
+    return CategoryEditModal.computed.nameCollision.call(vm);
+  }
+
+  test.each([
+    { name: 'Hobby', parent: [], destination: ['Hobby'] },
+    { name: 'Work', parent: ['Media'], destination: ['Media', 'Work'] },
+  ])(
+    'names the moved descendant that collides at $destination',
+    ({ name, parent, destination }) => {
+      const result = collision(['Work'], name, parent, [
+        { name: ['Work'], rule: { type: 'none' } },
+        { name: ['Work', 'Programming'], rule: { type: 'none' } },
+        { name: ['Media'], rule: { type: 'none' } },
+        { name: destination.concat('Programming'), rule: { type: 'none' } },
+      ]);
+      expect(result).toEqual({ path: destination.concat('Programming'), descendant: true });
+    }
+  );
+
+  test('an edited-root collision is reported as the root, not a descendant', () => {
+    const result = collision(
+      ['Media'],
+      'Work',
+      [],
+      [
+        { name: ['Work'], rule: { type: 'none' } },
+        { name: ['Media'], rule: { type: 'none' } },
+        { name: ['Media', 'Movies'], rule: { type: 'none' } },
+        { name: ['Work', 'Movies'], rule: { type: 'none' } },
+      ]
+    );
+    expect(result).toEqual({ path: ['Work'], descendant: false });
+  });
+
+  test('no collision is null', () => {
+    expect(
+      collision(
+        ['Media'],
+        'Hobby',
+        [],
+        [
+          { name: ['Work'], rule: { type: 'none' } },
+          { name: ['Media'], rule: { type: 'none' } },
+        ]
+      )
+    ).toBeNull();
+  });
+
+  test('the descendant message names the conflicting path', () => {
+    expect(en.ui.categoryEditor.descendantTaken).toContain('{path}');
+  });
+});

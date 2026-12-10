@@ -6,7 +6,9 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
       b-form-input(v-model="editing.name")
     b-input-group(:prepend="$t('ui.categoryEditor.parent')")
       b-select(v-model="editing.parent", :options="allCategories")
-    small.text-danger(v-if="nameTaken")
+    small.text-danger(v-if="nameCollision && nameCollision.descendant")
+      | {{ $t('ui.categoryEditor.descendantTaken', { path: nameCollision.path.join(' > ') }) }}
+    small.text-danger(v-else-if="nameTaken")
       | {{ $t('ui.categoryEditor.nameTaken') }}
     //| ID: {{editing.id}}
 
@@ -91,6 +93,39 @@ import { CANONICAL_SELECT_KEYS, normalizeSelectKeys, isEmptyCategoryParent } fro
 
 import 'vue-awesome/icons/trash';
 
+// The first destination path of an edit that collides with a category
+// outside the moved subtree (the edited root first), or null when none does.
+function findNameCollision(
+  classes: any[],
+  editing: any
+): { path: string[]; descendant: boolean } | null {
+  // Check the whole moved subtree: updateClass also renames descendants,
+  // whose destination paths must not collide with categories outside it.
+  const isValid = s => s !== null && s !== undefined && s !== '';
+  if (!isValid(editing.name)) {
+    return null;
+  }
+  const parent = Array.isArray(editing.parent) ? editing.parent.filter(isValid) : [];
+  const path = parent.concat(editing.name);
+  const own = classes.find(c => c.id === editing.id)?.name;
+  const isMoving = c =>
+    c.id === editing.id ||
+    (own && c.name.length > own.length && _.isEqual(c.name.slice(0, own.length), own));
+  const destinations = [path];
+  if (own) {
+    destinations.push(
+      ...classes
+        .filter(c => c.id !== editing.id && isMoving(c))
+        .map(c => path.concat(c.name.slice(own.length)))
+    );
+  }
+  // Empty generated parents may be replaced, but a rule-less parent with
+  // user metadata is a real collision, just like an explicit category.
+  const blocking = classes.filter(c => !isEmptyCategoryParent(c) && !isMoving(c));
+  const index = destinations.findIndex(p => blocking.some(c => _.isEqual(c.name, p)));
+  return index === -1 ? null : { path: destinations[index], descendant: index > 0 };
+}
+
 export default {
   name: 'CategoryEditModal',
   components: {
@@ -156,33 +191,10 @@ export default {
       return this.editing.rule.type === 'regex' && isRegexBroad(this.editing.rule.regex || '');
     },
     nameTaken: function () {
-      // Check the whole moved subtree: updateClass also renames descendants,
-      // whose destination paths must not collide with categories outside it.
-      const isValid = s => s !== null && s !== undefined && s !== '';
-      if (!isValid(this.editing.name)) {
-        return false;
-      }
-      const parent = Array.isArray(this.editing.parent) ? this.editing.parent.filter(isValid) : [];
-      const path = parent.concat(this.editing.name);
-      const classes = this.categoryStore.classes || [];
-      const own = classes.find(c => c.id === this.editing.id)?.name;
-      const isMoving = c =>
-        c.id === this.editing.id ||
-        (own && c.name.length > own.length && _.isEqual(c.name.slice(0, own.length), own));
-      const destinations = [path];
-      if (own) {
-        destinations.push(
-          ...classes
-            .filter(c => c.id !== this.editing.id && isMoving(c))
-            .map(c => path.concat(c.name.slice(own.length)))
-        );
-      }
-      // Empty generated parents may be replaced, but a rule-less parent with
-      // user metadata is a real collision, just like an explicit category.
-      return classes.some(
-        c =>
-          !isEmptyCategoryParent(c) && !isMoving(c) && destinations.some(p => _.isEqual(c.name, p))
-      );
+      return findNameCollision(this.categoryStore.classes || [], this.editing) !== null;
+    },
+    nameCollision: function () {
+      return findNameCollision(this.categoryStore.classes || [], this.editing);
     },
     validScore: function () {
       return this.editing.inherit_score || parseCategoryScore(this.editing.score) !== undefined;

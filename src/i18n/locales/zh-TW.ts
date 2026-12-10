@@ -978,6 +978,7 @@ export default {
       score: '分數',
       invalidScore:
         '請輸入有限數值，或選擇「繼承上層分類分數」。小數請輸入 1.125，整數請輸入 1125，請勿使用 1,125。',
+      descendantTaken: '子類別將被移至 {path}，但該類別已存在。請先重新命名或移動該類別。',
       remove: '移除分類',
       noRule: '無規則',
       none: '無',
