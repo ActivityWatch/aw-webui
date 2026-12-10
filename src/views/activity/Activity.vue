@@ -1687,6 +1687,8 @@ export default {
           this.viewsStore.isViewIdTaken(this.new_view.id),
         ],
         [this.$t('activity.errMissingId').toString(), this.new_view.id === ''],
+        // The view route treats "default" as an alias for the first view
+        [this.$t('activity.errIdReserved').toString(), this.new_view.id === 'default'],
         [this.$t('activity.errMissingName').toString(), this.new_view.name === ''],
       ];
       const errors = checks.filter(([, v]) => v).map(([k]) => k);
