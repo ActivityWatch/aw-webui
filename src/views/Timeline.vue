@@ -306,8 +306,17 @@ export default {
           });
         // A bucket may have been deleted in another tab. Retrying events against
         // the cached catalogue would fail again even though the server recovered.
-        this.bucketsRequest = refreshBuckets
-          ? store.loadBuckets().then(fetchEvents)
+        if (refreshBuckets && !this.bucketsRefreshRequest) {
+          this.bucketsRefreshRequest = store.loadBuckets().finally(() => {
+            this.bucketsRefreshRequest = null;
+          });
+        }
+        // Range changes during Retry must also wait for the fresh catalogue.
+        this.bucketsRequest = this.bucketsRefreshRequest
+          ? this.bucketsRefreshRequest.then(() =>
+              // An empty refreshed catalogue is valid; ensureLoaded would fetch it again.
+              store.buckets.length === 0 ? [] : fetchEvents()
+            )
           : fetchEvents();
         // Let the next call retry a failed fetch
         this.bucketsRequest.catch(() => {

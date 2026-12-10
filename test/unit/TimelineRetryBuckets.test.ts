@@ -53,6 +53,92 @@ describe('Timeline Retry refreshes the bucket catalogue', () => {
   afterEach(() => jest.restoreAllMocks());
 
   test.each([false, true])(
+    'date changes wait for the pending Retry refresh (refresh fails: %s)',
+    async failRefresh => {
+      mockGetBuckets.mockResolvedValue([bucket('surviving'), bucket('deleted')]);
+      mockGetEvents.mockResolvedValue(events);
+      const wrapper = shallowMount(TimelineView, {
+        stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true },
+      });
+      wrapper.setData({ daterange: day('2026-10-18') });
+      await flush();
+      mockGetEvents.mockImplementation(id =>
+        id === 'deleted' ? Promise.reject(new Error('bucket not found')) : Promise.resolve(events)
+      );
+      wrapper.setData({ daterange: day('2026-10-19') });
+      await flush();
+      expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+
+      let resolveRefresh;
+      let rejectRefresh;
+      mockGetBuckets.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            resolveRefresh = resolve;
+            rejectRefresh = reject;
+          })
+      );
+      mockGetBuckets.mockClear();
+      mockGetEvents.mockClear();
+      await wrapper.find('[role="alert"] b-button').trigger('click');
+      wrapper.setData({ daterange: day('2026-10-20') });
+      await flush();
+      expect(mockGetBuckets).toHaveBeenCalledTimes(1);
+      expect(mockGetEvents).not.toHaveBeenCalled();
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+
+      if (failRefresh) {
+        rejectRefresh(new Error('server unavailable'));
+        await flush();
+        expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+        expect((wrapper.vm as any).buckets).toBeNull();
+        mockGetBuckets.mockResolvedValue([bucket('surviving')]);
+        await wrapper.find('[role="alert"] b-button').trigger('click');
+      } else {
+        resolveRefresh([bucket('surviving')]);
+      }
+      await flush();
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+      expect((wrapper.vm as any).buckets.map(b => b.id)).toEqual(['surviving']);
+      expect(mockGetEvents).toHaveBeenCalledWith('surviving', {
+        start: moment.utc('2026-10-20').format(),
+        end: moment.utc('2026-10-21').format(),
+        limit: -1,
+      });
+      expect(mockGetEvents.mock.calls.every(([id]) => id === 'surviving')).toBe(true);
+      wrapper.destroy();
+    }
+  );
+
+  test('Retry accepts a freshly loaded empty catalogue without fetching it again', async () => {
+    mockGetBuckets.mockResolvedValue([bucket('deleted')]);
+    mockGetEvents.mockResolvedValue(events);
+    const wrapper = shallowMount(TimelineView, {
+      stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true },
+    });
+    wrapper.setData({ daterange: day('2026-10-18') });
+    await flush();
+    mockGetEvents.mockRejectedValue(new Error('bucket not found'));
+    wrapper.setData({ daterange: day('2026-10-19') });
+    await flush();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true);
+
+    mockGetBuckets.mockClear();
+    mockGetEvents.mockClear();
+    mockGetBuckets
+      .mockResolvedValueOnce([])
+      .mockRejectedValue(new Error('catalogue must not be fetched twice'));
+    await wrapper.find('[role="alert"] b-button').trigger('click');
+    await flush();
+    expect(mockGetBuckets).toHaveBeenCalledTimes(1);
+    expect(mockGetEvents).not.toHaveBeenCalled();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.find('.aw-loading').exists()).toBe(false);
+    expect((wrapper.vm as any).buckets).toEqual([]);
+    wrapper.destroy();
+  });
+
+  test.each([false, true])(
     'recovers after deletion (catalogue refresh fails first: %s)',
     async failRefresh => {
       mockGetBuckets.mockResolvedValue([bucket('surviving'), bucket('deleted')]);

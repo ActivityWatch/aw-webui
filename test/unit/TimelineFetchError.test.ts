@@ -9,6 +9,7 @@ jest.mock('~/util/awclient', () => ({
 jest.mock('~/stores/buckets', () => ({
   useBucketsStore: () => ({
     getBucketsWithEvents: mockGetBucketsWithEvents,
+    buckets: [{ id: 'window_laptop' }],
     loadBuckets: jest.fn().mockResolvedValue(undefined),
     bucketsAFK: () => [],
   }),
