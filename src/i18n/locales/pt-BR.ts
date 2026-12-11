@@ -980,6 +980,8 @@ export default {
       score: 'Pontuação',
       invalidScore:
         'Insira um número finito ou escolha “Herdar pontuação da categoria pai”. Em vez de 1,125, use 1.125 para um decimal ou 1125 para um número inteiro.',
+      descendantTaken:
+        'Uma subcategoria seria movida para {path}, que já existe. Renomeie ou mova essa categoria primeiro.',
       remove: 'Remover categoria',
       noRule: 'Sem regra',
       none: 'Nenhum',

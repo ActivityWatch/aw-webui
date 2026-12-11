@@ -1006,6 +1006,8 @@ export default {
       invalidScore:
         'Enter a finite number or choose Inherit parent score. Use 1.125 for a decimal or 1125 for a whole number instead of 1,125.',
       nameTaken: 'Another category already has this name under this parent.',
+      descendantTaken:
+        'A subcategory would move to {path}, which already exists. Rename or move that category first.',
       remove: 'Remove category',
       noRule: 'No rule',
       none: 'None',
