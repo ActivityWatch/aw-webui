@@ -115,6 +115,10 @@ div
     small.text-muted.ml-auto(v-if="view_mode === 'timeline'")
       | {{ $t('timeline.scrollHint') }}
 
+  b-alert.mb-2(v-if="loadError", variant="danger", show, role="alert")
+    | {{ $t('timeline.loadError') }}
+    b-button.ml-2(size="sm", variant="outline-danger", @click="getBuckets()") {{ $t('timeline.retry') }}
+
   b-alert.mb-2(v-if="buckets !== null && num_events === 0", variant="warning", show)
     | {{ $t('timeline.noEvents') }}
 
@@ -129,7 +133,7 @@ div
 
     aw-devonly(:reason="$t('ui.devOnly.timelineExperiment')")
       aw-calendar(:buckets="buckets", :categorizedEvents="categorizedEvents")
-  div(v-else)
+  div(v-else-if="!loadError")
     h1.aw-loading {{ $t('common.loading') }}
 </template>
 
@@ -161,6 +165,7 @@ export default {
       buckets: null,
       categorizedEvents: [],
       categoryError: false,
+      loadError: false,
       clients: null,
       fetchSeq: 0,
       daterange: null,
@@ -291,18 +296,52 @@ export default {
       const range = this.daterange;
       if (this.fetchedRange !== range) {
         this.fetchedRange = range;
-        this.bucketsRequest = useBucketsStore().getBucketsWithEvents({
-          start: range[0].format(),
-          end: range[1].format(),
-        });
+        const refreshBuckets = this.loadError;
+        this.loadError = false;
+        const store = useBucketsStore();
+        const fetchEvents = () =>
+          store.getBucketsWithEvents({
+            start: range[0].format(),
+            end: range[1].format(),
+          });
+        // A bucket may have been deleted in another tab. Retrying events against
+        // the cached catalogue would fail again even though the server recovered.
+        if (refreshBuckets && !this.bucketsRefreshRequest) {
+          this.bucketsRefreshRequest = store.loadBuckets().finally(() => {
+            this.bucketsRefreshRequest = null;
+          });
+        }
+        // Range changes during Retry must also wait for the fresh catalogue.
+        this.bucketsRequest = this.bucketsRefreshRequest
+          ? this.bucketsRefreshRequest.then(() =>
+              // An empty refreshed catalogue is valid; ensureLoaded would fetch it again.
+              store.buckets.length === 0 ? [] : fetchEvents()
+            )
+          : fetchEvents();
         // Let the next call retry a failed fetch
         this.bucketsRequest.catch(() => {
           if (this.fetchedRange === range) this.fetchedRange = null;
         });
       }
-      const fetched = await this.bucketsRequest;
+      let fetched;
+      try {
+        fetched = await this.bucketsRequest;
+      } catch (error) {
+        if (seq !== this.fetchSeq) return;
+        console.error('Could not load timeline events', error);
+        // Don't keep showing the previous range's events under the new range.
+        this.all_buckets = null;
+        this.hosts = null;
+        this.clients = null;
+        this.buckets = null;
+        this.categorizedEvents = [];
+        this.categoryError = false;
+        this.loadError = true;
+        return;
+      }
       // A newer call (range or filter change) took over while this one was loading
       if (seq !== this.fetchSeq) return;
+      this.loadError = false;
       this.all_buckets = Object.freeze(fetched);
 
       this.hosts = this.all_buckets

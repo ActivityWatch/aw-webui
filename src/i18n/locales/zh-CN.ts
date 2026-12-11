@@ -525,6 +525,8 @@ export default {
     scrollHint: '滚动缩放，滑动/水平滚动平移，方向键导航',
     loading: '加载中...',
     categorizedRow: '已分类',
+    loadError: '无法加载此范围内的事件。',
+    retry: '重试',
   },
   stopwatch: {
     title: '秒表',
