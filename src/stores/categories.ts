@@ -110,6 +110,9 @@ function comparableCategory(c: Category): Category {
 // otherwise compare against the pre-reset primary set. Remember the restored
 // defaults until that sync (or a discard) consumes them.
 const pendingRestoredPrimary = new WeakMap<State, Category[]>();
+// A renamed generated parent may lose its last child before the next sync.
+// Remember its identity so it cannot become a new explicit standalone category.
+const renamedImplicitParents = new WeakSet<Category>();
 
 /**
  * Copy current effective classes back into the primary active set.
@@ -125,7 +128,7 @@ const pendingRestoredPrimary = new WeakMap<State, Category[]>();
  * Removed secondary names are masked by tombstones on the primary set, so
  * renames/deletions survive reload without modifying the source set.
  */
-function syncToPrimarySet(state: State) {
+function syncToPrimarySet(state: State, importedBaseline?: Category[]) {
   // A pending restore is committed by the next sync, so consume it here.
   const restoredBaseline = pendingRestoredPrimary.get(state);
   pendingRestoredPrimary.delete(state);
@@ -135,18 +138,52 @@ function syncToPrimarySet(state: State) {
   if (!primarySet) return;
   // Reset all earlier masks, including names from sets that are inactive now.
   if (restoredBaseline) delete primarySet.tombstones;
-  const current = state.classes.map(cleanCategory);
-  if (state.active_set_ids.length === 1) {
-    primarySet.categories = current;
-    return;
-  }
-
   const key = (c: Category) => JSON.stringify(c.name);
   // What the primary set owns before the current edits. A "Restore defaults"
   // preview replaces that baseline with the restored defaults, so provenance is
   // decided against what the reset keeps instead of the stale set contents.
-  const primaryBaseline = restoredBaseline ?? primarySet.categories;
+  const primaryBaseline =
+    restoredBaseline ??
+    (state.active_set_ids.length === 1 ? importedBaseline : undefined) ??
+    primarySet.categories;
   const primaryNames = new Set(primaryBaseline.map(key));
+  if (state.active_set_ids.length === 1) {
+    // Untouched parents synthesized by createMissingParents stay implicit on
+    // save, so reload recreates them as replaceable placeholders instead of
+    // turning them into explicit `type: 'none'` categories (#1430).
+    // Renames retain generated-parent identity even when the new path is not
+    // in the baseline, including when its last child was deleted before save.
+    const synthesizedNames = new Set(
+      createMissingParents(_.cloneDeep(primaryBaseline))
+        .map(key)
+        .filter(k => !primaryNames.has(k))
+    );
+
+    const explicit = state.classes.filter(
+      c =>
+        !(
+          !primaryNames.has(key(c)) &&
+          (synthesizedNames.has(key(c)) || renamedImplicitParents.has(c)) &&
+          isEmptyCategoryParent(c)
+        )
+    );
+    // Once persisted, a parent is explicit in memory as well as on disk.
+    // Otherwise clearing its metadata and renaming again can mistake the old
+    // null rule for an untouched placeholder and drop an owned category.
+    for (const c of explicit) {
+      if (c.rule.type === null) c.rule = { type: 'none' };
+      renamedImplicitParents.delete(c);
+    }
+    primarySet.categories = explicit.map(cleanCategory);
+    // Drop orphaned placeholders from the live view too. Otherwise the next
+    // save has no child in its baseline to identify them as generated parents.
+    // Keep existing objects/ids for parents that still have descendants.
+    const effectiveNames = new Set(createMissingParents(primarySet.categories).map(key));
+    state.classes = state.classes.filter(c => effectiveNames.has(key(c)));
+    return;
+  }
+
+  const current = state.classes.map(cleanCategory);
   const secondary = new Map<string, Category>();
   for (const id of state.active_set_ids.slice(1)) {
     const set = state.category_sets.find(s => s.id === id);
@@ -525,14 +562,19 @@ export const useCategoryStore = defineStore('categories', {
     import(this: State, classes: Category[]) {
       // Unlike a named import, this replaces the preview instead of committing it.
       pendingRestoredPrimary.delete(this);
-      this.classes = assignIds(createMissingParents(classes));
+      // Normalize explicit legacy null rules before generating implicit parents,
+      // so only the latter retain the replaceable null marker in the live view.
+      const imported = classes.map(cleanCategory);
+      this.classes = assignIds(createMissingParents(imported));
       if (this.category_sets.length === 0) {
         const setId = this.active_set_ids[0] || 'default';
         this.category_sets = [{ id: setId, categories: [] }];
         this.active_set_ids = [setId];
       }
+      // Supply single-set ownership without the restore-defaults side effect
+      // that clears masks. Multi-set imports keep their existing provenance.
       // Keep the primary set in sync so save() persists the import, not defaults.
-      syncToPrimarySet(this);
+      syncToPrimarySet(this, imported);
       this.classes_unsaved_changes = true;
     },
     updateClass(this: State, new_class: Category) {
@@ -540,6 +582,17 @@ export const useCategoryStore = defineStore('categories', {
       const old_class = this.classes.find((c: Category) => c.id === new_class.id);
       const old_name = old_class.name;
       const parent_depth = old_class.name.length;
+      if (!_.isEqual(old_name, new_class.name)) {
+        for (const c of this.classes) {
+          if (
+            isEmptyCategoryParent(c) &&
+            (c.id === old_class.id ||
+              (c.name.length > parent_depth && _.isEqual(old_name, c.name.slice(0, parent_depth))))
+          ) {
+            renamedImplicitParents.add(c);
+          }
+        }
+      }
 
       // A legal move may land on generated parents. Drop only the destination
       // placeholders, not their children or any entries in the moving subtree;
