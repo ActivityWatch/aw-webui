@@ -279,6 +279,8 @@ export interface QueryOptions {
 
 interface State {
   loaded: boolean;
+  periodCategoryHistory: Record<string, IEvent[]>;
+  periodCategoryGeneration: number;
 
   window: {
     available: boolean;
@@ -426,6 +428,8 @@ export const useActivityStore = defineStore('activity', {
     },
 
     query_options: null,
+    periodCategoryHistory: {},
+    periodCategoryGeneration: 0,
     query_hosts: [],
     progress: null,
 
@@ -466,6 +470,70 @@ export const useActivityStore = defineStore('activity', {
   },
 
   actions: {
+    // Opt-in only: neighbouring category queries must not slow the default
+    // active-time chart. Never overwrite active.history or its cache identity.
+    async ensure_period_category_history(timeperiod: TimePeriod) {
+      const options = this.query_options;
+      const generation = ++this.periodCategoryGeneration;
+      if (!options || options.skip_active_history) return;
+      const contextCurrent = loadGuard(this);
+      const isCurrent = () => contextCurrent() && generation === this.periodCategoryGeneration;
+      this.periodCategoryHistory = {};
+      const mobile =
+        this.buckets.window.length && this.buckets.afk.length
+          ? null
+          : this.android_history_bucket();
+      if (
+        this.query_hosts.length < 2 &&
+        !mobile &&
+        !(this.buckets.window.length && this.buckets.afk.length)
+      )
+        return;
+      const unfiltered = { ...options, filter_categories: null, exclude_categories: null };
+      const params =
+        this.query_hosts.length > 1
+          ? this.multidevice_params(unfiltered, this.query_hosts)
+          : {
+              ...unfiltered,
+              categories: useCategoryStore().classes_for_query,
+              bid_browsers: this.buckets.browser,
+              bid_stopwatch: options.include_stopwatch ? this.buckets.stopwatch[0] : undefined,
+              ...(mobile
+                ? { bid_android: mobile, isIos: mobile.startsWith('aw-import-screentime') }
+                : { bid_window: this.buckets.window[0], bid_afk: this.buckets.afk[0] }),
+            };
+      const query = queries.categoryQuery(params);
+      const periods = timeperiodsAroundTimeperiod(timeperiod);
+      const errors: unknown[] = [];
+      for (const period of periods) {
+        const key = timeperiodToStr(period);
+        if (!selectPeriodsToQuery([key], {}).length) continue;
+        const events: IEvent[] = [];
+        try {
+          // Bound each request just like the existing category timeline. A
+          // neighbouring Year bar must not become one year-sized query.
+          for (const chunk of periodsForFullDesktopQuery(period)) {
+            if (!isCurrent()) return;
+            const result = await getClient().query([chunk], query);
+            if (!isCurrent()) return;
+            events.push(...(result[0].cat_events || []));
+          }
+        } catch (error) {
+          if (!isCurrent()) return;
+          // Leave the entire failed period grey, never publish partial totals.
+          // Independent neighbours can still load after one day times out.
+          errors.push(error);
+          continue;
+        }
+        this.periodCategoryHistory = {
+          ...this.periodCategoryHistory,
+          [key]: colorCategories(mergeEventsByKeys(events, ['$category'])),
+        };
+      }
+      // Preserve the view's error feedback after publishing healthy neighbours.
+      if (errors.length && isCurrent()) throw errors[0];
+    },
+
     async ensure_loaded(query_options: QueryOptions) {
       await useSettingsStore().ensureLoaded();
 
@@ -1546,6 +1614,7 @@ export const useActivityStore = defineStore('activity', {
 
       this.category.top = null;
       this.category.by_period = null;
+      this.periodCategoryHistory = {};
 
       this.active.duration = null;
       this.progress = null;
