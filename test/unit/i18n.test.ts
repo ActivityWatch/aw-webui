@@ -392,6 +392,21 @@ describe('i18n', () => {
     expect(localStorage.getItem('locale')).toBe('bn');
   });
 
+  // The total-time alert matches the literal category "All" (aw-notify-rs and
+  // aw-android compare it verbatim), so the help must not translate it.
+  // zh-CN instead says to leave the field empty, which saves "All".
+  test('notification help names the literal All category in every locale', async () => {
+    const { setAppLocale, i18n, SUPPORTED } = await loadI18n();
+    for (const locale of SUPPORTED) {
+      if (locale === 'zh-CN') continue;
+      await setAppLocale(locale);
+      expect([locale, i18n.t('settings.notifications.categoryHelp')]).toEqual([
+        locale,
+        expect.stringMatching(/\bAll\b/),
+      ]);
+    }
+  });
+
   test('Bengali notification help preserves the literal total-time category', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('bn');
