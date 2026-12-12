@@ -259,7 +259,7 @@ export default {
       category: 'Categoría',
       all: 'Todo',
       categoryHelp:
-        'Debe coincidir con el nombre de la categoría en las reglas de categorización de AW, o use Todo para el tiempo total.',
+        'Debe coincidir con el nombre de la categoría en las reglas de categorización de AW, o use "All" para el tiempo total.',
       thresholds: 'Umbrales',
       thresholdsPlaceholder: 'p. ej., 60, 120, 240',
       thresholdsHelp:
