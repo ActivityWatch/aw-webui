@@ -116,6 +116,44 @@ test('Exclude AFK cuts browser rows to not-afk time, keeps stopwatch and AFK-les
   expect(row('afk_laptop')).toBeUndefined();
 });
 
+test('a browser client filter still uses the hidden window bucket for always-active time', async () => {
+  const browserEvent = event(100, 60, 'site');
+  mockGetBucketsWithEvents.mockResolvedValue([
+    {
+      id: 'window_laptop',
+      type: 'currentwindow',
+      hostname: 'laptop',
+      client: 'window',
+      events: windowEvents(),
+    },
+    { id: 'afk_laptop', type: 'afkstatus', hostname: 'laptop', client: 'afk', events: [] },
+    {
+      id: 'web_laptop',
+      type: 'web.tab.current',
+      hostname: 'laptop',
+      client: 'browser',
+      events: [browserEvent],
+    },
+  ]);
+  const vm = context();
+  vm.filter_client = 'browser';
+  vm.filter_afk = true;
+  vm.always_active_pattern = 'Meeting';
+  await vm.getBuckets();
+
+  expect(vm.buckets.map(b => b.id)).toEqual(['web_laptop']);
+  // Inspect the actual query, rather than mocking the AFK-query method: the
+  // hidden window bucket must supply always-active periods to the browser row.
+  const query = mockQuery.mock.calls
+    .map(call => call[1].join('\n'))
+    .find(q =>
+      q.includes('RETURN = filter_period_intersect(query_bucket("web_laptop"), not_afk);')
+    );
+  expect(query).toContain('query_bucket("window_laptop")');
+  expect(query).toContain('filter_keyvals_regex(events, "app", "Meeting")');
+  expect(query).toContain('not_afk = period_union(not_afk, not_treat_as_afk);');
+});
+
 test('the per-bucket AFK query intersects that bucket with not_afk', async () => {
   const vm = context();
   mockQuery.mockResolvedValueOnce([[event(0, 5, 'site')]]);

@@ -456,9 +456,10 @@ export default {
       const bucketsStore = useBucketsStore();
       const result = [];
       // A host's window bucket carries the always-active rule into not_afk,
-      // so every row on that host is cut by the same active periods.
+      // so every row on that host is cut by the same active periods. Look it
+      // up before display filters: a browser-only view hides the window row.
       const windowByHost = {};
-      for (const bucket of buckets) {
+      for (const bucket of this.all_buckets) {
         if (bucket.type === 'currentwindow' && bucket.hostname) {
           windowByHost[bucket.hostname] = windowByHost[bucket.hostname] || bucket.id;
         }
