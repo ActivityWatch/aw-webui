@@ -32,6 +32,7 @@ export default {
       // segment is blanked mid-edit, and remounting then would drop focus.
       startOfDayInputKey: 0,
       saveError: '',
+      saveSeq: 0,
     };
   },
   computed: {
@@ -71,7 +72,11 @@ export default {
   methods: {
     reportSave(saving: Promise<unknown>) {
       this.saveError = '';
+      // Saves can overlap (two quick clicks); only the latest one may report, so
+      // a slow failure of an older save cannot override a newer success.
+      const seq = ++this.saveSeq;
       saving.catch(error => {
+        if (seq !== this.saveSeq) return;
         // update() keeps a rejected value so a later save can retry it; say it
         // was not saved instead of letting the control look saved (#1415).
         this.saveError = error instanceof Error ? error.message : String(error);

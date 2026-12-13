@@ -64,4 +64,24 @@ describe.each(cases)('%s save error', (_name, component, change) => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     wrapper.destroy();
   });
+
+  test('a stale rejection does not override a newer successful save', async () => {
+    const { wrapper, settings } = mountWidget();
+    let rejectFirst: (error: Error) => void;
+    settings.update.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectFirst = reject;
+      })
+    );
+    change(wrapper.vm);
+    settings.update.mockResolvedValueOnce(undefined);
+    change(wrapper.vm);
+    await flush(wrapper);
+
+    rejectFirst(new Error('late failure'));
+    await flush(wrapper);
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    wrapper.destroy();
+  });
 });
