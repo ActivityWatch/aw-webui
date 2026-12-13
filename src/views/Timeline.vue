@@ -455,6 +455,14 @@ export default {
     _applyAfkFilter: async function (buckets) {
       const bucketsStore = useBucketsStore();
       const result = [];
+      // A host's window bucket carries the always-active rule into not_afk,
+      // so every row on that host is cut by the same active periods.
+      const windowByHost = {};
+      for (const bucket of buckets) {
+        if (bucket.type === 'currentwindow' && bucket.hostname) {
+          windowByHost[bucket.hostname] = windowByHost[bucket.hostname] || bucket.id;
+        }
+      }
 
       for (const bucket of buckets) {
         // Hide AFK status buckets when AFK filtering is active
@@ -462,12 +470,21 @@ export default {
           continue;
         }
 
-        // For window buckets, replace events with AFK-filtered query results
-        if (bucket.type === 'currentwindow' && bucket.hostname) {
+        // Window rows and every other watcher row on a host with an AFK bucket
+        // (browser, editor, ...) are cut to not-afk time. Stopwatch rows are
+        // deliberate user entries, so they stay as recorded.
+        if (bucket.hostname && bucket.type !== 'general.stopwatch') {
           const afkBucketIds = bucketsStore.bucketsAFK(bucket.hostname);
           if (afkBucketIds.length > 0) {
             try {
-              const filteredEvents = await this._queryAfkFilteredEvents(bucket.id, afkBucketIds[0]);
+              const filteredEvents =
+                bucket.type === 'currentwindow'
+                  ? await this._queryAfkFilteredEvents(bucket.id, afkBucketIds[0])
+                  : await this._queryAfkFilteredBucket(
+                      bucket.id,
+                      afkBucketIds[0],
+                      windowByHost[bucket.hostname]
+                    );
               // Create a copy with filtered events to avoid mutating frozen all_buckets
               result.push({ ...bucket, events: filteredEvents });
               continue;
@@ -482,6 +499,32 @@ export default {
       }
 
       return result;
+    },
+
+    // Events of a non-window bucket, cut to the host's not-afk periods. With a
+    // window bucket the periods come from canonicalEvents, so always_active
+    // apps count as active here too; without one, from the AFK bucket alone.
+    _queryAfkFilteredBucket: async function (bucketId, afkBucketId, windowBucketId) {
+      const notAfk = windowBucketId
+        ? canonicalEvents({
+            bid_window: windowBucketId,
+            bid_afk: afkBucketId,
+            filter_afk: true,
+            always_active_pattern: this.always_active_pattern || undefined,
+            categories: [],
+            filter_categories: null,
+          })
+        : `not_afk = filter_keyvals(query_bucket(${JSON.stringify(
+            afkBucketId
+          )}), "status", ["not-afk"]);`;
+      const queryCode =
+        notAfk +
+        `\nRETURN = filter_period_intersect(query_bucket(${JSON.stringify(bucketId)}), not_afk);`;
+
+      const start = this.daterange[0].format();
+      const end = this.daterange[1].format();
+      const data = await getClient().query([`${start}/${end}`], querystr_to_array(queryCode));
+      return data[0] || [];
     },
 
     // Runs a canonicalEvents query to get window events filtered by AFK status,

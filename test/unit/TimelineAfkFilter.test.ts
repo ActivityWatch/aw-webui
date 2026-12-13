@@ -85,3 +85,44 @@ test('Exclude AFK keeps the category filter', async () => {
   expect(windowRow(vm).events.map(e => e.data.app)).toEqual(['Code', 'Code']);
   expect(windowRow(vm).events.map(e => e.data.title)).not.toContain('Code (away)');
 });
+
+// Forum t/790: with Exclude AFK on, browser and other rows kept their AFK-time
+// events because only the window row was re-queried.
+test('Exclude AFK cuts browser rows to not-afk time, keeps stopwatch and AFK-less hosts', async () => {
+  const browserEvents = [event(100, 60, 'site'), event(300, 60, 'site (away)')];
+  mockGetBucketsWithEvents.mockResolvedValue([
+    { id: 'window_laptop', type: 'currentwindow', hostname: 'laptop', events: windowEvents() },
+    { id: 'afk_laptop', type: 'afkstatus', hostname: 'laptop', events: [] },
+    { id: 'web_laptop', type: 'web.tab.current', hostname: 'laptop', events: browserEvents },
+    { id: 'stopwatch', type: 'general.stopwatch', hostname: 'laptop', events: [event(0, 9, 'x')] },
+    { id: 'web_phone', type: 'web.tab.current', hostname: 'phone', events: [event(0, 9, 'p')] },
+  ]);
+  const vm = context();
+  vm._queryAfkFilteredEvents = jest.fn(async () => afkFilteredEvents());
+  vm._queryAfkFilteredBucket = jest.fn(async () => browserEvents.slice(0, 1));
+  vm.filter_afk = true;
+  await vm.getBuckets();
+
+  expect(vm._queryAfkFilteredBucket).toHaveBeenCalledTimes(1);
+  expect(vm._queryAfkFilteredBucket).toHaveBeenCalledWith(
+    'web_laptop',
+    'afk_laptop',
+    'window_laptop'
+  );
+  const row = id => vm.buckets.find(b => b.id === id);
+  expect(row('web_laptop').events.map(e => e.data.app)).toEqual(['site']);
+  expect(row('stopwatch').events).toHaveLength(1);
+  expect(row('web_phone').events).toHaveLength(1);
+  expect(row('afk_laptop')).toBeUndefined();
+});
+
+test('the per-bucket AFK query intersects that bucket with not_afk', async () => {
+  const vm = context();
+  mockQuery.mockResolvedValueOnce([[event(0, 5, 'site')]]);
+  const events = await vm._queryAfkFilteredBucket('web_laptop', 'afk_laptop', 'window_laptop');
+
+  expect(events).toHaveLength(1);
+  const query = mockQuery.mock.calls[0][1].join('\n');
+  expect(query).toContain('not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);');
+  expect(query).toContain('RETURN = filter_period_intersect(query_bucket("web_laptop"), not_afk);');
+});
