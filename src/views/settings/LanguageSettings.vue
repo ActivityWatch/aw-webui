@@ -55,7 +55,7 @@ export default {
       // Saves can overlap (two quick clicks); only the latest one may report, so
       // a slow failure of an older save cannot override a newer success.
       const seq = ++this.saveSeq;
-      saving.catch(error => {
+      Promise.resolve(saving).catch(error => {
         if (seq !== this.saveSeq) return;
         // update() keeps a rejected value so a later save can retry it; say it
         // was not saved instead of letting the control look saved (#1415).

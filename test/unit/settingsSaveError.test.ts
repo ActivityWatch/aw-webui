@@ -85,3 +85,37 @@ describe.each(cases)('%s save error', (_name, component, change) => {
     wrapper.destroy();
   });
 });
+
+// Greptile on #1443: start of day and start of week save independently, so a
+// newer save of one must not swallow the failure of the other.
+describe('DaystartSettings independent controls', () => {
+  test('a failed start-of-day save still shows after a later start-of-week save succeeds', async () => {
+    const pinia = createTestingPinia({ createSpy: jest.fn });
+    const settings: any = useSettingsStore();
+    settings.$patch({ _loaded: true, startOfDay: '04:00' });
+    const wrapper: any = shallowMount(DaystartSettings, {
+      localVue,
+      pinia,
+      mocks: { $t: (key: string, args?: any) => (args ? `${key} ${args.error}` : key) },
+    });
+    let rejectDay: (error: Error) => void;
+    settings.update.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectDay = reject;
+      })
+    );
+    wrapper.vm.startOfDay = '05:00';
+    settings.update.mockResolvedValueOnce(undefined);
+    wrapper.vm.startOfWeek = 'Sunday';
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    rejectDay(new Error('day failed'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await wrapper.vm.$nextTick();
+
+    const errorAlert = wrapper.find('[role="alert"]');
+    expect(errorAlert.exists()).toBe(true);
+    expect(errorAlert.text()).toContain('day failed');
+    wrapper.destroy();
+  });
+});

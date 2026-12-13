@@ -31,11 +31,16 @@ export default {
       // entry. Not bumped on change: browsers emit change with '' as soon as a
       // segment is blanked mid-edit, and remounting then would drop focus.
       startOfDayInputKey: 0,
-      saveError: '',
-      saveSeq: 0,
+      // Tracked per setting: the two controls save independently, so a result
+      // for one must not hide or clear the other's failure.
+      saveErrors: { startOfDay: '', startOfWeek: '' },
+      saveSeqs: { startOfDay: 0, startOfWeek: 0 },
     };
   },
   computed: {
+    saveError() {
+      return this.saveErrors.startOfDay || this.saveErrors.startOfWeek;
+    },
     startOfDay: {
       get: function () {
         return this.settingsStore.startOfDay;
@@ -45,7 +50,7 @@ export default {
         // that get_hour_offset() parses as NaN ("NaN" hour labels).
         if (!VALID_TIME.test(value)) return;
         console.log('Set start of day to ' + value);
-        this.reportSave(this.settingsStore.update({ startOfDay: value }));
+        this.reportSave('startOfDay', this.settingsStore.update({ startOfDay: value }));
       },
     },
     startOfWeek: {
@@ -54,7 +59,7 @@ export default {
       },
       set: function (value) {
         console.log('Set start of week to ' + value);
-        this.reportSave(this.settingsStore.update({ startOfWeek: value }));
+        this.reportSave('startOfWeek', this.settingsStore.update({ startOfWeek: value }));
       },
     },
     weekOptions() {
@@ -70,16 +75,17 @@ export default {
     },
   },
   methods: {
-    reportSave(saving: Promise<unknown>) {
-      this.saveError = '';
-      // Saves can overlap (two quick clicks); only the latest one may report, so
-      // a slow failure of an older save cannot override a newer success.
-      const seq = ++this.saveSeq;
-      saving.catch(error => {
-        if (seq !== this.saveSeq) return;
+    reportSave(key: 'startOfDay' | 'startOfWeek', saving: Promise<unknown>) {
+      this.saveErrors[key] = '';
+      // Saves of the same setting can overlap (two quick clicks); only the latest
+      // one may report, so a slow failure of an older save cannot override a newer
+      // success.
+      const seq = ++this.saveSeqs[key];
+      Promise.resolve(saving).catch(error => {
+        if (seq !== this.saveSeqs[key]) return;
         // update() keeps a rejected value so a later save can retry it; say it
         // was not saved instead of letting the control look saved (#1415).
-        this.saveError = error instanceof Error ? error.message : String(error);
+        this.saveErrors[key] = error instanceof Error ? error.message : String(error);
       });
     },
     resetInvalidStartOfDay(event: FocusEvent) {
