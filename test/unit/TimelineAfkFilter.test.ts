@@ -164,3 +164,40 @@ test('the per-bucket AFK query intersects that bucket with not_afk', async () =>
   expect(query).toContain('not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);');
   expect(query).toContain('RETURN = filter_period_intersect(query_bucket("web_laptop"), not_afk);');
 });
+
+test('AFK-only hosts flood heartbeat gaps before selecting active periods', async () => {
+  const vm = context();
+  await vm._queryAfkFilteredBucket('web_laptop', 'afk_laptop', undefined);
+
+  const query = mockQuery.mock.calls[0][1].join('\n');
+  expect(query).toContain(
+    'not_afk = filter_keyvals(flood(query_bucket("afk_laptop")), "status", ["not-afk"]);'
+  );
+  expect(query).toContain('RETURN = filter_period_intersect(query_bucket("web_laptop"), not_afk);');
+});
+
+test('AFK-clipped bars cannot edit stored events and do not mutate query results', async () => {
+  const vm = context();
+  const clipped = [
+    Object.freeze({ ...event(0, 10, 'site'), id: 42 }),
+    Object.freeze({ ...event(30, 10, 'site'), id: 42 }),
+  ];
+  const stored = { ...event(0, 60, 'manual'), id: 99 };
+  vm.all_buckets = [];
+  vm._queryAfkFilteredBucket = jest.fn().mockResolvedValue(clipped);
+  vm._queryAfkFilteredEvents = jest.fn().mockResolvedValue(clipped);
+  const rows = await vm._applyAfkFilter([
+    { id: 'web_laptop', type: 'web.tab.current', hostname: 'laptop', events: [] },
+    { id: 'window_laptop', type: 'currentwindow', hostname: 'laptop', events: [] },
+    { id: 'stopwatch', type: 'general.stopwatch', hostname: 'laptop', events: [stored] },
+    { id: 'web_phone', type: 'web.tab.current', hostname: 'phone', events: [stored] },
+  ]);
+
+  for (const row of rows.slice(0, 2)) {
+    expect(row.events).toEqual(clipped.map(({ id: _id, ...bar }) => bar));
+    expect(row.events.every(bar => !Object.prototype.hasOwnProperty.call(bar, 'id'))).toBe(true);
+  }
+  expect(clipped.map(bar => bar.id)).toEqual([42, 42]);
+  expect(rows[2].events[0]).toBe(stored);
+  expect(rows[3].events[0]).toBe(stored);
+});

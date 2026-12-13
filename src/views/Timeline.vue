@@ -486,8 +486,15 @@ export default {
                       afkBucketIds[0],
                       windowByHost[bucket.hostname]
                     );
-              // Create a copy with filtered events to avoid mutating frozen all_buckets
-              result.push({ ...bucket, events: filteredEvents });
+              // Intersected bars may be clipped or split copies of stored events.
+              // Strip ids so the editor cannot save a fragment over the original.
+              // Copy events to avoid mutating frozen query results/all_buckets.
+              const displayEvents = filteredEvents.map(event => {
+                const copy = { ...event };
+                delete copy.id;
+                return copy;
+              });
+              result.push({ ...bucket, events: displayEvents });
               continue;
             } catch (e) {
               console.warn('AFK filter query failed, falling back to raw events:', e);
@@ -515,9 +522,9 @@ export default {
             categories: [],
             filter_categories: null,
           })
-        : `not_afk = filter_keyvals(query_bucket(${JSON.stringify(
+        : `not_afk = filter_keyvals(flood(query_bucket(${JSON.stringify(
             afkBucketId
-          )}), "status", ["not-afk"]);`;
+          )})), "status", ["not-afk"]);`;
       const queryCode =
         notAfk +
         `\nRETURN = filter_period_intersect(query_bucket(${JSON.stringify(bucketId)}), not_afk);`;
