@@ -15,6 +15,7 @@ div
       b-form-select(:text="startOfWeekLabel" size="sm" v-model="startOfWeek" variant="outline-dark" :options="weekOptions")
   small.text-muted
     | {{ $t('settings.daystart.startOfWeekHelp') }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 <script lang="ts">
 import { useSettingsStore } from '~/stores/settings';
@@ -30,6 +31,7 @@ export default {
       // entry. Not bumped on change: browsers emit change with '' as soon as a
       // segment is blanked mid-edit, and remounting then would drop focus.
       startOfDayInputKey: 0,
+      saveError: '',
     };
   },
   computed: {
@@ -42,7 +44,7 @@ export default {
         // that get_hour_offset() parses as NaN ("NaN" hour labels).
         if (!VALID_TIME.test(value)) return;
         console.log('Set start of day to ' + value);
-        this.settingsStore.update({ startOfDay: value });
+        this.reportSave(this.settingsStore.update({ startOfDay: value }));
       },
     },
     startOfWeek: {
@@ -51,7 +53,7 @@ export default {
       },
       set: function (value) {
         console.log('Set start of week to ' + value);
-        this.settingsStore.update({ startOfWeek: value });
+        this.reportSave(this.settingsStore.update({ startOfWeek: value }));
       },
     },
     weekOptions() {
@@ -67,6 +69,14 @@ export default {
     },
   },
   methods: {
+    reportSave(saving: Promise<unknown>) {
+      this.saveError = '';
+      saving.catch(error => {
+        // update() keeps a rejected value so a later save can retry it; say it
+        // was not saved instead of letting the control look saved (#1415).
+        this.saveError = error instanceof Error ? error.message : String(error);
+      });
+    },
     resetInvalidStartOfDay(event: FocusEvent) {
       const value = (event.target as HTMLInputElement).value;
       if (!VALID_TIME.test(value)) this.startOfDayInputKey++;

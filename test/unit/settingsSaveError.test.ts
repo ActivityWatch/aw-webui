@@ -1,0 +1,67 @@
+import { createLocalVue, shallowMount } from '@vue/test-utils';
+import BootstrapVue from 'bootstrap-vue';
+import { createTestingPinia } from '@pinia/testing';
+import { PiniaVuePlugin } from 'pinia';
+import Theme from '~/views/settings/Theme.vue';
+import LanguageSettings from '~/views/settings/LanguageSettings.vue';
+import DaystartSettings from '~/views/settings/DaystartSettings.vue';
+import { useSettingsStore } from '~/stores/settings';
+
+const localVue = createLocalVue();
+localVue.use(PiniaVuePlugin);
+localVue.use(BootstrapVue);
+
+// ActivityWatch/aw-webui#1415: these auto-save controls called update() without
+// handling a rejection, so a failed save looked saved until reload.
+const cases: [string, any, (vm: any) => void][] = [
+  ['Theme', Theme, vm => (vm.theme = 'dark')],
+  ['LanguageSettings', LanguageSettings, vm => (vm.locale = 'en')],
+  ['DaystartSettings start of day', DaystartSettings, vm => (vm.startOfDay = '05:00')],
+  ['DaystartSettings start of week', DaystartSettings, vm => (vm.startOfWeek = 'Sunday')],
+];
+
+describe.each(cases)('%s save error', (_name, component, change) => {
+  function mountWidget() {
+    const pinia = createTestingPinia({ createSpy: jest.fn });
+    const settings: any = useSettingsStore();
+    settings.$patch({ _loaded: true, theme: 'auto', locale: 'en', startOfDay: '04:00' });
+    const wrapper: any = shallowMount(component, {
+      localVue,
+      pinia,
+      mocks: { $t: (key: string, args?: any) => (args ? `${key} ${args.error}` : key) },
+    });
+    return { wrapper, settings };
+  }
+
+  async function flush(wrapper: any) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await wrapper.vm.$nextTick();
+  }
+
+  test('a rejected update shows an inline error', async () => {
+    const { wrapper, settings } = mountWidget();
+    settings.update.mockRejectedValueOnce(new Error('offline'));
+
+    change(wrapper.vm);
+    await flush(wrapper);
+
+    const errorAlert = wrapper.find('[role="alert"]');
+    expect(errorAlert.exists()).toBe(true);
+    expect(errorAlert.text()).toContain('offline');
+    wrapper.destroy();
+  });
+
+  test('a later successful update clears the error', async () => {
+    const { wrapper, settings } = mountWidget();
+    settings.update.mockRejectedValueOnce(new Error('offline'));
+    change(wrapper.vm);
+    await flush(wrapper);
+
+    settings.update.mockResolvedValueOnce(undefined);
+    change(wrapper.vm);
+    await flush(wrapper);
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    wrapper.destroy();
+  });
+});
