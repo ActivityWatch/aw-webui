@@ -50,8 +50,14 @@ function groupTimelineEntries(entries: IndexedEvent[], threshold: number): Index
       continue;
     }
     // Date truncates microsecond timestamps to milliseconds, while durations retain
-    // their precision. Treat differences below that resolution as adjacent.
-    if (members.length && Math.abs(item.start - members[members.length - 1].end) >= 1) flush();
+    // their precision. Watchers also stamp the closing heartbeat 1 ms before the
+    // next event (aw-watcher-web, aw-watcher-window on macOS, aw-watcher-afk), and
+    // truncation makes that gap read as anything below 2 ms. Treat such gaps, and
+    // overlaps below 1 ms, as adjacent.
+    if (members.length) {
+      const gap = item.start - members[members.length - 1].end;
+      if (gap <= -1 || gap >= 2) flush();
+    }
     members.push(item);
     if (item.end - members[0].start >= threshold * 1000) flush();
   }
