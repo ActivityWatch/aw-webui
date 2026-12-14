@@ -499,6 +499,7 @@ export default {
     invalidForm: '입력값이 잘못되었습니다: {errors}',
     errIdNotUnique: 'ID가 중복됩니다',
     errMissingId: 'ID가 없습니다',
+    errIdReserved: '"default"는 예약된 ID입니다',
     errMissingName: '이름이 없습니다',
   },
   activityView: {
@@ -743,6 +744,7 @@ export default {
       duration: '지속 시간',
       key: '키',
       value: '값',
+      endBeforeStart: '종료 시각이 시작 시각보다 앞섭니다. 저장하려면 시각을 수정하세요.',
     },
     visualizations: {
       bundleIds: '번들 ID',
@@ -997,6 +999,8 @@ export default {
       score: '점수',
       invalidScore:
         "유한한 숫자를 입력하거나 '부모 점수 상속'을 선택하세요. 1,125 대신 소수는 1.125, 정수는 1125로 입력하세요.",
+      descendantTaken:
+        '하위 카테고리가 옮겨질 위치 {path}이(가) 이미 있습니다. 먼저 그 카테고리의 이름을 바꾸거나 옮기세요.',
       remove: '카테고리 삭제',
       noRule: '규칙 없음',
       none: '없음',
