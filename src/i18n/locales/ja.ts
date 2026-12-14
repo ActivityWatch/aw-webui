@@ -478,6 +478,7 @@ export default {
     invalidForm: 'フォームの入力が無効です：{errors}',
     errIdNotUnique: 'ID が重複しています',
     errMissingId: 'ID がありません',
+    errIdReserved: '"default" は予約されています',
     errMissingName: '名前がありません',
   },
   activityView: {
@@ -644,7 +645,7 @@ export default {
     },
     categoryTree: { showPercent: '割合を表示' },
     selectCategories: {
-      chooseTag: 'タグを選択...',
+      chooseTag: 'カテゴリを選択...',
       customRegex: 'カスタム正規表現',
       useExisting: '既存のカテゴリを使用',
     },
@@ -715,6 +716,7 @@ export default {
       duration: '期間',
       key: 'キー',
       value: '値',
+      endBeforeStart: '終了が開始より前です。保存するには時刻を修正してください。',
     },
     visualizations: { bundleIds: 'バンドル ID' },
     eventList: {
@@ -968,6 +970,8 @@ export default {
       score: 'スコア',
       invalidScore:
         '有限の数値を入力するか、「親のスコアを継承」を選んでください。 1,125 の代わりに、小数なら 1.125、整数なら 1125 と入力してください。',
+      descendantTaken:
+        'サブカテゴリの移動先 {path} は既に存在します。先にそのカテゴリの名前を変更するか移動してください。',
       remove: 'カテゴリを削除',
       noRule: 'ルールなし',
       none: 'なし',

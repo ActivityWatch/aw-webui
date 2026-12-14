@@ -451,6 +451,7 @@ export default {
     invalidForm: '表单输入无效：{errors}',
     errIdNotUnique: 'ID 不唯一',
     errMissingId: '缺少 ID',
+    errIdReserved: '"default" 是保留的 ID',
     errMissingName: '缺少名称',
   },
   activityView: {
@@ -614,7 +615,7 @@ export default {
     },
     categoryTree: { showPercent: '显示百分比' },
     selectCategories: {
-      chooseTag: '选择标签...',
+      chooseTag: '选择分类...',
       customRegex: '自定义正则表达式',
       useExisting: '使用现有分类',
     },
@@ -682,6 +683,7 @@ export default {
       duration: '时长',
       key: '键',
       value: '值',
+      endBeforeStart: '结束时间早于开始时间。请更正时间后再保存。',
     },
     visualizations: { bundleIds: 'Bundle ID' },
     eventList: {

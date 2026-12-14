@@ -469,6 +469,7 @@ export default {
     invalidForm: 'إدخال النموذج غير صالح: {errors}',
     errIdNotUnique: 'المعرّف غير فريد',
     errMissingId: 'المعرّف مفقود',
+    errIdReserved: '"default" محجوز',
     errMissingName: 'الاسم مفقود',
   },
   activityView: {
@@ -634,7 +635,7 @@ export default {
     },
     categoryTree: { showPercent: 'عرض النسبة المئوية' },
     selectCategories: {
-      chooseTag: 'اختر وسمًا...',
+      chooseTag: 'اختر فئة...',
       customRegex: 'regex مخصص',
       useExisting: 'استخدام الفئات الحالية',
     },
@@ -704,6 +705,7 @@ export default {
       duration: 'المدة',
       key: 'المفتاح',
       value: 'القيمة',
+      endBeforeStart: 'النهاية قبل البداية. صحّح الأوقات للحفظ.',
     },
     visualizations: { bundleIds: 'معرّفات الحزم' },
     eventList: {

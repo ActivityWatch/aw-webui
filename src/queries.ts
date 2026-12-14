@@ -234,7 +234,10 @@ function queryBucket(bid: string): string {
 //  - Filters by category (if filter_categories set)
 //  - Hides categories (if exclude_categories set)
 // Puts it's results in `events` and `not_afk` (if not_afk available for platform).
-export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams): string {
+export function canonicalEvents(
+  params: DesktopQueryParams | AndroidQueryParams,
+  stopwatchExcludeCategories = params.exclude_categories
+): string {
   // Needs escaping for regex patterns like '\w' to work (JSON.stringify adds extra unnecessary escaping)
   const categories_str = params.categories
     ? JSON.stringify(params.categories).replace(/\\\\/g, '\\')
@@ -246,6 +249,13 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
   const hide_str =
     params.exclude_categories && params.exclude_categories.length > 0
       ? JSON.stringify(params.exclude_categories)
+      : '';
+
+  // Multidevice defers shared window filters until after the host union, but
+  // hidden stopwatch sessions must never replace the window time below them.
+  const stopwatch_hide_str =
+    stopwatchExcludeCategories && stopwatchExcludeCategories.length > 0
+      ? JSON.stringify(stopwatchExcludeCategories)
       : '';
 
   // For simplicity, we assume that bid_window and bid_android are exchangeable (note however it needs special treatment)
@@ -325,7 +335,7 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
         // With hidden categories, the union moves below: a stopwatch session
         // is usually Uncategorized, and union_no_overlap would cut the
         // window time under it out before the hide step could keep it.
-        (hide_str ? '' : 'events = union_no_overlap(stopwatch_events, events);')
+        (stopwatch_hide_str ? '' : 'events = union_no_overlap(stopwatch_events, events);')
       : 'stopwatch_events = [];',
     // Categorize
     params.categories ? `events = categorize(events, ${categories_str});` : '',
@@ -344,18 +354,25 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
         // cannot keep browser time that sat under hidden window events.
         (isDesktopParams(params) && params.bid_browsers
           ? 'browser_events = filter_period_intersect(browser_events, events);'
-          : '') +
-        // Stopwatch sessions are categorized and hidden on their own, then
-        // unioned over the window events that stay: hiding an Uncategorized
-        // session must not remove the window time under it.
-        (params.bid_stopwatch
-          ? (params.categories
-              ? `stopwatch_shown = categorize(stopwatch_events, ${categories_str});`
-              : 'stopwatch_shown = stopwatch_events;') +
-            `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${hide_str});` +
-            'events = union_no_overlap(stopwatch_shown, events);' +
-            'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
           : '')
+      : '',
+    // In multidevice merged mode, window hiding is deferred, but browser
+    // provenance must be checked before shown stopwatch sessions replace it.
+    !hide_str && stopwatch_hide_str && isDesktopParams(params) && params.bid_browsers
+      ? 'browser_visible_events = events;' +
+        `browser_visible_events = exclude_keyvals(browser_visible_events, "$category", ${stopwatch_hide_str});` +
+        'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
+      : '',
+    // Stopwatch sessions are categorized and hidden on their own, then
+    // unioned over the window events that stay: hiding an Uncategorized
+    // session must not remove the window time under it.
+    params.bid_stopwatch && stopwatch_hide_str
+      ? (params.categories
+          ? `stopwatch_shown = categorize(stopwatch_events, ${categories_str});`
+          : 'stopwatch_shown = stopwatch_events;') +
+        `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${stopwatch_hide_str});` +
+        'events = union_no_overlap(stopwatch_shown, events);' +
+        'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
       : '',
     // Filter out selected categories. Only emit when the list is non-empty: an
     // empty allow-list would drop every event rather than skip the filter.
@@ -375,19 +392,67 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
   ].join('\n');
 }
 
+// Hide and "Show category" steps for a multidevice query, applied to `target`
+// after the host-priority union. They must run on the merged events: filtering
+// each host first lets a lower-priority host's overlapping event through where
+// the higher-priority host's event was filtered away, so a filter or hide would
+// hand time to another category. Hide runs before show, as in canonicalEvents.
+function multideviceHide(params: MultiQueryParams, target: string): string {
+  return params.exclude_categories && params.exclude_categories.length > 0
+    ? `${target} = exclude_keyvals(${target}, "$category", ${JSON.stringify(
+        params.exclude_categories
+      )});`
+    : '';
+}
+
+function multideviceShow(params: MultiQueryParams, target: string): string {
+  return params.filter_categories && params.filter_categories.length > 0
+    ? `${target} = filter_keyvals(${target}, "$category", ${JSON.stringify(
+        params.filter_categories
+      )});`
+    : '';
+}
+
+function multideviceCategoryFilter(params: MultiQueryParams, target: string): string {
+  return multideviceHide(params, target) + multideviceShow(params, target);
+}
+
 // With trackHostDurations, also records per-host durations for the
 // per-device breakdown: host_cumulative_<i> is the merged duration after host
 // i is added (its credited share is the difference from host i-1, so shares add
 // up to the merged total), and host_raw_<i> is the host's own duration before
-// overlap resolution.
+// overlap resolution. Both count only what the category filter and hide leave.
 export function canonicalMultideviceEvents(
   params: MultiQueryParams,
   trackHostDurations = false,
   includeBrowsers = false
 ): string {
-  // First, query each device individually
+  // Explicit desktop category overrides replace shared settings in get_params.
+  // Keep that legacy per-host mode for callers asking for different filters on
+  // different devices; the UI's shared category selection uses the merged mode.
+  const perHostCategories = params.hosts.some(host => {
+    const overrides = params.host_params[host];
+    return (
+      overrides &&
+      !isAndroidParams(overrides) &&
+      (overrides.filter_categories?.length || overrides.exclude_categories?.length)
+    );
+  });
+  const mergedParams = perHostCategories
+    ? { ...params, filter_categories: [], exclude_categories: [] }
+    : params;
+  // Shared filters run after the union unless per-host filters were requested.
   const queries: string[] = _.map(params.hosts, (_hostname, i) => {
-    return canonicalEvents(get_params(params, i, includeBrowsers));
+    const hostParams = get_params(params, i, includeBrowsers);
+    if (perHostCategories) return canonicalEvents(hostParams);
+    return canonicalEvents(
+      {
+        ...hostParams,
+        filter_categories: [],
+        exclude_categories: [],
+      },
+      hostParams.exclude_categories
+    );
   });
 
   // Now we need to combine the queries to get a single series of events.
@@ -405,18 +470,43 @@ export function canonicalMultideviceEvents(
     events = union_no_overlap(events, events_${suffix});
     not_afk = union_no_overlap(not_afk, not_afk_${suffix});
     `;
-    if (includeBrowsers) {
-      query += `
-    browser_events = union_no_overlap(browser_events, browser_events_${suffix});
-    `;
-    }
     if (trackHostDurations) {
-      query += `
+      const shown = multideviceCategoryFilter(mergedParams, 'shown_events');
+      query += shown
+        ? `
+    shown_events = events;
+    ${shown}
+    host_cumulative_${i} = sum_durations(shown_events);
+    raw_shown_events = events_${suffix};
+    ${multideviceCategoryFilter(mergedParams, 'raw_shown_events')}
+    host_raw_${i} = sum_durations(raw_shown_events);
+    `
+        : `
     host_cumulative_${i} = sum_durations(events);
     host_raw_${i} = sum_durations(events_${suffix});
     `;
     }
   }
+
+  query += multideviceHide(mergedParams, 'events');
+  if (includeBrowsers) {
+    for (let i = 0; i < queries.length; i++) {
+      const suffix = hostVariableSuffix(params, i);
+      // Match canonicalEvents: only desktop browsers are clipped by category
+      // hides. iOS and custom Android buckets need not overlap app periods.
+      // Clip desktops before merging browsers so mobile-only time survives.
+      if (mergedParams.exclude_categories?.length && isDesktopParams(get_params(params, i, true))) {
+        query += `
+    browser_events_${suffix} = filter_period_intersect(browser_events_${suffix}, events);
+    `;
+      }
+      query += `
+    browser_events = union_no_overlap(browser_events, browser_events_${suffix});
+    `;
+    }
+  }
+  // Show category must not narrow browser statistics, even with a hide set.
+  query += multideviceShow(mergedParams, 'events');
 
   return query;
 }

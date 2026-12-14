@@ -485,6 +485,7 @@ export default {
     invalidForm: '表單輸入無效：{errors}',
     errIdNotUnique: 'ID 重複',
     errMissingId: '缺少 ID',
+    errIdReserved: '"default" 是保留的 ID',
     errMissingName: '缺少名稱',
   },
   activityView: {
@@ -726,6 +727,7 @@ export default {
       duration: '時長',
       key: '鍵',
       value: '值',
+      endBeforeStart: '結束時間早於開始時間。請更正時間後再儲存。',
     },
     visualizations: {
       bundleIds: 'Bundle ID',
@@ -976,6 +978,7 @@ export default {
       score: '分數',
       invalidScore:
         '請輸入有限數值，或選擇「繼承上層分類分數」。小數請輸入 1.125，整數請輸入 1125，請勿使用 1,125。',
+      descendantTaken: '子分類將被移至 {path}，但該分類已存在。請先重新命名或移動該分類。',
       remove: '移除分類',
       noRule: '無規則',
       none: '無',

@@ -118,18 +118,19 @@ describe('Activity URL date and period validation', () => {
     });
   });
 
-  test('the unknown-period toolbar selects Day without an empty extended-period pill', async () => {
-    const vm = makeVm('foo', '2026-10-15');
+  function mountToolbar(periodLength: string, date: string) {
+    const vm = makeVm(periodLength, date);
     const localVue = createLocalVue();
     localVue.use(BootstrapVue);
     localVue.filter('friendlyduration', value => value);
-    // Render the real template, without starting queries or installing its watchers.
+    localVue.filter('friendlyperiod', value => value.start);
+    // Keep the production clock lifecycle, without starting queries or installing watchers.
     const wrapper = shallowMount(
-      { ...Activity, created: [], mounted: [], beforeDestroy: [], watch: {} },
+      { ...Activity, mounted: [], watch: {} },
       {
         localVue,
         stubs: ['router-view', 'aw-devonly', 'aw-periodusage', 'icon'],
-        propsData: { host: 'test', periodLength: 'foo', date: '2026-10-15' },
+        propsData: { host: 'test', periodLength, date },
         mocks: {
           $t: (k: string) => k,
           $route: { params: {}, query: {}, meta: { subview: 'view' } },
@@ -146,6 +147,12 @@ describe('Activity URL date and period validation', () => {
         },
       }
     );
+    jest.spyOn((wrapper.vm as any).activityStore, 'reset').mockResolvedValue(undefined);
+    return wrapper;
+  }
+
+  test('the unknown-period toolbar selects Day without an empty extended-period pill', async () => {
+    const wrapper = mountToolbar('foo', '2026-10-15');
     const buttons = wrapper.find('.activity-toolbar b-button-group-stub').findAll('b-button-stub');
     expect(buttons.length).toBe(3);
     expect(buttons.at(0).text()).toBe('activity.periodDay');
@@ -158,6 +165,45 @@ describe('Activity URL date and period validation', () => {
     });
     wrapper.destroy();
   });
+
+  // ActivityWatch/aw-webui#1412: the day picker was bound to an unset `today`, so it had no max.
+  test('the day picker cannot select a date after today', () => {
+    const wrapper = mountToolbar('day', '2026-10-15');
+    expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-20');
+    wrapper.destroy();
+  });
+
+  test('the mounted day picker advances at the configured start of day', async () => {
+    jest.setSystemTime(new Date(2026, 9, 21, 3, 59, 30));
+    const wrapper = mountToolbar('day', '2026-10-15');
+    (wrapper.vm as any).settingsStore.startOfDay = '04:00';
+    await wrapper.vm.$nextTick();
+    try {
+      expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-20');
+      jest.advanceTimersByTime(60000);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-21');
+      expect(wrapper.props('date')).toBe('2026-10-15');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test.each(['focus', 'visibilitychange', 'focusin'])(
+    'the mounted day picker resyncs on %s after suspension',
+    async event => {
+      const wrapper = mountToolbar('day', '2026-10-15');
+      try {
+        expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-20');
+        jest.setSystemTime(new Date(2026, 9, 22, 9));
+        (event === 'focus' ? window : document).dispatchEvent(new Event(event));
+        await wrapper.vm.$nextTick();
+        expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-22');
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
 
   // Object.prototype names are inherited, so a plain `in` check accepted them and
   // the duration lookup then returned Object's constructor instead of a duration.

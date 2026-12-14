@@ -459,6 +459,7 @@ export default {
     invalidForm: 'Entrada de formulario no válida: {errors}',
     errIdNotUnique: 'El ID no es único',
     errMissingId: 'Falta el ID',
+    errIdReserved: '"default" está reservado',
     errMissingName: 'Falta el nombre',
     periodExactInterval: 'horas exactas',
     intervalStart: 'Hora de inicio',
@@ -649,7 +650,7 @@ export default {
     },
     categoryTree: { showPercent: 'Mostrar porcentaje' },
     selectCategories: {
-      chooseTag: 'Elija una etiqueta...',
+      chooseTag: 'Elija una categoría...',
       customRegex: 'Regex personalizada',
       useExisting: 'Usar categorías existentes',
     },
@@ -720,6 +721,7 @@ export default {
       duration: 'Duración',
       key: 'Clave',
       value: 'Valor',
+      endBeforeStart: 'El final es anterior al inicio. Corrija las horas para guardar.',
     },
     visualizations: { bundleIds: 'IDs de bundle' },
     eventList: {

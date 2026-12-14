@@ -499,6 +499,7 @@ export default {
     invalidForm: 'Ungültige Eingabe: {errors}',
     errIdNotUnique: 'ID ist nicht eindeutig',
     errMissingId: 'ID fehlt',
+    errIdReserved: '"default" ist reserviert',
     errMissingName: 'Name fehlt',
   },
   activityView: {
@@ -661,7 +662,7 @@ export default {
     },
     categoryTree: { showPercent: 'Prozent anzeigen' },
     selectCategories: {
-      chooseTag: 'Tag auswählen...',
+      chooseTag: 'Kategorie auswählen...',
       customRegex: 'Eigener Regex',
       useExisting: 'Vorhandene Kategorien verwenden',
     },
@@ -733,6 +734,7 @@ export default {
       duration: 'Dauer',
       key: 'Schlüssel',
       value: 'Wert',
+      endBeforeStart: 'Das Ende liegt vor dem Beginn. Korrigieren Sie die Zeiten, um zu speichern.',
     },
     visualizations: { bundleIds: 'Bundle-IDs' },
     eventList: {

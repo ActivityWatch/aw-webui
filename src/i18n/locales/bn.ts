@@ -473,6 +473,7 @@ export default {
     invalidForm: 'ফর্মের ইনপুট অবৈধ: {errors}',
     errIdNotUnique: 'ID অনন্য নয়',
     errMissingId: 'ID নেই',
+    errIdReserved: '"default" সংরক্ষিত',
     errMissingName: 'নাম নেই',
   },
   activityView: {
@@ -639,7 +640,7 @@ export default {
     },
     categoryTree: { showPercent: 'শতাংশ দেখান' },
     selectCategories: {
-      chooseTag: 'একটি ট্যাগ বেছে নিন...',
+      chooseTag: 'একটি বিভাগ বেছে নিন...',
       customRegex: 'কাস্টম রেজেক্স',
       useExisting: 'বিদ্যমান বিভাগ ব্যবহার করুন',
     },
@@ -710,6 +711,7 @@ export default {
       duration: 'সময়কাল',
       key: 'কী',
       value: 'মান',
+      endBeforeStart: 'শেষের সময় শুরুর আগে। সংরক্ষণ করতে সময় ঠিক করুন।',
     },
     visualizations: { bundleIds: 'বান্ডল ID' },
     eventList: {

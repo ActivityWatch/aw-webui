@@ -1132,6 +1132,7 @@ export default {
     this.navigationTimer = setInterval(this.updateNavigationClock, 60000);
     window.addEventListener('focus', this.updateNavigationClock);
     document.addEventListener('visibilitychange', this.updateNavigationClock);
+    document.addEventListener('focusin', this.updateNavigationClock);
   },
 
   mounted: async function () {
@@ -1152,6 +1153,7 @@ export default {
     if (this.navigationTimer !== null) clearInterval(this.navigationTimer);
     window.removeEventListener('focus', this.updateNavigationClock);
     document.removeEventListener('visibilitychange', this.updateNavigationClock);
+    document.removeEventListener('focusin', this.updateNavigationClock);
     this.priorityDisposed = true;
     // Cancels pending requests and resets store
     await this.activityStore.reset();
@@ -1687,6 +1689,8 @@ export default {
           this.viewsStore.isViewIdTaken(this.new_view.id),
         ],
         [this.$t('activity.errMissingId').toString(), this.new_view.id === ''],
+        // The view route treats "default" as an alias for the first view
+        [this.$t('activity.errIdReserved').toString(), this.new_view.id === 'default'],
         [this.$t('activity.errMissingName').toString(), this.new_view.name === ''],
       ];
       const errors = checks.filter(([, v]) => v).map(([k]) => k);
