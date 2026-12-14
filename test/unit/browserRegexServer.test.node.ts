@@ -194,6 +194,85 @@ describeWithServer('browser regex matching through the server', () => {
     }
   });
 
+  test('keeps a page on the Android browser that showed it', async () => {
+    if (probeError) throw probeError;
+    if (!supportsMergeSubwatcherFields()) return;
+    const suffix = `android-switch-${process.pid}-${Date.now()}`;
+    const appBucket = `aw-watcher-android-${suffix}`;
+    const webBucket = `aw-watcher-android-web-${suffix}`;
+    const extensionBucket = `aw-watcher-web-firefox_${suffix}`;
+    const created: string[] = [];
+    const event = (second: number, seconds: number, data: Record<string, unknown>) => ({
+      timestamp: new Date(Date.UTC(2026, 0, 1, 12, 0, second)).toISOString(),
+      duration: seconds,
+      data,
+    });
+    const firefox = { app: 'Firefox', package: 'org.mozilla.firefox', classname: 'Home' };
+    const chrome = { app: 'Chrome', package: 'com.android.chrome', classname: 'Main' };
+    const video = { url: 'video.example/watch', title: '' };
+    try {
+      for (const [id, type, events] of [
+        [
+          appBucket,
+          'currentwindow',
+          [event(0, 60, firefox), event(60, 60, chrome), event(120, 30, firefox)],
+        ],
+        [
+          webBucket,
+          'web.tab.current',
+          [
+            // Still reported for 20 s after switching to Chrome
+            event(0, 80, { ...video, browser: 'org.mozilla.firefox' }),
+            event(80, 10, { url: 'code.example/repo', title: '', browser: 'com.android.chrome' }),
+            // A browser without known package must not lend its url to another one
+            event(90, 30, { ...video, browser: 'org.example.browser' }),
+          ],
+        ],
+        // Extension events name no browser, their bucket does
+        [extensionBucket, 'web.tab.current', [event(110, 40, video)]],
+      ] as const) {
+        await request(`/buckets/${id}`, 'POST', {
+          client: 'aw-webui-regression-test',
+          type,
+          hostname: suffix,
+        });
+        created.push(id);
+        await request(`/buckets/${id}/events`, 'POST', events);
+      }
+      const query = appQuery(
+        appBucket,
+        [
+          [['Browsing'], { type: 'regex', regex: '^(Firefox|Chrome)$' }],
+          [['Media', 'Video'], { type: 'regex', regex: 'video\\.example' }],
+          [['Work', 'Code'], { type: 'regex', regex: 'code\\.example' }],
+        ],
+        [],
+        false,
+        100,
+        [],
+        [webBucket, extensionBucket]
+      );
+      const [result] = await request('/query/', 'POST', {
+        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:05:00Z'],
+        query,
+      });
+      const byAppAndCategory = Object.fromEntries(
+        result.app_cat_events.map((e: any) => [
+          `${e.data.app}: ${e.data.$category.join(' > ')}`,
+          e.duration,
+        ])
+      );
+      expect(byAppAndCategory).toEqual({
+        'Firefox: Media > Video': 90,
+        'Chrome: Work > Code': 10,
+        'Chrome: Browsing': 50,
+      });
+      expect(result.duration).toBe(150);
+    } finally {
+      for (const id of created) await request(`/buckets/${id}`, 'DELETE');
+    }
+  });
+
   async function request(path: string, method: string, body?: unknown): Promise<any> {
     const response = await fetch(`${server}/api/0${path}`, {
       method,

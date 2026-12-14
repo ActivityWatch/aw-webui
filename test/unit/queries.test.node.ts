@@ -1255,19 +1255,27 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
     const PRE_MERGE = 'events = merge_events_by_keys(events, ["app"]);';
     const POST_MERGE = 'events = merge_events_by_keys(events, ["app", "$category"]);';
 
-    test('copies the url onto browser apps only, before categorizing', () => {
+    // Browsers that only aw-watcher-android-web knows, and one with its own bucket type
+    test.each(['org.mozilla.fennec_fdroid', 'com.sec.android.app.sbrowser', 'com.android.chrome'])(
+      'copies the url of pages shown by %s onto its app events only, before categorizing',
+      name => {
+        const query = canonicalEvents(android);
+        const app = `package_events = filter_keyvals(browser_app_events, "package", ["${name}"]);`;
+        const pages = `package_pages = filter_keyvals(page_events, "browser", ["${name}"]);`;
+        expect(query).toContain(app);
+        expect(query).toContain(pages);
+        expect(query.indexOf(pages)).toBeGreaterThan(query.indexOf(app));
+        expect(query.indexOf(pages)).toBeLessThan(query.indexOf('events = categorize('));
+      }
+    );
+
+    test('never copies an incognito url', () => {
       const query = canonicalEvents(android);
-      const merge =
-        'browser_app_events = merge_subwatcher_fields(browser_app_events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");';
-      expect(query).toContain(merge);
-      expect(query.indexOf(merge)).toBeLessThan(query.indexOf('events = categorize('));
-      const select = query
-        .split('\n')
-        .find(line => line.includes('browser_app_events = filter_keyvals(events, "package",'));
-      // Browsers that only aw-watcher-android-web knows, and one with its own bucket type
-      expect(select).toContain('"org.mozilla.fennec_fdroid"');
-      expect(select).toContain('"com.sec.android.app.sbrowser"');
-      expect(select).toContain('"com.android.chrome"');
+      for (const name of ['page_events', 'extension_events']) {
+        expect(query).toMatch(
+          new RegExp(`${name} = exclude_keyvals\\(\\w+, "incognito", \\[true\\]\\);`)
+        );
+      }
     });
 
     test('merges by app only after categorizing, and per category', () => {

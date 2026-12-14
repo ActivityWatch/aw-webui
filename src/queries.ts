@@ -270,7 +270,6 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
       (isAndroidParams(params) && params.bid_browsers && params.bid_browsers.length > 0)
   );
   const enrichAndroid = isAndroidParams(params) && enrichesAndroidEvents(params);
-  const browser_packages_str = JSON.stringify(androidBrowserPackages());
 
   return [
     // Fetch window/app events
@@ -362,16 +361,7 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
       : '',
     // Same for Android, where it matters more: app events carry no title, so
     // without the url all time in a browser gets one and the same category.
-    // Limited to browser packages, because aw-watcher-android-web can report a
-    // page for slightly longer than its browser was in the foreground, and the
-    // url must not end up on the app opened next.
-    enrichAndroid
-      ? `browser_app_events = filter_keyvals(events, "package", ${browser_packages_str});
-         browser_app_events = merge_subwatcher_fields(browser_app_events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");
-         browser_app_events = split_url_events(browser_app_events);
-         events = exclude_keyvals(events, "package", ${browser_packages_str});
-         events = sort_by_timestamp(concat(events, browser_app_events));`
-      : '',
+    enrichAndroid ? androidUrlEnrichment() : '',
     params.bid_stopwatch
       ? `stopwatch_events = query_bucket("${params.bid_stopwatch}");` +
         // With hidden categories, the union moves below: a stopwatch session
@@ -591,6 +581,31 @@ function androidBrowserPackages(): string[] {
     'org.ironfoxoss.ironfox',
     'org.mozilla.fennec_fdroid',
   ]);
+}
+
+// Copies page urls onto the Android app events in `events` (expects the result
+// of androidBrowserEvents). Only the browser that showed a page gets its url:
+// aw-watcher-android-web can report a page for slightly longer than its browser
+// was in the foreground, so by time alone the url would also end up on the app
+// or the other browser opened next. That watcher names the browser's package in
+// "browser"; extension events are already clipped to their own browser.
+function androidUrlEnrichment(): string {
+  const packages = androidBrowserPackages();
+  const packages_str = JSON.stringify(packages);
+  const per_package = packages.map(
+    name => `
+         package_events = filter_keyvals(browser_app_events, "package", ["${name}"]);
+         package_pages = filter_keyvals(page_events, "browser", ["${name}"]);
+         url_app_events = concat(url_app_events, merge_subwatcher_fields(package_events, package_pages, ["url"], "base_wins"));`
+  );
+  return `page_events = exclude_keyvals(browser_events, "incognito", [true]);
+         extension_events = exclude_keyvals(extension_events, "incognito", [true]);
+         browser_app_events = filter_keyvals(events, "package", ${packages_str});
+         browser_app_events = merge_subwatcher_fields(browser_app_events, extension_events, ["url"], "base_wins");
+         url_app_events = [];${per_package.join('')}
+         url_app_events = split_url_events(url_app_events);
+         events = exclude_keyvals(events, "package", ${packages_str});
+         events = sort_by_timestamp(concat(events, url_app_events));`;
 }
 
 // Returns a list of (browserName, bucketId) pairs for found browser buckets
@@ -1187,6 +1202,10 @@ function androidBrowserEvents(escaped_browsers: string[], isIos = false): string
       browser_events = concat(browser_events, events_${browserName});
       browser_events = sort_by_timestamp(browser_events);`;
   });
+
+  // The events clipped to their own browser so far, for androidUrlEnrichment
+  browser_code += `
+      extension_events = browser_events;`;
 
   // A custom extension name (or aw-watcher-android-web) has no known package mapping.
   // Preserve the previous browser-only behavior for those buckets instead of dropping them.
