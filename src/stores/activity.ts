@@ -621,6 +621,13 @@ export const useActivityStore = defineStore('activity', {
       );
     },
 
+    // Browser buckets whose urls may categorize a phone's app events. Unlike
+    // buckets.browser, without the fallback to 'unknown'-host buckets: those can
+    // come from another device, whose pages must not end up on this one's time.
+    android_url_buckets(host: string): string[] {
+      return useBucketsStore().bucketsByType(host, 'web.tab.current', false);
+    },
+
     android_active_history_cache_key(query_options: QueryOptions): string {
       const settingsStore = useSettingsStore();
       return activeHistoryCacheKey(
@@ -825,7 +832,7 @@ export const useActivityStore = defineStore('activity', {
       };
     },
 
-    async query_android({ timeperiod, filter_categories, exclude_categories }: QueryOptions) {
+    async query_android({ host, timeperiod, filter_categories, exclude_categories }: QueryOptions) {
       // One aggregate per request; long periods (All time) are split so each
       // request stays well under the request timeout, then merged.
       const periods = splitTimeperiodStrs(timeperiod, ANDROID_MAX_DAYS_PER_REQUEST);
@@ -846,7 +853,8 @@ export const useActivityStore = defineStore('activity', {
         filter_categories,
         isIos,
         periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined,
-        exclude_categories
+        exclude_categories,
+        this.android_url_buckets(host)
       );
       this.progress_add(periods.length);
       const chunks = [];
@@ -1281,7 +1289,9 @@ export const useActivityStore = defineStore('activity', {
         const query = multideviceParams
           ? queries.categoryQuery(multideviceParams)
           : queries.categoryQuery({
-              bid_browsers: this.buckets.browser,
+              bid_browsers: isAndroid
+                ? this.android_url_buckets(query_options.host)
+                : this.buckets.browser,
               bid_stopwatch:
                 include_stopwatch && this.buckets.stopwatch.length > 0
                   ? this.buckets.stopwatch[0]

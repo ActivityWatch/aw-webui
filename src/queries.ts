@@ -218,6 +218,19 @@ function isMultiParams(object: any): object is MultiQueryParams {
   return 'hosts' in object;
 }
 
+// Whether the url of browser events is copied onto the Android app events before
+// categorizing. ScreenTime (iOS) imports have no browser foreground timeline to
+// match the urls against.
+function enrichesAndroidEvents(params: AndroidQueryParams): boolean {
+  return Boolean(
+    !params.isIos &&
+      params.categories &&
+      params.bid_browsers &&
+      params.bid_browsers.length > 0 &&
+      supportsMergeSubwatcherFields()
+  );
+}
+
 // Use query_bucket directly when we have a full bucket ID (contains hostname after the prefix).
 // Fall back to find_bucket only when the ID is partial (ends with '_', meaning hostname is unknown).
 // This avoids find_bucket matching wrong buckets when similar names exist (e.g. host vs host.local).
@@ -256,6 +269,8 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
     (isDesktopParams(params) && params.bid_browsers) ||
       (isAndroidParams(params) && params.bid_browsers && params.bid_browsers.length > 0)
   );
+  const enrichAndroid = isAndroidParams(params) && enrichesAndroidEvents(params);
+  const browser_packages_str = JSON.stringify(androidBrowserPackages());
 
   return [
     // Fetch window/app events
@@ -267,8 +282,9 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
     // (regression introduced in bf0fc84 to support iOS ScreenTime, which DOES
     // carry "title").  Only add "title" when the bucket is an iOS ScreenTime import.
     // Skipped when the events are combined with other devices' timelines
-    // (see AndroidQueryParams.keep_event_timestamps).
-    isAndroidParams(params) && !params.keep_event_timestamps
+    // (see AndroidQueryParams.keep_event_timestamps), and when browser URLs are
+    // matched against them by time (merged again after categorizing, below).
+    isAndroidParams(params) && !params.keep_event_timestamps && !enrichAndroid
       ? params.isIos
         ? 'events = merge_events_by_keys(events, ["app", "title"]);'
         : 'events = merge_events_by_keys(events, ["app"]);'
@@ -344,6 +360,18 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
       ? `events = merge_subwatcher_fields(events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");
          events = split_url_events(events);`
       : '',
+    // Same for Android, where it matters more: app events carry no title, so
+    // without the url all time in a browser gets one and the same category.
+    // Limited to browser packages, because aw-watcher-android-web can report a
+    // page for slightly longer than its browser was in the foreground, and the
+    // url must not end up on the app opened next.
+    enrichAndroid
+      ? `browser_app_events = filter_keyvals(events, "package", ${browser_packages_str});
+         browser_app_events = merge_subwatcher_fields(browser_app_events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");
+         browser_app_events = split_url_events(browser_app_events);
+         events = exclude_keyvals(events, "package", ${browser_packages_str});
+         events = sort_by_timestamp(concat(events, browser_app_events));`
+      : '',
     params.bid_stopwatch
       ? `stopwatch_events = query_bucket("${params.bid_stopwatch}");` +
         // With hidden categories, the union moves below: a stopwatch session
@@ -385,6 +413,11 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
     // empty allow-list would drop every event rather than skip the filter.
     params.filter_categories && params.filter_categories.length > 0
       ? `events = filter_keyvals(events, "$category", ${cat_filter_str});`
+      : '',
+    // The merge skipped at the top, now also by category: one browser can have
+    // time in several of them.
+    isAndroidParams(params) && enrichAndroid && !params.keep_event_timestamps
+      ? 'events = merge_events_by_keys(events, ["app", "$category"]);'
       : '',
     // "Return" events by setting variable named with return_variable if set
     params.return_variable_suffix
@@ -453,7 +486,8 @@ export function appQuery(
   filter_categories: string[][],
   isIos = false,
   limit = default_limit,
-  exclude_categories: string[][] = []
+  exclude_categories: string[][] = [],
+  bid_browsers: string[] = []
 ): string[] {
   appbucket = escape_doublequote(appbucket);
   const params: AndroidQueryParams = {
@@ -462,7 +496,11 @@ export function appQuery(
     filter_categories,
     exclude_categories,
     isIos,
+    bid_browsers: bid_browsers.map(escape_doublequote),
   };
+  // Browser events are only needed here to categorize by url; the Browser
+  // section has its own query (androidBrowserQuery).
+  if (!enrichesAndroidEvents(params)) params.bid_browsers = [];
 
   // aw-watcher-android events have no "title" key; only ScreenTime (iOS) does.
   // Merging on "title" when it is absent drops every event (see canonicalEvents).
@@ -541,6 +579,19 @@ export const browser_appnames: Record<string, string[]> = {
   floorp: ['one.ablaze.floorp'],
   helium: ['net.imput.helium'],
 };
+
+// Android packages whose app events can get a url from the browser buckets: the
+// names above, plus the browsers aw-watcher-android-web supports that have no
+// aw-watcher-web bucket of their own (KNOWN_BROWSER_PACKAGES in aw-android).
+function androidBrowserPackages(): string[] {
+  return _.uniq([
+    ..._.flatten(Object.values(browser_appnames)),
+    'app.vanadium.browser',
+    'com.sec.android.app.sbrowser',
+    'org.ironfoxoss.ironfox',
+    'org.mozilla.fennec_fdroid',
+  ]);
+}
 
 // Returns a list of (browserName, bucketId) pairs for found browser buckets
 function browsersWithBuckets(browserbuckets: string[]): [string, string][] {
@@ -1028,8 +1079,14 @@ export function analysisContextQuery(params: DesktopQueryParams): string[] {
 export function categoryQuery(
   params: MultiQueryParams | DesktopQueryParams | AndroidQueryParams
 ): string[] {
+  // With url enrichment, browser buckets change the categories, so the history
+  // needs them to agree with the totals of multideviceQuery.
   const q = `
-  ${isMultiParams(params) ? canonicalMultideviceEvents(params) : canonicalEvents(params)}
+  ${
+    isMultiParams(params)
+      ? canonicalMultideviceEvents(params, false, supportsMergeSubwatcherFields())
+      : canonicalEvents(params)
+  }
   cat_events   = sort_by_duration(merge_events_by_keys(events, ["$category"]));
   RETURN = { "cat_events": cat_events };
 `;

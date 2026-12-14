@@ -1245,13 +1245,115 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
     expect(query).not.toContain('merge_subwatcher_fields');
   });
 
-  test('omits merge_subwatcher_fields for Android queries', () => {
-    const query = canonicalEvents({
+  describe('Android', () => {
+    const android = {
       bid_android: 'aw-watcher-android_device',
-      categories: [],
-      filter_categories: [],
+      bid_browsers: ['aw-watcher-android-web_device'],
+      categories: [[['Video'], { type: 'regex', regex: 'youtube' }]] as [string[], Rule][],
+      filter_categories: [] as string[][],
+    };
+    const PRE_MERGE = 'events = merge_events_by_keys(events, ["app"]);';
+    const POST_MERGE = 'events = merge_events_by_keys(events, ["app", "$category"]);';
+
+    test('copies the url onto browser apps only, before categorizing', () => {
+      const query = canonicalEvents(android);
+      const merge =
+        'browser_app_events = merge_subwatcher_fields(browser_app_events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");';
+      expect(query).toContain(merge);
+      expect(query.indexOf(merge)).toBeLessThan(query.indexOf('events = categorize('));
+      const select = query
+        .split('\n')
+        .find(line => line.includes('browser_app_events = filter_keyvals(events, "package",'));
+      // Browsers that only aw-watcher-android-web knows, and one with its own bucket type
+      expect(select).toContain('"org.mozilla.fennec_fdroid"');
+      expect(select).toContain('"com.sec.android.app.sbrowser"');
+      expect(select).toContain('"com.android.chrome"');
     });
-    expect(query).not.toContain('merge_subwatcher_fields');
+
+    test('merges by app only after categorizing, and per category', () => {
+      const query = canonicalEvents(android);
+      // Merged first, every app is one event at its first timestamp and the
+      // urls would be matched against the wrong time.
+      expect(query).not.toContain(PRE_MERGE);
+      expect(query.indexOf(POST_MERGE)).toBeGreaterThan(query.indexOf('events = categorize('));
+    });
+
+    test('keeps the raw timeline when it is combined with other devices', () => {
+      const query = canonicalEvents({ ...android, keep_event_timestamps: true });
+      expect(query).toContain('merge_subwatcher_fields');
+      expect(query).not.toContain(PRE_MERGE);
+      expect(query).not.toContain(POST_MERGE);
+    });
+
+    test.each([
+      ['without browser buckets', { bid_browsers: [] as string[] }],
+      ['without categorization', { categories: null }],
+    ])('leaves the query as it was %s', (_name, override) => {
+      const query = canonicalEvents({ ...android, ...override });
+      expect(query).not.toContain('merge_subwatcher_fields');
+      expect(query).toContain(PRE_MERGE);
+      expect(query).not.toContain(POST_MERGE);
+    });
+
+    test('leaves the query as it was when the server lacks the function', () => {
+      setSupportsMergeSubwatcherFields(false);
+      const query = canonicalEvents(android);
+      expect(query).not.toContain('merge_subwatcher_fields');
+      expect(query).toContain(PRE_MERGE);
+    });
+
+    test('skips ScreenTime imports, which have no browser foreground timeline', () => {
+      const query = canonicalEvents({
+        ...android,
+        bid_android: 'aw-import-screentime_device',
+        isIos: true,
+      });
+      expect(query).not.toContain('merge_subwatcher_fields');
+      expect(query).toContain('events = merge_events_by_keys(events, ["app", "title"]);');
+    });
+
+    test('appQuery uses the browser buckets only when they can be merged', () => {
+      const build = () =>
+        appQuery(
+          'aw-watcher-android_device',
+          android.categories,
+          [],
+          false,
+          100,
+          [],
+          ['aw-watcher-android-web_device']
+        ).join('\n');
+      expect(build()).toContain('query_bucket("aw-watcher-android-web_device")');
+      expect(build()).toContain('merge_subwatcher_fields');
+      setSupportsMergeSubwatcherFields(false);
+      expect(build()).not.toContain('aw-watcher-android-web_device');
+    });
+
+    test('multidevice totals and category history use the same categories', () => {
+      const params: MultiQueryParams = {
+        hosts: ['laptop', 'phone'],
+        host_params: {
+          laptop: {
+            bid_window: 'aw-watcher-window_laptop',
+            bid_afk: 'aw-watcher-afk_laptop',
+            bid_browsers: ['aw-watcher-web-firefox_laptop'],
+          },
+          phone: {
+            bid_android: 'aw-watcher-android_device',
+            bid_browsers: ['aw-watcher-android-web_device'],
+          },
+        },
+        filter_afk: true,
+        always_active_pattern: '',
+        categories: android.categories,
+        filter_categories: [],
+      };
+      for (const query of [multideviceQuery(params), categoryQuery(params)]) {
+        expect(query.join('\n').match(/= merge_subwatcher_fields\(/g)).toHaveLength(2);
+      }
+      setSupportsMergeSubwatcherFields(false);
+      expect(categoryQuery(params).join('\n')).not.toContain('aw-watcher-android-web_device');
+    });
   });
 
   // aw-server answers any program without a `RETURN` statement with

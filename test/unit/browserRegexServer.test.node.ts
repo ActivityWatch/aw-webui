@@ -1,4 +1,4 @@
-import { canonicalEvents, fullDesktopQuery } from '~/queries';
+import { appQuery, canonicalEvents, fullDesktopQuery } from '~/queries';
 import {
   MERGE_SUBWATCHER_FIELDS_PROBE_QUERY,
   setSupportsMergeSubwatcherFields,
@@ -112,6 +112,83 @@ describeWithServer('browser regex matching through the server', () => {
       } else {
         expect(result[0][0].data.$domain).toBe(domain);
       }
+    } finally {
+      for (const id of created) await request(`/buckets/${id}`, 'DELETE');
+    }
+  });
+
+  test('splits Android browser time into categories by url', async () => {
+    if (probeError) throw probeError;
+    if (!supportsMergeSubwatcherFields()) return;
+    const suffix = `android-url-${process.pid}-${Date.now()}`;
+    const appBucket = `aw-watcher-android-${suffix}`;
+    const webBucket = `aw-watcher-android-web-${suffix}`;
+    const created: string[] = [];
+    const event = (second: number, seconds: number, data: Record<string, unknown>) => ({
+      timestamp: new Date(Date.UTC(2026, 0, 1, 12, 0, second)).toISOString(),
+      duration: seconds,
+      data,
+    });
+    const firefox = { app: 'Firefox', package: 'org.mozilla.firefox', classname: 'Home' };
+    const chat = { app: 'Chat', package: 'org.example.chat', classname: 'Main' };
+    const page = (url: string) => ({ url, title: '', browser: 'org.mozilla.firefox' });
+    try {
+      for (const [id, type, events] of [
+        [
+          appBucket,
+          'currentwindow',
+          [event(0, 60, firefox), event(60, 30, chat), event(90, 60, firefox)],
+        ],
+        [
+          webBucket,
+          'web.tab.current',
+          [
+            event(0, 40, page('video.example/watch')),
+            // Still reported for 10 s after switching to the chat app
+            event(40, 30, page('code.example/repo')),
+            event(90, 20, page('video.example/watch')),
+            // No url for the last 40 s in the browser
+          ],
+        ],
+      ] as const) {
+        await request(`/buckets/${id}`, 'POST', {
+          client: 'aw-webui-regression-test',
+          type,
+          hostname: suffix,
+        });
+        created.push(id);
+        await request(`/buckets/${id}/events`, 'POST', events);
+      }
+      const query = appQuery(
+        appBucket,
+        [
+          [['Browsing'], { type: 'regex', regex: '^Firefox$' }],
+          [['Media', 'Video'], { type: 'regex', regex: 'video\\.example' }],
+          [['Work', 'Code'], { type: 'regex', regex: 'code\\.example' }],
+        ],
+        [],
+        false,
+        100,
+        [],
+        [webBucket]
+      );
+      const [result] = await request('/query/', 'POST', {
+        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:05:00Z'],
+        query,
+      });
+      const byCategory = Object.fromEntries(
+        result.cat_events.map((e: any) => [e.data.$category.join(' > '), e.duration])
+      );
+      expect(byCategory).toEqual({
+        'Media > Video': 60,
+        'Work > Code': 20,
+        Browsing: 40,
+        Uncategorized: 30,
+      });
+      // App totals stay what they are without the urls
+      expect(result.duration).toBe(150);
+      const byApp = Object.fromEntries(result.app_events.map((e: any) => [e.data.app, e.duration]));
+      expect(byApp).toEqual({ Firefox: 120, Chat: 30 });
     } finally {
       for (const id of created) await request(`/buckets/${id}`, 'DELETE');
     }

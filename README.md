@@ -160,6 +160,13 @@ from this merge, and existing window-watcher fields take precedence.
   Edge URLs from the shared bucket. ActivityWatch/aw-watcher-web#262 fixes browser
   identification for a future extension release; overriding the browser name to
   `edge` in extension settings separates newly collected events, not old data.
+- **Android.** Android app events have no window title, so without a URL all time
+  in a browser falls into one category. The Activity view now copies the URL from
+  the device's browser buckets (such as `aw-watcher-android-web`) onto the app
+  events of known browser packages. Browser time without a recorded URL keeps the
+  category of the browser app. These URLs are recorded without `https://`, and
+  regex rules are case-sensitive by default: use `youtube\.com`, not `YouTube`.
+  iOS ScreenTime imports are not enriched.
 - **Coverage is caller-dependent.** Only queries passing browser buckets are
   enriched; this does not add URL categorization to every view. The rule-editor
   `url`/`$domain` field picker is a separate stacked change,
