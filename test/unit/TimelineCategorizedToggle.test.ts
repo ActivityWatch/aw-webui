@@ -5,7 +5,7 @@ import TimelineView from '~/views/Timeline.vue';
 // ActivityWatch/aw-webui#1451: turning the Categorized row off must skip its
 // categorization query, not just hide the row.
 const mockQuery = jest.fn();
-const mockUpdate = jest.fn();
+const mockUpdate = jest.fn().mockResolvedValue(undefined);
 const mockSettings: Record<string, any> = {};
 jest.mock('~/util/awclient', () => ({
   getClient: () => ({ query: mockQuery }),
@@ -63,7 +63,7 @@ function mountWith(showCategorized: boolean | undefined) {
 
 beforeEach(() => {
   mockQuery.mockReset().mockResolvedValue([[]]);
-  mockUpdate.mockReset();
+  mockUpdate.mockReset().mockResolvedValue(undefined);
 });
 
 test.each([true, undefined])('runs the category query when the row is shown (%s)', async value => {
@@ -85,4 +85,15 @@ test('the toggle persists the flipped setting', async () => {
   await flush();
   (wrapper.vm as any).toggleCategorized();
   expect(mockUpdate).toHaveBeenCalledWith({ timelineShowCategorized: false });
+});
+
+test('a failed save is caught instead of surfacing as an unhandled rejection', async () => {
+  const error = jest.spyOn(console, 'error').mockImplementation(jest.fn());
+  mockUpdate.mockRejectedValue(new Error('server down'));
+  const wrapper = mountWith(true);
+  await flush();
+  (wrapper.vm as any).toggleCategorized();
+  await flush();
+  expect(error).toHaveBeenCalled();
+  error.mockRestore();
 });

@@ -437,8 +437,9 @@ export const useSettingsStore = defineStore('settings', {
 
         // Save changed settings to backend
         if (server_settings[key] === undefined || !jsonEq(server_settings[key], value)) {
-          if (server_settings[key] === undefined && value === false) {
-            // Skip saving settings that are set to false and not already saved on the server
+          if (server_settings[key] === undefined && value === false && !keys?.includes(key)) {
+            // Skip saving settings that are set to false and not already saved on the server,
+            // unless the caller asked for this key: a default-true setting turned off must persist.
             continue;
           }
           console.log('Saving', { [key]: value });

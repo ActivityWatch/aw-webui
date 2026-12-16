@@ -281,7 +281,9 @@ export default {
   methods: {
     categoryPathLabel,
     toggleCategorized() {
-      useSettingsStore().update({ timelineShowCategorized: !this.showCategorized });
+      useSettingsStore()
+        .update({ timelineShowCategorized: !this.showCategorized })
+        .catch(e => console.error('Failed to save the Categorized row setting', e));
     },
     onCategorySelect(event) {
       const text = event.target.value;
