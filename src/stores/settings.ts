@@ -86,6 +86,8 @@ interface State {
   startOfWeek: string;
   durationDefault: number;
   timelineGroupGranularity: number;
+  // Draw the Timeline's Categorized row. Off skips its categorization query.
+  timelineShowCategorized: boolean;
   useColorFallback: boolean;
   landingpage: string;
   theme: 'light' | 'dark' | 'auto';
@@ -162,6 +164,7 @@ export const useSettingsStore = defineStore('settings', {
     startOfWeek: 'Monday',
     durationDefault: 4 * 60 * 60,
     timelineGroupGranularity: 0,
+    timelineShowCategorized: true,
     useColorFallback: false,
     landingpage: '/home',
 
