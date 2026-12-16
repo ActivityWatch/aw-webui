@@ -343,13 +343,15 @@ export default {
         events: ReturnType<typeof mergeCategoryIntervals>;
         error: boolean;
       }>;
-      const categoryQuery = this.showCategorized
-        ? categoryTimelineQuery(buckets, this.all_buckets, {
-            categories: useCategoryStore().classes_for_query,
-            filter_categories: this.filter_categories,
-            always_active_pattern: this.always_active_pattern || undefined,
-          })
-        : null;
+      // `!== false`: a caller without the computed (tests) keeps the row on.
+      const categoryQuery =
+        this.showCategorized !== false
+          ? categoryTimelineQuery(buckets, this.all_buckets, {
+              categories: useCategoryStore().classes_for_query,
+              filter_categories: this.filter_categories,
+              always_active_pattern: this.always_active_pattern || undefined,
+            })
+          : null;
       if (categoryQuery) {
         categoryPromise = getClient()
           .query([`${this.daterange[0].format()}/${this.daterange[1].format()}`], categoryQuery)
