@@ -19,13 +19,15 @@ div
 
 <script lang="ts">
 import { mapState } from 'pinia';
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 import { LANGUAGE_NAMES, SUPPORTED, isAppLocale, setAppLocale } from '~/i18n';
 
 export default {
   name: 'LanguageSettings',
+  mixins: [settingsSave],
   data() {
-    return { locales: SUPPORTED, languageNames: LANGUAGE_NAMES, saveError: '', saveSeq: 0 };
+    return { locales: SUPPORTED, languageNames: LANGUAGE_NAMES };
   },
   computed: {
     ...mapState(useSettingsStore, ['_loaded']),
@@ -39,7 +41,7 @@ export default {
           return;
         }
         const store = useSettingsStore();
-        this.reportSave(store.update({ locale: value }));
+        this.saveSetting('locale', value);
         setAppLocale(value).then(applied => {
           // A failed download keeps the previous language, so don't let the selector
           // claim a language the UI is not showing. The preference is already stored
@@ -47,20 +49,6 @@ export default {
           if (applied !== value) store.$patch({ locale: applied });
         });
       },
-    },
-  },
-  methods: {
-    reportSave(saving: Promise<unknown>) {
-      this.saveError = '';
-      // Saves can overlap (two quick clicks); only the latest one may report, so
-      // a slow failure of an older save cannot override a newer success.
-      const seq = ++this.saveSeq;
-      Promise.resolve(saving).catch(error => {
-        if (seq !== this.saveSeq) return;
-        // update() keeps a rejected value so a later save can retry it; say it
-        // was not saved instead of letting the control look saved (#1415).
-        this.saveError = error instanceof Error ? error.message : String(error);
-      });
     },
   },
 };

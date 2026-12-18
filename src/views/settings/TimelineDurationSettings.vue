@@ -20,12 +20,15 @@ div
     b-form-input#timeline-group-granularity(size="sm" type="number" min="0" step="1" :value="timelineGroupGranularity" @change="timelineGroupGranularity = $event" aria-describedby="timeline-group-granularity-help" style="max-width: 8rem")
   small#timeline-group-granularity-help.text-muted
     | {{ $t('settings.timelineDuration.groupGranularityHelp') }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 <script lang="ts">
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 
 export default {
   name: 'TimelineDurationSettings',
+  mixins: [settingsSave],
   data() {
     return {
       settingsStore: useSettingsStore(),
@@ -39,7 +42,7 @@ export default {
       set(value) {
         const seconds = Number(value);
         if (Number.isFinite(seconds) && seconds >= 0) {
-          this.settingsStore.update({ timelineGroupGranularity: seconds });
+          this.saveSetting('timelineGroupGranularity', seconds);
         }
       },
     },
@@ -49,7 +52,7 @@ export default {
       },
       set(value) {
         console.log('Set default timeline duration to ' + value);
-        this.settingsStore.update({ durationDefault: value });
+        this.saveSetting('durationDefault', value);
       },
     },
   },
