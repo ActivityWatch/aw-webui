@@ -260,7 +260,7 @@ export default {
       category: 'Catégorie',
       all: 'Tout',
       categoryHelp:
-        'Saisissez le nom de la catégorie dans vos règles de catégorisation AW, ou utilisez Tout pour le temps total.',
+        'Saisissez le nom de la catégorie dans vos règles de catégorisation AW, ou utilisez « All » pour le temps total.',
       thresholds: 'Seuils',
       thresholdsPlaceholder: 'p. ex. 60, 120, 240',
       thresholdsHelp:
