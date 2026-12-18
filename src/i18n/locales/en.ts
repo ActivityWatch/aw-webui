@@ -287,7 +287,7 @@ export default {
       category: 'Category',
       all: 'All',
       categoryHelp:
-        'Match the category name in your AW categorization rules, or use All for total time.',
+        'Match the category name in your AW categorization rules (use "Parent > Child" for a subcategory), or use "All" for total time.',
       thresholds: 'Thresholds',
       thresholdsPlaceholder: 'e.g. 60, 120, 240',
       thresholdsHelp:
