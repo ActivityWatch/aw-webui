@@ -474,6 +474,14 @@ export default {
             const overlap = Math.min(prevEnd, end) - Math.max(prevStart, start);
             const union = Math.max(prevEnd, end) - Math.min(prevStart, start);
             rangeChanged = union > 0 ? overlap / union < 0.5 : prevStart !== start;
+            // A dataset that still overlaps the old one by half or more can
+            // still leave the user's zoom pointing at empty space (e.g. 10:00-13:00
+            // replaced by 11:00-14:00 while zoomed into 10:00-10:10), so also
+            // refit when the visible window no longer touches the new data.
+            if (!rangeChanged) {
+              const win = this.timeline.getWindow();
+              rangeChanged = win.end.valueOf() < start || win.start.valueOf() > end;
+            }
           }
           if (this.updateTimelineWindow || boundsChanged || rangeChanged || !this.hasInitialRange) {
             this.hasInitialRange = true;

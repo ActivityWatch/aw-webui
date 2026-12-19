@@ -965,6 +965,16 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
     expect(vm.timeline.setWindow).not.toHaveBeenCalled();
   });
 
+  test('a half-overlapping range that leaves the zoomed window empty refits', () => {
+    // Window is 10:15-10:45; 10:00-13:00 -> 11:00-14:00 has Jaccard overlap 0.5.
+    const { vm, set } = userWindowVm([ev2(1, '2026-09-24T10:00:00Z', 10800)]);
+    set([ev2(1, '2026-09-24T11:00:00Z', 10800)]);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T11:00:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-09-24T14:00:00.000Z');
+  });
+
   test('a mostly non-overlapping range refits the window', () => {
     const { vm, set } = userWindowVm([ev2(1, '2026-09-24T10:00:00Z', 3600)]);
     set([ev2(1, '2026-09-24T10:50:00Z', 3600)]);
