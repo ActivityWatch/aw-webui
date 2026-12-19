@@ -228,10 +228,25 @@ export default {
     removeAlert(idx: number) {
       this.alerts.splice(idx, 1);
     },
+    // Mirrors NotificationConfig::default() in aw-notify (src/main.rs), which is what
+    // actually fires while the setting has no `alerts` key. Keep the two in sync:
+    // test/unit/AwNotifySettings.test.ts pins this list.
     defaultAlerts(): AlertRow[] {
       return [
-        { label: 'All', category: 'All', thresholdStr: '60, 240, 480', positive: false },
-        { label: '💼 Work', category: 'Work', thresholdStr: '60, 120, 240', positive: true },
+        { label: 'All', category: 'All', thresholdStr: '60, 120, 240, 360, 480', positive: false },
+        {
+          label: '🐦 Social Media',
+          category: 'Media > Social Media',
+          thresholdStr: '15, 30, 60',
+          positive: false,
+        },
+        { label: '📺 Media', category: 'Media', thresholdStr: '30, 60, 120, 240', positive: false },
+        {
+          label: '💼 Work',
+          category: 'Work',
+          thresholdStr: '15, 30, 60, 120, 240',
+          positive: true,
+        },
       ];
     },
   },
