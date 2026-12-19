@@ -218,6 +218,9 @@ class SlowQueries extends RequestHook {
 async function checkActivityRefresh(t, dark: boolean) {
   // Start with a populated chart. A cold load also moves the tabs as the
   // chart arrives. CLS ignores movement shortly after the refresh click.
+  // A full-page screenshot can leave the viewport scrolled to the bottom.
+  // Refresh from the top, where the button and tabs are actually visible.
+  await t.scroll(0, 0);
   const slowQueries = new SlowQueries();
   await t.addRequestHooks(slowQueries);
   const result = await t.eval(() => {
