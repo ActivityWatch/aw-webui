@@ -42,6 +42,11 @@ hr {
   color: #e9ebf0 !important;
 }
 
+.aw-clock-face {
+  fill: #4a5260;
+  stroke: #4a5260;
+}
+
 .navbar-toggler-icon {
   filter: invert(1);
 }

@@ -124,11 +124,11 @@ mixin navNative
       icon(:name="action.icon")
       | {{ $t(action.label) }}
 
-//- Transparent clock face: the ring, initials and hands follow the wordmark.
+//- The initials and hands follow the wordmark; dark.css fills the clock face.
 mixin brand
   b-navbar-brand(to="/" style="background-color: transparent; color: #000;")
     svg.align-middle(width="1.5em" height="1.5em" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false")
-      circle(cx="50" cy="50" r="48" stroke-width="4")
+      circle.aw-clock-face(cx="50" cy="50" r="48" stroke-width="4")
       path(d="M20 46 34 14 50 50 M24 36H44" stroke-width="5")
       path(d="M50 50 60 74 69 48 78 74 87 48" stroke-width="4")
       path(d="M23 75 50 50" stroke-width="3")
