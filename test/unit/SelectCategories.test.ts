@@ -139,6 +139,13 @@ describe('structural category selectors', () => {
     expect(latest(wrapper)).toEqual([]);
   });
 
+  test('reports the selection mode, initially and when it changes', async () => {
+    const wrapper = combined();
+    await wrapper.setData({ mode: 'custom', pattern: 'Acme' });
+    expect(wrapper.emitted('update:mode')).toEqual([['categories'], ['custom']]);
+    expect(latest(wrapper)).toEqual([[['searched'], { type: 'regex', regex: 'Acme' }]]);
+  });
+
   test('initial selection, replacement props and asynchronously loaded rules stay synchronized', async () => {
     const wrapper = combined([['Work']]);
     await settle();
