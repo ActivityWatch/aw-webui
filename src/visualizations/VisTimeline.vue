@@ -478,15 +478,19 @@ export default {
             // still leave the user's zoom pointing at empty space (e.g. 10:00-13:00
             // replaced by 11:00-14:00 while zoomed into 10:00-10:10), so also
             // refit when the visible window no longer touches the new data.
-            // Only if that window still touched the previous span: a pan past
-            // the last event must survive a same-dataset growth (there are no
-            // min/max bounds without queriedInterval).
+            // An auto-fitted window (still equal to lastDataRange) also refits
+            // when the span grows in place (10:00-13:00 → 10:00-15:00, Jaccard
+            // 0.6) so the extra hours are not left offscreen. A pan past the
+            // last event must survive a same-dataset growth: that window is
+            // not the auto-fit and did not touch the previous span.
             if (!rangeChanged && (prevStart !== start || prevEnd !== end)) {
               const win = this.timeline.getWindow();
-              const touchedPrevious =
-                win.end.valueOf() >= prevStart && win.start.valueOf() <= prevEnd;
+              const winStart = win.start.valueOf();
+              const winEnd = win.end.valueOf();
+              const windowIsAutoFit = winStart === prevStart && winEnd === prevEnd;
+              const touchedPrevious = winEnd >= prevStart && winStart <= prevEnd;
               rangeChanged =
-                touchedPrevious && (win.end.valueOf() < start || win.start.valueOf() > end);
+                windowIsAutoFit || (touchedPrevious && (winEnd < start || winStart > end));
             }
           }
           if (this.updateTimelineWindow || boundsChanged || rangeChanged || !this.hasInitialRange) {

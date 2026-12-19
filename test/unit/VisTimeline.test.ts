@@ -1059,6 +1059,46 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
     expect(vm.timeline.setWindow).not.toHaveBeenCalled();
   });
 
+  test('an auto-fitted window refits when the dataset extends in place', () => {
+    // 10:00-13:00 → 10:00-15:00: Jaccard 0.6, and the window still touches the
+    // new data, so neither Jaccard nor disjoint fires. The window is still the
+    // automatic fit of lastDataRange, so refit; otherwise 13:00-15:00 is offscreen.
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    const set = (duration: number) => {
+      vm.bucketsFromEither = [
+        {
+          id: 'aw-watcher-afk_host',
+          type: 'afkstatus',
+          events: [ev2(1, '2026-09-24T10:00:00Z', duration)],
+        },
+      ];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T10:00:00Z'),
+        end: new Date('2026-09-24T13:00:00Z'),
+      }),
+    };
+    set(10800);
+    vm.update();
+    vm.timeline.setWindow.mockClear();
+    set(18000);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:00:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-09-24T15:00:00.000Z');
+  });
+
   test('a mostly-new range refits even when the window still overlaps the new data', () => {
     // Isolates Jaccard: window 10:15-10:45 still touches 10:40-12:40, so the
     // disjoint fallback is false. overlap/union of 10:00-11:00 vs 10:40-12:40
