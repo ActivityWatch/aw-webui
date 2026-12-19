@@ -487,7 +487,12 @@ export default {
               const win = this.timeline.getWindow();
               const winStart = win.start.valueOf();
               const winEnd = win.end.valueOf();
-              const windowIsAutoFit = winStart === prevStart && winEnd === prevEnd;
+              // Date/getWindow are whole milliseconds; event duration keeps
+              // sub-ms precision (start + duration * 1000), so exact equality
+              // misses an untouched auto-fit. 1 ms matches timelineIndex's
+              // adjacency tolerance for the same truncation.
+              const windowIsAutoFit =
+                Math.abs(winStart - prevStart) < 1 && Math.abs(winEnd - prevEnd) < 1;
               const touchedPrevious = winEnd >= prevStart && winStart <= prevEnd;
               rangeChanged =
                 windowIsAutoFit || (touchedPrevious && (winEnd < start || winStart > end));

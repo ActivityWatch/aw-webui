@@ -1099,6 +1099,46 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
     expect(moment(last[1]).toISOString()).toBe('2026-09-24T15:00:00.000Z');
   });
 
+  test('an auto-fitted window refits when duration has sub-millisecond remainder', () => {
+    // getWindow() truncates to whole ms; lastDataRange keeps start+duration*1000.
+    // Strict equality would miss the auto-fit and leave 13:00-15:00 offscreen.
+    const startMs = Date.parse('2026-09-24T10:00:00Z');
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    const set = (duration: number) => {
+      vm.bucketsFromEither = [
+        {
+          id: 'aw-watcher-afk_host',
+          type: 'afkstatus',
+          events: [ev2(1, '2026-09-24T10:00:00Z', duration)],
+        },
+      ];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date(startMs),
+        end: new Date(Math.trunc(startMs + 10800.123456 * 1000)),
+      }),
+    };
+    set(10800.123456);
+    vm.update();
+    vm.timeline.setWindow.mockClear();
+    set(18000);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:00:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-09-24T15:00:00.000Z');
+  });
+
   test('a mostly-new range refits even when the window still overlaps the new data', () => {
     // Isolates Jaccard: window 10:15-10:45 still touches 10:40-12:40, so the
     // disjoint fallback is false. overlap/union of 10:00-11:00 vs 10:40-12:40
