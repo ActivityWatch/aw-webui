@@ -1,10 +1,278 @@
-import { fullDesktopQuery } from '~/queries';
+import { appQuery, canonicalEvents, fullDesktopQuery } from '~/queries';
+import {
+  MERGE_SUBWATCHER_FIELDS_PROBE_QUERY,
+  setSupportsMergeSubwatcherFields,
+  supportsMergeSubwatcherFields,
+} from '~/util/serverCapabilities';
 
 // CI runs this against both supported servers; local unit runs need no server.
 const server = process.env.AW_QUERY_TEST_SERVER_URL;
 const describeWithServer = server ? describe : describe.skip;
 
 describeWithServer('browser regex matching through the server', () => {
+  // Tracks unexpected probe failures so enrichment tests fail loudly instead of
+  // silently skipping (e.g. a transient HTTP 500 looks like "unsupported" without this).
+  let probeError: Error | null = null;
+
+  // Older servers (the supported floor) lack merge_subwatcher_fields; enabling
+  // the capability only when the server resolves it keeps this suite green
+  // there while still exercising URL enrichment against newer servers.
+  beforeAll(async () => {
+    try {
+      const response = await fetch(`${server}/api/0/query/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          timeperiods: ['2000-01-01T00:00:00Z/2000-01-01T00:00:01Z'],
+          query: [MERGE_SUBWATCHER_FIELDS_PROBE_QUERY],
+        }),
+      });
+      if (response.ok) {
+        setSupportsMergeSubwatcherFields(true);
+      } else {
+        // An unsupported server rejects the unknown function: aw-server-rust with
+        // VariableNotDefined, aw-server (Python) with QueryInterpretException
+        // "Tried to call function '…' which doesn't exist". Any other non-OK
+        // response (5xx, auth error, …) is unexpected — record it so enrichment
+        // tests fail rather than silently skip.
+        const body = await response.text();
+        const unsupported =
+          body.includes('VariableNotDefined') ||
+          (body.includes('QueryInterpretException') &&
+            body.includes("'merge_subwatcher_fields' which doesn't exist"));
+        if (unsupported) {
+          setSupportsMergeSubwatcherFields(false);
+        } else {
+          probeError = new Error(`Unexpected probe response ${response.status}: ${body}`);
+          setSupportsMergeSubwatcherFields(false);
+        }
+      }
+    } catch (e) {
+      probeError = e instanceof Error ? e : new Error(String(e));
+      setSupportsMergeSubwatcherFields(false);
+    }
+  });
+
+  afterAll(() => setSupportsMergeSubwatcherFields(false));
+
+  test.each([
+    ['https://native.example/page', 'https://native.example/page', 'native.example'],
+    [undefined, 'https://browser.example/page', 'browser.example'],
+    ['not a valid URL', 'not a valid URL', undefined],
+  ])('derives the domain from the chosen window URL %s', async (nativeUrl, url, domain) => {
+    // This regression needs the new backend function, unlike the compatibility
+    // cases below that also run against the supported server floor.
+    if (probeError) throw probeError;
+    if (!supportsMergeSubwatcherFields()) return;
+    const suffix = `url-domain-${process.pid}-${Date.now()}`;
+    const windowBucket = `aw-watcher-window_${suffix}`;
+    const browserBucket = `aw-watcher-web-chrome_${suffix}`;
+    const created: string[] = [];
+    const windowData: Record<string, string> = { app: 'Google Chrome', title: 'Native page' };
+    if (nativeUrl !== undefined) windowData.url = nativeUrl;
+    try {
+      for (const [id, type, data] of [
+        [windowBucket, 'currentwindow', windowData],
+        [browserBucket, 'web.tab.current', { url: 'https://browser.example/page' }],
+      ] as const) {
+        await request(`/buckets/${id}`, 'POST', {
+          client: 'aw-webui-regression-test',
+          type,
+          hostname: suffix,
+        });
+        created.push(id);
+        await request(`/buckets/${id}/events`, 'POST', [
+          {
+            timestamp: '2026-01-01T12:00:00Z',
+            duration: 60,
+            data,
+          },
+        ]);
+      }
+      const query = canonicalEvents({
+        bid_window: windowBucket,
+        bid_afk: '',
+        bid_browsers: [browserBucket],
+        filter_afk: false,
+        include_audible: false,
+        categories: [],
+        filter_categories: [],
+      });
+      const result = await request('/query/', 'POST', {
+        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:01:00Z'],
+        query: [query, 'RETURN = events;'],
+      });
+      expect(result[0]).toHaveLength(1);
+      expect(result[0][0].duration).toBe(60);
+      expect(result[0][0].data.url).toBe(url);
+      if (domain === undefined) {
+        // Python's parser emits an empty domain for malformed URLs; Rust
+        // leaves it absent. Neither may retain the other page's domain.
+        expect(result[0][0].data.$domain).toBeFalsy();
+      } else {
+        expect(result[0][0].data.$domain).toBe(domain);
+      }
+    } finally {
+      for (const id of created) await request(`/buckets/${id}`, 'DELETE');
+    }
+  });
+
+  test('splits Android browser time into categories by url', async () => {
+    if (probeError) throw probeError;
+    if (!supportsMergeSubwatcherFields()) return;
+    const suffix = `android-url-${process.pid}-${Date.now()}`;
+    const appBucket = `aw-watcher-android-${suffix}`;
+    const webBucket = `aw-watcher-android-web-${suffix}`;
+    const created: string[] = [];
+    const event = (second: number, seconds: number, data: Record<string, unknown>) => ({
+      timestamp: new Date(Date.UTC(2026, 0, 1, 12, 0, second)).toISOString(),
+      duration: seconds,
+      data,
+    });
+    const firefox = { app: 'Firefox', package: 'org.mozilla.firefox', classname: 'Home' };
+    const chat = { app: 'Chat', package: 'org.example.chat', classname: 'Main' };
+    const page = (url: string) => ({ url, title: '', browser: 'org.mozilla.firefox' });
+    try {
+      for (const [id, type, events] of [
+        [
+          appBucket,
+          'currentwindow',
+          [event(0, 60, firefox), event(60, 30, chat), event(90, 60, firefox)],
+        ],
+        [
+          webBucket,
+          'web.tab.current',
+          [
+            event(0, 40, page('video.example/watch')),
+            // Still reported for 10 s after switching to the chat app
+            event(40, 30, page('code.example/repo')),
+            event(90, 20, page('video.example/watch')),
+            // No url for the last 40 s in the browser
+          ],
+        ],
+      ] as const) {
+        await request(`/buckets/${id}`, 'POST', {
+          client: 'aw-webui-regression-test',
+          type,
+          hostname: suffix,
+        });
+        created.push(id);
+        await request(`/buckets/${id}/events`, 'POST', events);
+      }
+      const query = appQuery(
+        appBucket,
+        [
+          [['Browsing'], { type: 'regex', regex: '^Firefox$' }],
+          [['Media', 'Video'], { type: 'regex', regex: 'video\\.example' }],
+          [['Work', 'Code'], { type: 'regex', regex: 'code\\.example' }],
+        ],
+        [],
+        false,
+        100,
+        [],
+        [webBucket]
+      );
+      const [result] = await request('/query/', 'POST', {
+        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:05:00Z'],
+        query,
+      });
+      const byCategory = Object.fromEntries(
+        result.cat_events.map((e: any) => [e.data.$category.join(' > '), e.duration])
+      );
+      expect(byCategory).toEqual({
+        'Media > Video': 60,
+        'Work > Code': 20,
+        Browsing: 40,
+        Uncategorized: 30,
+      });
+      // App totals stay what they are without the urls
+      expect(result.duration).toBe(150);
+      const byApp = Object.fromEntries(result.app_events.map((e: any) => [e.data.app, e.duration]));
+      expect(byApp).toEqual({ Firefox: 120, Chat: 30 });
+    } finally {
+      for (const id of created) await request(`/buckets/${id}`, 'DELETE');
+    }
+  });
+
+  test('keeps a page on the Android browser that showed it', async () => {
+    if (probeError) throw probeError;
+    if (!supportsMergeSubwatcherFields()) return;
+    const suffix = `android-switch-${process.pid}-${Date.now()}`;
+    const appBucket = `aw-watcher-android-${suffix}`;
+    const webBucket = `aw-watcher-android-web-${suffix}`;
+    const extensionBucket = `aw-watcher-web-firefox_${suffix}`;
+    const created: string[] = [];
+    const event = (second: number, seconds: number, data: Record<string, unknown>) => ({
+      timestamp: new Date(Date.UTC(2026, 0, 1, 12, 0, second)).toISOString(),
+      duration: seconds,
+      data,
+    });
+    const firefox = { app: 'Firefox', package: 'org.mozilla.firefox', classname: 'Home' };
+    const chrome = { app: 'Chrome', package: 'com.android.chrome', classname: 'Main' };
+    const video = { url: 'video.example/watch', title: '' };
+    try {
+      for (const [id, type, events] of [
+        [
+          appBucket,
+          'currentwindow',
+          [event(0, 60, firefox), event(60, 60, chrome), event(120, 30, firefox)],
+        ],
+        [
+          webBucket,
+          'web.tab.current',
+          [
+            // Still reported for 20 s after switching to Chrome
+            event(0, 80, { ...video, browser: 'org.mozilla.firefox' }),
+            event(80, 10, { url: 'code.example/repo', title: '', browser: 'com.android.chrome' }),
+            // A browser without known package must not lend its url to another one
+            event(90, 30, { ...video, browser: 'org.example.browser' }),
+          ],
+        ],
+        // Extension events name no browser, their bucket does
+        [extensionBucket, 'web.tab.current', [event(110, 40, video)]],
+      ] as const) {
+        await request(`/buckets/${id}`, 'POST', {
+          client: 'aw-webui-regression-test',
+          type,
+          hostname: suffix,
+        });
+        created.push(id);
+        await request(`/buckets/${id}/events`, 'POST', events);
+      }
+      const query = appQuery(
+        appBucket,
+        [
+          [['Browsing'], { type: 'regex', regex: '^(Firefox|Chrome)$' }],
+          [['Media', 'Video'], { type: 'regex', regex: 'video\\.example' }],
+          [['Work', 'Code'], { type: 'regex', regex: 'code\\.example' }],
+        ],
+        [],
+        false,
+        100,
+        [],
+        [webBucket, extensionBucket]
+      );
+      const [result] = await request('/query/', 'POST', {
+        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:05:00Z'],
+        query,
+      });
+      const byAppAndCategory = Object.fromEntries(
+        result.app_cat_events.map((e: any) => [
+          `${e.data.app}: ${e.data.$category.join(' > ')}`,
+          e.duration,
+        ])
+      );
+      expect(byAppAndCategory).toEqual({
+        'Firefox: Media > Video': 90,
+        'Chrome: Work > Code': 10,
+        'Chrome: Browsing': 50,
+      });
+      expect(result.duration).toBe(150);
+    } finally {
+      for (const id of created) await request(`/buckets/${id}`, 'DELETE');
+    }
+  });
+
   async function request(path: string, method: string, body?: unknown): Promise<any> {
     const response = await fetch(`${server}/api/0${path}`, {
       method,
