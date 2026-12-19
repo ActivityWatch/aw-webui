@@ -124,14 +124,24 @@ mixin navNative
       icon(:name="action.icon")
       | {{ $t(action.label) }}
 
+//- Transparent clock face: the ring, initials and hands follow the wordmark.
+mixin brand
+  b-navbar-brand(to="/" style="background-color: transparent; color: #000;")
+    svg.align-middle(width="1.5em" height="1.5em" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false")
+      circle(cx="50" cy="50" r="48" stroke-width="4")
+      path(d="M20 46 34 14 50 50 M24 36H44" stroke-width="5")
+      path(d="M50 50 60 74 69 48 78 74 87 48" stroke-width="4")
+      path(d="M23 75 50 50" stroke-width="3")
+      path(d="M50 50 66 32" stroke-width="4")
+      circle(cx="50" cy="50" r="5" fill="currentColor" stroke="none")
+    span.ml-2.align-middle {{ $t('app.name') }}
+    b-badge.ml-2.align-middle(v-if="researchEdition" variant="info" data-testid="research-edition-badge") {{ $t('app.researchEdition') }}
+
 div(:class="{'fixed-top-padding': fixedTopMenu}")
   b-navbar.aw-navbar(toggleable="lg" :fixed="fixedTopMenu ? 'top' : null")
     // Brand on mobile
     b-navbar-nav.d-block.d-lg-none
-      b-navbar-brand(to="/" style="background-color: transparent;")
-        img.aligh-middle(src="/logo.png" style="height: 1.5em;")
-        span.ml-2.align-middle(style="font-size: 1em; color: #000;") {{ $t('app.name') }}
-        b-badge.ml-2.align-middle(v-if="researchEdition" variant="info" data-testid="research-edition-badge") {{ $t('app.researchEdition') }}
+      +brand
 
     // Phone/tablet: the bell sits beside the drawer toggle, not inside the drawer
     notice-bell.ml-auto.d-lg-none
@@ -146,10 +156,7 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
 
       // Brand on large screens (centered)
       b-navbar-nav.abs-center.d-none.d-lg-block
-        b-navbar-brand(to="/" style="background-color: transparent;")
-          img.ml-0.aligh-middle(src="/logo.png" style="height: 1.5em;")
-          span.ml-2.align-middle(style="font-size: 1.0em; color: #000;") {{ $t('app.name') }}
-          b-badge.ml-2.align-middle(v-if="researchEdition" variant="info" data-testid="research-edition-badge") {{ $t('app.researchEdition') }}
+        +brand
 
       b-navbar-nav.ml-auto
         +navTools(true)
