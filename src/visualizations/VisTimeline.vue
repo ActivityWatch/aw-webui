@@ -478,7 +478,10 @@ export default {
             // still leave the user's zoom pointing at empty space (e.g. 10:00-13:00
             // replaced by 11:00-14:00 while zoomed into 10:00-10:10), so also
             // refit when the visible window no longer touches the new data.
-            if (!rangeChanged) {
+            // Skip that fallback when the data span itself is unchanged: Bucket.vue
+            // title edits and same-range refreshes must keep a pan past the last
+            // event (there are no min/max bounds without queriedInterval).
+            if (!rangeChanged && (prevStart !== start || prevEnd !== end)) {
               const win = this.timeline.getWindow();
               rangeChanged = win.end.valueOf() < start || win.start.valueOf() > end;
             }

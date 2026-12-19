@@ -982,4 +982,54 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
     const last = vm.timeline.setWindow.mock.calls.at(-1);
     expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:50:00.000Z');
   });
+
+  test('a pan past the last event survives a same-range re-render', () => {
+    // Bucket.vue updateEvent() $set's the event and the buckets watcher calls
+    // update() with resetWindow=true. Title-only edits keep start/end. Without
+    // queriedInterval there are no min/max bounds, so the user can pan toward
+    // now past the last event; that pan must survive the re-render.
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    vm.bucketsFromEither = [
+      {
+        id: 'aw-watcher-afk_host',
+        type: 'afkstatus',
+        events: [ev2(1, '2026-09-24T10:00:00Z', 3600)],
+      },
+    ];
+    vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T11:30:00Z'),
+        end: new Date('2026-09-24T12:00:00Z'),
+      }),
+    };
+
+    vm.update();
+    expect(vm.timeline.setWindow).toHaveBeenCalledTimes(1);
+    vm.timeline.setWindow.mockClear();
+
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
+
+  test('a mostly-new range refits even when the window still overlaps the new data', () => {
+    // Isolates Jaccard: window 10:15-10:45 still touches 10:40-12:40, so the
+    // disjoint fallback is false. overlap/union of 10:00-11:00 vs 10:40-12:40
+    // is 20min/160min = 0.125, which must still refit.
+    const { vm, set } = userWindowVm([ev2(1, '2026-09-24T10:00:00Z', 3600)]);
+    set([ev2(1, '2026-09-24T10:40:00Z', 7200)]);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:40:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-09-24T12:40:00.000Z');
+  });
 });
