@@ -113,6 +113,30 @@ describe('AwNotifySettings', () => {
     expect(mockPost.mock.calls[0][1]).toMatchObject({ enabled: false, http_port: 5667 });
   });
 
+  test.each([false, true])(
+    'disabling discards unsaved switch edits after failed save: %s',
+    async failed => {
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [], hourly_checkins: true } });
+      const localVue = createLocalVue();
+      localVue.use(BootstrapVue);
+      const wrapper: any = mount(AwNotifySettings, { localVue, mocks: { $t: key => key } });
+      await flushPromises();
+      await wrapper.find('[data-testid="hourly_checkins"]').setChecked(false);
+      if (failed) {
+        mockPost.mockRejectedValueOnce(new Error('offline'));
+        await wrapper.vm.save();
+      }
+      wrapper.vm.enabled = false;
+      await wrapper.vm.save();
+      expect(mockPost.mock.calls[mockPost.mock.calls.length - 1][1]).toEqual({
+        enabled: false,
+        alerts: [],
+        hourly_checkins: true,
+      });
+      wrapper.destroy();
+    }
+  );
+
   test('loads saved switches and port instead of their defaults', async () => {
     mockGet.mockResolvedValue({
       data: {
@@ -175,7 +199,7 @@ describe('AwNotifySettings', () => {
     // own built-in alerts only while the key is absent.
     wrapper.vm.enabled = false;
     await wrapper.vm.save();
-    expect(mockPost.mock.calls[0][1]).toEqual({ ...NOTIFICATION_DEFAULTS, enabled: false });
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
   });
 
   test('enabling from an enabled-only setting saves aw-notify built-in alerts, not a subset', async () => {
@@ -224,7 +248,7 @@ describe('AwNotifySettings', () => {
     await flushPromises();
 
     await wrapper.vm.save();
-    expect(mockPost.mock.calls[0][1]).toEqual({ ...NOTIFICATION_DEFAULTS, enabled: false });
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
   });
 
   test('reflects enabled: true from saved config', async () => {

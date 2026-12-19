@@ -35,7 +35,7 @@ div
         b-form-checkbox(
           v-for="option in notificationOptions"
           :key="option.key"
-          v-model="config[option.key]"
+          v-model="notificationSwitches[option.key]"
           :data-testid="option.key"
           switch
         ) {{ $t(option.label) }}
@@ -148,6 +148,7 @@ export default {
       enabled: false,
       alerts: [] as AlertRow[],
       config: {} as AwNotifyConfig,
+      notificationSwitches: {} as AwNotifyConfig,
       httpPort: '0',
       notificationOptions: [
         { key: 'hourly_checkins', label: 'settings.notifications.hourly_checkins' },
@@ -194,7 +195,8 @@ export default {
         if (!config) {
           throw new Error('The saved aw-notify setting has an unsupported format.');
         }
-        this.config = this.withNotificationDefaults(config);
+        this.config = config;
+        this.notificationSwitches = this.withNotificationDefaults(config);
         this.httpPort = String(config.http_port ?? 0);
         this.enabled = config.enabled ?? false;
         this.alerts = config.alerts?.map(dtoToRow) ?? this.defaultAlerts();
@@ -217,12 +219,12 @@ export default {
         new_day_greetings: true,
         server_monitoring: true,
         productivity_score: true,
-        http_port: 0,
         ...config,
       };
     },
     useDefaults() {
-      this.config = this.withNotificationDefaults({});
+      this.config = {};
+      this.notificationSwitches = this.withNotificationDefaults({});
       this.httpPort = '0';
       this.enabled = false;
       this.alerts = this.defaultAlerts();
@@ -243,6 +245,9 @@ export default {
         if (!this.validHttpPort) {
           this.error = this.$t('settings.notifications.httpPortInvalid');
           return;
+        }
+        for (const option of this.notificationOptions) {
+          payload[option.key] = this.notificationSwitches[option.key];
         }
         payload.http_port = Number(this.httpPort);
         if (this.alerts.some(row => parseThresholds(row.thresholdStr) === null)) {
