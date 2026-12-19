@@ -157,9 +157,10 @@ export default {
         if (!config) {
           throw new Error('The saved aw-notify setting has an unsupported format.');
         }
-        this.config = config;
+        const alerts = config.alerts ?? this.defaultAlerts().map(rowToDto);
+        this.config = { ...config, alerts };
         this.enabled = config.enabled ?? false;
-        this.alerts = config.alerts.map(dtoToRow);
+        this.alerts = alerts.map(dtoToRow);
       } catch (e: any) {
         if (e?.response?.status === 404) {
           this.useDefaults();
