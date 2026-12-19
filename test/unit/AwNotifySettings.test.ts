@@ -45,6 +45,35 @@ describe('AwNotifySettings', () => {
     expect(wrapper.vm.error).toBe('settings.notifications.loadFailed');
   });
 
+  // The tray toggle stores only `enabled` when nothing was saved before
+  // (ActivityWatch/activitywatch#1649).
+  test('loads a setting that only has enabled, with the default alerts', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true } });
+    const wrapper: any = shallowMount(AwNotifySettings, {
+      mocks: { $t: key => key },
+    });
+    await flushPromises();
+
+    expect(wrapper.vm.error).toBe('');
+    expect(wrapper.vm.enabled).toBe(true);
+    expect(wrapper.vm.alerts.map(a => a.category)).toEqual(['All', 'Work']);
+
+    // Disabling must not store alerts the user never saved: aw-notify uses its
+    // own built-in alerts only while the key is absent.
+    wrapper.vm.enabled = false;
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
+  });
+
+  test('save() while disabled stores no alerts when nothing was stored', async () => {
+    mockGet.mockResolvedValue({ data: null });
+    const wrapper: any = shallowMount(AwNotifySettings);
+    await flushPromises();
+
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
+  });
+
   test('reflects enabled: true from saved config', async () => {
     mockGet.mockResolvedValue({
       data: { enabled: true, alerts: [] },
