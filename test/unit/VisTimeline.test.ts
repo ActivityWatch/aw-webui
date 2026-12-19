@@ -1021,6 +1021,44 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
     expect(vm.timeline.setWindow).not.toHaveBeenCalled();
   });
 
+  test('a pan past the last event survives a same-dataset last-event growth', () => {
+    // Window already outside the data. Growing the last event by 5s changes
+    // end, so the span-changed guard is true; without requiring that the
+    // window touched the previous range, win.start > end would snap back.
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    const set = (duration: number) => {
+      vm.bucketsFromEither = [
+        {
+          id: 'aw-watcher-afk_host',
+          type: 'afkstatus',
+          events: [ev2(1, '2026-09-24T10:00:00Z', duration)],
+        },
+      ];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T11:30:00Z'),
+        end: new Date('2026-09-24T12:00:00Z'),
+      }),
+    };
+    set(3600);
+    vm.update();
+    vm.timeline.setWindow.mockClear();
+    set(3605);
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
+
   test('a mostly-new range refits even when the window still overlaps the new data', () => {
     // Isolates Jaccard: window 10:15-10:45 still touches 10:40-12:40, so the
     // disjoint fallback is false. overlap/union of 10:00-11:00 vs 10:40-12:40
