@@ -86,6 +86,8 @@ interface State {
   startOfWeek: string;
   durationDefault: number;
   timelineGroupGranularity: number;
+  // Draw the Timeline's Categorized row. Off skips its categorization query.
+  timelineShowCategorized: boolean;
   useColorFallback: boolean;
   landingpage: string;
   theme: 'light' | 'dark' | 'auto';
@@ -162,6 +164,7 @@ export const useSettingsStore = defineStore('settings', {
     startOfWeek: 'Monday',
     durationDefault: 4 * 60 * 60,
     timelineGroupGranularity: 0,
+    timelineShowCategorized: true,
     useColorFallback: false,
     landingpage: '/home',
 
@@ -434,8 +437,9 @@ export const useSettingsStore = defineStore('settings', {
 
         // Save changed settings to backend
         if (server_settings[key] === undefined || !jsonEq(server_settings[key], value)) {
-          if (server_settings[key] === undefined && value === false) {
-            // Skip saving settings that are set to false and not already saved on the server
+          if (server_settings[key] === undefined && value === false && !keys?.includes(key)) {
+            // Skip saving settings that are set to false and not already saved on the server,
+            // unless the caller asked for this key: a default-true setting turned off must persist.
             continue;
           }
           console.log('Saving', { [key]: value });
