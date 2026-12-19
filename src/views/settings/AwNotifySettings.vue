@@ -173,9 +173,10 @@ export default {
       }
     },
     useDefaults() {
-      this.config = {} as AwNotifyConfig;
       this.enabled = false;
       this.alerts = this.defaultAlerts();
+      // A save while disabled stores config.alerts, so it must hold the defaults.
+      this.config = { alerts: this.alerts.map(rowToDto) };
     },
     async save() {
       if (this.loadFailed) {

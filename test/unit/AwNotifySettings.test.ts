@@ -66,6 +66,17 @@ describe('AwNotifySettings', () => {
     expect(payload.alerts.map(a => a.category)).toEqual(['All', 'Work']);
   });
 
+  test('save() while disabled keeps the default alerts when nothing was stored', async () => {
+    mockGet.mockResolvedValue({ data: null });
+    const wrapper: any = shallowMount(AwNotifySettings);
+    await flushPromises();
+
+    await wrapper.vm.save();
+    const payload = mockPost.mock.calls[0][1];
+    expect(payload.enabled).toBe(false);
+    expect(payload.alerts.map(a => a.category)).toEqual(['All', 'Work']);
+  });
+
   test('reflects enabled: true from saved config', async () => {
     mockGet.mockResolvedValue({
       data: { enabled: true, alerts: [] },
