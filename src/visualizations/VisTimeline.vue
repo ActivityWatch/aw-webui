@@ -465,10 +465,16 @@ export default {
           }
           // Only items near the window are rendered, so callers without bounds
           // still need the window to follow when a new dataset range loads.
-          const rangeChanged =
-            !this.queriedInterval &&
-            this.lastDataRange !== null &&
-            (this.lastDataRange[0] !== start || this.lastDataRange[1] !== end);
+          // An edit or refresh of the same dataset nudges its first/last
+          // timestamp, so only treat the range as new when it barely overlaps
+          // the previous one (Jaccard overlap below 0.5).
+          let rangeChanged = false;
+          if (!this.queriedInterval && this.lastDataRange !== null) {
+            const [prevStart, prevEnd] = this.lastDataRange;
+            const overlap = Math.min(prevEnd, end) - Math.max(prevStart, start);
+            const union = Math.max(prevEnd, end) - Math.min(prevStart, start);
+            rangeChanged = union > 0 ? overlap / union < 0.5 : prevStart !== start;
+          }
           if (this.updateTimelineWindow || boundsChanged || rangeChanged || !this.hasInitialRange) {
             this.hasInitialRange = true;
             nextWindow = [start, end];

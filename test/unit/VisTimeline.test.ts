@@ -909,4 +909,67 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
     vm.update();
     expect(vm.timeline.setWindow).not.toHaveBeenCalled();
   });
+
+  // Same-dataset refreshes and edits change only the first/last timestamp slightly.
+  // The user's zoom must survive them; only a different dataset refits.
+  const userWindowVm = (events: any[]) => {
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T10:15:00Z'),
+        end: new Date('2026-09-24T10:45:00Z'),
+      }),
+    };
+    const set = (evs: any[]) => {
+      vm.bucketsFromEither = [{ id: 'aw-watcher-afk_host', type: 'afkstatus', events: evs }];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    set(events);
+    vm.update();
+    vm.timeline.setWindow.mockClear();
+    return { vm, set };
+  };
+  const ev2 = (id: number, ts: string, duration: number) => ({
+    id,
+    timestamp: ts,
+    duration,
+    data: { status: 'not-afk' },
+  });
+
+  test('a refresh that grows the last event keeps the user window', () => {
+    const { vm, set } = userWindowVm([
+      ev2(1, '2026-09-24T10:00:00Z', 1800),
+      ev2(2, '2026-09-24T10:30:00Z', 1800),
+    ]);
+    set([ev2(1, '2026-09-24T10:00:00Z', 1800), ev2(2, '2026-09-24T10:30:00Z', 1805)]);
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
+
+  test('deleting the first event keeps the user window', () => {
+    const { vm, set } = userWindowVm([
+      ev2(1, '2026-09-24T10:00:00Z', 300),
+      ev2(2, '2026-09-24T10:05:00Z', 3300),
+    ]);
+    set([ev2(2, '2026-09-24T10:05:00Z', 3300)]);
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
+
+  test('a mostly non-overlapping range refits the window', () => {
+    const { vm, set } = userWindowVm([ev2(1, '2026-09-24T10:00:00Z', 3600)]);
+    set([ev2(1, '2026-09-24T10:50:00Z', 3600)]);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:50:00.000Z');
+  });
 });
