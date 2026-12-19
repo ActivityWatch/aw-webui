@@ -58,23 +58,20 @@ describe('AwNotifySettings', () => {
     expect(wrapper.vm.enabled).toBe(true);
     expect(wrapper.vm.alerts.map(a => a.category)).toEqual(['All', 'Work']);
 
-    // Disabling must not store an empty alert list in place of the defaults.
+    // Disabling must not store alerts the user never saved: aw-notify uses its
+    // own built-in alerts only while the key is absent.
     wrapper.vm.enabled = false;
     await wrapper.vm.save();
-    const payload = mockPost.mock.calls[0][1];
-    expect(payload.enabled).toBe(false);
-    expect(payload.alerts.map(a => a.category)).toEqual(['All', 'Work']);
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
   });
 
-  test('save() while disabled keeps the default alerts when nothing was stored', async () => {
+  test('save() while disabled stores no alerts when nothing was stored', async () => {
     mockGet.mockResolvedValue({ data: null });
     const wrapper: any = shallowMount(AwNotifySettings);
     await flushPromises();
 
     await wrapper.vm.save();
-    const payload = mockPost.mock.calls[0][1];
-    expect(payload.enabled).toBe(false);
-    expect(payload.alerts.map(a => a.category)).toEqual(['All', 'Work']);
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
   });
 
   test('reflects enabled: true from saved config', async () => {
