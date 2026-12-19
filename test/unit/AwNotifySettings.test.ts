@@ -25,6 +25,14 @@ const AW_NOTIFY_BUILTIN_ALERTS = [
   { label: '💼 Work', category: 'Work', thresholdStr: '15, 30, 60, 120, 240', positive: true },
 ];
 
+const NOTIFICATION_DEFAULTS = {
+  hourly_checkins: true,
+  new_day_greetings: true,
+  server_monitoring: true,
+  productivity_score: true,
+  http_port: 0,
+};
+
 const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('AwNotifySettings', () => {
@@ -32,6 +40,97 @@ describe('AwNotifySettings', () => {
     mockGet.mockReset();
     mockPost.mockReset();
     mockPost.mockResolvedValue({});
+  });
+
+  test('exposes built-in notification switches with the Rust defaults and saves edits', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    const wrapper: any = mount(AwNotifySettings, {
+      localVue,
+      mocks: { $t: key => key },
+    });
+    await flushPromises();
+
+    for (const key of [
+      'hourly_checkins',
+      'new_day_greetings',
+      'server_monitoring',
+      'productivity_score',
+    ]) {
+      const checkbox = wrapper.find(`[data-testid="${key}"]`);
+      expect(checkbox.exists()).toBe(true);
+      expect(checkbox.element.checked).toBe(true);
+      await checkbox.setChecked(false);
+    }
+    const port = wrapper.find('[data-testid="http_port"]');
+    expect(port.element.value).toBe('0');
+    await port.setValue('5667');
+    await wrapper.vm.save();
+    expect(mockPost).toHaveBeenLastCalledWith(
+      '/0/settings/aw-notify',
+      expect.objectContaining({
+        hourly_checkins: false,
+        new_day_greetings: false,
+        server_monitoring: false,
+        productivity_score: false,
+        http_port: 5667,
+      }),
+      expect.anything()
+    );
+    wrapper.destroy();
+  });
+
+  test.each(['', '-1', '65536', '1.5', '12e2', 'abc'])(
+    'rejects invalid HTTP port %s without posting',
+    async port => {
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [], http_port: 5667 } });
+      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      await flushPromises();
+      wrapper.vm.httpPort = port;
+      await wrapper.vm.save();
+      expect(mockPost).not.toHaveBeenCalled();
+      expect(wrapper.vm.error).toBe('settings.notifications.httpPortInvalid');
+    }
+  );
+
+  test.each(['0', '1', '65535'])('saves valid HTTP port boundary %s', async port => {
+    mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    await flushPromises();
+    wrapper.vm.httpPort = port;
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1].http_port).toBe(Number(port));
+  });
+
+  test('an invalid hidden HTTP port does not prevent disabling notifications', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true, alerts: [], http_port: 5667 } });
+    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    await flushPromises();
+    wrapper.vm.httpPort = 'invalid';
+    wrapper.vm.enabled = false;
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toMatchObject({ enabled: false, http_port: 5667 });
+  });
+
+  test('loads saved switches and port instead of their defaults', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        enabled: true,
+        alerts: [],
+        hourly_checkins: false,
+        new_day_greetings: false,
+        server_monitoring: false,
+        productivity_score: false,
+        http_port: 5667,
+      },
+    });
+    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    await flushPromises();
+    expect(wrapper.vm.httpPort).toBe('5667');
+    expect(wrapper.vm.config.hourly_checkins).toBe(false);
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1].http_port).toBe(5667);
   });
 
   // aw-server-rust returns 200 with a null body for a setting that was never saved.
@@ -76,7 +175,7 @@ describe('AwNotifySettings', () => {
     // own built-in alerts only while the key is absent.
     wrapper.vm.enabled = false;
     await wrapper.vm.save();
-    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
+    expect(mockPost.mock.calls[0][1]).toEqual({ ...NOTIFICATION_DEFAULTS, enabled: false });
   });
 
   test('enabling from an enabled-only setting saves aw-notify built-in alerts, not a subset', async () => {
@@ -88,6 +187,7 @@ describe('AwNotifySettings', () => {
 
     await wrapper.vm.save();
     expect(mockPost.mock.calls[0][1]).toEqual({
+      ...NOTIFICATION_DEFAULTS,
       enabled: true,
       alerts: [
         {
@@ -124,7 +224,7 @@ describe('AwNotifySettings', () => {
     await flushPromises();
 
     await wrapper.vm.save();
-    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
+    expect(mockPost.mock.calls[0][1]).toEqual({ ...NOTIFICATION_DEFAULTS, enabled: false });
   });
 
   test('reflects enabled: true from saved config', async () => {
