@@ -319,8 +319,8 @@ describe('categories store', () => {
     expect(categoryStore.category_sets).toHaveLength(1);
     expect(categoryStore.category_sets[0].id).toBe('default');
     const names = categoryStore.category_sets[0].categories.map(c => c.name);
-    expect(names).toContainEqual(['Work']);
-    expect(names).toContainEqual(['Work', 'Coding']);
+    expect(names).toEqual([['Work', 'Coding']]);
+    expect(categoryStore.classes.map(c => c.name)).toContainEqual(['Work']);
     await categoryStore.save();
     expect(categoryStore.classes_unsaved_changes).toBeFalsy();
   });
