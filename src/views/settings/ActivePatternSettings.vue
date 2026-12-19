@@ -61,6 +61,13 @@ export default {
     },
   },
   watch: {
+    // Settings can finish loading after mount. Follow the store, but keep an
+    // edit that already differs from it (typed during the load, or invalid).
+    always_active_pattern: function (value, previous) {
+      if (this.always_active_pattern_editing == previous) {
+        this.always_active_pattern_editing = value;
+      }
+    },
     always_active_pattern_editing: function (value) {
       if (value == this.always_active_pattern) {
         return;
