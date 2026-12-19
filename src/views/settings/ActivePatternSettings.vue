@@ -19,15 +19,17 @@ div
       div.text-danger(v-else-if="enabled") {{ $t('settings.activePattern.invalid') }}
       div.text-muted(v-else) {{ $t('common.disabled') }}
       div.text-danger(v-if="enabled && valid && broad_pattern") {{ $t('settings.activePattern.tooBroad') }}
-
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 
 <script lang="ts">
 import { isRegexBroad, validateRegex } from '~/util/validate';
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 
 export default {
   name: 'ActivePatternSettings',
+  mixins: [settingsSave],
   data() {
     return {
       settingsStore: useSettingsStore(),
@@ -56,7 +58,7 @@ export default {
       },
       set(value) {
         console.log('Setting always_active_pattern to ' + value);
-        this.settingsStore.update({ always_active_pattern: value });
+        this.saveSetting('always_active_pattern', value);
       },
     },
   },

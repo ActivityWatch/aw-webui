@@ -7,12 +7,15 @@ div
       b-form-checkbox(v-model="isEnabled" switch)
   small.text-muted
     | {{ $t('settings.releaseNotification.help') }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 
 <script lang="ts">
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 
 export default {
+  mixins: [settingsSave],
   computed: {
     isEnabled: {
       get() {
@@ -22,9 +25,7 @@ export default {
       set(value) {
         const settingsStore = useSettingsStore();
         const data = settingsStore.newReleaseCheckData;
-        settingsStore.update({
-          newReleaseCheckData: { ...data, isEnabled: value },
-        });
+        this.saveSetting('newReleaseCheckData', { ...data, isEnabled: value });
       },
     },
   },
