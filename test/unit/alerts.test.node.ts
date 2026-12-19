@@ -17,6 +17,14 @@ describe('cleanAlertGoal', () => {
     });
   });
 
+  test.each([0, ' 0 '])('keeps an explicit zero goal (%p)', goal => {
+    expect(cleanAlertGoal({ name: 'Work', category: ['Work'], goal })).toEqual({
+      name: 'Work',
+      category: ['Work'],
+      goal: 0,
+    });
+  });
+
   test('trims the name', () => {
     expect(cleanAlertGoal({ name: '  Work  ', category: ['Work'], goal: 1 }).name).toBe('Work');
   });
@@ -45,6 +53,8 @@ describe('cleanAlertGoal', () => {
     ['a non-array category', { name: 'Work', category: 'Work', goal: 1 }],
     ['a non-string category segment', { name: 'Work', category: ['Work', 3], goal: 1 }],
     ['a missing goal', { name: 'Work', category: ['Work'] }],
+    ['an empty goal', { name: 'Work', category: ['Work'], goal: '' }],
+    ['a whitespace-only goal', { name: 'Work', category: ['Work'], goal: ' \t\n ' }],
     ['a non-numeric goal', { name: 'Work', category: ['Work'], goal: 'abc' }],
     ['a NaN goal', { name: 'Work', category: ['Work'], goal: NaN }],
     ['an infinite goal', { name: 'Work', category: ['Work'], goal: Infinity }],

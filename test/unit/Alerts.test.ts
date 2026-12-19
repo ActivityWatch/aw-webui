@@ -410,6 +410,19 @@ describe('Alerts goal persistence', () => {
     expect(wrapper.vm.editing_alert.name).toBe('Everything');
   });
 
+  test('rejects a cleared minutes field without persisting a zero-minute goal', async () => {
+    const { wrapper, update } = mountAlerts({ storedAlerts: [] });
+    await settle();
+
+    wrapper.vm.editing_alert = { name: 'Work', category: ['Work'], goal: '' };
+    await wrapper.vm.addAlert();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(wrapper.vm.alerts).toEqual([]);
+    expect(wrapper.vm.error).not.toBe('');
+    expect(wrapper.vm.editing_alert.goal).toBe('');
+  });
+
   test('restores the previous list and surfaces an error when the save fails', async () => {
     const stored = [{ name: 'Work', category: ['Work'], goal: 100 }];
     const { wrapper, update } = mountAlerts({ storedAlerts: stored });
