@@ -137,6 +137,31 @@ describe('AwNotifySettings', () => {
     }
   );
 
+  test('keeps a switch edit made during an in-flight save', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    const wrapper: any = mount(AwNotifySettings, { localVue, mocks: { $t: key => key } });
+    await flushPromises();
+    let complete!: (value: object) => void;
+    mockPost.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          complete = resolve;
+        })
+    );
+    const saving = wrapper.vm.save();
+    await wrapper.find('[data-testid="hourly_checkins"]').setChecked(false);
+    complete({});
+    await saving;
+    await flushPromises();
+    expect(wrapper.find('[data-testid="hourly_checkins"]').element.checked).toBe(false);
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1].hourly_checkins).toBe(true);
+    expect(mockPost.mock.calls[1][1].hourly_checkins).toBe(false);
+    wrapper.destroy();
+  });
+
   test('loads saved switches and port instead of their defaults', async () => {
     mockGet.mockResolvedValue({
       data: {
