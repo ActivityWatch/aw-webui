@@ -655,6 +655,7 @@ describe('panning within the rendered buffer', () => {
     vm.hasInitialRange = true;
     vm.timeline = {
       getWindow: () => ({ start: new Date(10000), end: new Date(20000) }),
+      setWindow: jest.fn(),
     };
     vm.update();
     return vm;
@@ -840,4 +841,313 @@ test('locale changes refresh real DataSet labels without resetting IDs, colors o
     i18n.setLocaleMessage('de', original);
     setAppLocale('en');
   }
+});
+
+describe('timeline window refit without queriedInterval (#1460)', () => {
+  const ev = (ts: string) => ({
+    id: 1,
+    timestamp: ts,
+    duration: 3600,
+    data: { status: 'not-afk' },
+  });
+
+  test('a second dataset without queriedInterval moves the window to it', () => {
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    const set = (ts: string) => {
+      vm.bucketsFromEither = [{ id: 'aw-watcher-afk_host', type: 'afkstatus', events: [ev(ts)] }];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({ start: new Date(), end: new Date() }),
+    };
+
+    set('2026-09-24T10:00:00Z');
+    vm.update();
+    set('2026-10-01T10:00:00Z');
+    vm.update();
+
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-10-01T10:00:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-10-01T11:00:00.000Z');
+  });
+
+  test('re-rendering the same data span without queriedInterval preserves the user window', () => {
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    vm.bucketsFromEither = [
+      { id: 'aw-watcher-afk_host', type: 'afkstatus', events: [ev('2026-09-24T10:00:00Z')] },
+    ];
+    vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T10:15:00Z'),
+        end: new Date('2026-09-24T10:45:00Z'),
+      }),
+    };
+
+    vm.update();
+    expect(vm.timeline.setWindow).toHaveBeenCalledTimes(1);
+    vm.timeline.setWindow.mockClear();
+
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
+
+  // Same-dataset refreshes and edits change only the first/last timestamp slightly.
+  // The user's zoom must survive them; only a different dataset refits.
+  const userWindowVm = (events: any[]) => {
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T10:15:00Z'),
+        end: new Date('2026-09-24T10:45:00Z'),
+      }),
+    };
+    const set = (evs: any[]) => {
+      vm.bucketsFromEither = [{ id: 'aw-watcher-afk_host', type: 'afkstatus', events: evs }];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    set(events);
+    vm.update();
+    vm.timeline.setWindow.mockClear();
+    return { vm, set };
+  };
+  const ev2 = (id: number, ts: string, duration: number) => ({
+    id,
+    timestamp: ts,
+    duration,
+    data: { status: 'not-afk' },
+  });
+
+  test('a refresh that grows the last event keeps the user window', () => {
+    const { vm, set } = userWindowVm([
+      ev2(1, '2026-09-24T10:00:00Z', 1800),
+      ev2(2, '2026-09-24T10:30:00Z', 1800),
+    ]);
+    set([ev2(1, '2026-09-24T10:00:00Z', 1800), ev2(2, '2026-09-24T10:30:00Z', 1805)]);
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
+
+  test('deleting the first event keeps the user window', () => {
+    const { vm, set } = userWindowVm([
+      ev2(1, '2026-09-24T10:00:00Z', 300),
+      ev2(2, '2026-09-24T10:05:00Z', 3300),
+    ]);
+    set([ev2(2, '2026-09-24T10:05:00Z', 3300)]);
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
+
+  test('a half-overlapping range that leaves the zoomed window empty refits', () => {
+    // Window is 10:15-10:45; 10:00-13:00 -> 11:00-14:00 has Jaccard overlap 0.5.
+    const { vm, set } = userWindowVm([ev2(1, '2026-09-24T10:00:00Z', 10800)]);
+    set([ev2(1, '2026-09-24T11:00:00Z', 10800)]);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T11:00:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-09-24T14:00:00.000Z');
+  });
+
+  test('a mostly non-overlapping range refits the window', () => {
+    const { vm, set } = userWindowVm([ev2(1, '2026-09-24T10:00:00Z', 3600)]);
+    set([ev2(1, '2026-09-24T10:50:00Z', 3600)]);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:50:00.000Z');
+  });
+
+  test('a pan past the last event survives a same-range re-render', () => {
+    // Bucket.vue updateEvent() $set's the event and the buckets watcher calls
+    // update() with resetWindow=true. Title-only edits keep start/end. Without
+    // queriedInterval there are no min/max bounds, so the user can pan toward
+    // now past the last event; that pan must survive the re-render.
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    vm.bucketsFromEither = [
+      {
+        id: 'aw-watcher-afk_host',
+        type: 'afkstatus',
+        events: [ev2(1, '2026-09-24T10:00:00Z', 3600)],
+      },
+    ];
+    vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T11:30:00Z'),
+        end: new Date('2026-09-24T12:00:00Z'),
+      }),
+    };
+
+    vm.update();
+    expect(vm.timeline.setWindow).toHaveBeenCalledTimes(1);
+    vm.timeline.setWindow.mockClear();
+
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
+
+  test('a pan past the last event survives a same-dataset last-event growth', () => {
+    // Window already outside the data. Growing the last event by 5s changes
+    // end, so the span-changed guard is true; without requiring that the
+    // window touched the previous range, win.start > end would snap back.
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    const set = (duration: number) => {
+      vm.bucketsFromEither = [
+        {
+          id: 'aw-watcher-afk_host',
+          type: 'afkstatus',
+          events: [ev2(1, '2026-09-24T10:00:00Z', duration)],
+        },
+      ];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T11:30:00Z'),
+        end: new Date('2026-09-24T12:00:00Z'),
+      }),
+    };
+    set(3600);
+    vm.update();
+    vm.timeline.setWindow.mockClear();
+    set(3605);
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
+
+  test('an auto-fitted window refits when the dataset extends in place', () => {
+    // 10:00-13:00 → 10:00-15:00: Jaccard 0.6, and the window still touches the
+    // new data, so neither Jaccard nor disjoint fires. The window is still the
+    // automatic fit of lastDataRange, so refit; otherwise 13:00-15:00 is offscreen.
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    const set = (duration: number) => {
+      vm.bucketsFromEither = [
+        {
+          id: 'aw-watcher-afk_host',
+          type: 'afkstatus',
+          events: [ev2(1, '2026-09-24T10:00:00Z', duration)],
+        },
+      ];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T10:00:00Z'),
+        end: new Date('2026-09-24T13:00:00Z'),
+      }),
+    };
+    set(10800);
+    vm.update();
+    vm.timeline.setWindow.mockClear();
+    set(18000);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:00:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-09-24T15:00:00.000Z');
+  });
+
+  test('an auto-fitted window refits when duration has sub-millisecond remainder', () => {
+    // getWindow() truncates to whole ms; lastDataRange keeps start+duration*1000.
+    // Strict equality would miss the auto-fit and leave 13:00-15:00 offscreen.
+    const startMs = Date.parse('2026-09-24T10:00:00Z');
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    const set = (duration: number) => {
+      vm.bucketsFromEither = [
+        {
+          id: 'aw-watcher-afk_host',
+          type: 'afkstatus',
+          events: [ev2(1, '2026-09-24T10:00:00Z', duration)],
+        },
+      ];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date(startMs),
+        end: new Date(Math.trunc(startMs + 10800.123456 * 1000)),
+      }),
+    };
+    set(10800.123456);
+    vm.update();
+    vm.timeline.setWindow.mockClear();
+    set(18000);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:00:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-09-24T15:00:00.000Z');
+  });
+
+  test('a mostly-new range refits even when the window still overlaps the new data', () => {
+    // Isolates Jaccard: window 10:15-10:45 still touches 10:40-12:40, so the
+    // disjoint fallback is false. overlap/union of 10:00-11:00 vs 10:40-12:40
+    // is 20min/160min = 0.125, which must still refit.
+    const { vm, set } = userWindowVm([ev2(1, '2026-09-24T10:00:00Z', 3600)]);
+    set([ev2(1, '2026-09-24T10:40:00Z', 7200)]);
+    vm.update();
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:40:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-09-24T12:40:00.000Z');
+  });
 });

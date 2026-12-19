@@ -253,6 +253,7 @@ export default {
     this.itemEvents = new Map();
     this.preparedItems = new Map();
     this.hasInitialRange = false;
+    this.lastDataRange = null;
     this.viewportFrame = null;
     this.renderedViewport = null;
   },
@@ -462,11 +463,47 @@ export default {
             boundsChanged = this.options.min !== start || this.options.max !== end;
             bounds = [start, end];
           }
-          // Only items near the window are rendered, so the first render
-          // needs one even when there are no bounds to apply.
-          if (this.updateTimelineWindow || boundsChanged || !this.hasInitialRange) {
+          // Only items near the window are rendered, so callers without bounds
+          // still need the window to follow when a new dataset range loads.
+          // An edit or refresh of the same dataset nudges its first/last
+          // timestamp, so only treat the range as new when it barely overlaps
+          // the previous one (Jaccard overlap below 0.5).
+          let rangeChanged = false;
+          if (!this.queriedInterval && this.lastDataRange !== null) {
+            const [prevStart, prevEnd] = this.lastDataRange;
+            const overlap = Math.min(prevEnd, end) - Math.max(prevStart, start);
+            const union = Math.max(prevEnd, end) - Math.min(prevStart, start);
+            rangeChanged = union > 0 ? overlap / union < 0.5 : prevStart !== start;
+            // A dataset that still overlaps the old one by half or more can
+            // still leave the user's zoom pointing at empty space (e.g. 10:00-13:00
+            // replaced by 11:00-14:00 while zoomed into 10:00-10:10), so also
+            // refit when the visible window no longer touches the new data.
+            // An auto-fitted window (still equal to lastDataRange) also refits
+            // when the span grows in place (10:00-13:00 → 10:00-15:00, Jaccard
+            // 0.6) so the extra hours are not left offscreen. A pan past the
+            // last event must survive a same-dataset growth: that window is
+            // not the auto-fit and did not touch the previous span.
+            if (!rangeChanged && (prevStart !== start || prevEnd !== end)) {
+              const win = this.timeline.getWindow();
+              const winStart = win.start.valueOf();
+              const winEnd = win.end.valueOf();
+              // Date/getWindow are whole milliseconds; event duration keeps
+              // sub-ms precision (start + duration * 1000), so exact equality
+              // misses an untouched auto-fit. 1 ms matches timelineIndex's
+              // adjacency tolerance for the same truncation.
+              const windowIsAutoFit =
+                Math.abs(winStart - prevStart) < 1 && Math.abs(winEnd - prevEnd) < 1;
+              const touchedPrevious = winEnd >= prevStart && winStart <= prevEnd;
+              rangeChanged =
+                windowIsAutoFit || (touchedPrevious && (winEnd < start || winStart > end));
+            }
+          }
+          if (this.updateTimelineWindow || boundsChanged || rangeChanged || !this.hasInitialRange) {
             this.hasInitialRange = true;
             nextWindow = [start, end];
+          }
+          if (!this.queriedInterval) {
+            this.lastDataRange = [start, end];
           }
         }
       }
