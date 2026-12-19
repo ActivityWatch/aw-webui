@@ -655,6 +655,7 @@ describe('panning within the rendered buffer', () => {
     vm.hasInitialRange = true;
     vm.timeline = {
       getWindow: () => ({ start: new Date(10000), end: new Date(20000) }),
+      setWindow: jest.fn(),
     };
     vm.update();
     return vm;
@@ -840,4 +841,72 @@ test('locale changes refresh real DataSet labels without resetting IDs, colors o
     i18n.setLocaleMessage('de', original);
     setAppLocale('en');
   }
+});
+
+describe('timeline window refit without queriedInterval (#1460)', () => {
+  const ev = (ts: string) => ({
+    id: 1,
+    timestamp: ts,
+    duration: 3600,
+    data: { status: 'not-afk' },
+  });
+
+  test('a second dataset without queriedInterval moves the window to it', () => {
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    const set = (ts: string) => {
+      vm.bucketsFromEither = [{ id: 'aw-watcher-afk_host', type: 'afkstatus', events: [ev(ts)] }];
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    };
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({ start: new Date(), end: new Date() }),
+    };
+
+    set('2026-09-24T10:00:00Z');
+    vm.update();
+    set('2026-10-01T10:00:00Z');
+    vm.update();
+
+    const last = vm.timeline.setWindow.mock.calls.at(-1);
+    expect(moment(last[0]).toISOString()).toBe('2026-10-01T10:00:00.000Z');
+    expect(moment(last[1]).toISOString()).toBe('2026-10-01T11:00:00.000Z');
+  });
+
+  test('re-rendering the same data span without queriedInterval preserves the user window', () => {
+    const vm: any = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: false,
+      queriedInterval: undefined,
+      updateTimelineWindow: undefined,
+    };
+    VisTimeline.created.call(vm);
+    vm.bucketsFromEither = [
+      { id: 'aw-watcher-afk_host', type: 'afkstatus', events: [ev('2026-09-24T10:00:00Z')] },
+    ];
+    vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-09-24T10:15:00Z'),
+        end: new Date('2026-09-24T10:45:00Z'),
+      }),
+    };
+
+    vm.update();
+    expect(vm.timeline.setWindow).toHaveBeenCalledTimes(1);
+    vm.timeline.setWindow.mockClear();
+
+    vm.update();
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+  });
 });

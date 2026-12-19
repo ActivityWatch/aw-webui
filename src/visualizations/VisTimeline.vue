@@ -253,6 +253,7 @@ export default {
     this.itemEvents = new Map();
     this.preparedItems = new Map();
     this.hasInitialRange = false;
+    this.lastDataRange = null;
     this.viewportFrame = null;
     this.renderedViewport = null;
   },
@@ -462,11 +463,18 @@ export default {
             boundsChanged = this.options.min !== start || this.options.max !== end;
             bounds = [start, end];
           }
-          // Only items near the window are rendered, so the first render
-          // needs one even when there are no bounds to apply.
-          if (this.updateTimelineWindow || boundsChanged || !this.hasInitialRange) {
+          // Only items near the window are rendered, so callers without bounds
+          // still need the window to follow when a new dataset range loads.
+          const rangeChanged =
+            !this.queriedInterval &&
+            this.lastDataRange !== null &&
+            (this.lastDataRange[0] !== start || this.lastDataRange[1] !== end);
+          if (this.updateTimelineWindow || boundsChanged || rangeChanged || !this.hasInitialRange) {
             this.hasInitialRange = true;
             nextWindow = [start, end];
+          }
+          if (!this.queriedInterval) {
+            this.lastDataRange = [start, end];
           }
         }
       }
