@@ -400,6 +400,22 @@ describe('categories store', () => {
     expect(categoryStore.classes.map(c => c.name)).toEqual([['Work', 'Code']]);
   });
 
+  test('removing one of two same-named entries keeps the subtree', () => {
+    // A draft named like an existing category, or an override next to its
+    // merged copy: the other 'Work' keeps the subtree's parent alive.
+    categoryStore.classes = [
+      { id: 0, name: ['Work'], rule: { type: 'regex', regex: 'work' } },
+      { id: 1, name: ['Work'], rule: { type: 'regex', regex: 'draft' } },
+      { id: 2, name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+    ];
+    expect(categoryStore.removal_descendants(1)).toEqual([]);
+    categoryStore.removeClass(1);
+
+    expect(categoryStore.classes.map(c => c.id)).toEqual([0, 2]);
+    // Now the only 'Work' goes, and the subtree with it.
+    expect(categoryStore.removal_descendants(0).map(c => c.id)).toEqual([2]);
+  });
+
   test('get_category_by_id does not throw for a missing id (#1483)', () => {
     categoryStore.load([{ name: ['Work'], rule: { type: 'none' } }]);
     expect(() => categoryStore.get_category_by_id(undefined as unknown as number)).not.toThrow();

@@ -250,12 +250,7 @@ export default {
       if (!removed) {
         return false;
       }
-      const childCount = this.categoryStore.classes.filter(
-        c =>
-          c.id !== this.categoryId &&
-          c.name.length > removed.name.length &&
-          _.isEqual(removed.name, c.name.slice(0, removed.name.length))
-      ).length;
+      const childCount = this.categoryStore.removal_descendants(this.categoryId).length;
       if (childCount > 0) {
         const name = removed.name.join(' > ');
         if (!confirm(this.$tc('ui.categoryEditor.removeWithSubcategories', childCount, { name }))) {

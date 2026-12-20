@@ -567,6 +567,16 @@ describe('CategoryEditModal removeClass', () => {
     expect(store.classes.map(c => c.name)).toEqual([['Media']]);
   });
 
+  test('does not warn about subcategories while a same-named entry remains', () => {
+    const store = setup();
+    const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
+    window.confirm = jest.fn();
+    const vm = { categoryStore: store, categoryId: draftId, $tc };
+    expect(CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
+  });
+
   test('removes a leaf without a confirm', () => {
     const store = setup();
     window.confirm = jest.fn();

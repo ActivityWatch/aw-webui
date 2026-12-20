@@ -283,6 +283,25 @@ export const useCategoryStore = defineStore('categories', {
         return annotate(_.cloneDeep(match));
       };
     },
+    // Entries that removeClass(id) would also drop: the descendants of `id`.
+    // Empty when another entry with the same name remains, because that entry
+    // keeps the subtree's parent alive (no id-less implicit parent appears).
+    removal_descendants(this: State) {
+      return (id: number): Category[] => {
+        const removed = this.classes.find((c: Category) => c.id === id);
+        if (!removed) {
+          return [];
+        }
+        const depth = removed.name.length;
+        if (this.classes.some((c: Category) => c.id !== id && _.isEqual(c.name, removed.name))) {
+          return [];
+        }
+        return this.classes.filter(
+          (c: Category) =>
+            c.id !== id && c.name.length > depth && _.isEqual(removed.name, c.name.slice(0, depth))
+        );
+      };
+    },
     get_category_by_id(this: State) {
       return (id: number) => {
         // Missing id: an implicit hierarchy node, or a category just removed.
@@ -604,20 +623,13 @@ export const useCategoryStore = defineStore('categories', {
       }
       // Drop descendants too. Leaving them recreates an id-less parent in the
       // tree, and editing that node throws (ActivityWatch/aw-webui#1483).
-      const parent_depth = removed.name.length;
-      const old_name = removed.name;
       // Pass cascade=false to drop only this entry (e.g. a draft rule whose name
       // is also the parent of existing categories).
-      this.classes = this.classes.filter((c: Category) => {
-        if (c.id === classId) {
-          return false;
-        }
-        return !(
-          cascade &&
-          c.name.length > parent_depth &&
-          _.isEqual(old_name, c.name.slice(0, parent_depth))
-        );
-      });
+      const dropped = new Set<number>(
+        cascade ? this.removal_descendants(classId).map((c: Category) => c.id) : []
+      );
+      dropped.add(classId);
+      this.classes = this.classes.filter((c: Category) => !dropped.has(c.id));
       this.classes_unsaved_changes = true;
     },
     appendClassRule(this: State, classId: number, pattern: string) {
