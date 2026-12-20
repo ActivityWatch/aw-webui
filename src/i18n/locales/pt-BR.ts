@@ -983,6 +983,8 @@ export default {
       descendantTaken:
         'Uma subcategoria seria movida para {path}, que já existe. Renomeie ou mova essa categoria primeiro.',
       remove: 'Remover categoria',
+      removeWithSubcategories:
+        'Remover "{name}" e sua subcategoria? | Remover "{name}" e suas {count} subcategorias?',
       noRule: 'Sem regra',
       none: 'Nenhum',
       regularExpression: 'Expressão regular',

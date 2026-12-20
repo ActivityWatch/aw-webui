@@ -973,6 +973,8 @@ export default {
       descendantTaken:
         'サブカテゴリの移動先 {path} は既に存在します。先にそのカテゴリの名前を変更するか移動してください。',
       remove: 'カテゴリを削除',
+      removeWithSubcategories:
+        '「{name}」を削除しますか?「{name}」の下のサブカテゴリ {count} 件も削除されます。',
       noRule: 'ルールなし',
       none: 'なし',
       regularExpression: '正規表現',
