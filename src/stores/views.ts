@@ -315,7 +315,8 @@ export const useViewsStore = defineStore('views', {
     },
     removeView(this: State, { view_id }) {
       const idx = this.views.map(v => v.id).indexOf(view_id);
-      this.views.splice(idx, 1);
+      // splice(-1, 1) would delete the last view (#1462)
+      if (idx !== -1) this.views.splice(idx, 1);
     },
     editView(
       this: State,

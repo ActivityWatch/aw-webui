@@ -20,6 +20,18 @@ describe('views store', () => {
     viewsStore.loadViews([{ id: 'something', name: 'Something', elements: [] }]);
     expect(viewsStore.views).not.toHaveLength(0);
   });
+
+  test('removeView with an unknown view_id leaves every view in place (#1462)', () => {
+    viewsStore.loadViews([
+      { id: 'summary', name: 'Summary', elements: [] },
+      { id: 'window', name: 'Window', elements: [] },
+      { id: 'browser', name: 'Browser', elements: [] },
+    ]);
+    viewsStore.removeView({ view_id: 'nonexistent' });
+    expect(viewsStore.views.map(v => v.id)).toEqual(['summary', 'window', 'browser']);
+    viewsStore.removeView({ view_id: 'window' });
+    expect(viewsStore.views.map(v => v.id)).toEqual(['summary', 'browser']);
+  });
 });
 
 // The desktop default as Android builds stored it before the --os=android fix.
