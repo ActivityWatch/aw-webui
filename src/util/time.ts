@@ -136,15 +136,20 @@ export function get_offset_duration(offset?: string): Duration {
   return moment.duration({ hours: Number(hours), minutes: Number(minutes) });
 }
 
-export function get_today_with_offset(offset?: string): string {
+// The activity day (YYYY-MM-DD) that `time` belongs to, given the start-of-day offset.
+export function get_activity_day(time: Moment | Date | number | string, offset?: string): string {
   if (!offset) {
     offset = getStartOfDayOffset();
   }
   // Compare against the local wall-clock boundary: subtracting elapsed hours
   // can cross the wrong midnight on mornings when the UTC offset changes.
-  const now = moment();
-  const dayStart = moment(get_day_start_with_offset(now, offset));
-  return (now.isBefore(dayStart) ? now.subtract(1, 'day') : now).format('YYYY-MM-DD');
+  const t = moment(time);
+  const dayStart = moment(get_day_start_with_offset(t.clone(), offset));
+  return (t.isBefore(dayStart) ? t.subtract(1, 'day') : t).format('YYYY-MM-DD');
+}
+
+export function get_today_with_offset(offset?: string): string {
+  return get_activity_day(moment(), offset);
 }
 
 export function format_weekday_short(dateParam: Date, locale?: string | string[]) {

@@ -6,7 +6,7 @@ import { IEvent } from '~/util/interfaces';
 
 import { window_events } from '~/util/fakedata';
 import queries, { ActivityQuerySource, MultiQueryParams } from '~/queries';
-import { get_day_start_with_offset, get_offset_duration } from '~/util/time';
+import { get_activity_day, get_day_start_with_offset } from '~/util/time';
 import {
   TimePeriod,
   dateToTimeperiod,
@@ -1143,17 +1143,14 @@ export const useActivityStore = defineStore('activity', {
         const created = buckets.map(b => b.first_seen).filter(d => d);
         const date =
           created.length > 0
-            ? moment(_.min(created.map(d => new Date(d).getTime())))
-                .subtract(get_offset_duration(settingsStore.startOfDay))
-                .format('YYYY-MM-DD')
+            ? get_activity_day(
+                _.min(created.map(d => new Date(d).getTime())),
+                settingsStore.startOfDay
+              )
             : null;
         return { date, approximate: true };
       }
-      const date = earliest
-        ? moment(earliest)
-            .subtract(get_offset_duration(settingsStore.startOfDay))
-            .format('YYYY-MM-DD')
-        : null;
+      const date = earliest ? get_activity_day(earliest, settingsStore.startOfDay) : null;
       earliestDateCache.set(key, date);
       return { date, approximate: false };
     },
