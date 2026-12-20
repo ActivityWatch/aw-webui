@@ -8,24 +8,26 @@ const ZONE = 'Europe/Berlin';
 
 if (!process.env.AW_ACTIVITY_DAY_ZONE) {
   test(`activity-day regressions replay under TZ=${ZONE}`, () => {
-    execFileSync(
-      process.execPath,
-      [
-        require.resolve('jest/bin/jest'),
-        '--selectProjects',
-        'node',
-        '--runInBand',
-        '--coverage=false',
-        '--runTestsByPath',
-        __filename,
-      ],
-      {
-        cwd: path.resolve(__dirname, '../..'),
-        env: { ...process.env, TZ: ZONE, AW_ACTIVITY_DAY_ZONE: ZONE },
-        stdio: 'pipe',
-        timeout: 90000,
-      }
-    );
+    expect(() =>
+      execFileSync(
+        process.execPath,
+        [
+          require.resolve('jest/bin/jest'),
+          '--selectProjects',
+          'node',
+          '--runInBand',
+          '--coverage=false',
+          '--runTestsByPath',
+          __filename,
+        ],
+        {
+          cwd: path.resolve(__dirname, '../..'),
+          env: { ...process.env, TZ: ZONE, AW_ACTIVITY_DAY_ZONE: ZONE },
+          stdio: 'pipe',
+          timeout: 90000,
+        }
+      )
+    ).not.toThrow();
   }, 95000);
 }
 
