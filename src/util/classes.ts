@@ -609,6 +609,7 @@ export function hasMatchableRegex(c: Category): boolean {
  * Python `re`) accept some syntax JS does not, and those rules must keep
  * reaching the server. Before compiling, the pattern is rewritten into JS
  * syntax for this check only (the stored rule is never changed):
+ *  - comment groups `(?#...)` are dropped;
  *  - standalone flag groups anywhere, e.g. `(?i)`, `(?-i)`, `(?i-s)`, `(?i)(?m)`;
  *  - scoped flag groups `(?i:x)` become `(?:x)`;
  *  - Python named groups `(?P<n>x)` and `(?P=n)` become `(?<n>x)` and `\k<n>`.
@@ -621,6 +622,7 @@ export function hasCompilableRegex(c: Category): boolean {
   if (c.rule.type != 'regex' || !c.rule.regex) return true;
   if (/\(\?[a-wyzA-Z]*x[a-zA-Z-]*[:)]/.test(c.rule.regex)) return true;
   const jsPattern = c.rule.regex
+    .replace(/\(\?#[^)]*\)/g, '')
     .replace(/\(\?(?:[a-zA-Z]+(?:-[a-zA-Z]+)?|-[a-zA-Z]+)\)/g, '')
     .replace(/\(\?[a-zA-Z]*(?:-[a-zA-Z]+)?:/g, '(?:')
     .replace(/\(\?P<([A-Za-z_]\w*)>/g, '(?<$1>')

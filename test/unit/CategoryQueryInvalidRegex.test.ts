@@ -42,6 +42,7 @@ describe('classes_for_query with uncompilable regexes (#1482)', () => {
       '(?i:x)y',
       '(?P<name>x)',
       '(?P<name>x)(?P=name)',
+      '(?#browser)Firefox',
       '(?x)github # (',
       '(?ix: a # [ \n )',
     ];
