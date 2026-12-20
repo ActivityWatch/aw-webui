@@ -600,6 +600,26 @@ export function hasMatchableRegex(c: Category): boolean {
   return c.rule.type == 'regex' && !!c.rule.regex;
 }
 
+/**
+ * True if the regex rule's pattern can be compiled at all (#1482).
+ *
+ * aw-server rejects the whole categorize query with HTTP 400 when one rule's
+ * regex does not compile, so a single malformed rule that an import or an old
+ * save left behind breaks every categorized view. A leading inline-flag group
+ * such as `(?i)` is valid on the server but not in JS, so it is stripped
+ * before the check: those rules must keep reaching the server. Engine-specific
+ * differences beyond that (lookahead, named-group syntax) are not detected.
+ */
+export function hasCompilableRegex(c: Category): boolean {
+  if (c.rule.type != 'regex' || !c.rule.regex) return true;
+  try {
+    new RegExp(c.rule.regex.replace(/^\(\?[a-zA-Z]+\)/, ''));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function pickHighestRanked(categories: Category[]) {
   return _.maxBy(categories, categoryRank);
 }
