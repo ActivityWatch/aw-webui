@@ -597,7 +597,7 @@ export const useCategoryStore = defineStore('categories', {
       this.classes_unsaved_changes = true;
       return new_class.id;
     },
-    removeClass(this: State, classId: number) {
+    removeClass(this: State, classId: number, cascade = true) {
       const removed = this.classes.find((c: Category) => c.id === classId);
       if (!removed) {
         return;
@@ -606,12 +606,16 @@ export const useCategoryStore = defineStore('categories', {
       // tree, and editing that node throws (ActivityWatch/aw-webui#1483).
       const parent_depth = removed.name.length;
       const old_name = removed.name;
+      // Pass cascade=false to drop only this entry (e.g. a draft rule whose name
+      // is also the parent of existing categories).
       this.classes = this.classes.filter((c: Category) => {
         if (c.id === classId) {
           return false;
         }
         return !(
-          c.name.length > parent_depth && _.isEqual(old_name, c.name.slice(0, parent_depth))
+          cascade &&
+          c.name.length > parent_depth &&
+          _.isEqual(old_name, c.name.slice(0, parent_depth))
         );
       });
       this.classes_unsaved_changes = true;

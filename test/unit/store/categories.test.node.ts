@@ -385,6 +385,21 @@ describe('categories store', () => {
     expect(categoryStore.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Email']]);
   });
 
+  test('removeClass with cascade=false keeps descendants (draft cleanup)', () => {
+    // 'Work' is only implied by 'Work > Code' (no explicit entry), like the
+    // CategoryBuilder's rule suggestions for a word that is already a parent.
+    categoryStore.classes = [
+      { id: 0, name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+    ];
+    const draftId = categoryStore.addClass({
+      name: ['Work'],
+      rule: { type: 'regex', regex: 'Work' },
+    });
+    categoryStore.removeClass(draftId, false);
+
+    expect(categoryStore.classes.map(c => c.name)).toEqual([['Work', 'Code']]);
+  });
+
   test('get_category_by_id does not throw for a missing id (#1483)', () => {
     categoryStore.load([{ name: ['Work'], rule: { type: 'none' } }]);
     expect(() => categoryStore.get_category_by_id(undefined as unknown as number)).not.toThrow();

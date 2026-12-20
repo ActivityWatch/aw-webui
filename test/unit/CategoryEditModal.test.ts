@@ -530,6 +530,15 @@ describe('CategoryEditModal removeClass', () => {
     window.confirm = originalConfirm;
   });
 
+  // Mimic vue-i18n's two-form choice ("singular | plural") with the real en message.
+  const $tc = (key: string, count: number, params: Record<string, unknown>) => {
+    expect(key).toBe('ui.categoryEditor.removeWithSubcategories');
+    const forms = en.ui.categoryEditor.removeWithSubcategories.split(' | ');
+    return forms[count === 1 ? 0 : 1].replace(/\{(\w+)\}/g, (_m, k) =>
+      String({ count, ...params }[k])
+    );
+  };
+
   function setup() {
     setActivePinia(createPinia());
     const store = useCategoryStore();
@@ -544,16 +553,16 @@ describe('CategoryEditModal removeClass', () => {
   test('asks before removing a parent and keeps the tree if cancelled', () => {
     const store = setup();
     window.confirm = jest.fn(() => false);
-    const vm = { categoryStore: store, categoryId: store.get_category(['Work']).id };
+    const vm = { categoryStore: store, categoryId: store.get_category(['Work']).id, $tc };
     expect(CategoryEditModal.methods.removeClass.call(vm)).toBe(false);
-    expect(window.confirm).toHaveBeenCalledWith('Remove "Work" and 1 subcategory?');
+    expect(window.confirm).toHaveBeenCalledWith('Remove "Work" and its subcategory?');
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
   });
 
   test('removes the subtree after confirm', () => {
     const store = setup();
     window.confirm = jest.fn(() => true);
-    const vm = { categoryStore: store, categoryId: store.get_category(['Work']).id };
+    const vm = { categoryStore: store, categoryId: store.get_category(['Work']).id, $tc };
     expect(CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
     expect(store.classes.map(c => c.name)).toEqual([['Media']]);
   });
@@ -561,7 +570,11 @@ describe('CategoryEditModal removeClass', () => {
   test('removes a leaf without a confirm', () => {
     const store = setup();
     window.confirm = jest.fn();
-    const vm = { categoryStore: store, categoryId: store.get_category(['Work', 'Programming']).id };
+    const vm = {
+      categoryStore: store,
+      categoryId: store.get_category(['Work', 'Programming']).id,
+      $tc,
+    };
     expect(CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
     expect(window.confirm).not.toHaveBeenCalled();
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Media']]);

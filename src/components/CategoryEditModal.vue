@@ -176,6 +176,10 @@ export default {
       return this.canSubmit;
     },
     canSubmit: function () {
+      // An implicit hierarchy node has no stored category to update.
+      if (this.editing.id === undefined) {
+        return false;
+      }
       if (this.nameTaken || !this.validScore) {
         return false;
       }
@@ -253,9 +257,8 @@ export default {
           _.isEqual(removed.name, c.name.slice(0, removed.name.length))
       ).length;
       if (childCount > 0) {
-        const label = removed.name.join(' > ');
-        const noun = childCount === 1 ? 'subcategory' : 'subcategories';
-        if (!confirm(`Remove "${label}" and ${childCount} ${noun}?`)) {
+        const name = removed.name.join(' > ');
+        if (!confirm(this.$tc('ui.categoryEditor.removeWithSubcategories', childCount, { name }))) {
           return false;
         }
       }
