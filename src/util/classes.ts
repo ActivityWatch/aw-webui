@@ -605,15 +605,25 @@ export function hasMatchableRegex(c: Category): boolean {
  *
  * aw-server rejects the whole categorize query with HTTP 400 when one rule's
  * regex does not compile, so a single malformed rule that an import or an old
- * save left behind breaks every categorized view. A leading inline-flag group
- * such as `(?i)` is valid on the server but not in JS, so it is stripped
- * before the check: those rules must keep reaching the server. Engine-specific
- * differences beyond that (lookahead, named-group syntax) are not detected.
+ * save left behind breaks every categorized view. The servers (Rust `regex`,
+ * Python `re`) accept some syntax JS does not, and those rules must keep
+ * reaching the server. Before compiling, the pattern is rewritten into JS
+ * syntax for this check only (the stored rule is never changed):
+ *  - standalone flag groups anywhere, e.g. `(?i)`, `(?-i)`, `(?i-s)`, `(?i)(?m)`;
+ *  - scoped flag groups `(?i:x)` become `(?:x)`;
+ *  - Python named groups `(?P<n>x)` and `(?P=n)` become `(?<n>x)` and `\k<n>`.
+ * Differences beyond these (e.g. Rust rejecting lookahead that JS accepts) are
+ * not detected.
  */
 export function hasCompilableRegex(c: Category): boolean {
   if (c.rule.type != 'regex' || !c.rule.regex) return true;
+  const jsPattern = c.rule.regex
+    .replace(/\(\?(?:[a-zA-Z]+(?:-[a-zA-Z]+)?|-[a-zA-Z]+)\)/g, '')
+    .replace(/\(\?[a-zA-Z]*(?:-[a-zA-Z]+)?:/g, '(?:')
+    .replace(/\(\?P<([A-Za-z_]\w*)>/g, '(?<$1>')
+    .replace(/\(\?P=([A-Za-z_]\w*)\)/g, '\\k<$1>');
   try {
-    new RegExp(c.rule.regex.replace(/^\(\?[a-zA-Z]+\)/, ''));
+    new RegExp(jsPattern);
     return true;
   } catch {
     return false;

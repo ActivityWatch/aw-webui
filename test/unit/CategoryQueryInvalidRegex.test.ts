@@ -26,7 +26,30 @@ describe('classes_for_query with uncompilable regexes (#1482)', () => {
     setActivePinia(createPinia());
     const store = useCategoryStore();
     store.load([{ name: ['bad'], rule: { type: 'regex', regex: '(' } }]);
+    // Read the getter first: it must send none without mutating the stored rule.
+    expect(store.classes_for_query[0][1]).toEqual({ type: 'none' });
     expect(store.classes[0].rule).toMatchObject({ type: 'regex', regex: '(' });
+  });
+
+  it('still sends everything the servers accept that JS cannot compile as written', () => {
+    // Server-valid patterns: JS would throw on each of these verbatim.
+    const patterns = [
+      '(?i)github',
+      '(?i)(?m)github',
+      'GitHub|(?i)gitlab',
+      '(?-i)x',
+      '(?i-s)x',
+      '(?i:x)y',
+      '(?P<name>x)',
+      '(?P<name>x)(?P=name)',
+    ];
+    const q = sent(patterns.map((regex, i) => ({ name: `r${i}`, regex })));
+    patterns.forEach((regex, i) => expect(q[`r${i}`]).toEqual({ type: 'regex', regex }));
+  });
+
+  it('still sends a pattern with a broken group beside a valid flag group as none', () => {
+    const q = sent([{ name: 'bad', regex: '(?i)[' }]);
+    expect(q.bad).toEqual({ type: 'none' });
   });
 
   it('still sends server-valid inline-flag patterns', () => {
