@@ -285,7 +285,16 @@ export const useCategoryStore = defineStore('categories', {
     },
     get_category_by_id(this: State) {
       return (id: number) => {
-        return annotate(_.cloneDeep(this.classes.find((c: Category) => c.id == id)));
+        // Missing id: an implicit hierarchy node, or a category just removed.
+        // annotate(_.cloneDeep(undefined)) throws (ActivityWatch/aw-webui#1483).
+        const match =
+          id === undefined || id === null
+            ? undefined
+            : this.classes.find((c: Category) => c.id == id);
+        if (!match) {
+          return annotate({ name: ['Uncategorized'], rule: { type: 'none' } });
+        }
+        return annotate(_.cloneDeep(match));
       };
     },
     get_category_color() {
@@ -589,7 +598,22 @@ export const useCategoryStore = defineStore('categories', {
       return new_class.id;
     },
     removeClass(this: State, classId: number) {
-      this.classes = this.classes.filter((c: Category) => c.id !== classId);
+      const removed = this.classes.find((c: Category) => c.id === classId);
+      if (!removed) {
+        return;
+      }
+      // Drop descendants too. Leaving them recreates an id-less parent in the
+      // tree, and editing that node throws (ActivityWatch/aw-webui#1483).
+      const parent_depth = removed.name.length;
+      const old_name = removed.name;
+      this.classes = this.classes.filter((c: Category) => {
+        if (c.id === classId) {
+          return false;
+        }
+        return !(
+          c.name.length > parent_depth && _.isEqual(old_name, c.name.slice(0, parent_depth))
+        );
+      });
       this.classes_unsaved_changes = true;
     },
     appendClassRule(this: State, classId: number, pattern: string) {

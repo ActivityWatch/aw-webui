@@ -523,6 +523,51 @@ describe('CategoryEditModal parent picker', () => {
   });
 });
 
+describe('CategoryEditModal removeClass', () => {
+  const originalConfirm = window.confirm;
+
+  afterEach(() => {
+    window.confirm = originalConfirm;
+  });
+
+  function setup() {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: ['Media'], rule: { type: 'none' } },
+    ]);
+    return store;
+  }
+
+  test('asks before removing a parent and keeps the tree if cancelled', () => {
+    const store = setup();
+    window.confirm = jest.fn(() => false);
+    const vm = { categoryStore: store, categoryId: store.get_category(['Work']).id };
+    expect(CategoryEditModal.methods.removeClass.call(vm)).toBe(false);
+    expect(window.confirm).toHaveBeenCalledWith('Remove "Work" and 1 subcategory?');
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
+  });
+
+  test('removes the subtree after confirm', () => {
+    const store = setup();
+    window.confirm = jest.fn(() => true);
+    const vm = { categoryStore: store, categoryId: store.get_category(['Work']).id };
+    expect(CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(store.classes.map(c => c.name)).toEqual([['Media']]);
+  });
+
+  test('removes a leaf without a confirm', () => {
+    const store = setup();
+    window.confirm = jest.fn();
+    const vm = { categoryStore: store, categoryId: store.get_category(['Work', 'Programming']).id };
+    expect(CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(window.confirm).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Media']]);
+  });
+});
+
 describe('CategoryEditModal name uniqueness', () => {
   function setup(editingPath: string[], name: string, parent: string[] = []) {
     setActivePinia(createPinia());

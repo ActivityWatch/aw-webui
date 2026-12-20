@@ -78,7 +78,7 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
 
   hr
   div.my-1
-    b-btn(variant="danger", @click="removeClass(categoryId); $refs.edit.hide()")
+    b-btn(variant="danger", @click="removeClass() && $refs.edit.hide()")
       icon(name="trash")
       | {{ $t('ui.categoryEditor.remove') }}
 </template>
@@ -242,9 +242,25 @@ export default {
       this.$emit('hidden');
     },
     removeClass() {
-      // TODO: Show a confirmation dialog
-      // TODO: Remove children as well?
+      const removed = this.categoryStore.classes.find(c => c.id === this.categoryId);
+      if (!removed) {
+        return false;
+      }
+      const childCount = this.categoryStore.classes.filter(
+        c =>
+          c.id !== this.categoryId &&
+          c.name.length > removed.name.length &&
+          _.isEqual(removed.name, c.name.slice(0, removed.name.length))
+      ).length;
+      if (childCount > 0) {
+        const label = removed.name.join(' > ');
+        const noun = childCount === 1 ? 'subcategory' : 'subcategories';
+        if (!confirm(`Remove "${label}" and ${childCount} ${noun}?`)) {
+          return false;
+        }
+      }
       this.categoryStore.removeClass(this.categoryId);
+      return true;
     },
     checkFormValidity() {
       if (this.nameTaken || !this.validScore) {

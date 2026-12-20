@@ -357,6 +357,42 @@ describe('categories store', () => {
 
     expect(categoryStore.classes_unsaved_changes).toBe(false);
   });
+
+  test('removing a parent also removes its descendants (#1483)', () => {
+    categoryStore.load([
+      { name: ['Work'], rule: { type: 'regex', regex: 'work' } },
+      { name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+      { name: ['Work', 'Code', 'Python'], rule: { type: 'regex', regex: 'python' } },
+      { name: ['Workshop'], rule: { type: 'regex', regex: 'workshop' } },
+      { name: ['Media'], rule: { type: 'regex', regex: 'media' } },
+    ]);
+    const workId = categoryStore.get_category(['Work']).id;
+    categoryStore.removeClass(workId);
+
+    expect(categoryStore.classes.map(c => c.name)).toEqual([['Workshop'], ['Media']]);
+    const work = categoryStore.classes_hierarchy.find(c => isEqual(c.name, ['Work']));
+    expect(work).toBeUndefined();
+  });
+
+  test('removing a leaf does not remove its parent or siblings', () => {
+    categoryStore.load([
+      { name: ['Work'], rule: { type: 'regex', regex: 'work' } },
+      { name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+      { name: ['Work', 'Email'], rule: { type: 'regex', regex: 'mail' } },
+    ]);
+    categoryStore.removeClass(categoryStore.get_category(['Work', 'Code']).id);
+
+    expect(categoryStore.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Email']]);
+  });
+
+  test('get_category_by_id does not throw for a missing id (#1483)', () => {
+    categoryStore.load([{ name: ['Work'], rule: { type: 'none' } }]);
+    expect(() => categoryStore.get_category_by_id(undefined as unknown as number)).not.toThrow();
+    expect(categoryStore.get_category_by_id(undefined as unknown as number).name).toEqual([
+      'Uncategorized',
+    ]);
+    expect(categoryStore.get_category_by_id(999999).name).toEqual(['Uncategorized']);
+  });
 });
 
 describe('categories store: multiple active sets', () => {
