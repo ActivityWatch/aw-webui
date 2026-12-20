@@ -4,8 +4,20 @@ import { createPinia, setActivePinia } from 'pinia';
 import SelectableVisualization from '~/components/SelectableVisualization.vue';
 import { getTitleAttr } from '~/util/color';
 import { buildTooltip } from '~/util/tooltip';
+import { pathBasename } from '~/util/paths';
 
 beforeEach(() => setActivePinia(createPinia()));
+
+test.each([
+  ['/home/me/project/', 'project'],
+  ['C:\\Users\\me\\project\\', 'project'],
+  ['', ''],
+  ['/', ''],
+  ['\\', ''],
+  ['main.py', 'main.py'],
+])('basename of %s is %s', (path, expected) => {
+  expect(pathBasename(path)).toBe(expected);
+});
 
 const paths = [
   '/home/me/project/main.py',
