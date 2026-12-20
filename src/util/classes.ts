@@ -612,11 +612,14 @@ export function hasMatchableRegex(c: Category): boolean {
  *  - standalone flag groups anywhere, e.g. `(?i)`, `(?-i)`, `(?i-s)`, `(?i)(?m)`;
  *  - scoped flag groups `(?i:x)` become `(?:x)`;
  *  - Python named groups `(?P<n>x)` and `(?P=n)` become `(?<n>x)` and `\k<n>`.
- * Differences beyond these (e.g. Rust rejecting lookahead that JS accepts) are
- * not detected.
+ * A pattern that turns on verbose mode (`x`) cannot be checked this way, since
+ * its comments and whitespace are ignored by the server but not by JS, so it is
+ * left for the server to judge. Other differences (e.g. Rust rejecting
+ * lookahead that JS accepts) are not detected.
  */
 export function hasCompilableRegex(c: Category): boolean {
   if (c.rule.type != 'regex' || !c.rule.regex) return true;
+  if (/\(\?[a-wyzA-Z]*x[a-zA-Z-]*[:)]/.test(c.rule.regex)) return true;
   const jsPattern = c.rule.regex
     .replace(/\(\?(?:[a-zA-Z]+(?:-[a-zA-Z]+)?|-[a-zA-Z]+)\)/g, '')
     .replace(/\(\?[a-zA-Z]*(?:-[a-zA-Z]+)?:/g, '(?:')

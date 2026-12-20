@@ -42,6 +42,8 @@ describe('classes_for_query with uncompilable regexes (#1482)', () => {
       '(?i:x)y',
       '(?P<name>x)',
       '(?P<name>x)(?P=name)',
+      '(?x)github # (',
+      '(?ix: a # [ \n )',
     ];
     const q = sent(patterns.map((regex, i) => ({ name: `r${i}`, regex })));
     patterns.forEach((regex, i) => expect(q[`r${i}`]).toEqual({ type: 'regex', regex }));
