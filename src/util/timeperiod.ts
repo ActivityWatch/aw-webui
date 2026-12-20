@@ -19,7 +19,13 @@ const CALENDAR_UNIT_RE = /^(day|week|month|year)/;
 export function timeperiodStartDate(start: string, offset?: string): string {
   const local = moment(start);
   const date = moment.utc(local.format('YYYY-MM-DD'));
-  if (offset && local.format('HH:mm') < offset) date.subtract(1, 'day');
+  // Compare minutes of the day, not strings: the offset may carry seconds
+  // ('04:00:00'), and '04:00' < '04:00:00' would move a start that is exactly
+  // at the day start to the previous day.
+  if (offset) {
+    const [hours, minutes] = offset.split(':').map(Number);
+    if (local.hours() * 60 + local.minutes() < hours * 60 + minutes) date.subtract(1, 'day');
+  }
   return date.format('YYYY-MM-DD');
 }
 

@@ -13,7 +13,9 @@ import {
   periodReadable,
   periodStartDate,
   shiftDateRange,
+  advanceTimeperiodStart,
   splitTimeperiodStrs,
+  timeperiodStartDate,
   timeperiodsCalendarMonthsOfPeriod,
   timeperiodsForBarchart,
   timeperiodsHoursOfPeriod,
@@ -21,6 +23,7 @@ import {
   timeperiodToStr,
 } from '~/util/timeperiod';
 import { useSettingsStore } from '~/stores/settings';
+import { get_day_start_with_offset } from '~/util/time';
 
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -281,5 +284,24 @@ describe('periodReadable week labels (#1406)', () => {
 
   test('a multi-week range labels the last week by the same scheme', () => {
     expect(week('2024-12-16T00:00:00+00:00', 3)).toBe('2024 W51 to 2025 W01');
+  });
+});
+
+describe('timeperiodStartDate', () => {
+  test.each([
+    ['04:00', '2026-03-10T04:00:00', '2026-03-10'],
+    ['04:00:00', '2026-03-10T04:00:00', '2026-03-10'],
+    ['04:00:00', '2026-03-10T03:59:00', '2026-03-09'],
+    ['04:30:00', '2026-03-10T04:29:00', '2026-03-09'],
+    ['04:30:00', '2026-03-10T04:30:00', '2026-03-10'],
+    ['00:00:00', '2026-03-10T00:00:00', '2026-03-10'],
+  ])('offset %s: a period starting at %s is on %s', (offset, start, expected) => {
+    expect(timeperiodStartDate(start, offset)).toBe(expected);
+  });
+
+  test('an offset with seconds keeps a full day period one day long', () => {
+    const start = get_day_start_with_offset('2026-03-10T12:00:00', '04:00:00');
+    const end = advanceTimeperiodStart(moment(start).format(), 1, 'day', '04:00:00');
+    expect(end.diff(moment(start), 'hours')).toBe(24);
   });
 });
