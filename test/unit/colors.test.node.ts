@@ -31,6 +31,17 @@ test.each(['#ab', '#12345', 'bluee', 'red; position: fixed'])(
   }
 );
 
+// ActivityWatch/aw-webui#1464: inherited Object.prototype members are not
+// custom colors and must fall through to the generated palette.
+test.each(['constructor', 'Constructor', '__proto__'])(
+  'getColorFromString ignores the inherited Object.prototype member %p',
+  name => {
+    const appcolor = color.getColorFromString(name);
+    expect(typeof appcolor).toBe('string');
+    expect(appcolor).toMatch(/^#[0-9a-f]{3,8}$/i);
+  }
+);
+
 test('valid color formats are kept', () => {
   for (const valid of ['#abc', '#AABBCC', 'red', 'hsl(10, 50%, 50%)']) {
     expect(color.isValidColor(valid)).toBe(true);

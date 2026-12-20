@@ -65,7 +65,11 @@ function hashcode(str: string): number {
 export function getColorFromString(appname: string): string {
   appname = appname || '';
   appname = appname.toLowerCase();
-  return customColors[appname] || scale(Math.abs(hashcode(appname) % 20).toString());
+  // Only own keys are custom colors; inherited Object.prototype members are not.
+  if (Object.prototype.hasOwnProperty.call(customColors, appname)) {
+    return customColors[appname];
+  }
+  return scale(Math.abs(hashcode(appname) % 20).toString());
 }
 
 // A stored color can be typed freely or imported from a file. Color() throws on
