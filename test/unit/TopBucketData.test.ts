@@ -198,3 +198,109 @@ test('obsolete earliest lookup failure cannot publish an error or stop a newer l
   expect(vm.events).toEqual(events('NEW'));
   expect(vm.loading).toBe(false);
 });
+
+describe('selecting a bucket prefix', () => {
+  const buckets = [
+    { id: 'aw-watcher-media-player_new', hostname: 'new', type: 'media' },
+    { id: 'aw-watcher-media-player_old', hostname: 'old', type: 'media' },
+    { id: 'aw-watcher-window_new', hostname: 'new', type: 'currentwindow' },
+  ];
+  function prefixInstance() {
+    const vm = instance();
+    vm.selectedBucketId = 'aw-watcher-media-player_';
+    vm.bucketsStore = { buckets, getBucket: jest.fn(id => buckets.find(b => b.id === id)) };
+    return vm;
+  }
+
+  test('loads every matching bucket and aggregates them together', async () => {
+    mockGetEvents.mockImplementation(async (bucketId: string) =>
+      bucketId.endsWith('_new')
+        ? [{ duration: 10, data: { label: 'song' } }]
+        : [
+            { duration: 5, data: { label: 'song' } },
+            { duration: 1, data: { label: 'podcast' } },
+          ]
+    );
+    const vm = prefixInstance();
+    await vm.loadEvents();
+    expect(mockGetEvents.mock.calls.map(call => call[0]).sort()).toEqual([
+      'aw-watcher-media-player_new',
+      'aw-watcher-media-player_old',
+    ]);
+    expect(vm.aggregated.map(e => [e.data.display, e.duration])).toEqual([
+      ['song', 15],
+      ['podcast', 1],
+    ]);
+    expect(vm.loading).toBe(false);
+  });
+
+  test('widens All time for each bucket to its own earliest event', async () => {
+    (earliestEventInBucket as jest.Mock).mockImplementation(async bucket =>
+      bucket.id.endsWith('_old') ? new Date('2026-09-01') : new Date('2026-10-01')
+    );
+    mockGetEvents.mockResolvedValue(events('x'));
+    const vm = prefixInstance();
+    vm.activityStore.query_options = { all_time: true, force: true };
+    await vm.loadEvents();
+    const starts = Object.fromEntries(mockGetEvents.mock.calls.map(c => [c[0], c[1].start]));
+    expect(starts).toEqual({
+      'aw-watcher-media-player_new': '2026-10-01T00:00:00.000Z',
+      'aw-watcher-media-player_old': '2026-09-01T00:00:00.000Z',
+    });
+  });
+
+  test('a failure in any matching bucket is reported', async () => {
+    mockGetEvents.mockImplementation(async (bucketId: string) => {
+      if (bucketId.endsWith('_old')) throw new Error('OLD BUCKET FAILURE');
+      return events('x');
+    });
+    const vm = prefixInstance();
+    await vm.loadEvents();
+    expect(vm.error).toBe('OLD BUCKET FAILURE');
+    expect(vm.events).toEqual([]);
+  });
+
+  test('a prefix that matches no bucket loads nothing', async () => {
+    const vm = prefixInstance();
+    vm.selectedBucketId = 'aw-watcher-gone_';
+    await vm.loadEvents();
+    expect(mockGetEvents).not.toHaveBeenCalled();
+    expect(vm.events).toEqual([]);
+    expect(vm.loading).toBe(false);
+  });
+
+  test('offers shared prefixes under All devices, before the single buckets', () => {
+    const options = TopBucketData.computed.bucketOptions.call({
+      bucketsStore: { buckets },
+      selectedBucketId: 'aw-watcher-window_new',
+      $t: (key: string) => key,
+    });
+    expect(options[0]).toEqual({
+      label: 'activity.allDevices',
+      options: [{ value: 'aw-watcher-media-player_', text: 'aw-watcher-media-player_* (2)' }],
+    });
+    expect(options.slice(1).map(o => o.value)).toEqual(buckets.map(b => b.id));
+  });
+
+  test('without a shared prefix the options are the buckets alone', () => {
+    const options = TopBucketData.computed.bucketOptions.call({
+      bucketsStore: { buckets: [buckets[2]] },
+      selectedBucketId: '',
+      $t: (key: string) => key,
+    });
+    expect(options).toEqual([
+      { value: 'aw-watcher-window_new', text: 'aw-watcher-window_new (currentwindow)' },
+    ]);
+  });
+
+  test('the prefix is what gets saved in the view', () => {
+    const vm = prefixInstance();
+    vm.$emit = jest.fn();
+    vm.emitSelection();
+    expect(vm.$emit).toHaveBeenCalledWith('update-props', {
+      bucketId: 'aw-watcher-media-player_',
+      field: 'label',
+      customField: '',
+    });
+  });
+});

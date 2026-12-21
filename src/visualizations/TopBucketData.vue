@@ -54,6 +54,7 @@ import { earliestEventInBucket, rangeCoveringEarliest } from '~/util/earliestEve
 import { useActivityStore } from '~/stores/activity';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
+import { bucketPrefixChoices, bucketsForSelection } from '~/util/bucketPrefix';
 import { timeperiodEnd } from '~/util/timeperiod';
 interface AggregatedEvent {
   duration: number;
@@ -106,11 +107,31 @@ export default {
     };
   },
   computed: {
-    bucketOptions(): { value: string; text: string }[] {
-      return this.bucketsStore.buckets.map(b => ({
+    bucketOptions(): ({ value: string; text: string } | { label: string; options: any[] })[] {
+      const buckets = this.bucketsStore.buckets;
+      const single = buckets.map(b => ({
         value: b.id,
         text: `${b.id} (${b.type || this.$t('common.unknown')})`,
       }));
+      // A watcher that runs on several devices can be selected by its prefix,
+      // which combines all of them and keeps a saved view host-independent.
+      const prefixes = bucketPrefixChoices(buckets, this.selectedBucketId);
+      if (prefixes.length === 0) return single;
+      return [
+        {
+          label: this.$t('activity.allDevices'),
+          options: prefixes.map(({ prefix, count }) => ({
+            value: prefix,
+            text: `${prefix}* (${count})`,
+          })),
+        },
+        ...single,
+      ];
+    },
+    // Bucket ids the current selection loads: one bucket, or every bucket
+    // matching a prefix.
+    selectedBucketIds(): string[] {
+      return bucketsForSelection(this.selectedBucketId, this.bucketsStore.buckets || []);
     },
     fieldSelectOptions(): { value: string; text: string }[] {
       const options = this.fieldOptions.map(f => ({ value: f, text: f }));
@@ -146,11 +167,11 @@ export default {
     },
     selectedBucketId: function () {
       this.emitSelection();
-      // Drop the cached earliest for the newly selected bucket: it may have
-      // gained older events since it was last viewed (an import while the page
-      // stayed open), and a plain switch should reflect that without a Refresh.
+      // Drop the cached earliest for the newly selected buckets: they may have
+      // gained older events since they were last viewed (an import while the
+      // page stayed open), and a plain switch should reflect that without a Refresh.
       const rest = { ...this.earliestByBucket };
-      delete rest[this.selectedBucketId];
+      for (const bucketId of this.selectedBucketIds) delete rest[bucketId];
       this.earliestByBucket = rest;
       this.loadEvents();
     },
@@ -220,26 +241,31 @@ export default {
       // A bucket can have overlapping date/refresh requests, or be selected
       // again after A -> B -> A. Bucket equality alone cannot identify its owner.
       const generation = ++this.loadGeneration;
-      const bucketId = this.selectedBucketId;
+      const bucketIds = bucketsForSelection(this.selectedBucketId, this.bucketsStore.buckets || []);
       this.error = '';
       this.aggregated = [];
       this.events = [];
       this.fieldOptions = [];
-      if (!bucketId || !this.timeRange) {
+      if (!this.selectedBucketId || !this.timeRange) {
         this.loading = false;
         return;
       }
       this.loading = true;
       try {
-        const range = await this.queryRange(bucketId, generation);
-        if (!range || generation !== this.loadGeneration) return;
-        const events = await getClient().getEvents(bucketId, {
-          start: range.start,
-          end: range.end,
-          limit: -1,
-        });
-        if (generation !== this.loadGeneration) return;
-        this.events = events;
+        // A prefix covers several buckets; each gets its own All time range.
+        const results = await Promise.all(
+          bucketIds.map(async bucketId => {
+            const range = await this.queryRange(bucketId, generation);
+            if (!range || generation !== this.loadGeneration) return null;
+            return getClient().getEvents(bucketId, {
+              start: range.start,
+              end: range.end,
+              limit: -1,
+            });
+          })
+        );
+        if (generation !== this.loadGeneration || results.includes(null)) return;
+        this.events = [].concat(...results);
         this.fieldOptions = this.extractFields(this.events);
         if (!this.selectedField && this.fieldOptions.length > 0) {
           this.selectedField = this.fieldOptions[0];
