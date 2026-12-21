@@ -981,6 +981,8 @@ export default {
       score: 'Poäng',
       invalidScore:
         'Ange ett ändligt tal eller välj Ärv överordnads poäng. Skriv 1.125 för ett decimaltal eller 1125 för ett heltal i stället för 1,125.',
+      scoreHint:
+        'Poängen summeras i visualiseringen {score}. Visa den på sidan {activity} genom att klicka på {editView} och sedan {addVisualization}, och välj {score} i den nya panelens inställningsmeny.',
       remove: 'Ta bort kategori',
       noRule: 'Ingen regel',
       none: 'Ingen',
