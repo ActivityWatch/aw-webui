@@ -8,6 +8,15 @@ describe('bucketPrefix', () => {
     expect(bucketPrefix(media('old_laptop'))).toBe('aw-watcher-media-player_');
   });
 
+  test('gives a bucket copied by aw-sync the prefix of the original', () => {
+    const synced = (host: string) => ({
+      id: `aw-watcher-media-player_${host}-synced-from-${host}`,
+      hostname: host,
+    });
+    expect(bucketPrefix(synced('desktop'))).toBe('aw-watcher-media-player_');
+    expect(bucketPrefix(synced('old_desktop'))).toBe('aw-watcher-media-player_');
+  });
+
   test.each([
     [{ id: 'aw-watcher-window_laptop' }],
     [{ id: 'aw-watcher-window_laptop', hostname: '' }],
@@ -48,6 +57,16 @@ describe('bucketsForSelection', () => {
 describe('bucketPrefixChoices', () => {
   test('offers prefixes shared by at least two buckets', () => {
     const buckets = [media('new'), media('old'), { id: 'aw-watcher-window_new', hostname: 'new' }];
+    expect(bucketPrefixChoices(buckets)).toEqual([
+      { prefix: 'aw-watcher-media-player_', count: 2 },
+    ]);
+  });
+
+  test('offers a prefix when every bucket for the watcher is an aw-sync copy', () => {
+    const buckets = ['desktop', 'phone'].map(host => ({
+      id: `aw-watcher-media-player_${host}-synced-from-${host}`,
+      hostname: host,
+    }));
     expect(bucketPrefixChoices(buckets)).toEqual([
       { prefix: 'aw-watcher-media-player_', count: 2 },
     ]);

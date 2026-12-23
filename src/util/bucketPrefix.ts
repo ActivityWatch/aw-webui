@@ -18,15 +18,17 @@ export function isBucketPrefix(selection: string): boolean {
 /**
  * The host-independent prefix of a bucket, e.g. `aw-watcher-afk_` for
  * `aw-watcher-afk_my_laptop` on host `my_laptop`. Uses the bucket's hostname,
- * since hostnames may contain `_` themselves. Null when the id doesn't end
- * with `_<hostname>`.
+ * since hostnames may contain `_` themselves. A copy made by aw-sync, e.g.
+ * `aw-watcher-afk_my_laptop-synced-from-my_laptop`, has the same prefix as the
+ * bucket it was copied from. Null when the id doesn't end with `_<hostname>`.
  */
 export function bucketPrefix(bucket: BucketLike): string | null {
   const host = bucket.hostname;
   if (!host) return null;
+  const id = bucket.id.replace(/-synced-from-.+$/, '');
   const suffix = `_${host}`;
-  if (bucket.id.length <= suffix.length || !bucket.id.endsWith(suffix)) return null;
-  return bucket.id.slice(0, bucket.id.length - host.length);
+  if (id.length <= suffix.length || !id.endsWith(suffix)) return null;
+  return id.slice(0, id.length - host.length);
 }
 
 /** Bucket ids a selection covers: every match for a prefix, else the id itself. */
