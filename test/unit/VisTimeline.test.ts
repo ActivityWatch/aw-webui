@@ -16,6 +16,7 @@ import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
+import { DARK_THEME_HREF } from '~/util/theme';
 import { setAppLocale } from '~/i18n';
 import { DataSet } from 'vis-data';
 import { FilterXSS } from 'xss';
@@ -569,6 +570,27 @@ describe('derived category row (#700)', () => {
     const [item] = vm.itemData.get();
     expect(item.style).toContain(`background-color: ${background};`);
     expect(item.style).toMatch(new RegExp(`; color: ${expected}$`));
+  });
+
+  test.each([
+    ['light', 'rgba(0, 0, 0, 0.1)', '#1A1A1A'],
+    ['dark', 'rgba(255, 255, 255, 0.1)', '#fff'],
+  ])('in the %s theme, text on see-through %s is %s', (theme, background, expected) => {
+    const link = document.createElement('link');
+    link.setAttribute('href', DARK_THEME_HREF);
+    if (theme === 'dark') document.head.appendChild(link);
+    try {
+      useCategoryStore().classes = [
+        { id: 0, name: ['Web'], rule: { type: 'none' }, data: { color: background } },
+      ];
+      const vm = makeVm([
+        { timestamp: '2026-10-18T10:00:00Z', duration: 60, data: { $category: ['Web'] } },
+      ]);
+      vm.update();
+      expect(vm.itemData.get()[0].style).toMatch(new RegExp(`; color: ${expected}$`));
+    } finally {
+      link.remove();
+    }
   });
 
   test('creates a top-level category group without giving derived events an editor', async () => {
