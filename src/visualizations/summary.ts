@@ -123,7 +123,7 @@ function update(container: HTMLElement, apps: Entry[], noDataLabel = 'No data') 
         const computedFill = window.getComputedStyle(barRect).fill;
         if (!computedFill) return;
         try {
-          const colors = inBarColors(Color(computedFill).hex());
+          const colors = inBarColors(computedFill);
           eg.selectAll<SVGTextElement, unknown>(`text[clip-path="url(#${clipIn})"]`).each(function (
             _e,
             j
@@ -248,13 +248,12 @@ function update(container: HTMLElement, apps: Entry[], noDataLabel = 'No data') 
         if (!barRect) continue;
         const computedFill = window.getComputedStyle(barRect).fill;
         if (!computedFill) continue;
-        let actualHex: string;
+        let colors: ReturnType<typeof inBarColors>;
         try {
-          actualHex = Color(computedFill).hex();
+          colors = inBarColors(computedFill);
         } catch {
           continue;
         }
-        const colors = inBarColors(actualHex);
         const clipInRef = `url(#${chartId}-in-${i})`;
         const inBarTexts = group.querySelectorAll<SVGTextElement>(`text[clip-path="${clipInRef}"]`);
         if (inBarTexts[0]) inBarTexts[0].style.setProperty('fill', colors.name, 'important');
