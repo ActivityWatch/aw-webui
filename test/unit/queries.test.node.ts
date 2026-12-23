@@ -413,6 +413,57 @@ describe('Zen matching in generated query', () => {
   });
 });
 
+describe('browser names typed into the extension settings', () => {
+  const query = (...bid_browsers: string[]) =>
+    fullDesktopQuery({
+      bid_window: 'aw-watcher-window_testhost',
+      bid_afk: 'aw-watcher-afk_testhost',
+      filter_afk: true,
+      include_audible: false,
+      categories: [],
+      filter_categories: [],
+      bid_browsers,
+    }).join('\n');
+  const appRegex = (q: string, name: string) =>
+    toRegex(
+      q.match(
+        new RegExp(`window_${name} = filter_keyvals_regex\\(events, "app", "(.*)"\\);`)
+      )?.[1] ?? '(?!)'
+    );
+
+  test.each([
+    ['waterfox', ['waterfox', 'Waterfox.exe', 'waterfox-default', 'net.waterfox.waterfox']],
+    ['librewolf', ['LibreWolf', 'LibreWolf-Portable.exe', 'io.gitlab.librewolf-community']],
+    ['thorium', ['Thorium-browser', 'thorium.exe']],
+  ])('%s bucket is matched to its windows', (name, apps) => {
+    for (const bucketId of [
+      `aw-watcher-web-${name}`,
+      `aw-watcher-web-${name}_testhost`,
+      `aw-watcher-web-${name}-synced-from-testhost`,
+    ]) {
+      const q = query(bucketId);
+      expect(q).toContain(`events_${name} = flood(query_bucket("${bucketId}"));`);
+      const re = appRegex(q, name);
+      for (const app of apps) expect(re.test(app)).toBe(true);
+      for (const app of ['Firefox', 'konsole', `my${name}`]) expect(re.test(app)).toBe(false);
+    }
+  });
+
+  test('time covered by the firefox bucket too is counted once', () => {
+    const q = query('aw-watcher-web-waterfox_testhost', 'aw-watcher-web-firefox_testhost');
+    const union = 'browser_events = union_no_overlap(events_waterfox, browser_events);';
+    expect(q).toContain(union);
+    expect(q).not.toContain('concat(browser_events, events_waterfox)');
+    expect(q.indexOf(union)).toBeGreaterThan(q.indexOf('concat(browser_events, events_firefox)'));
+  });
+
+  test('known and unidentified browsers are not treated as custom names', () => {
+    const q = query('aw-watcher-web-chrome_testhost', 'aw-watcher-web-unknown_testhost');
+    expect(q).not.toContain('union_no_overlap');
+    expect(q).not.toContain('aw-watcher-web-unknown_testhost');
+  });
+});
+
 describe('chrome fork matching in generated query', () => {
   const params = {
     bid_window: 'aw-watcher-window_testhost',

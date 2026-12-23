@@ -696,6 +696,25 @@ export const browser_appname_regex: Record<string, string> = {
   helium: '(?i)(helium)',
 };
 
+// Returns (browserName, bucketId) pairs for buckets named after a browser we don't know.
+//
+// The extension lets the user pick "Other..." and type a name ([a-z]*), e.g. waterfox,
+// librewolf or thorium. "unknown" is what the extension calls a browser it can't detect,
+// and also what aw-watcher-window calls an app it can't detect, so it identifies nothing.
+function customBrowsersWithBuckets(browserbuckets: string[]): [string, string][] {
+  const pairs = browserbuckets.flatMap((bucketId): [string, string][] => {
+    const name = bucketId.match(/^aw-watcher-web-([a-z]+)(?:_|-synced-from-|$)/)?.[1];
+    return name && name !== 'unknown' && !(name in browser_appnames) ? [[name, bucketId]] : [];
+  });
+  return _.uniqBy(pairs, ([name]) => name);
+}
+
+// Matches apps where a word starts with the name: waterfox matches "Waterfox.exe",
+// "waterfox-default" and "net.waterfox.waterfox".
+function customAppnameRegex(browserName: string): string {
+  return `(?i)(^|[^a-z])${browserName}`;
+}
+
 // Returns a list of active browser events (where the browser was the active window) from all browser buckets
 function browserEvents(params: DesktopQueryParams): string {
   const browsers = browsersWithBuckets(params.bid_browsers);
@@ -755,6 +774,20 @@ function browserEvents(params: DesktopQueryParams): string {
       browser_events = concat(browser_events, events_firefox_zen);
       browser_events = sort_by_timestamp(browser_events);`;
   }
+
+  // The firefox and chrome patterns also match some of these apps (e.g. Waterfox), so
+  // the same time can be covered by both buckets. Prefer the browser's own bucket.
+  customBrowsersWithBuckets(params.bid_browsers).forEach(([browserName, bucketId]) => {
+    code += `
+      events_${browserName} = flood(query_bucket("${bucketId}"));
+      window_${browserName} = filter_keyvals_regex(events, "app", "${customAppnameRegex(
+      browserName
+    )}");
+      events_${browserName} = filter_period_intersect(events_${browserName}, window_${browserName});
+      events_${browserName} = split_url_events(events_${browserName});
+      browser_events = union_no_overlap(events_${browserName}, browser_events);
+      browser_events = sort_by_timestamp(browser_events);`;
+  });
 
   return code;
 }
