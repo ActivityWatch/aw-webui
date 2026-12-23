@@ -15,6 +15,7 @@ import EventEditorComponent from '~/components/EventEditor.vue';
 import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
+import { useCategoryStore } from '~/stores/categories';
 import { setAppLocale } from '~/i18n';
 import { DataSet } from 'vis-data';
 import { FilterXSS } from 'xss';
@@ -551,6 +552,23 @@ describe('derived category row (#700)', () => {
     expect(items[0].style).toContain('#CCC');
     expect(items[0].subgroup).toBeUndefined();
     expect(items[0].end - items[0].start).toBe(500);
+  });
+
+  // ActivityWatch/activitywatch#827: near-black text on a dark category color.
+  test.each([
+    ['#0B3D91', '#fff'],
+    ['#7CFC00', '#1A1A1A'],
+  ])('text on a %s category is %s', (background, expected) => {
+    useCategoryStore().classes = [
+      { id: 0, name: ['Web'], rule: { type: 'none' }, data: { color: background } },
+    ];
+    const vm = makeVm([
+      { timestamp: '2026-10-18T10:00:00Z', duration: 60, data: { $category: ['Web'] } },
+    ]);
+    vm.update();
+    const [item] = vm.itemData.get();
+    expect(item.style).toContain(`background-color: ${background};`);
+    expect(item.style).toMatch(new RegExp(`; color: ${expected}$`));
   });
 
   test('creates a top-level category group without giving derived events an editor', async () => {

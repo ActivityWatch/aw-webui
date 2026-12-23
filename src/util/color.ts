@@ -80,6 +80,13 @@ export function isValidColor(value: unknown): value is string {
   }
 }
 
+// Text drawn on a category color: whichever of dark/white contrasts better with
+// it, so a dark bar gets white text and a light bar dark text in every theme.
+export function getReadableTextColor(background: string, dark = '#333'): string {
+  const bg = Color(background);
+  return bg.contrast(Color(dark)) >= bg.contrast(Color('#fff')) ? dark : '#fff';
+}
+
 // TODO: Move into vuex?
 export function getColorFromCategory(c: Category, allCats: Category[]): string {
   // Returns the color for a certain category, falling back to parents if none

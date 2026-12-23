@@ -5,7 +5,7 @@ import Color from 'color';
 import _ from 'lodash';
 
 import { useCategoryStore } from '~/stores/categories';
-import { getCategoryColorFromString } from '~/util/color';
+import { getCategoryColorFromString, getReadableTextColor } from '~/util/color';
 import { seconds_to_duration } from '~/util/time';
 import { IEvent } from '~/util/interfaces';
 
@@ -19,8 +19,7 @@ let chartCounter = 0;
 // contrasts better with the bar itself, so dark bars get light labels and
 // light bars get dark labels, in both light and dark theme.
 function inBarColors(barColor: string): { name: string; duration: string } {
-  const bar = Color(barColor);
-  return bar.contrast(Color(textColor)) >= bar.contrast(Color('#fff'))
+  return getReadableTextColor(barColor, textColor) === textColor
     ? { name: textColor, duration: textColor }
     : { name: '#fff', duration: '#eee' };
 }
