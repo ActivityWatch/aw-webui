@@ -112,13 +112,14 @@ export const defaultCategories: Category[] = [
     name: ['Work', 'Programming'],
     rule: {
       type: 'regex',
+      // Word boundaries, so that vimeo.com is not Vim (and, below, "law-abiding" not ActivityWatch).
       regex:
-        'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc)?\\b|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
     },
   },
   {
     name: ['Work', 'Programming', 'ActivityWatch'],
-    rule: { type: 'regex', regex: 'ActivityWatch|aw-', ignore_case: true },
+    rule: { type: 'regex', regex: 'ActivityWatch|\\baw-', ignore_case: true },
   },
   { name: ['Work', 'Image'], rule: { type: 'regex', regex: 'GIMP|Inkscape' } },
   { name: ['Work', 'Video'], rule: { type: 'regex', regex: 'Kdenlive' } },
@@ -177,6 +178,20 @@ export const defaultCategories: Category[] = [
   { name: ['Uncategorized'], rule: { type: null }, data: { color: COLOR_UNCAT } },
 ];
 
+// The defaults as shipped before `vim` and `aw-` got word boundaries. Like the
+// older signatures below, only used to recognize untouched saved defaults.
+const PRE_WORD_BOUNDARY_RULES = new Map<string, string>([
+  [
+    'Work>Programming',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+  ],
+  ['Work>Programming>ActivityWatch', 'ActivityWatch|aw-'],
+]);
+const preWordBoundaryDefaults = defaultCategories.map(cat => {
+  const regex = PRE_WORD_BOUNDARY_RULES.get(cat.name.join('>'));
+  return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
+});
+
 // First-run settings saves persisted these exact rules before #495. Recognize
 // the complete old taxonomy for preset activation, without rewriting user data
 // or accepting arbitrary edits as defaults.
@@ -191,7 +206,7 @@ const PRE_COMMON_APP_RULES = new Map<string, string>([
   ],
   ['Comms>Email', 'Gmail|Thunderbird|mutt|alpine'],
 ]);
-const preCommonAppCategories = defaultCategories.map(cat => {
+const preCommonAppCategories = preWordBoundaryDefaults.map(cat => {
   const regex = PRE_COMMON_APP_RULES.get(cat.name.join('>'));
   return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
 });
@@ -481,7 +496,7 @@ function matchesInstallDefault(
 
 // Retain the install-default signature from before the Kate whole-field fix.
 // This is only a detection reference; persisted rules are never rewritten.
-const preKateFixDefaults: Category[] = defaultCategories.map(c =>
+const preKateFixDefaults: Category[] = preWordBoundaryDefaults.map(c =>
   categoryNameKey(c) === 'Work>Programming'
     ? {
         ...c,
@@ -499,6 +514,7 @@ export function classesLookUnconfigured(classes: Category[] | undefined | null):
   if (classes == null) return true;
   if (classes.length === 0) return false;
   if (matchesInstallDefault(classes, defaultCategories, true)) return true;
+  if (matchesInstallDefault(classes, preWordBoundaryDefaults, true)) return true;
   if (matchesInstallDefault(classes, preCommonAppCategories, true)) return true;
   if (matchesInstallDefault(classes, preKateFixDefaults, true)) return true;
   return getPresetCategorySets().some(p => matchesInstallDefault(classes, p.categories));

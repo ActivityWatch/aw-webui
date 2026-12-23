@@ -326,23 +326,26 @@ describe('getDefaultClasses', () => {
 });
 
 describe('loadCategories with presets', () => {
-  test.each([false, true])(
-    'pre-Kate-fix defaults preserve preset activation unless customized (edited=%s)',
-    edited => {
+  const PRE_KATE_FIX =
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code';
+  const PRE_WORD_BOUNDARY = PRE_KATE_FIX.replace('kate', '^kate$');
+  test.each([
+    ['pre-Kate-fix', PRE_KATE_FIX, false],
+    ['pre-Kate-fix', PRE_KATE_FIX, true],
+    ['pre-word-boundary', PRE_WORD_BOUNDARY, false],
+    ['pre-word-boundary', PRE_WORD_BOUNDARY, true],
+  ])(
+    '%s defaults (%s) preserve preset activation unless customized (edited=%s)',
+    (_name, programming, edited) => {
       setPresetGlobal([presetSet]);
-      const legacy = defaultCategories.map(c =>
-        c.name.join('>') === 'Work>Programming'
-          ? {
-              ...c,
-              rule: {
-                ...c.rule,
-                regex:
-                  'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code' +
-                  (edited ? '|Overleaf' : ''),
-              },
-            }
-          : c
-      );
+      const oldRules = {
+        'Work>Programming': programming + (edited ? '|Overleaf' : ''),
+        'Work>Programming>ActivityWatch': 'ActivityWatch|aw-',
+      };
+      const legacy = defaultCategories.map(c => {
+        const regex = oldRules[c.name.join('>')];
+        return regex ? { ...c, rule: { ...c.rule, regex } } : c;
+      });
       const expected = JSON.parse(JSON.stringify(legacy));
       const settingsStore = useSettingsStore();
       settingsStore.$patch({
@@ -877,6 +880,7 @@ describe('default palette change (#1058)', () => {
 const preCommonAppRules = new Map<string, string>([
   ['Work', 'Google Docs|libreoffice|ReText'],
   ['Work>Programming', 'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite'],
+  ['Work>Programming>ActivityWatch', 'ActivityWatch|aw-'],
   ['Media>Social Media', 'reddit|Facebook|Twitter|Instagram|devRant'],
   ['Media>Music', 'Spotify|Deezer'],
   [
