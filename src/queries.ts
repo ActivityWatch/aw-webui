@@ -709,10 +709,11 @@ function customBrowsersWithBuckets(browserbuckets: string[]): [string, string][]
   return _.uniqBy(pairs, ([name]) => name);
 }
 
-// Matches apps where a word starts with the name: waterfox matches "Waterfox.exe",
-// "waterfox-default" and "net.waterfox.waterfox".
+// Matches apps that have the name as a word: waterfox matches "Waterfox.exe",
+// "waterfox-default" and "net.waterfox.waterfox", but dia doesn't match "Dialog".
+// "browser" may be attached, as in "mullvadbrowser.exe".
 function customAppnameRegex(browserName: string): string {
-  return `(?i)(^|[^a-z])${browserName}`;
+  return `(?i)(^|[^a-z])${browserName}(browser)?([^a-z]|$)`;
 }
 
 // Returns a list of active browser events (where the browser was the active window) from all browser buckets

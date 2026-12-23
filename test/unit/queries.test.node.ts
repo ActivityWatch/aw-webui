@@ -435,6 +435,7 @@ describe('browser names typed into the extension settings', () => {
     ['waterfox', ['waterfox', 'Waterfox.exe', 'waterfox-default', 'net.waterfox.waterfox']],
     ['librewolf', ['LibreWolf', 'LibreWolf-Portable.exe', 'io.gitlab.librewolf-community']],
     ['thorium', ['Thorium-browser', 'thorium.exe']],
+    ['mullvad', ['Mullvad Browser', 'mullvadbrowser.exe']],
   ])('%s bucket is matched to its windows', (name, apps) => {
     for (const bucketId of [
       `aw-watcher-web-${name}`,
@@ -445,7 +446,8 @@ describe('browser names typed into the extension settings', () => {
       expect(q).toContain(`events_${name} = flood(query_bucket("${bucketId}"));`);
       const re = appRegex(q, name);
       for (const app of apps) expect(re.test(app)).toBe(true);
-      for (const app of ['Firefox', 'konsole', `my${name}`]) expect(re.test(app)).toBe(false);
+      for (const app of ['Firefox', 'konsole', `my${name}`, `${name}log`])
+        expect(re.test(app)).toBe(false);
     }
   });
 
