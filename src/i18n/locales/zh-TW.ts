@@ -1089,6 +1089,20 @@ export default {
       duration: '時長',
       title: '標題',
       noResults: '找不到任何結果。',
+      editStored: '編輯已儲存的事件',
+      editStoredTitle: '編輯已儲存的事件',
+      editStoredHelp:
+        '搜尋結果是衍生資料（已合併、分割與裁切），無法直接編輯。請從記錄該事件的資料桶中選擇要修改的已儲存事件。儲存會修改該已儲存事件，它可能超出搜尋時間區段。',
+      onlyMatching: '僅顯示資料符合搜尋模式的事件',
+      outOfRange: '時間區間不可為空，且必須位於原始搜尋時間區段內。',
+      truncated: '此清單已達結果上限，可能不完整。請縮小時間區間以查看其餘內容。',
+      noCandidates: '此資料桶與時間區間內沒有已儲存的事件。',
+      noMatchingCandidates:
+        '瀏覽器篩選器找不到相符項目。此處不支援部分伺服器搜尋模式。關閉上方的相符篩選器，即可查看所有已載入的已儲存事件。',
+      unsupportedPatternShowsAll: '此搜尋模式在瀏覽器中無效，因此列出所有已載入的已儲存事件。',
+      load: '載入',
+      data: '資料',
+      staleResults: '事件已被修改，但無法重新整理結果，因此結果可能已過時。請重新搜尋。',
     },
     trends: {
       toUse: '以使用此檢視。',
