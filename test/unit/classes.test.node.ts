@@ -254,6 +254,9 @@ test.each<[string, string, string[] | null]>([
   ['Firefox', 'https://github.com/x/aw-webui', ['Work', 'Programming', 'ActivityWatch']],
   ['nvim', 'main.c', ['Work', 'Programming']],
   ['Alacritty', '~/.vimrc', ['Work', 'Programming']],
+  ['Alacritty', 'vimdiff a.c b.c', ['Work', 'Programming']],
+  ['Gvimdiff', 'a.c', ['Work', 'Programming']],
+  ['Alacritty', 'vimtutor', ['Work', 'Programming']],
 ])('default vim and aw- rules for app=%s title=%s', (app, title, expected) => {
   const event: IEvent = { timestamp: '', duration: 1, data: { app, title } };
   const [classified] = classes.classifyEvents([event], classes.defaultCategories);

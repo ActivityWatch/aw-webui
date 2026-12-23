@@ -114,7 +114,7 @@ export const defaultCategories: Category[] = [
       type: 'regex',
       // Word boundaries, so that vimeo.com is not Vim (and, below, "law-abiding" not ActivityWatch).
       regex:
-        'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc)?\\b|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc|diff|tutor)?\\b|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
     },
   },
   {
