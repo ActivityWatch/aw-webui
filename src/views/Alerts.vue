@@ -108,6 +108,8 @@ export default {
 
       hostnames: [],
       hostname: '',
+      // Counts device changes, so a check started before one can be told apart.
+      host_changes: 0,
 
       last_updated: null,
 
@@ -225,6 +227,7 @@ export default {
 
     onHostChange: async function (hostname) {
       this.hostname = hostname;
+      this.host_changes++;
       // The times shown belong to the previous device.
       this.alert_times = [];
       this.last_updated = null;
@@ -234,9 +237,9 @@ export default {
 
     // Check current time of alert goals
     check: async function () {
-      const hostname = this.hostname;
+      const host_changes = this.host_changes;
       let query = canonicalEvents({
-        ...this.bucketsStore.desktopBucketIds(hostname),
+        ...this.bucketsStore.desktopBucketIds(this.hostname),
         filter_afk: this.filter_afk,
         categories: useCategoryStore().classes_for_query,
         filter_categories: null, // classes.map(c => c[0]),
@@ -263,12 +266,12 @@ export default {
         this.status = 'searching';
         const data = await this.$aw.query(timeperiods, query_array);
         // Another device was chosen while this query ran.
-        if (hostname !== this.hostname) return;
+        if (host_changes !== this.host_changes) return;
         this.events = data[0];
         this.error = '';
       } catch (e) {
         console.error(e);
-        if (hostname !== this.hostname) return;
+        if (host_changes !== this.host_changes) return;
         this.error = e?.response?.data?.message || e?.message || this.$t('common.requestFailed');
         return;
       } finally {

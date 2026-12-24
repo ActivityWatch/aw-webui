@@ -581,7 +581,7 @@ describe('Alerts device', () => {
   });
 
   test.each(['resolves', 'rejects'])(
-    'ignores a check of the previous device that %s late',
+    'ignores a check from before the device was changed that %s late',
     async outcome => {
       const { wrapper, query } = await mountWithHosts('desktop', 'laptop');
       const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -597,10 +597,16 @@ describe('Alerts device', () => {
       query.mockResolvedValueOnce(work(600));
       await wrapper.find('select#alerts-device').setValue('laptop');
       await settle();
+      expect(wrapper.vm.alertTime(['Work'])).toBe(600);
+
+      // Back on the desktop, the first desktop check is still out of date.
+      query.mockResolvedValueOnce(work(120));
+      await wrapper.find('select#alerts-device').setValue('desktop');
+      await settle();
       finish();
       await desktopCheck;
 
-      expect(wrapper.vm.alertTime(['Work'])).toBe(600);
+      expect(wrapper.vm.alertTime(['Work'])).toBe(120);
       expect(wrapper.vm.error).toBe('');
       logged.mockRestore();
       wrapper.destroy();
