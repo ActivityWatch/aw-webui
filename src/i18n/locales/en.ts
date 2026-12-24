@@ -887,6 +887,7 @@ export default {
       noHost: 'No host with both window and AFK buckets is available, so alerts cannot run yet.',
       goalName: 'Goal name',
       category: 'Category',
+      categoryMissing: 'This category no longer exists. Delete this goal and add it again.',
       current: 'Current',
       minutes: 'minutes',
       check: 'Check',
