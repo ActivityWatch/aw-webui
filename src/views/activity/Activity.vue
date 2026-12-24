@@ -302,12 +302,13 @@ div
   // day-split week/month views) report their progress; show it for all of
   // them, not only for All time. Kept outside the v-if/v-else-if chain
   // below so the period-usage chart stays mounted while loading.
-  b-progress.mb-2(
-    v-if="activityStore.progress && activityStore.progress.total > 1"
-    :value="activityStore.progress.done"
-    :max="activityStore.progress.total"
-    height="0.5rem"
-  )
+  .activity-progress-slot
+    b-progress(
+      v-if="activityStore.progress && activityStore.progress.total > 1"
+      :value="activityStore.progress.done"
+      :max="activityStore.progress.total"
+      height="0.25rem"
+    )
   div.mb-2.small.text-muted(v-if="periodLength === 'all'")
     span(:title="$t('activity.allTimeSlowHint')") 🐌 {{ $t('activity.allTimeSlowHint') }}
   // Neighbouring periods of a custom range aren't meaningful, and 31 of
@@ -417,7 +418,16 @@ div
   // row-gap kicks in only when items wrap to a second line, so the
   // single-row case stays compact without piling mb-2 on every child.
   row-gap: 0.5rem;
-  margin-bottom: 0.5rem;
+}
+
+// Reuse the toolbar's half-rem gap while the query is in flight.
+.activity-progress-slot {
+  height: 0.5rem;
+  padding-block: 0.125rem;
+
+  .progress {
+    background-color: rgba(128, 128, 128, 0.2);
+  }
 }
 
 .device-breakdown-toggle {

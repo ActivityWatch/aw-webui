@@ -1,0 +1,121 @@
+import { createLocalVue, shallowMount } from '@vue/test-utils';
+import BootstrapVue from 'bootstrap-vue';
+import { createTestingPinia } from '@pinia/testing';
+import { PiniaVuePlugin } from 'pinia';
+import Theme from '~/views/settings/Theme.vue';
+import LanguageSettings from '~/views/settings/LanguageSettings.vue';
+import DaystartSettings from '~/views/settings/DaystartSettings.vue';
+import { useSettingsStore } from '~/stores/settings';
+
+const localVue = createLocalVue();
+localVue.use(PiniaVuePlugin);
+localVue.use(BootstrapVue);
+
+// ActivityWatch/aw-webui#1415: these auto-save controls called update() without
+// handling a rejection, so a failed save looked saved until reload.
+const cases: [string, any, (vm: any) => void][] = [
+  ['Theme', Theme, vm => (vm.theme = 'dark')],
+  ['LanguageSettings', LanguageSettings, vm => (vm.locale = 'en')],
+  ['DaystartSettings start of day', DaystartSettings, vm => (vm.startOfDay = '05:00')],
+  ['DaystartSettings start of week', DaystartSettings, vm => (vm.startOfWeek = 'Sunday')],
+];
+
+describe.each(cases)('%s save error', (_name, component, change) => {
+  function mountWidget() {
+    const pinia = createTestingPinia({ createSpy: jest.fn });
+    const settings: any = useSettingsStore();
+    settings.$patch({ _loaded: true, theme: 'auto', locale: 'en', startOfDay: '04:00' });
+    const wrapper: any = shallowMount(component, {
+      localVue,
+      pinia,
+      mocks: { $t: (key: string, args?: any) => (args ? `${key} ${args.error}` : key) },
+    });
+    return { wrapper, settings };
+  }
+
+  async function flush(wrapper: any) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await wrapper.vm.$nextTick();
+  }
+
+  test('a rejected update shows an inline error', async () => {
+    const { wrapper, settings } = mountWidget();
+    settings.update.mockRejectedValueOnce(new Error('offline'));
+
+    change(wrapper.vm);
+    await flush(wrapper);
+
+    const errorAlert = wrapper.find('[role="alert"]');
+    expect(errorAlert.exists()).toBe(true);
+    expect(errorAlert.text()).toContain('offline');
+    wrapper.destroy();
+  });
+
+  test('a later successful update clears the error', async () => {
+    const { wrapper, settings } = mountWidget();
+    settings.update.mockRejectedValueOnce(new Error('offline'));
+    change(wrapper.vm);
+    await flush(wrapper);
+
+    settings.update.mockResolvedValueOnce(undefined);
+    change(wrapper.vm);
+    await flush(wrapper);
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    wrapper.destroy();
+  });
+
+  test('a stale rejection does not override a newer successful save', async () => {
+    const { wrapper, settings } = mountWidget();
+    let rejectFirst: (error: Error) => void;
+    settings.update.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectFirst = reject;
+      })
+    );
+    change(wrapper.vm);
+    settings.update.mockResolvedValueOnce(undefined);
+    change(wrapper.vm);
+    await flush(wrapper);
+
+    rejectFirst(new Error('late failure'));
+    await flush(wrapper);
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    wrapper.destroy();
+  });
+});
+
+// Greptile on #1443: start of day and start of week save independently, so a
+// newer save of one must not swallow the failure of the other.
+describe('DaystartSettings independent controls', () => {
+  test('a failed start-of-day save still shows after a later start-of-week save succeeds', async () => {
+    const pinia = createTestingPinia({ createSpy: jest.fn });
+    const settings: any = useSettingsStore();
+    settings.$patch({ _loaded: true, startOfDay: '04:00' });
+    const wrapper: any = shallowMount(DaystartSettings, {
+      localVue,
+      pinia,
+      mocks: { $t: (key: string, args?: any) => (args ? `${key} ${args.error}` : key) },
+    });
+    let rejectDay: (error: Error) => void;
+    settings.update.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        rejectDay = reject;
+      })
+    );
+    wrapper.vm.startOfDay = '05:00';
+    settings.update.mockResolvedValueOnce(undefined);
+    wrapper.vm.startOfWeek = 'Sunday';
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    rejectDay(new Error('day failed'));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await wrapper.vm.$nextTick();
+
+    const errorAlert = wrapper.find('[role="alert"]');
+    expect(errorAlert.exists()).toBe(true);
+    expect(errorAlert.text()).toContain('day failed');
+    wrapper.destroy();
+  });
+});
