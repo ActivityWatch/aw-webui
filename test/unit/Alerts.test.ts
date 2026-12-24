@@ -547,5 +547,14 @@ describe('Alerts goal on a deleted category', () => {
     const cards = wrapper.findAll('.card').wrappers.map(card => card.text());
     expect(cards.map(text => text.includes('no longer exists'))).toEqual([false, true, false]);
     expect(cards.map(text => text.includes('Current'))).toEqual([true, false, true]);
+
+    // An empty list is loaded too: then every goal on a category is orphaned.
+    useCategoryStore().load([]);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+      true,
+      true,
+      false,
+    ]);
   });
 });

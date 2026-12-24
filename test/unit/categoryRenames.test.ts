@@ -153,3 +153,38 @@ test('renames apply in order and match whole segments', () => {
   ];
   expect(moveSettingsPaths(settings, renames)).toEqual({ alerts: [goal('C'), goal('AB')] });
 });
+
+test('the reserved "All" of a notification alert is not a category', () => {
+  const settings = { 'aw-notify': { alerts: [{ category: 'All' }, { category: 'All > x' }] } };
+  expect(moveSettingsPaths(settings, [{ from: ['All'], to: ['Everything'] }])).toEqual({
+    'aw-notify': { alerts: [{ category: 'All' }, { category: 'Everything > x' }] },
+  });
+});
+
+describe('with two category sets', () => {
+  beforeEach(() => {
+    mockServer = { alerts: [goal('Work')] };
+    store.category_sets = [
+      { id: 'a', categories: [category('Work')] },
+      { id: 'b', categories: [category('Work')] },
+    ];
+    store.active_set_ids = ['a'];
+    store.discardChanges();
+    rename(['Work'], ['Job']);
+  });
+
+  test.each([
+    ['deleting the renamed set', () => store.deleteSet('a')],
+    ['switching to the other set', () => store.switchToSet('b')],
+  ])('%s leaves goals on the name that is still in use', async (_name, change) => {
+    change();
+    await store.save();
+    expect(movedUpdates()).toEqual([]);
+  });
+
+  test('adding a second set keeps the move', async () => {
+    store.setActiveSets(['a', 'b']);
+    await store.save();
+    expect(movedUpdates()).toEqual([{ alerts: [goal('Job')] }]);
+  });
+});

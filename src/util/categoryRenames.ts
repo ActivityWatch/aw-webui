@@ -10,6 +10,8 @@ export interface CategoryRename {
 const AW_NOTIFY_KEY = 'aw-notify';
 // How aw-notify writes a category path.
 const AW_NOTIFY_SEPARATOR = ' > ';
+// Stands for the total time in aw-notify, not for a category with that name.
+const AW_NOTIFY_TOTAL = 'All';
 
 /** Follow a category path, or a path below a renamed category, through renames in order. */
 export function movePath(path: string[], renames: CategoryRename[]): string[] {
@@ -44,7 +46,7 @@ export function moveSettingsPaths(
         ? {
             ...notify,
             alerts: moveAlerts(notify.alerts, category =>
-              typeof category === 'string'
+              typeof category === 'string' && category !== AW_NOTIFY_TOTAL
                 ? movePath(category.split(AW_NOTIFY_SEPARATOR), renames).join(AW_NOTIFY_SEPARATOR)
                 : category
             ),
@@ -61,15 +63,15 @@ const applied = new WeakMap<CategoryRename, Set<string>>();
 /** Update the stored goals, hidden categories and notification alerts after a saved rename. */
 export async function saveRenamedPaths(renames: CategoryRename[]): Promise<void> {
   const keys = ['alerts', 'activityHiddenCategories', AW_NOTIFY_KEY];
-  const pending = (key: string) => renames.filter(r => !applied.get(r)?.has(key));
-  if (keys.every(key => pending(key).length === 0)) return;
+  const remaining = (key: string) => renames.filter(r => !applied.get(r)?.has(key));
+  if (keys.every(key => remaining(key).length === 0)) return;
 
   // Read from the server: the notification settings are saved without the settings store.
   const client = getClient();
   const settings = await client.get_settings();
   // One write per setting, so a failure leaves a clear record of what was moved.
   for (const key of keys) {
-    const todo = pending(key);
+    const todo = remaining(key);
     const moved = moveSettingsPaths({ [key]: settings[key] }, todo);
     if (key in moved) {
       if (key === AW_NOTIFY_KEY) {

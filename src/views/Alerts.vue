@@ -114,7 +114,7 @@ export default {
     categoryMissing: function () {
       // Only once categories are loaded, or every goal would be flagged first.
       return cat =>
-        this.categoryStore.classes.length > 0 &&
+        this.categoryStore.saved_snapshot !== null &&
         !_.isEqual(cat, ['Uncategorized']) &&
         !this.categoryStore.all_categories.some(c => _.isEqual(c, cat));
     },
