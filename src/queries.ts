@@ -1028,8 +1028,15 @@ export function analysisContextQuery(params: DesktopQueryParams): string[] {
 export function categoryQuery(
   params: MultiQueryParams | DesktopQueryParams | AndroidQueryParams
 ): string[] {
+  // Several devices: pass their browser buckets on when they enrich the window
+  // events, or the bars per hour would contradict the category totals, which
+  // multideviceQuery computes with browser data.
   const q = `
-  ${isMultiParams(params) ? canonicalMultideviceEvents(params) : canonicalEvents(params)}
+  ${
+    isMultiParams(params)
+      ? canonicalMultideviceEvents(params, false, supportsMergeSubwatcherFields())
+      : canonicalEvents(params)
+  }
   cat_events   = sort_by_duration(merge_events_by_keys(events, ["$category"]));
   RETURN = { "cat_events": cat_events };
 `;

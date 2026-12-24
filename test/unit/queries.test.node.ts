@@ -1231,6 +1231,28 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
     expect(query).not.toContain('events = categorize(');
   });
 
+  // The bars per hour are drawn beside the totals from multideviceQuery: with
+  // browser data in only one of them, the same hour has two categories.
+  test('categoryQuery enriches every device, as multideviceQuery does', () => {
+    const host = (name: string) => ({
+      bid_window: `aw-watcher-window_${name}`,
+      bid_afk: `aw-watcher-afk_${name}`,
+      bid_browsers: [`aw-watcher-web-chrome_${name}`],
+    });
+    const params: MultiQueryParams = {
+      ...baseParams,
+      always_active_pattern: '',
+      hosts: ['pc', 'laptop'],
+      host_params: { pc: host('pc'), laptop: host('laptop') },
+    };
+    const merges = (query: string[]) => query.join('\n').match(/merge_subwatcher_fields\(/g);
+    expect(merges(categoryQuery(params))).toHaveLength(2);
+    expect(merges(multideviceQuery(params))).toHaveLength(2);
+
+    setSupportsMergeSubwatcherFields(false);
+    expect(categoryQuery(params).join('\n')).not.toContain('aw-watcher-web-chrome');
+  });
+
   test('omits merge_subwatcher_fields when the server lacks the function', () => {
     setSupportsMergeSubwatcherFields(false);
     const query = canonicalEvents({

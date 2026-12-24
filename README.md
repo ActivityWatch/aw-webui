@@ -147,8 +147,10 @@ from this merge, and existing window-watcher fields take precedence.
 - **Existing totals can change.** Rules with blank match fields inspect every
   string field, now including browser URLs and domains. For example, an unanchored
   `vim` expression also matches `vimeo.com`, and `ActivityWatch|aw-` can match a URL
-  containing `aw-`. Restrict rules to `app`/`title` to retain their previous match
-  surface. This change does not rewrite stored events or category rules.
+  containing `aw-`. The built-in rules match both as whole words, also where an
+  unedited copy of them is saved; rules you edited are not changed. Restrict rules
+  to `app`/`title` to retain their previous match surface. Stored events are not
+  rewritten.
 - **Title hiding is not a cross-bucket privacy boundary.** `--exclude-title`,
   `--exclude-titles`, and privacy filters targeting only window events do not
   remove the separate browser history. This merge can attach its URL to window
