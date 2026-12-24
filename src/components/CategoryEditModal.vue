@@ -95,8 +95,9 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
 import _ from 'lodash';
 import ColorPicker from '~/components/ColorPicker.vue';
 import { parseCategoryScore } from '~/util/categoryScore';
+import { splitRegexPipe, joinRegexPipe } from '~/util/validate';
 import { useCategoryStore } from '~/stores/categories';
-import { validateRegex, isRegexBroad, splitRegexPipe, joinRegexPipe } from '~/util/validate';
+import { validateRegex, isRegexBroad } from '~/util/validate';
 import { CANONICAL_SELECT_KEYS, normalizeSelectKeys, isEmptyCategoryParent } from '~/util/classes';
 
 import 'vue-awesome/icons/trash';

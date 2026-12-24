@@ -578,6 +578,168 @@ describe('CategoryEditModal parent picker', () => {
   });
 });
 
+describe('CategoryEditModal mounted regex rows', () => {
+  async function openModal(regex: any) {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([{ name: ['Browser'], rule: { type: 'regex', regex } }]);
+    const wrapper = mount(CategoryEditModal, {
+      localVue,
+      pinia,
+      propsData: { categoryId: store.get_category(['Browser']).id },
+      stubs: {
+        'color-picker': true,
+        icon: true,
+        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      },
+    });
+    await localVue.nextTick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const rows = () => wrapper.findAll('input[aria-label^="Pattern "]');
+    const save = async () => {
+      wrapper.findComponent(BModal).vm.$emit('ok', { preventDefault: jest.fn() });
+      await localVue.nextTick();
+      return store.get_category(['Browser']).rule.regex;
+    };
+    return { wrapper, rows, save };
+  }
+
+  test('editing another row and adding an unused row keep existing empty alternatives', async () => {
+    const { wrapper, rows, save } = await openModal('Slack||Discord|');
+    try {
+      expect(rows().length).toBe(4);
+      await rows().at(2).setValue('Discord Canary');
+      await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
+      expect(rows().length).toBe(5);
+      expect(await save()).toBe('Slack||Discord Canary|');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('add, type, remove an earlier row, and save use the rendered controls', async () => {
+    const { wrapper, rows, save } = await openModal('Slack||Discord');
+    try {
+      await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
+      await rows().at(3).setValue(' - YouTube');
+      await wrapper.find('button[aria-label="Remove pattern 1"]').trigger('click');
+      expect(rows().length).toBe(3);
+      expect(await save()).toBe('|Discord| - YouTube');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test.each(['', 'Chrome|Firefox'])(
+    'clearing a non-empty row does not create an empty alternative: %s',
+    async regex => {
+      const { wrapper, rows, save } = await openModal(regex);
+      try {
+        if (!regex) {
+          await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
+          await rows().at(1).setValue('Firefox');
+        } else {
+          await rows().at(0).setValue('');
+        }
+        expect(await save()).toBe('Firefox');
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
+
+  test('removing a saved empty alternative then adding a placeholder does not resurrect it', async () => {
+    const { wrapper, save } = await openModal('Firefox|');
+    try {
+      await wrapper.find('button[aria-label="Remove pattern 2"]').trigger('click');
+      await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
+      expect(await save()).toBe('Firefox');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test.each([
+    ['Chrome\\', 'Firefox'],
+    ['(Chrome', 'Firefox)'],
+    ['[Chrome', 'Firefox]'],
+  ])('rejects incomplete rows %j and %j even when their join compiles', async (first, second) => {
+    const { wrapper, rows, save } = await openModal('Chrome|Firefox');
+    try {
+      await rows().at(0).setValue(first);
+      await rows().at(1).setValue(second);
+      expect((wrapper.vm as any).validPattern).toBe(false);
+      expect((wrapper.vm as any).canSubmit).toBe(false);
+      expect(await save()).toBe('Chrome|Firefox');
+      await rows().at(0).setValue('Chromium');
+      await rows().at(1).setValue('Firefox');
+      expect((wrapper.vm as any).canSubmit).toBe(true);
+      expect(await save()).toBe('Chromium|Firefox');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('allows pasting top-level alternatives into a row', async () => {
+    const { wrapper, rows, save } = await openModal('Chrome');
+    try {
+      await rows().at(0).setValue('Chrome|Firefox');
+      expect((wrapper.vm as any).canSubmit).toBe(true);
+      expect(await save()).toBe('Chrome|Firefox');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test.each([42, true, {}, ['Chrome'], null, undefined])(
+    'opens a non-string saved regex %j as an invalid blank row that can be repaired',
+    async regex => {
+      const { wrapper, rows, save } = await openModal(regex);
+      try {
+        expect(rows().length).toBe(1);
+        expect((rows().at(0).element as HTMLInputElement).value).toBe('');
+        expect((wrapper.vm as any).canSubmit).toBe(false);
+        await save();
+        expect(wrapper.emitted('ok')).toBeUndefined();
+        await rows().at(0).setValue('Firefox');
+        expect((wrapper.vm as any).canSubmit).toBe(true);
+        expect(await save()).toBe('Firefox');
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
+
+  test.each(['Chrome\\|Firefox', '(Chrome|Firefox)', '[]|a]|Firefox', 'Chrome||Firefox|'])(
+    'preserves untouched saved regex %s byte-for-byte',
+    async regex => {
+      const { wrapper, save } = await openModal(regex);
+      try {
+        expect((wrapper.vm as any).canSubmit).toBe(true);
+        expect(await save()).toBe(regex);
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
+
+  test('cannot remove the last row', async () => {
+    const { wrapper, rows } = await openModal('Firefox');
+    try {
+      const remove = wrapper.find('button[aria-label="Remove pattern 1"]');
+      expect(remove.attributes('disabled')).toBeDefined();
+      await remove.trigger('click');
+      expect(rows().length).toBe(1);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+});
+
 describe('CategoryEditModal name uniqueness', () => {
   function setup(editingPath: string[], name: string, parent: string[] = []) {
     setActivePinia(createPinia());
@@ -807,167 +969,5 @@ describe('CategoryEditModal collision feedback', () => {
 
   test('the descendant message names the conflicting path', () => {
     expect(en.ui.categoryEditor.descendantTaken).toContain('{path}');
-  });
-});
-
-describe('CategoryEditModal mounted regex rows', () => {
-  async function openModal(regex: any) {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.use(PiniaVuePlugin);
-    const pinia = createPinia();
-    setActivePinia(pinia);
-    const store = useCategoryStore();
-    store.load([{ name: ['Browser'], rule: { type: 'regex', regex } }]);
-    const wrapper = mount(CategoryEditModal, {
-      localVue,
-      pinia,
-      propsData: { categoryId: store.get_category(['Browser']).id },
-      stubs: {
-        'color-picker': true,
-        icon: true,
-        'b-modal': { extends: BModal, props: { static: { default: true } } },
-      },
-    });
-    await localVue.nextTick();
-    await new Promise(resolve => setTimeout(resolve, 0));
-    const rows = () => wrapper.findAll('input[aria-label^="Pattern "]');
-    const save = async () => {
-      wrapper.findComponent(BModal).vm.$emit('ok', { preventDefault: jest.fn() });
-      await localVue.nextTick();
-      return store.get_category(['Browser']).rule.regex;
-    };
-    return { wrapper, rows, save };
-  }
-
-  test('editing another row and adding an unused row keep existing empty alternatives', async () => {
-    const { wrapper, rows, save } = await openModal('Slack||Discord|');
-    try {
-      expect(rows().length).toBe(4);
-      await rows().at(2).setValue('Discord Canary');
-      await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
-      expect(rows().length).toBe(5);
-      expect(await save()).toBe('Slack||Discord Canary|');
-    } finally {
-      wrapper.destroy();
-    }
-  });
-
-  test('add, type, remove an earlier row, and save use the rendered controls', async () => {
-    const { wrapper, rows, save } = await openModal('Slack||Discord');
-    try {
-      await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
-      await rows().at(3).setValue(' - YouTube');
-      await wrapper.find('button[aria-label="Remove pattern 1"]').trigger('click');
-      expect(rows().length).toBe(3);
-      expect(await save()).toBe('|Discord| - YouTube');
-    } finally {
-      wrapper.destroy();
-    }
-  });
-
-  test.each(['', 'Chrome|Firefox'])(
-    'clearing a non-empty row does not create an empty alternative: %s',
-    async regex => {
-      const { wrapper, rows, save } = await openModal(regex);
-      try {
-        if (!regex) {
-          await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
-          await rows().at(1).setValue('Firefox');
-        } else {
-          await rows().at(0).setValue('');
-        }
-        expect(await save()).toBe('Firefox');
-      } finally {
-        wrapper.destroy();
-      }
-    }
-  );
-
-  test('removing a saved empty alternative then adding a placeholder does not resurrect it', async () => {
-    const { wrapper, save } = await openModal('Firefox|');
-    try {
-      await wrapper.find('button[aria-label="Remove pattern 2"]').trigger('click');
-      await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
-      expect(await save()).toBe('Firefox');
-    } finally {
-      wrapper.destroy();
-    }
-  });
-
-  test.each([
-    ['Chrome\\', 'Firefox'],
-    ['(Chrome', 'Firefox)'],
-    ['[Chrome', 'Firefox]'],
-  ])('rejects incomplete rows %j and %j even when their join compiles', async (first, second) => {
-    const { wrapper, rows, save } = await openModal('Chrome|Firefox');
-    try {
-      await rows().at(0).setValue(first);
-      await rows().at(1).setValue(second);
-      expect((wrapper.vm as any).validPattern).toBe(false);
-      expect((wrapper.vm as any).canSubmit).toBe(false);
-      expect(await save()).toBe('Chrome|Firefox');
-      await rows().at(0).setValue('Chromium');
-      await rows().at(1).setValue('Firefox');
-      expect((wrapper.vm as any).canSubmit).toBe(true);
-      expect(await save()).toBe('Chromium|Firefox');
-    } finally {
-      wrapper.destroy();
-    }
-  });
-
-  test('allows pasting top-level alternatives into a row', async () => {
-    const { wrapper, rows, save } = await openModal('Chrome');
-    try {
-      await rows().at(0).setValue('Chrome|Firefox');
-      expect((wrapper.vm as any).canSubmit).toBe(true);
-      expect(await save()).toBe('Chrome|Firefox');
-    } finally {
-      wrapper.destroy();
-    }
-  });
-
-  test.each([42, true, {}, ['Chrome'], null, undefined])(
-    'opens a non-string saved regex %j as an invalid blank row that can be repaired',
-    async regex => {
-      const { wrapper, rows, save } = await openModal(regex);
-      try {
-        expect(rows().length).toBe(1);
-        expect((rows().at(0).element as HTMLInputElement).value).toBe('');
-        expect((wrapper.vm as any).canSubmit).toBe(false);
-        await save();
-        expect(wrapper.emitted('ok')).toBeUndefined();
-        await rows().at(0).setValue('Firefox');
-        expect((wrapper.vm as any).canSubmit).toBe(true);
-        expect(await save()).toBe('Firefox');
-      } finally {
-        wrapper.destroy();
-      }
-    }
-  );
-
-  test.each(['Chrome\\|Firefox', '(Chrome|Firefox)', '[]|a]|Firefox', 'Chrome||Firefox|'])(
-    'preserves untouched saved regex %s byte-for-byte',
-    async regex => {
-      const { wrapper, save } = await openModal(regex);
-      try {
-        expect((wrapper.vm as any).canSubmit).toBe(true);
-        expect(await save()).toBe(regex);
-      } finally {
-        wrapper.destroy();
-      }
-    }
-  );
-
-  test('cannot remove the last row', async () => {
-    const { wrapper, rows } = await openModal('Firefox');
-    try {
-      const remove = wrapper.find('button[aria-label="Remove pattern 1"]');
-      expect(remove.attributes('disabled')).toBeDefined();
-      await remove.trigger('click');
-      expect(rows().length).toBe(1);
-    } finally {
-      wrapper.destroy();
-    }
   });
 });
