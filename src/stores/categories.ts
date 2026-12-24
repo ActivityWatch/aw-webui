@@ -377,8 +377,8 @@ export const useCategoryStore = defineStore('categories', {
       // Capture intent now, not when an earlier write eventually completes.
       syncToPrimarySet(this);
       const snapshot = saveSnapshot(this);
+      // Stay pending until written, so a save queued behind a failed one has them too.
       const renames = pendingRenames.get(this) ?? [];
-      pendingRenames.delete(this);
       const previous = pendingSaves.get(this);
       this.saves_pending++;
       this.classes_unsaved_changes = true;
@@ -394,6 +394,7 @@ export const useCategoryStore = defineStore('categories', {
         // Writes are serialized, so each success is now what the server holds,
         // even if a later queued write then fails before writing.
         this.saved_snapshot = snapshot;
+        pendingRenames.set(this, _.difference(pendingRenames.get(this) ?? [], renames));
         // Another queued snapshot may differ even if current data matches this
         // one again. Only the last write can acknowledge the current contents.
         if (pendingSaves.get(this) === write) {
@@ -401,10 +402,6 @@ export const useCategoryStore = defineStore('categories', {
             pendingRestoredPrimary.has(this) || !_.isEqual(snapshot, saveSnapshot(this));
         }
       } catch (error) {
-        // Keep the renames for the retry, before any made in the meantime.
-        if (renames.length > 0) {
-          pendingRenames.set(this, renames.concat(pendingRenames.get(this) ?? []));
-        }
         this.classes_unsaved_changes = true;
         throw error;
       } finally {

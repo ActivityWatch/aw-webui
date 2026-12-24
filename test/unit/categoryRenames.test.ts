@@ -113,6 +113,38 @@ test('a failed update is reported and retried by the next save', async () => {
   expect(store.classes_unsaved_changes).toBe(false);
 });
 
+test('a save queued behind a failed one applies the renames of both', async () => {
+  mockServer = { alerts: [goal('Work')] };
+  mockUpdate.mockRejectedValueOnce(new Error('offline'));
+  rename(['Work'], ['Job']);
+  const first = store.save();
+  rename(['Job'], ['Career']);
+  const second = store.save();
+
+  await expect(first).rejects.toThrow('offline');
+  await second;
+  expect(movedUpdates()).toEqual([{ alerts: [goal('Career')] }]);
+});
+
+test('a retry does not move a path that the failed save already moved', async () => {
+  const reminder = { label: null, thresholds_minutes: [60], positive: true };
+  mockServer = {
+    alerts: [goal('Work')],
+    'aw-notify': { alerts: [{ ...reminder, category: 'Work' }] },
+  };
+  mockUpdate.mockImplementation(async patch => Object.assign(mockServer, patch));
+  mockPost.mockRejectedValueOnce(new Error('offline'));
+  // Swap Work and Media.
+  rename(['Work'], ['Tmp']);
+  rename(['Media'], ['Work']);
+  rename(['Tmp'], ['Media']);
+  await expect(store.save()).rejects.toThrow('offline');
+  await store.save();
+
+  expect(mockServer.alerts).toEqual([goal('Media')]);
+  expect(mockPost.mock.calls[1][1]).toEqual({ alerts: [{ ...reminder, category: 'Media' }] });
+});
+
 test('renames apply in order and match whole segments', () => {
   const settings = { alerts: [goal('A', 'x'), goal('AB')], activityHiddenCategories: null };
   const renames = [

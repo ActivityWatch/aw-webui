@@ -54,16 +54,32 @@ export function moveSettingsPaths(
   return _.pickBy(moved, (value, key) => !_.isEqual(value, settings[key]));
 }
 
+// Settings each rename has reached. A retry, or a later save that was queued with the
+// same rename, must not move a path twice: after a swap that would undo it.
+const applied = new WeakMap<CategoryRename, Set<string>>();
+
 /** Update the stored goals, hidden categories and notification alerts after a saved rename. */
 export async function saveRenamedPaths(renames: CategoryRename[]): Promise<void> {
+  const keys = ['alerts', 'activityHiddenCategories', AW_NOTIFY_KEY];
+  const pending = (key: string) => renames.filter(r => !applied.get(r)?.has(key));
+  if (keys.every(key => pending(key).length === 0)) return;
+
   // Read from the server: the notification settings are saved without the settings store.
   const client = getClient();
-  const moved = moveSettingsPaths(await client.get_settings(), renames);
-  const { [AW_NOTIFY_KEY]: notify, ...rest } = moved;
-  if (Object.keys(rest).length > 0) await useSettingsStore().update(rest);
-  if (notify) {
-    await client.req.post(`/0/settings/${AW_NOTIFY_KEY}`, notify, {
-      headers: { 'Content-Type': 'application/json' },
-    });
+  const settings = await client.get_settings();
+  // One write per setting, so a failure leaves a clear record of what was moved.
+  for (const key of keys) {
+    const todo = pending(key);
+    const moved = moveSettingsPaths({ [key]: settings[key] }, todo);
+    if (key in moved) {
+      if (key === AW_NOTIFY_KEY) {
+        await client.req.post(`/0/settings/${key}`, moved[key], {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      } else {
+        await useSettingsStore().update(moved);
+      }
+    }
+    for (const r of todo) applied.set(r, (applied.get(r) ?? new Set()).add(key));
   }
 }
