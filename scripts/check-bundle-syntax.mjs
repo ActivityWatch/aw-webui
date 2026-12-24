@@ -7,11 +7,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { createRequire } from 'module';
-
-// The parser webpack itself uses, so this needs no dependency of its own.
-const { resolve } = createRequire(import.meta.url);
-const { parse } = createRequire(resolve('webpack'))('acorn');
+import { parse } from 'acorn';
 
 const dist = process.argv[2] || 'dist';
 const files = fs
