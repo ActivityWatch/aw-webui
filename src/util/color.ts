@@ -1,5 +1,5 @@
 import _ from 'lodash';
-import { Category, matchString, loadClasses } from './classes';
+import { Category, createCategoryMatcher, matchString, loadClasses } from './classes';
 import Color from 'color';
 import * as d3 from 'd3';
 import { IEvent, IBucket } from './interfaces';
@@ -185,20 +185,40 @@ export function getCategorizationStringFromEvent(
   return null;
 }
 
-export function getCategoryColorFromEvent(bucket: Pick<IBucket, 'type'>, e: IEvent) {
-  const categorizationString = getCategorizationStringFromEvent(bucket, e);
-  if (categorizationString !== null) {
+/**
+ * Like getCategoryColorFromEvent, for coloring many events in one go: the
+ * categories are loaded and their rules compiled once, on the first event that
+ * needs them. Make a new one for each render, so category edits show up.
+ */
+export function createEventColorizer(): (bucket: Pick<IBucket, 'type'>, e: IEvent) => string {
+  let categoryColor: ((str: string, e: IEvent) => string | null) | undefined;
+  const loadCategoryColor = () => {
     const allCats = loadClasses();
-    const matched = matchString(categorizationString, allCats, e);
-    if (matched !== null) {
-      return getColorFromCategory(matched, allCats);
+    const match = createCategoryMatcher(allCats);
+    const colors = new Map<Category, string>();
+    return (str: string, e: IEvent) => {
+      const matched = match(str, e);
+      if (matched === null) return null;
+      if (!colors.has(matched)) colors.set(matched, getColorFromCategory(matched, allCats));
+      return colors.get(matched);
+    };
+  };
+
+  return (bucket, e) => {
+    const categorizationString = getCategorizationStringFromEvent(bucket, e);
+    if (categorizationString !== null) {
+      categoryColor ??= loadCategoryColor();
+      return categoryColor(categorizationString, e) ?? fallbackColor(categorizationString);
     }
-    return fallbackColor(categorizationString);
-  }
 
-  if (bucket.type == 'afkstatus') {
-    return getColorFromString(e.data.status);
-  }
+    if (bucket.type == 'afkstatus') {
+      return getColorFromString(e.data.status);
+    }
 
-  return getColorFromString(getTitleAttr(bucket, e));
+    return getColorFromString(getTitleAttr(bucket, e));
+  };
+}
+
+export function getCategoryColorFromEvent(bucket: Pick<IBucket, 'type'>, e: IEvent) {
+  return createEventColorizer()(bucket, e);
 }

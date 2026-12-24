@@ -625,6 +625,37 @@ function ruleRegExp(rule: Rule): RegExp | null {
   return re;
 }
 
+/**
+ * Compile the rules once, to match many events against the same categories.
+ * The returned function is a snapshot: make a new one after the rules change.
+ */
+export function createCategoryMatcher(
+  categories: Category[]
+): (str: string, event?: IEvent) => Category | null {
+  const rules = categories.filter(hasMatchableRegex).flatMap(category => {
+    const re = ruleRegExp(category.rule);
+    if (!re) return [];
+    const selectKeys = normalizeSelectKeys(category.rule.select_keys);
+    return [{ category, re, selectKeys, rank: categoryRank(category) }];
+  });
+  // If several categories match, explicit priority wins; otherwise depth wins.
+  // The sort is stable, so the first listed category wins a tie.
+  rules.sort((a, b) => b.rank - a.rank);
+
+  return (str, event) => {
+    const matched = rules.find(({ re, selectKeys }) => {
+      if (event && selectKeys) {
+        return selectKeys.some(key => {
+          const value = event.data[key];
+          return typeof value === 'string' && re.test(value);
+        });
+      }
+      return re.test(str);
+    });
+    return matched ? matched.category : null;
+  };
+}
+
 export function matchString(
   str: string,
   categories: Category[] | null,
@@ -636,30 +667,7 @@ export function matchString(
     );
     categories = loadClasses();
   }
-
-  // Compile regexes
-  const regexes: [Category, RegExp][] = [];
-  for (const c of categories.filter(hasMatchableRegex)) {
-    const re = ruleRegExp(c.rule);
-    if (re) regexes.push([c, re]);
-  }
-
-  // Find the matching category.
-  // If several categories match, explicit priority wins; otherwise depth wins.
-  const matchingCats: [Category, RegExp][] = regexes.filter(([category, re]) => {
-    const selectKeys = normalizeSelectKeys(category.rule.select_keys);
-    if (event && selectKeys) {
-      return selectKeys.some(key => {
-        const value = event.data[key];
-        return typeof value === 'string' && re.test(value);
-      });
-    }
-    return re.test(str);
-  });
-  if (matchingCats.length > 0) {
-    return pickHighestRanked(matchingCats.map(c => c[0]));
-  }
-  return null;
+  return createCategoryMatcher(categories)(str, event);
 }
 
 // this is used only in tests

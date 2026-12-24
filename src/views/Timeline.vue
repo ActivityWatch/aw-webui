@@ -144,7 +144,7 @@ import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
 import { canonicalEvents, querystr_to_array } from '~/queries';
 import { useCategoryStore } from '~/stores/categories';
-import { matchString } from '~/util/classes';
+import { createCategoryMatcher } from '~/util/classes';
 import { getCategorizationStringFromEvent } from '~/util/color';
 import { seconds_to_duration } from '~/util/time';
 import { categoryPathLabel } from '~/util/categoryLabels';
@@ -358,14 +358,14 @@ export default {
 
       if (this.filter_categories.length > 0) {
         const categoryStore = useCategoryStore();
-        const allCats = categoryStore.classes;
+        const matchCategory = createCategoryMatcher(categoryStore.classes);
         for (const bucket of buckets) {
           // Skip AFK buckets — they don't have meaningful categorization
           if (bucket.type === 'afkstatus') continue;
           bucket.events = _.filter(bucket.events, e => {
             const str = getCategorizationStringFromEvent(bucket, e);
             if (str === null) return true; // Keep events from unknown bucket types
-            const matched = matchString(str, allCats, e);
+            const matched = matchCategory(str, e);
             const eventCat = matched ? matched.name : ['Uncategorized'];
             // Check if the event's category matches any selected filter category
             // (including parent matches: selecting "Work" also shows "Work > Programming")

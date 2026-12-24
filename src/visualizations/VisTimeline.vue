@@ -92,7 +92,7 @@ import { markRaw } from 'vue';
 import Color from 'color';
 import { buildTooltip } from '../util/tooltip';
 import { seconds_to_duration } from '../util/time';
-import { getCategoryColorFromEvent, getColorFromCategory } from '../util/color';
+import { createEventColorizer, getColorFromCategory } from '../util/color';
 import { getEventDisplayTitle } from '../util/eventDisplay';
 import { useCategoryStore } from '~/stores/categories';
 import { i18n, restoreMomentLocale } from '~/i18n';
@@ -558,6 +558,7 @@ export default {
       const visible = visibleTimelineEvents(index, start - buffer, end + buffer);
       this.itemEvents = new Map(visible.map(item => [item.id, item]));
       const colors = new Map();
+      const colorForEvent = createEventColorizer();
       const allCats = this.categorizedEvents?.length ? useCategoryStore().classes : [];
       const items = visible.map(item => {
         if (!resetWindow && this.preparedItems.has(item.id)) return this.preparedItems.get(item.id);
@@ -570,7 +571,7 @@ export default {
               allCats.find(c => _.isEqual(c.name, name)),
               allCats
             )
-          : getCategoryColorFromEvent(item.bucket, item.event);
+          : colorForEvent(item.bucket, item.event);
         if (!colors.has(color)) colors.set(color, Color(color).darken(0.3).toString());
         // vis-timeline renders content as HTML (after its xss filter, which
         // keeps links), so category names and titles are escaped like tooltips.
@@ -652,7 +653,8 @@ export default {
       if (nextWindow) {
         this.timeline.setWindow(nextWindow[0], nextWindow[1], { animation: false });
       }
-      this.items = items;
+      // Never edited in place, so don't make Vue observe every property of every item.
+      this.items = markRaw(items);
       this.groups = groups;
     },
   },

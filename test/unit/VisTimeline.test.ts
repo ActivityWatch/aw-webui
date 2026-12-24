@@ -13,8 +13,11 @@
 import VisTimelineComponent from '~/visualizations/VisTimeline.vue';
 import EventEditorComponent from '~/components/EventEditor.vue';
 import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
+import * as classes from '~/util/classes';
+import { useSettingsStore } from '~/stores/settings';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
+import { isReactive, reactive } from 'vue';
 import { setAppLocale } from '~/i18n';
 import { DataSet } from 'vis-data';
 import { FilterXSS } from 'xss';
@@ -551,6 +554,44 @@ describe('derived category row (#700)', () => {
     expect(items[0].style).toContain('#CCC');
     expect(items[0].subgroup).toBeUndefined();
     expect(items[0].end - items[0].start).toBe(500);
+  });
+
+  test('colors many events with the categories loaded once, and repaints after an edit', () => {
+    const settings = useSettingsStore();
+    settings.classes = [
+      { name: ['Work'], rule: { type: 'regex', regex: 'vim' }, data: { color: '#ff0000' } },
+      { name: ['Work', 'Deep'], rule: { type: 'regex', regex: 'notes' } },
+    ];
+    const load = jest.spyOn(classes, 'loadClasses');
+    const vm = makeVm([]);
+    vm.bucketsFromEither = [
+      {
+        id: 'window',
+        type: 'currentwindow',
+        events: ['vim', 'vim notes', 'vim'].map((title, i) => ({
+          id: i,
+          timestamp: `2026-10-18T10:0${i}:00Z`,
+          duration: 60,
+          data: { app: 'term', title },
+        })),
+      },
+    ];
+    vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    const backgrounds = () =>
+      vm.itemData.get().map(i => i.style.match(/^background-color: (.*?);/)[1]);
+    try {
+      vm.update();
+      expect(backgrounds()).toEqual(['#ff0000', '#ff0000', '#ff0000']);
+      expect(load).toHaveBeenCalledTimes(1);
+
+      settings.classes[1].data = { color: '#00ff00' };
+      vm.update();
+      expect(backgrounds()).toEqual(['#ff0000', '#00ff00', '#ff0000']);
+      // Vue must not walk every property of every item.
+      expect(isReactive(reactive({ items: vm.items }).items[0])).toBe(false);
+    } finally {
+      load.mockRestore();
+    }
   });
 
   test('creates a top-level category group without giving derived events an editor', async () => {

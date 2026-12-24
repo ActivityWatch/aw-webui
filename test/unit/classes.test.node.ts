@@ -243,6 +243,24 @@ test.each<[string, string, string[] | null]>([
   expect(classified.data.$category).toEqual(expected ?? ['Uncategorized']);
 });
 
+test('createCategoryMatcher: priority, then depth, then list order decides', () => {
+  const regex = (name: string[], extra = {}): Category => ({
+    name,
+    rule: { type: 'regex', regex: 'vim', ...extra },
+  });
+  const [flat, deepA, deepB] = [regex(['A']), regex(['A', 'B']), regex(['A', 'C'])];
+  const topCat = regex(['Top'], { priority: 99, select_keys: ['title'] });
+  const bad = regex(['Bad'], { priority: 100, regex: '[' });
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+  const match = classes.createCategoryMatcher([bad, flat, deepA, deepB, topCat]);
+  const event = (title: string) => ({ timestamp: '', duration: 1, data: { app: 'vim', title } });
+  expect(match('vim\nx', event('x'))).toBe(deepA);
+  expect(match('vim\nvim', event('vim'))).toBe(topCat);
+  expect(match('other', event('other'))).toBeNull();
+  jest.restoreAllMocks();
+});
+
 test('reuses regex objects while respecting in-place rule edits', () => {
   const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex: '^vim$' } }];
   const construct = jest.spyOn(global, 'RegExp');
