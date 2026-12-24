@@ -218,6 +218,26 @@ describe('with two category sets', () => {
     expect(movedUpdates()).toEqual([]);
   });
 
+  test('a name that is freed and used again does not catch the first goal', async () => {
+    store.load([category('Work'), category('Media')]);
+    mockServer = { alerts: [goal('Work'), goal('Media')] };
+    rename(['Work'], ['Job']);
+    rename(['Job'], ['Career']);
+    rename(['Media'], ['Job']);
+    rename(['Job'], ['Film']);
+    store.removeClass(store.get_category(['Career']).id);
+    store.setActiveSets(['a', 'b']);
+    await store.save();
+    expect(movedUpdates()).toEqual([{ alerts: [goal('Work'), goal('Film')] }]);
+  });
+
+  test('a rename in the other set after switching to it moves the goal', async () => {
+    store.switchToSet('b');
+    rename(['Work'], ['Office']);
+    await store.save();
+    expect(movedUpdates()).toEqual([{ alerts: [goal('Office')] }]);
+  });
+
   test('adding a second set keeps the move', async () => {
     store.setActiveSets(['a', 'b']);
     await store.save();

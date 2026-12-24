@@ -13,13 +13,23 @@ const AW_NOTIFY_SEPARATOR = ' > ';
 // Stands for the total time in aw-notify, not for a category with that name.
 const AW_NOTIFY_TOTAL = 'All';
 
-/** Follow a category path, or a path below a renamed category, through renames in order. */
-export function movePath(path: string[], renames: CategoryRename[]): string[] {
-  return renames.reduce(
-    (p, { from, to }) =>
-      _.isEqual(p.slice(0, from.length), from) ? to.concat(p.slice(from.length)) : p,
-    path
-  );
+/** The categories left after a change of sets. */
+export interface CategoryCheck {
+  categories: string[][];
+}
+
+export type RenameStep = CategoryRename | CategoryCheck;
+
+/**
+ * Follow a category path, or a path below a renamed category, through the steps in order.
+ * At a check, a moved path that leads to no category goes back to its original name.
+ */
+export function movePath(path: string[], steps: RenameStep[]): string[] {
+  return steps.reduce((p, step) => {
+    if ('categories' in step) return step.categories.some(c => _.isEqual(c, p)) ? p : path;
+    const { from, to } = step;
+    return _.isEqual(p.slice(0, from.length), from) ? to.concat(p.slice(from.length)) : p;
+  }, path);
 }
 
 /**
@@ -28,7 +38,7 @@ export function movePath(path: string[], renames: CategoryRename[]): string[] {
  */
 export function moveSettingsPaths(
   settings: Record<string, any>,
-  renames: CategoryRename[]
+  renames: RenameStep[]
 ): Record<string, any> {
   const move = (path: unknown) =>
     Array.isArray(path) && path.length > 0 ? movePath(path, renames) : path;
@@ -58,10 +68,10 @@ export function moveSettingsPaths(
 
 // Settings each rename has reached. A retry, or a later save that was queued with the
 // same rename, must not move a path twice: after a swap that would undo it.
-const applied = new WeakMap<CategoryRename, Set<string>>();
+const applied = new WeakMap<RenameStep, Set<string>>();
 
 /** Update the stored goals, hidden categories and notification alerts after a saved rename. */
-export async function saveRenamedPaths(renames: CategoryRename[]): Promise<void> {
+export async function saveRenamedPaths(renames: RenameStep[]): Promise<void> {
   const keys = ['alerts', 'activityHiddenCategories', AW_NOTIFY_KEY];
   const remaining = (key: string) => renames.filter(r => !applied.get(r)?.has(key));
   if (keys.every(key => remaining(key).length === 0)) return;

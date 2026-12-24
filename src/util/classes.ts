@@ -1,6 +1,6 @@
 import _ from 'lodash';
 import { IEvent } from './interfaces';
-import { CategoryRename, saveRenamedPaths } from '~/util/categoryRenames';
+import { RenameStep, saveRenamedPaths } from '~/util/categoryRenames';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { getPresetCategorySets } from '~/util/presetCategories';
@@ -342,7 +342,7 @@ export function loadClasses(): Category[] {
 export async function saveCategories(
   sets: CategorySet[],
   activeIds: string[],
-  renames: CategoryRename[] = []
+  renames: RenameStep[] = []
 ) {
   if (areWeTesting()) {
     console.log('Not saving categories in test mode');

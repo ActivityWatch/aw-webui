@@ -15,7 +15,7 @@ import {
   hasMatchableRegex,
 } from '~/util/classes';
 import { categoryPathLabel } from '~/util/categoryLabels';
-import { CategoryRename, movePath } from '~/util/categoryRenames';
+import { RenameStep } from '~/util/categoryRenames';
 import { getColorFromCategory } from '~/util/color';
 import { defineStore } from 'pinia';
 
@@ -203,25 +203,16 @@ const pendingSaves = new WeakMap<State, Promise<void>>();
 
 // Renames and moves since the last save. Settings that store a category path
 // (goals, hidden categories, notification alerts) follow them once they are saved.
-const pendingRenames = new WeakMap<State, CategoryRename[]>();
+const pendingRenames = new WeakMap<State, RenameStep[]>();
 
 // After a change of sets, a rename may belong to a set that is deleted or inactive now.
-// Then the paths in the settings must keep the names that the remaining sets use.
-// A rename is still needed when the category it leads to, after all later renames,
-// exists, or when a kept later rename moves something out from under the target
-// (a child moved away before its renamed parent was deleted).
-function dropOrphanedRenames(state: State) {
-  const renames = pendingRenames.get(state) ?? [];
-  const kept: CategoryRename[] = [];
-  for (let i = renames.length - 1; i >= 0; i--) {
-    const r = renames[i];
-    const target = movePath(r.to, renames.slice(i + 1));
-    const needed =
-      state.classes.some(c => _.isEqual(c.name, target)) ||
-      kept.some(later => _.isEqual(later.from.slice(0, r.to.length), r.to));
-    if (needed) kept.unshift(r);
+// Record which categories are left: a path that leads to none of them keeps its old name.
+function checkPendingRenames(state: State) {
+  const pending = pendingRenames.get(state);
+  if (pending?.length) {
+    const categories = state.classes.map(c => [...c.name]);
+    pendingRenames.set(state, [...pending, { categories }]);
   }
-  pendingRenames.set(state, kept);
 }
 
 function saveSnapshot(state: State) {
@@ -461,7 +452,7 @@ export const useCategoryStore = defineStore('categories', {
         this.active_set_ids = [this.category_sets[0].id];
       }
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
-      dropOrphanedRenames(this);
+      checkPendingRenames(this);
       this.classes_unsaved_changes = true;
     },
 
@@ -481,7 +472,7 @@ export const useCategoryStore = defineStore('categories', {
       syncToPrimarySet(this);
       this.active_set_ids = [id];
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
-      dropOrphanedRenames(this);
+      checkPendingRenames(this);
       // When the active set changed, mark unsaved so the Save button activates
       // and the user can persist the new active_set_ids to storage.
       this.classes_unsaved_changes = changed;
@@ -509,7 +500,7 @@ export const useCategoryStore = defineStore('categories', {
       syncToPrimarySet(this);
       this.active_set_ids = ids;
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
-      dropOrphanedRenames(this);
+      checkPendingRenames(this);
       this.classes_unsaved_changes = true;
     },
 
