@@ -26,6 +26,8 @@ export default {
     syncSettings: 'مطابقت پذیری کی ترتیبات',
     apiAuthentication: 'API تصدیق',
     openInBrowser: 'براؤزر میں کھولیں',
+    pauseLogging: 'ویب اور میڈیا لاگنگ روکیں',
+    resumeLogging: 'ویب اور میڈیا لاگنگ دوبارہ شروع کریں',
     app: 'ایپ',
   },
   footer: {

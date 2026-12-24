@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Synkinställningar',
     apiAuthentication: 'API-autentisering',
     openInBrowser: 'Öppna i webbläsare',
+    pauseLogging: 'Pausa loggning av webb och media',
+    resumeLogging: 'Återuppta loggning av webb och media',
     app: 'App',
   },
   footer: {

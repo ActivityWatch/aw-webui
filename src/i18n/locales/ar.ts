@@ -26,6 +26,8 @@ export default {
     syncSettings: 'إعدادات المزامنة',
     apiAuthentication: 'مصادقة API',
     openInBrowser: 'فتح في المتصفح',
+    pauseLogging: 'إيقاف تسجيل الويب والوسائط مؤقتًا',
+    resumeLogging: 'استئناف تسجيل الويب والوسائط',
     app: 'التطبيق',
   },
   footer: {

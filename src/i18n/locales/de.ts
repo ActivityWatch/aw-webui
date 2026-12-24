@@ -23,6 +23,8 @@ export default {
     syncSettings: 'Synchronisierungseinstellungen',
     apiAuthentication: 'API-Authentifizierung',
     openInBrowser: 'Im Browser öffnen',
+    pauseLogging: 'Web- und Medienaufzeichnung pausieren',
+    resumeLogging: 'Web- und Medienaufzeichnung fortsetzen',
     app: 'App',
   },
   footer: {

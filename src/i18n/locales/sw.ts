@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Mipangilio ya usawazishaji',
     apiAuthentication: 'Uthibitishaji wa API',
     openInBrowser: 'Fungua kwenye kivinjari',
+    pauseLogging: 'Sitisha kurekodi wavuti na midia',
+    resumeLogging: 'Endelea kurekodi wavuti na midia',
     app: 'Programu',
   },
   footer: {

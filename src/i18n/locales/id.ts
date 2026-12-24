@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Pengaturan sinkronisasi',
     apiAuthentication: 'Autentikasi API',
     openInBrowser: 'Buka di browser',
+    pauseLogging: 'Jeda pencatatan web dan media',
+    resumeLogging: 'Lanjutkan pencatatan web dan media',
     app: 'Aplikasi',
   },
   footer: {

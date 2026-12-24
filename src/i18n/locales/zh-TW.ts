@@ -27,6 +27,8 @@ export default {
     syncSettings: '同步設定',
     apiAuthentication: 'API 驗證',
     openInBrowser: '在瀏覽器中開啟',
+    pauseLogging: '暫停網頁和媒體記錄',
+    resumeLogging: '繼續網頁和媒體記錄',
     app: '應用程式',
   },
   footer: {

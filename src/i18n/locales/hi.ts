@@ -26,6 +26,8 @@ export default {
     syncSettings: 'सिंक सेटिंग्स',
     apiAuthentication: 'API प्रमाणीकरण',
     openInBrowser: 'ब्राउज़र में खोलें',
+    pauseLogging: 'वेब और मीडिया लॉगिंग रोकें',
+    resumeLogging: 'वेब और मीडिया लॉगिंग फिर शुरू करें',
     app: 'ऐप',
   },
   footer: {

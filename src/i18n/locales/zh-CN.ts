@@ -26,6 +26,8 @@ export default {
     syncSettings: '同步设置',
     apiAuthentication: 'API 认证',
     openInBrowser: '在浏览器中打开',
+    pauseLogging: '暂停网页和媒体记录',
+    resumeLogging: '恢复网页和媒体记录',
     app: '应用',
   },
   footer: {

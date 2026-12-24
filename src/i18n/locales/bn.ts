@@ -26,6 +26,8 @@ export default {
     syncSettings: 'সিঙ্ক সেটিংস',
     apiAuthentication: 'API প্রমাণীকরণ',
     openInBrowser: 'ব্রাউজারে খুলুন',
+    pauseLogging: 'ওয়েব ও মিডিয়া লগিং বিরতি দিন',
+    resumeLogging: 'ওয়েব ও মিডিয়া লগিং আবার চালু করুন',
     app: 'অ্যাপ',
   },
   footer: {

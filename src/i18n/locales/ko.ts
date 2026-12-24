@@ -26,6 +26,8 @@ export default {
     syncSettings: '동기화 설정',
     apiAuthentication: 'API 인증',
     openInBrowser: '브라우저에서 열기',
+    pauseLogging: '웹 및 미디어 기록 일시 중지',
+    resumeLogging: '웹 및 미디어 기록 다시 시작',
     app: '앱',
   },
   footer: {
