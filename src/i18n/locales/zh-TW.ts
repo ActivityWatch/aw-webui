@@ -280,6 +280,11 @@ export default {
       loadFailed: '載入設定失敗：{error}',
       saveFailed: '儲存設定失敗：{error}',
       thresholdsInvalid: '門檻必須為以半形逗號分隔的正整數分鐘數。',
+      livenessRunning: 'aw-notify 正在執行。',
+      livenessStopped:
+        'aw-notify 在過去 30 秒內未回報狀態。啟用通知時，它會隨 ActivityWatch 啟動；若持續停止執行，請重新啟動 ActivityWatch。',
+      livenessNever:
+        'aw-notify 尚未向此伺服器回報狀態。請重新啟動 ActivityWatch，或在系統匣選單中開啟 Enable notifications。',
     },
     privacyFilters: {
       title: '隱私篩選器',
