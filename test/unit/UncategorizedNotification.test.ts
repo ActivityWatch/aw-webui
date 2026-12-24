@@ -41,10 +41,10 @@ describe('UncategorizedNotification period wording', () => {
   test('links to the builder with the device and days it is about', () => {
     jest.useFakeTimers();
     jest.setSystemTime(moment('2026-12-24T12:00:00').toDate());
-    const link = (start, length) => {
+    const link = (start, periodLength) => {
       const wrapper = mount({
         periodLength: 'week',
-        timeperiod: { start: moment(start).format(), length },
+        timeperiod: { start: moment(start).format(), length: periodLength },
       });
       const query = (wrapper.vm as any).builderQuery;
       wrapper.destroy();
@@ -67,6 +67,21 @@ describe('UncategorizedNotification period wording', () => {
       start: '2026-11-24',
       stop: '2026-12-25',
     });
+  });
+
+  test('moves the builder link on at midnight while the week is still open', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-12-22T23:59:00').toDate());
+    const wrapper = mount({
+      periodLength: 'week',
+      timeperiod: { start: moment('2026-12-21T00:00:00').format(), length: [1, 'week'] },
+    });
+    const vm: any = wrapper.vm;
+    expect(vm.builderQuery.stop).toBe('2026-12-23');
+
+    jest.advanceTimersByTime(2 * 60 * 1000);
+    expect(vm.builderQuery.stop).toBe('2026-12-24');
+    wrapper.destroy();
   });
 
   test('flips from the selected day to today when a future day arrives while open', () => {

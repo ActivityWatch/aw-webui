@@ -24,9 +24,15 @@ describe('findCommonPhrases', () => {
     const figma = event('Figma', 'Onboarding', 60);
     const figmaTab = event('Google Chrome', 'Mobile app Figma', 30);
     const teams = event('Microsoft Teams', 'Microsoft Teams', 50);
-    const others = ['Safari', 'firefox-esr', 'msedge.exe', 'com.brave.Browser'].map(app =>
-      event(app, 'Netflix', 10)
-    );
+    const others = [
+      'Safari',
+      'firefox-esr',
+      'msedge.exe',
+      'com.brave.Browser',
+      'com.apple.mobilesafari',
+      'com.google.chrome.ios',
+      'Samsung Internet',
+    ].map(app => event(app, 'Netflix', 10));
     const result = findCommonPhrases([photoshop, figma, figmaTab, teams, ...others], ['Netflix']);
 
     expect([...result.keys()][0]).toBe('Adobe Photoshop 2025');

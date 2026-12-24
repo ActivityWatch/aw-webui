@@ -24,9 +24,6 @@ import { seconds_to_duration } from '~/util/time';
 import moment from 'moment';
 import { timeperiodContains, timeperiodEnd } from '~/util/timeperiod';
 
-// setTimeout overflows past 2^31-1 ms (~24.8 days) and fires at once.
-const MAX_TIMEOUT_MS = 2 ** 31 - 1;
-
 export default {
   name: 'aw-uncategorized-notification',
   props: {
@@ -170,11 +167,13 @@ export default {
       // boundary comes next, so the future→current transition is handled too,
       // not just the current→past one.
       const start = moment(this.timeperiod.start).valueOf();
-      const delay = (now < start ? start : end) - now;
+      // Also wake at midnight, since the builder link ends with the current day.
+      const midnight = moment(now).startOf('day').add(1, 'day').valueOf();
+      const delay = Math.min(now < start ? start : end, midnight) - now;
       this.clockTimer = setTimeout(() => {
         this.clockNow = Date.now();
         this.scheduleClock();
-      }, Math.min(Math.max(delay, 0), MAX_TIMEOUT_MS));
+      }, Math.max(delay, 0));
     },
     onDismiss() {
       const settingsStore = useSettingsStore();
