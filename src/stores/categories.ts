@@ -207,13 +207,21 @@ const pendingRenames = new WeakMap<State, CategoryRename[]>();
 
 // After a change of sets, a rename may belong to a set that is deleted or inactive now.
 // Then the paths in the settings must keep the names that the remaining sets use.
+// A rename is still needed when its target exists, or when a later rename that is
+// kept moves something out from under the target (a child moved away before its
+// renamed parent was deleted).
 function dropOrphanedRenames(state: State) {
   const renames = pendingRenames.get(state) ?? [];
-  const reachesCategory = (r: CategoryRename, i: number) => {
-    const target = movePath(r.to, renames.slice(i + 1));
-    return state.classes.some(c => _.isEqual(c.name, target));
-  };
-  pendingRenames.set(state, renames.filter(reachesCategory));
+  const kept: CategoryRename[] = [];
+  for (let i = renames.length - 1; i >= 0; i--) {
+    const r = renames[i];
+    const target = movePath(r.to, kept);
+    const needed =
+      state.classes.some(c => _.isEqual(c.name, target)) ||
+      kept.some(later => _.isEqual(later.from.slice(0, r.to.length), r.to));
+    if (needed) kept.unshift(r);
+  }
+  pendingRenames.set(state, kept);
 }
 
 function saveSnapshot(state: State) {

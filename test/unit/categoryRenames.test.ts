@@ -193,6 +193,17 @@ describe('with two category sets', () => {
     expect(movedUpdates()).toEqual([{ alerts: [goal('Job'), goal('Media')] }]);
   });
 
+  test('a child moved out of a deleted parent keeps the parent rename it needs', async () => {
+    store.load([category('Work'), category('Work', 'Code'), category('Media')]);
+    mockServer = { alerts: [goal('Work', 'Code')] };
+    rename(['Work'], ['Job']);
+    rename(['Job', 'Code'], ['Media', 'Code']);
+    store.removeClass(store.get_category(['Job']).id);
+    store.setActiveSets(['a', 'b']);
+    await store.save();
+    expect(movedUpdates()).toEqual([{ alerts: [goal('Media', 'Code')] }]);
+  });
+
   test('adding a second set keeps the move', async () => {
     store.setActiveSets(['a', 'b']);
     await store.save();
