@@ -43,12 +43,31 @@ describe('same-name devices', () => {
       expect(wrapper.text()).toContain('fedora');
     });
 
-    test('is silent for one computer, and for a phone synced in under its own name', () => {
+    test('is silent for one computer, and for a laptop synced in under its own name', () => {
+      // Two window buckets per host, one origin each: counting bucket ids
+      // instead of origins would flag both.
       store.buckets = [
         bucket('aw-watcher-window_desktop', 'currentwindow', 'desktop'),
-        bucket('aw-watcher-android-synced-from-phone', 'currentwindow', 'phone'),
+        bucket('aw-watcher-window-wayland_desktop', 'currentwindow', 'desktop'),
+        bucket('aw-watcher-window_laptop-synced-from-laptop', 'currentwindow', 'laptop'),
+        bucket('aw-watcher-window-wayland_laptop-synced-from-laptop', 'currentwindow', 'laptop'),
       ];
-      expect(mount(['desktop', 'phone']).vm.collisions).toEqual([]);
+      expect(store.bucketsWindow('desktop')).toHaveLength(2);
+      expect(store.bucketsWindow('laptop')).toHaveLength(2);
+      expect(mount(['desktop', 'laptop']).vm.collisions).toEqual([]);
+    });
+
+    test('stays dismissed when the same hosts arrive as a new array', async () => {
+      store.buckets = [
+        bucket('aw-watcher-window_fedora'),
+        bucket('aw-watcher-window_fedora-synced-from-fedora'),
+      ];
+      const wrapper = mount(['fedora']);
+      await wrapper.setData({ dismissed: true });
+      await wrapper.setProps({ hosts: ['fedora'] });
+      expect(wrapper.vm.dismissed).toBe(true);
+      await wrapper.setProps({ hosts: ['fedora', 'laptop'] });
+      expect(wrapper.vm.dismissed).toBe(false);
     });
   });
 });

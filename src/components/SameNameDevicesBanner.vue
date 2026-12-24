@@ -38,8 +38,9 @@ export default Vue.extend({
   },
   watch: {
     // A different selection can have a different problem: show it again.
-    hosts() {
-      this.dismissed = false;
+    // The parent recomputes the array when buckets reload, so compare contents.
+    hosts(newHosts: string[], oldHosts: string[]) {
+      if (newHosts.join('\n') !== oldHosts.join('\n')) this.dismissed = false;
     },
   },
 });
