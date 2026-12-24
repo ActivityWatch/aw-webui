@@ -108,23 +108,31 @@ describe('query_active_history caching', () => {
         return [{ timestamp: tp.split('/')[0], duration: seconds, data: {} }];
       })
     );
-    const dayDuration = () => {
-      const hist: Record<string, any[]> = activityStore.active.history;
-      const key = Object.keys(hist).find(tp => tp.startsWith('2026-09-10T00:00:00'));
-      return key ? hist[key][0].duration : undefined;
-    };
+    // Day periods follow the local timezone, so find the one that is open now
+    // by time rather than by a UTC date prefix.
+    const now = Date.now();
+    const bounds = (tp: string) => tp.split('/').map((d: string) => new Date(d).getTime());
+    const hist = (): Record<string, any[]> => activityStore.active.history;
 
-    await run(); // 12:00 on 09-10: the day is half done
-    expect(dayDuration()).toBe(43200);
+    await run(); // the day containing 12:00Z on 09-10 is still open
+    const dayKey = Object.keys(hist()).find(tp => {
+      const [start, end] = bounds(tp);
+      return start <= now && now < end;
+    }) as string;
+    expect(dayKey).toBeDefined();
+    const [dayStart, dayEnd] = bounds(dayKey);
+    expect(hist()[dayKey][0].duration).toBe((now - dayStart) / 1000);
 
-    jest.setSystemTime(new Date('2026-09-11T08:00:00Z'));
+    jest.setSystemTime(new Date('2026-09-12T00:00:00Z')); // past that day's end in every timezone
     await run();
-    expect(dayDuration()).toBe(86400);
+    expect(hist()[dayKey][0].duration).toBe((dayEnd - dayStart) / 1000);
 
-    // Fetched after it closed, so it is complete and not queried again.
+    // Fetched after it closed, so it is complete and not queried again. Only
+    // look at calls made by this run: it may issue none at all.
+    const callsBefore = query.mock.calls.length;
     await run();
-    const lastAsked: string[] = query.mock.calls[query.mock.calls.length - 1][0];
-    expect(lastAsked.some(tp => tp.startsWith('2026-09-10T00:00:00'))).toBe(false);
+    const askedNow: string[] = query.mock.calls.slice(callsBefore).flatMap(call => call[0]);
+    expect(askedNow).not.toContain(dayKey);
   });
 
   test('a cached empty result is not refetched', async () => {

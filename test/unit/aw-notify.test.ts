@@ -52,6 +52,17 @@ describe('parseAwNotifyConfig', () => {
     expect(parseAwNotifyConfig(config)).toEqual(config);
   });
 
+  test.each([{ enabled: true }, { enabled: false, http_port: 5667 }])(
+    'accepts a config without alerts %p',
+    config => {
+      expect(parseAwNotifyConfig(config)).toEqual(config);
+    }
+  );
+
+  test('rejects an array that is not the original Android shape', () => {
+    expect(parseAwNotifyConfig([{ category: 'Work' }])).toBeNull();
+  });
+
   test('preserves an explicitly empty alert list', () => {
     expect(parseAwNotifyConfig({ alerts: [] })).toEqual({ alerts: [] });
   });

@@ -2,7 +2,7 @@
 /* eslint jest/no-test-callback: "off" */
 /* eslint jest/expect-expect: "off" */
 
-import { Selector } from 'testcafe';
+import { RequestHook, Selector } from 'testcafe';
 import { RequestLogger } from 'testcafe';
 
 const MAX_REFRESH = 2; // the max number of times to refresh if "Loading..." dosent go away
@@ -199,6 +199,84 @@ test('Screenshot home: dark mobile drawer open', async t => {
 // ─── Activity view ──────────────────────────────────────────────────────────
 // 4-cell matrix: light/dark × desktop/mobile
 
+// Slow only the refresh queries so even a fast loopback server paints progress.
+// Keep the real data and response order under the app's control.
+class SlowQueries extends RequestHook {
+  constructor() {
+    super([/\/api\/0\/query/]);
+  }
+
+  async onRequest() {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+
+  async onResponse() {
+    // Leave the actual server response untouched.
+  }
+}
+
+async function checkActivityRefresh(t, dark: boolean) {
+  // Start with a populated chart. A cold load also moves the tabs as the
+  // chart arrives. CLS ignores movement shortly after the refresh click.
+  // A full-page screenshot can leave the viewport scrolled to the bottom.
+  // Refresh from the top, where the button and tabs are actually visible.
+  await t.scroll(0, 0);
+  const slowQueries = new SlowQueries();
+  await t.addRequestHooks(slowQueries);
+  const result = await t.eval(() => {
+    const tabsTop = () =>
+      document.querySelector('.activity-view-navigation').getBoundingClientRect().top;
+    const initial = tabsTop();
+    let jump = 0;
+    let peak = -1;
+    let settled = 0;
+    const start = performance.now();
+    document
+      .querySelector<HTMLButtonElement>('.activity-toolbar button[aria-label="Refresh"]')
+      .click();
+    return new Promise((resolve, reject) => {
+      function sample() {
+        try {
+          const bar = document.querySelector<HTMLElement>('.progress');
+          jump = Math.max(jump, Math.abs(tabsTop() - initial));
+          if (bar && bar.offsetHeight) {
+            // Composite the track over the page. A pale track on the dark
+            // surface flashes even if it's gone by the settled screenshot.
+            const channels = el =>
+              getComputedStyle(el)
+                .backgroundColor.match(/[\d.]+/g)
+                .map(Number);
+            const [r, g, b, opacity = 1] = channels(bar);
+            const [br, bg, bb] = channels(document.body);
+            const brightness = (r + g + b) * opacity + (br + bg + bb) * (1 - opacity);
+            peak = Math.max(peak, brightness / 3);
+            settled = 0;
+          } else if (peak >= 0 && ++settled >= 4) {
+            resolve({ jump, peak });
+            return;
+          }
+          if (performance.now() - start > 10000) {
+            reject(
+              new Error(peak >= 0 ? 'Progress never cleared' : 'No visible progress on refresh')
+            );
+            return;
+          }
+          requestAnimationFrame(sample);
+        } catch (error) {
+          reject(error);
+        }
+      }
+      requestAnimationFrame(sample);
+    });
+  });
+  await t.removeRequestHooks(slowQueries);
+  if (dark) {
+    await t.expect(result.peak).lt(180, 'Pale progress track on dark Activity page');
+  }
+  await t.expect(result.jump).lte(1, 'Activity tabs moved while refreshing');
+  await checkNoError(t);
+}
+
 fixture(`Activity view`).page(`${baseURL}/#/activity/fakedata`).requestHooks(HTTPLogger);
 
 test.clientScripts({
@@ -212,6 +290,7 @@ test.clientScripts({
     fullPage: true,
   });
   await checkNoError(t);
+  await checkActivityRefresh(t, false);
 });
 
 test.clientScripts({
@@ -225,6 +304,7 @@ test.clientScripts({
     fullPage: true,
   });
   await checkNoError(t);
+  await checkActivityRefresh(t, true);
 });
 
 test.clientScripts({
@@ -239,6 +319,7 @@ test.clientScripts({
     fullPage: true,
   });
   await checkNoError(t);
+  await checkActivityRefresh(t, false);
 });
 
 test.clientScripts({
@@ -253,6 +334,7 @@ test.clientScripts({
     fullPage: true,
   });
   await checkNoError(t);
+  await checkActivityRefresh(t, true);
 });
 
 // ─── Timeline view ──────────────────────────────────────────────────────────

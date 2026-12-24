@@ -255,7 +255,7 @@ export default {
       category: 'Kategori',
       all: 'Semua',
       categoryHelp:
-        'Cocokkan nama kategori di aturan pengategorian AW Anda, atau gunakan Semua untuk total waktu.',
+        'Cocokkan nama kategori di aturan pengategorian AW Anda, atau gunakan "All" untuk total waktu.',
       thresholds: 'Ambang batas',
       thresholdsPlaceholder: 'mis. 60, 120, 240',
       thresholdsHelp:
