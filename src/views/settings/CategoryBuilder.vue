@@ -516,7 +516,7 @@ export default {
         // Only while this exact rule is still in the list: an import or set
         // switch may have reused its id for an unrelated rule.
         if (draft.id !== undefined && this.categoryStore.classes.includes(draft)) {
-          this.categoryStore.removeClass(draft.id);
+          this.categoryStore.removeClass(draft.id, false);
         }
         // Ask the store what is still unsaved rather than restoring a flag read
         // before the placeholder: a save finishing while the draft was open
