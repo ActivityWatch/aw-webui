@@ -13,7 +13,7 @@ function mount(propsData) {
     localVue,
     pinia,
     propsData,
-    mocks: { $t: (key: string) => key, $route: { query: {} } },
+    mocks: { $t: (key: string) => key, $route: { query: {}, params: { host: 'laptop' } } },
   } as any);
 }
 
@@ -36,6 +36,37 @@ describe('UncategorizedNotification period wording', () => {
     jest.advanceTimersByTime(2 * 60 * 1000);
     expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
     wrapper.destroy();
+  });
+
+  test('links to the builder with the device and days it is about', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-12-24T12:00:00').toDate());
+    const link = (start, length) => {
+      const wrapper = mount({
+        periodLength: 'week',
+        timeperiod: { start: moment(start).format(), length },
+      });
+      const query = (wrapper.vm as any).builderQuery;
+      wrapper.destroy();
+      return query;
+    };
+    const base = { builder: 'open', host: 'laptop' };
+    // A past week, a week that isn't over, and a year (cut to its last month)
+    expect(link('2026-12-07T04:00:00', [1, 'week'])).toEqual({
+      ...base,
+      start: '2026-12-07',
+      stop: '2026-12-14',
+    });
+    expect(link('2026-12-21T04:00:00', [1, 'week'])).toEqual({
+      ...base,
+      start: '2026-12-21',
+      stop: '2026-12-25',
+    });
+    expect(link('2026-01-01T04:00:00', [1, 'year'])).toEqual({
+      ...base,
+      start: '2026-11-24',
+      stop: '2026-12-25',
+    });
   });
 
   test('flips from the selected day to today when a future day arrives while open', () => {

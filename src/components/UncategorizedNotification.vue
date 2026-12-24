@@ -12,7 +12,7 @@ div
       br
       | {{ uncategorizedBody }}
       | {{ $t('uncategorized.hint') }}
-      | #[router-link(:to="{ path: '/settings/categorization', query: { builder: 'open' } }") {{ $t('uncategorized.categoryBuilder') }}].
+      | #[router-link(:to="{ path: '/settings/categorization', query: builderQuery }") {{ $t('uncategorized.categoryBuilder') }}].
 </template>
 
 <script lang="ts">
@@ -82,6 +82,24 @@ export default {
         ? selectedMap[this.periodLength]
         : periodMap[this.periodLength] || 'uncategorized.periodToday';
       return this.$t(key);
+    },
+    // Open the builder on the device and days this notice is about.
+    builderQuery(): Record<string, string> {
+      const query: Record<string, string> = { builder: 'open' };
+      const host = this.$route.params?.host;
+      if (host) query.host = host;
+      if (this.timeperiod) {
+        // Up to a month, ending no later than today: more is slow to load and
+        // doesn't bring up other words. `stop` is exclusive.
+        const tomorrow = moment(this.clockNow).startOf('day').add(1, 'day');
+        const stop = moment.min(moment(timeperiodEnd(this.timeperiod)), tomorrow);
+        const start = moment.max(moment(this.timeperiod.start), stop.clone().subtract(31, 'days'));
+        if (start.isBefore(stop, 'day')) {
+          query.start = start.format('YYYY-MM-DD');
+          query.stop = stop.format('YYYY-MM-DD');
+        }
+      }
+      return query;
     },
     uncategorizedBody() {
       if (!this.uncategorizedDuration) {

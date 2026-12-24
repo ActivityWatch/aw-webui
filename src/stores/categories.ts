@@ -592,6 +592,14 @@ export const useCategoryStore = defineStore('categories', {
       this.classes = this.classes.filter((c: Category) => c.id !== classId);
       this.classes_unsaved_changes = true;
     },
+    /**
+     * Take back a placeholder from addClass() whose editor was cancelled, and
+     * nothing else: other unsaved edits stay, and stay marked as unsaved.
+     */
+    discardDraft(draft: Category) {
+      this.classes = this.classes.filter((c: Category) => c !== draft);
+      this.classes_unsaved_changes = pendingRestoredPrimary.has(this) || this.hasUnsavedChanges;
+    },
     appendClassRule(this: State, classId: number, pattern: string) {
       const cat = this.classes.find((c: Category) => c.id === classId);
       if (cat.rule.type === 'none' || cat.rule.type === null) {

@@ -55,10 +55,11 @@ describe('CategoryBuilder loading', () => {
     jest.restoreAllMocks();
   });
 
-  function mountBuilder(realOptions = false) {
+  function mountBuilder(realOptions = false, routeQuery = {}) {
     wrapper = (realOptions ? mount : shallowMount)(CategoryBuilder, {
       localVue,
       pinia,
+      mocks: { $route: { query: routeQuery } },
       stubs: {
         'aw-query-options': !realOptions,
         'b-button': true,
@@ -113,6 +114,22 @@ describe('CategoryBuilder loading', () => {
     expect(code).not.toContain('aw-watcher-afk');
     expect(wrapper.text()).toContain('Firefox');
     expect(wrapper.text()).not.toContain('Loading...');
+  });
+
+  test.each([
+    ['laptop', '2026-12-21', 'laptop', '2026-12-21'],
+    ['laptop,phone', 'yesterday', '', expect.stringMatching(/^\d{4}-\d\d-\d\d$/)],
+  ])('opens on the device and days of a link (%s, %s)', async (host, start, shown, from) => {
+    buckets.buckets = ['laptop', 'phone'].map(hostname => ({
+      ...androidBucket,
+      id: `aw-watcher-android-${hostname}`,
+      hostname,
+    }));
+    mountBuilder(false, { host, start, stop: '2026-12-25' });
+    await flush();
+    expect(wrapper.vm.queryOptions).toMatchObject({ hostname: shown, start: from });
+    expect(query).toHaveBeenCalledTimes(shown ? 1 : 0);
+    expect(wrapper.vm.loading).toBe(false);
   });
 
   test.each(['buckets', 'categories', 'query'])(

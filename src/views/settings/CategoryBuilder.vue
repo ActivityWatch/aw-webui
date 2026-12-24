@@ -136,6 +136,15 @@ import { isRegexBroad, validateRegex } from '~/util/validate';
 import { findCommonPhrases } from '~/util/categorization';
 import { categoryBuilderHostnameEmptyKind, selectSoleKnownHostname } from '~/util/hostnames';
 
+/** The device and days a link asks for, such as the one in the "High uncategorized time" notice. */
+function linkedQueryOptions(query: Record<string, unknown> = {}) {
+  const isDate = (v: unknown) => moment(v as string, 'YYYY-MM-DD', true).isValid();
+  return {
+    ...(typeof query.host === 'string' ? { hostname: query.host } : {}),
+    ...(isDate(query.start) && isDate(query.stop) ? { start: query.start, stop: query.stop } : {}),
+  };
+}
+
 export default {
   name: 'CategoryBuilder',
   components: { CategoryEditModal },
@@ -193,6 +202,7 @@ export default {
         filter_afk: true,
         start: moment().subtract(1, 'day').format('YYYY-MM-DD'),
         stop: moment().add(1, 'day').format('YYYY-MM-DD'),
+        ...linkedQueryOptions(this.$route?.query),
       },
 
       // TODO: Support inspecting a different category than Uncategorized (e.g. to make some category more precise)
@@ -339,8 +349,14 @@ export default {
         if (requestId !== this.requestId) return;
         this.bucketsReady = true;
 
+        const hosts = bucketsStore.hosts.filter(Boolean);
+        // A link can name a device that isn't there, or several at once.
+        if (options.hostname && hosts.length > 0 && !hosts.includes(options.hostname)) {
+          this.queryOptions.hostname = '';
+          // The watcher starts a new request.
+          return;
+        }
         if (!options.hostname) {
-          const hosts = bucketsStore.hosts.filter(Boolean);
           // Keep the explicit choice for multiple known hosts, but allow legacy
           // Android installations whose only hostname is "unknown".
           const sole = selectSoleKnownHostname(hosts) || (hosts.length === 1 && hosts[0]);
