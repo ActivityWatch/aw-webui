@@ -22,6 +22,20 @@ export interface Rule {
   weight?: number;
   /** When set, only these event.data keys are tested. Absent = all string fields. */
   select_keys?: string[];
+  /**
+   * One pattern per event.data key, all of which have to match. `regex` is then empty and
+   * `select_keys` absent; the servers reject the combination.
+   */
+  fields?: Record<string, string>;
+}
+
+/** The usable part of a rule's `fields`: named, non-empty text patterns. Undefined if none. */
+export function normalizeRuleFields(fields: unknown): Record<string, string> | undefined {
+  if (!_.isPlainObject(fields)) return undefined;
+  const entries = Object.entries(fields as Record<string, unknown>).filter(
+    ([key, pattern]) => key && typeof pattern === 'string' && pattern
+  );
+  return entries.length > 0 ? (Object.fromEntries(entries) as Record<string, string>) : undefined;
 }
 
 /** Drop empty/invalid select_keys so the rust parser never sees `[]`. */
@@ -323,6 +337,7 @@ export function cleanCategory(cat: Category): Category {
     } else {
       delete cat.rule.select_keys;
     }
+    if (!cat.rule.fields) delete cat.rule.fields;
   }
   return cat;
 }
@@ -407,6 +422,7 @@ function ruleSignature(c: Category): string {
     c.rule?.type === 'regex' ? c.rule?.regex ?? null : null,
     Boolean(c.rule?.ignore_case),
     c.rule?.select_keys ?? null,
+    c.rule?.fields ?? null,
     c.rule?.priority ?? c.rule?.weight ?? null,
   ]);
 }
@@ -593,7 +609,7 @@ function categoryRank(category: Category): number {
 }
 
 /**
- * True if the category has a regex rule that can actually match.
+ * True if the category has a regex rule that can actually match: a pattern, or `fields`.
  *
  * A blank regex would match every string, so it is treated as "no rule", the
  * same as aw-core's server-side categorize() does. Without this, views that
@@ -602,7 +618,7 @@ function categoryRank(category: Category): number {
  * Timeline, Top Categories) ignore it (#382).
  */
 export function hasMatchableRegex(c: Category): boolean {
-  return c.rule.type == 'regex' && !!c.rule.regex;
+  return c.rule.type == 'regex' && (!!c.rule.regex || !!normalizeRuleFields(c.rule.fields));
 }
 
 function pickHighestRanked(categories: Category[]) {
@@ -610,24 +626,42 @@ function pickHighestRanked(categories: Category[]) {
 }
 
 // Rules can be edited in place by the category editor, so a cached regex is
-// only reused while the rule's pattern and flags are unchanged.
-const regexCache = new WeakMap<Rule, { source: string; flags: string; re: RegExp | null }>();
+// only reused while the pattern and the rule's flags are unchanged.
+const regexCache = new WeakMap<Rule, { flags: string; compiled: Map<string, RegExp | null> }>();
 // Returns null for a pattern JS cannot compile (e.g. a server-valid `(?i)x` or an
 // unclosed `[` that an import accepted). Such a rule never matches, instead of
 // throwing out of every colouring/filtering call for every event (#1405).
-function ruleRegExp(rule: Rule): RegExp | null {
+function ruleRegExp(rule: Rule, source: string): RegExp | null {
   // using 'm' flag to make `$` and `^` in rules work
   const flags = (rule.ignore_case ? 'i' : '') + 'm';
-  const cached = regexCache.get(rule);
-  if (cached && cached.source === rule.regex && cached.flags === flags) return cached.re;
-  let re: RegExp | null = null;
-  try {
-    re = new RegExp(rule.regex, flags);
-  } catch (e) {
-    console.warn(`Skipping category rule with an uncompilable regex: ${rule.regex}`, e);
+  let cached = regexCache.get(rule);
+  if (!cached || cached.flags !== flags) {
+    cached = { flags, compiled: new Map() };
+    regexCache.set(rule, cached);
   }
-  regexCache.set(rule, { source: rule.regex, flags, re });
+  let re = cached.compiled.get(source);
+  if (re === undefined) {
+    try {
+      re = new RegExp(source, flags);
+    } catch (e) {
+      console.warn(`Skipping category rule with an uncompilable regex: ${source}`, e);
+      re = null;
+    }
+    cached.compiled.set(source, re);
+  }
   return re;
+}
+
+// Whether an event satisfies a `fields` rule: every named field is text and matches its pattern.
+function fieldsMatch(rule: Rule, data: IEvent['data']): boolean {
+  const { regex, select_keys, fields } = rule;
+  // The servers match nothing for a rule that mixes the two forms or has an unusable entry.
+  const usable = normalizeRuleFields(fields);
+  if (regex || select_keys?.length || !usable || !_.isEqual(usable, fields)) return false;
+  return Object.entries(usable).every(([key, pattern]) => {
+    const value = data[key];
+    return typeof value === 'string' && !!ruleRegExp(rule, pattern)?.test(value);
+  });
 }
 
 export function matchString(
@@ -642,16 +676,13 @@ export function matchString(
     categories = loadClasses();
   }
 
-  // Compile regexes
-  const regexes: [Category, RegExp][] = [];
-  for (const c of categories.filter(hasMatchableRegex)) {
-    const re = ruleRegExp(c.rule);
-    if (re) regexes.push([c, re]);
-  }
-
   // Find the matching category.
   // If several categories match, explicit priority wins; otherwise depth wins.
-  const matchingCats: [Category, RegExp][] = regexes.filter(([category, re]) => {
+  const matchingCats = categories.filter(hasMatchableRegex).filter(category => {
+    // Without the event there is no telling which field `str` came from.
+    if (category.rule.fields) return !!event && fieldsMatch(category.rule, event.data);
+    const re = ruleRegExp(category.rule, category.rule.regex);
+    if (!re) return false;
     const selectKeys = normalizeSelectKeys(category.rule.select_keys);
     if (event && selectKeys) {
       return selectKeys.some(key => {
@@ -662,7 +693,7 @@ export function matchString(
     return re.test(str);
   });
   if (matchingCats.length > 0) {
-    return pickHighestRanked(matchingCats.map(c => c[0]));
+    return pickHighestRanked(matchingCats);
   }
   return null;
 }
@@ -670,12 +701,13 @@ export function matchString(
 // this is used only in tests
 export function classifyEvents(events: IEvent[], categories: Category[]): IEvent[] {
   const regexes: [Category, RegExp][] = categories.filter(hasMatchableRegex).map(c => {
-    const re = RegExp(c.rule.regex, c.rule.ignore_case ? 'i' : '');
+    const re = RegExp(c.rule.regex ?? '', c.rule.ignore_case ? 'i' : '');
     return [c, re];
   });
 
   return events.map((e: IEvent) => {
     const matchingCats = regexes.filter(([category, re]) => {
+      if (category.rule.fields) return fieldsMatch(category.rule, e.data);
       const keys = normalizeSelectKeys(category.rule.select_keys) || CLASSIFY_KEYS;
       return keys.some(key => {
         const value = e.data[key];

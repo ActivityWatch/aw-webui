@@ -978,6 +978,8 @@ export default {
       addPattern: '新增比對樣式',
       removePattern: '移除比對樣式 {number}',
       caseInsensitive: '不分大小寫',
+      byField: '每個欄位各一個比對樣式，必須全部符合',
+      byFieldHelp: '例如 app 為「mstsc」且 title 為「office」。留空的欄位不檢查。',
       matchFields: '比對欄位',
       matchFieldsHelp: '留空以比對所有字串欄位（預設）。',
       color: '顏色',

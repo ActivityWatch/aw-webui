@@ -970,6 +970,8 @@ export default {
       addPattern: 'パターンを追加',
       removePattern: 'パターン {number} を削除',
       caseInsensitive: '大文字と小文字を区別しない',
+      byField: 'フィールドごとにパターンを指定し、すべてに一致',
+      byFieldHelp: '例: app が「mstsc」で title が「office」。空欄のフィールドは確認しません。',
       matchFields: '一致対象のフィールド',
       matchFieldsHelp: '空欄にすると、すべての文字列フィールドに一致します (既定)。',
       color: '色',

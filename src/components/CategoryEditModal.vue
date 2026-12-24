@@ -18,7 +18,13 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
     b-input-group.my-1(:prepend="$t('ui.categoryEditor.type')")
       b-select(v-model="editing.rule.type", :options="allRuleTypes")
     div(v-if="editing.rule.type === 'regex'")
-      div.my-1(v-for="(pattern, index) in editing.rulePatterns" :key="index")
+      b-form-checkbox.my-2(v-model="editing.by_field" switch)
+        | {{ $t('ui.categoryEditor.byField') }}
+      template(v-if="editing.by_field")
+        b-input-group.my-1(v-for="key in patternFields" :key="'field-' + key" :prepend="key")
+          b-form-input(v-model="editing.field_patterns[key]" :aria-label="$t('ui.categoryEditor.pattern') + ' ' + key")
+        small.text-muted {{ $t('ui.categoryEditor.byFieldHelp') }}
+      div.my-1(v-else v-for="(pattern, index) in editing.rulePatterns" :key="index")
         b-input-group
           b-input-group-prepend
             span.input-group-text {{ $t('ui.categoryEditor.pattern') }} {{ index + 1 }}
@@ -26,7 +32,7 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
           b-input-group-append
             b-btn(variant="outline-danger" @click="removePattern(index)" :disabled="editing.rulePatterns.length <= 1" :aria-label="$t('ui.categoryEditor.removePattern', { number: index + 1 })")
               icon(name="trash")
-      b-btn.mt-1(size="sm" variant="outline-primary" @click="addPattern()" :aria-label="$t('ui.categoryEditor.addPattern')")
+      b-btn.mt-1(v-if="!editing.by_field" size="sm" variant="outline-primary" @click="addPattern()" :aria-label="$t('ui.categoryEditor.addPattern')")
         icon(name="plus")
       div.d-flex.mt-2
         div.flex-grow-1
@@ -36,7 +42,7 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
           small.text-right
             div.text-danger(v-if="!validPattern") {{ $t('settings.activePattern.invalid') }}
             div.text-warning(v-if="validPattern && broad_pattern") {{ $t('settings.activePattern.tooBroad') }}
-      div.mt-2
+      div.mt-2(v-if="!editing.by_field")
         small.text-muted {{ $t('ui.categoryEditor.matchFields') }}
         div.d-flex.flex-wrap
           b-form-checkbox.mr-3(
@@ -105,6 +111,7 @@ import { validateRegex, isRegexBroad } from '~/util/validate';
 import {
   CANONICAL_SELECT_KEYS,
   defaultCategoryRank,
+  normalizeRuleFields,
   normalizeSelectKeys,
   isEmptyCategoryParent,
 } from '~/util/classes';
@@ -174,6 +181,8 @@ export default {
         inherit_score: true,
         score: null,
         match_fields: [],
+        by_field: false,
+        field_patterns: {} as Record<string, string>,
         priority: null,
       },
     };
@@ -216,10 +225,18 @@ export default {
     },
     validPattern: function () {
       if (this.editing.rule.type !== 'regex') return false;
+      if (this.editing.by_field) {
+        const patterns = Object.values(this.storedFields() ?? {});
+        return patterns.length > 0 && patterns.every(validateRegex);
+      }
       return validateRegex(this.storedRegex());
     },
     broad_pattern: function () {
       if (this.editing.rule.type !== 'regex') return false;
+      if (this.editing.by_field) {
+        // One narrow field is enough, because all of them have to match.
+        return Object.values(this.storedFields() ?? {}).every(isRegexBroad);
+      }
       return isRegexBroad(this.storedRegex());
     },
     nameTaken: function () {
@@ -275,6 +292,10 @@ export default {
       );
       return [...CANONICAL_SELECT_KEYS, ...extra];
     },
+    // The offered fields, and any other the stored rule already names.
+    patternFields: function (): string[] {
+      return _.union(CANONICAL_SELECT_KEYS, Object.keys(this.editing.field_patterns));
+    },
   },
   watch: {
     categoryId: function (new_value) {
@@ -289,6 +310,9 @@ export default {
     }
   },
   methods: {
+    storedFields(): Record<string, string> | undefined {
+      return normalizeRuleFields(this.editing.field_patterns);
+    },
     storedRegex() {
       const patterns = this.editing.rulePatterns;
       if (Array.isArray(patterns) && patterns.length) {
@@ -347,8 +371,9 @@ export default {
     async removeAndClose() {
       // Close the editor only once the category is gone: a cancelled
       // question leaves it open.
+      // Removing it can destroy this modal before we get here.
       if (await this.removeClass()) {
-        this.$refs.edit.hide();
+        this.$refs.edit?.hide();
       }
     },
     checkFormValidity() {
@@ -414,12 +439,21 @@ export default {
       const rule =
         this.editing.rule.type !== 'none' ? _.cloneDeep(this.editing.rule) : { type: 'none' };
       if (rule.type === 'regex') {
-        rule.regex = this.storedRegex();
-        const selected = normalizeSelectKeys(this.editing.match_fields);
-        if (!selected) {
+        if (this.editing.by_field) {
+          rule.fields = this.storedFields();
+          // An older aw-server-rust fails the whole query for a rule without `regex`,
+          // but matches nothing for an empty one.
+          rule.regex = '';
           delete rule.select_keys;
         } else {
-          rule.select_keys = selected;
+          delete rule.fields;
+          rule.regex = this.storedRegex();
+          const selected = normalizeSelectKeys(this.editing.match_fields);
+          if (!selected) {
+            delete rule.select_keys;
+          } else {
+            rule.select_keys = selected;
+          }
         }
         const priority = this.priorityFromInput(this.editing.priority);
         delete rule.weight;
@@ -430,6 +464,7 @@ export default {
         }
       } else {
         delete rule.select_keys;
+        delete rule.fields;
         delete rule.priority;
         delete rule.weight;
       }
@@ -494,6 +529,12 @@ export default {
         score,
         inherit_score,
         match_fields: storedKeys ? [...storedKeys] : [],
+        by_field: rule.type === 'regex' && !!rule.fields,
+        // Every offered field needs its key from the start: Vue 2 doesn't see new ones.
+        field_patterns: {
+          ...Object.fromEntries(CANONICAL_SELECT_KEYS.map(key => [key, ''])),
+          ...normalizeRuleFields(rule.fields),
+        },
         priority: this.priorityFromRule(rule),
       };
     },

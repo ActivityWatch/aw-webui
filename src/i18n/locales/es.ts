@@ -980,6 +980,8 @@ export default {
       addPattern: 'Añadir patrón',
       removePattern: 'Eliminar patrón {number}',
       caseInsensitive: 'No distinguir mayúsculas y minúsculas',
+      byField: 'Un patrón por campo, todos deben coincidir',
+      byFieldHelp: 'Por ejemplo, app «mstsc» y title «office». Un campo vacío no se comprueba.',
       matchFields: 'Campos de coincidencia',
       matchFieldsHelp:
         'Déjelo en blanco para buscar coincidencias en todos los campos de texto (predeterminado).',

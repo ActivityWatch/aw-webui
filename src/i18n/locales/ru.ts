@@ -963,6 +963,8 @@ export default {
       addPattern: 'Добавить шаблон',
       removePattern: 'Удалить шаблон {number}',
       caseInsensitive: 'Без учёта регистра',
+      byField: 'Отдельный шаблон для каждого поля, должны совпасть все',
+      byFieldHelp: 'Например, app «mstsc» и title «office». Пустое поле не проверяется.',
       matchFields: 'Поля для сопоставления',
       matchFieldsHelp: 'Оставьте пустым, чтобы проверять все строковые поля (по умолчанию).',
       color: 'Цвет',

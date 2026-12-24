@@ -955,6 +955,8 @@ export default {
       addPattern: 'إضافة نمط',
       removePattern: 'إزالة النمط {number}',
       caseInsensitive: 'غير حساس لحالة الأحرف',
+      byField: 'نمط لكل حقل، ويجب أن تتطابق كلها',
+      byFieldHelp: 'مثلًا app هو "mstsc" وtitle هو "office". لا يُفحص الحقل المتروك فارغًا.',
       matchFields: 'حقول المطابقة',
       matchFieldsHelp: 'اتركه فارغًا لمطابقة كل حقول النصوص (الافتراضي).',
       color: 'اللون',

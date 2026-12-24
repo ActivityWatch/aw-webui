@@ -1005,6 +1005,8 @@ export default {
       addPattern: 'Add pattern',
       removePattern: 'Remove pattern {number}',
       caseInsensitive: 'Case insensitive',
+      byField: 'A pattern for each field, all have to match',
+      byFieldHelp: 'For example app "mstsc" and title "office". A field left blank is not checked.',
       matchFields: 'Match fields',
       matchFieldsHelp: 'Leave blank to match every string field (default).',
       color: 'Color',

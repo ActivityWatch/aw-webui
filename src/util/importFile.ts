@@ -43,7 +43,12 @@ function isCategory(value: unknown): boolean {
   // Older exports used an explicit null type for implicit parents. Do not
   // compile patterns here: malformed/blank regex strings remain editable values.
   if (rule.type !== 'none' && rule.type !== 'regex' && rule.type !== null) return false;
-  if (rule.type === 'regex' && typeof rule.regex !== 'string') return false;
+  if (rule.fields !== undefined && rule.fields !== null) {
+    // One pattern per field, instead of `regex`.
+    if (!isObject(rule.fields)) return false;
+    if (!Object.values(rule.fields).every(pattern => typeof pattern === 'string')) return false;
+    if (rule.regex !== undefined && typeof rule.regex !== 'string') return false;
+  } else if (rule.type === 'regex' && typeof rule.regex !== 'string') return false;
   if (rule.ignore_case !== undefined && typeof rule.ignore_case !== 'boolean') return false;
   for (const field of ['priority', 'weight']) {
     const number = rule[field];
@@ -78,6 +83,14 @@ function normalizeScore(category: unknown): unknown {
   return { ...(category as object), data: { ...data, score: parseCategoryScore(data.score) } };
 }
 
+// An older aw-server-rust fails the whole query for a rule without `regex`,
+// but matches nothing for an empty one. The category editor saves it like this too.
+function normalizeFieldRule(category: unknown): unknown {
+  const { rule } = category as { rule: Record<string, unknown> };
+  if (rule.type !== 'regex' || !rule.fields || rule.regex !== undefined) return category;
+  return { ...(category as object), rule: { ...rule, regex: '' } };
+}
+
 export function parseCategoryImport(text: string): { categories: unknown[]; id?: string } {
   const parsed = JSON.parse(text);
   if (!parsed || typeof parsed !== 'object') {
@@ -91,7 +104,7 @@ export function parseCategoryImport(text: string): { categories: unknown[]; id?:
       throw new Error('Invalid category in import');
     }
     return {
-      categories: obj.categories.map(normalizeScore),
+      categories: obj.categories.map(normalizeScore).map(normalizeFieldRule),
       id: typeof obj.id === 'string' ? obj.id : undefined,
     };
   }

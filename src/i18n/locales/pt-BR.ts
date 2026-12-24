@@ -981,6 +981,8 @@ export default {
       addPattern: 'Adicionar padrão',
       removePattern: 'Remover padrão {number}',
       caseInsensitive: 'Sem diferenciar maiúsculas de minúsculas',
+      byField: 'Um padrão por campo, todos devem corresponder',
+      byFieldHelp: 'Por exemplo, app "mstsc" e title "office". Um campo vazio não é verificado.',
       matchFields: 'Campos de correspondência',
       matchFieldsHelp: 'Deixe em branco para corresponder a todos os campos de texto (padrão).',
       color: 'Cor',

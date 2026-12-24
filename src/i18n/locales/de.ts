@@ -992,6 +992,9 @@ export default {
       addPattern: 'Muster hinzufügen',
       removePattern: 'Muster {number} entfernen',
       caseInsensitive: 'Groß-/Kleinschreibung ignorieren',
+      byField: 'Ein Muster je Feld, alle müssen zutreffen',
+      byFieldHelp:
+        'Zum Beispiel app „mstsc“ und title „office“. Ein leeres Feld wird nicht geprüft.',
       matchFields: 'Zu prüfende Felder',
       matchFieldsHelp: 'Leer lassen, um alle Textfelder zu prüfen (Standard).',
       color: 'Farbe',

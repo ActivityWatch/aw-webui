@@ -960,6 +960,8 @@ export default {
       addPattern: 'Додати шаблон',
       removePattern: 'Видалити шаблон {number}',
       caseInsensitive: 'Без урахування регістру',
+      byField: 'Окремий шаблон для кожного поля, мають збігтися всі',
+      byFieldHelp: 'Наприклад, app «mstsc» і title «office». Порожнє поле не перевіряється.',
       matchFields: 'Поля для зіставлення',
       matchFieldsHelp: 'Залиште порожнім, щоб зіставляти всі рядкові поля (типово).',
       color: 'Колір',

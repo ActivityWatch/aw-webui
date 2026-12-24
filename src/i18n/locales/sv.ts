@@ -981,6 +981,8 @@ export default {
       addPattern: 'Lägg till mönster',
       removePattern: 'Ta bort mönster {number}',
       caseInsensitive: 'Skiftlägesokänslig',
+      byField: 'Ett mönster per fält, alla måste matcha',
+      byFieldHelp: 'Till exempel app ”mstsc” och title ”office”. Ett tomt fält kontrolleras inte.',
       matchFields: 'Matchningsfält',
       matchFieldsHelp: 'Lämna tomt för att matcha alla strängfält (standard).',
       color: 'Färg',

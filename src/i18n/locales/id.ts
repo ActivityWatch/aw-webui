@@ -970,6 +970,8 @@ export default {
       addPattern: 'Tambah pola',
       removePattern: 'Hapus pola {number}',
       caseInsensitive: 'Tidak peka huruf besar/kecil',
+      byField: 'Satu pola per kolom, semuanya harus cocok',
+      byFieldHelp: 'Misalnya app "mstsc" dan title "office". Kolom yang kosong tidak diperiksa.',
       matchFields: 'Kolom yang dicocokkan',
       matchFieldsHelp: 'Biarkan kosong untuk mencocokkan semua kolom string (default).',
       color: 'Warna',

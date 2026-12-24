@@ -614,12 +614,15 @@ describe('CategoryBuilder embedded in the category editor', () => {
   });
 
   test('New rule → Cancel keeps existing subcategories of the draft name', async () => {
-    // 'Work' is already a parent of 'Work>Code'; cancelling a draft named
-    // 'Work' must drop only the draft, not the subtree (removeClass cascades).
-    categories.addClass({ name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } });
-    wrapper.vm.createRule('Work');
+    // 'Games' exists only as the parent of 'Games>Chess'; cancelling a draft named
+    // 'Games' must drop only the draft, not the subtree (removeClass cascades).
+    // With an entry of its own, the subtree would stay in any case.
+    categories.addClass({ name: ['Games', 'Chess'], rule: { type: 'regex', regex: 'chess' } });
+    expect(names()).not.toContain('Games');
+    wrapper.vm.createRule('Games');
     await wrapper.vm.createRuleCancel();
-    expect(names()).toContain('Work>Code');
+    expect(names()).toContain('Games>Chess');
+    expect(names()).not.toContain('Games');
   });
 
   test('New rule opens the modal by putting the placeholder in the store', async () => {

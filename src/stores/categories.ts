@@ -258,9 +258,11 @@ export const useCategoryStore = defineStore('categories', {
         .map(c => {
           // Blank regexes never match (see hasMatchableRegex). Send them as
           // 'none' so every server treats them the same way.
-          const rule: Rule =
-            c.rule.type === 'regex' && !hasMatchableRegex(c) ? { type: 'none' } : c.rule;
-          return [c.name, rule];
+          if (c.rule.type === 'regex' && !hasMatchableRegex(c)) return [c.name, { type: 'none' }];
+          // An older aw-server-rust fails the whole query for a rule without
+          // `regex`; with an empty one it only matches nothing.
+          if (c.rule.fields) return [c.name, { ...c.rule, regex: c.rule.regex ?? '' }];
+          return [c.name, c.rule];
         });
     },
     all_categories(): string[][] {
@@ -637,6 +639,8 @@ export const useCategoryStore = defineStore('categories', {
     },
     appendClassRule(this: State, classId: number, pattern: string) {
       const cat = this.classes.find((c: Category) => c.id === classId);
+      // "This or that word" can't be added to a rule whose fields all have to match.
+      if (cat.rule.fields) return;
       if (cat.rule.type === 'none' || cat.rule.type === null) {
         cat.rule.type = 'regex';
         cat.rule.regex = pattern;

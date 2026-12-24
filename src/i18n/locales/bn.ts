@@ -963,6 +963,8 @@ export default {
       addPattern: 'প্যাটার্ন যোগ করুন',
       removePattern: 'প্যাটার্ন {number} সরান',
       caseInsensitive: 'বড়/ছোট হাতের অক্ষর নির্বিশেষে',
+      byField: 'প্রতিটি ফিল্ডের জন্য একটি প্যাটার্ন, সবগুলো মিলতে হবে',
+      byFieldHelp: 'যেমন app "mstsc" এবং title "office"। খালি রাখা ফিল্ড যাচাই করা হয় না।',
       matchFields: 'মেলানোর ফিল্ড',
       matchFieldsHelp: 'প্রতিটি স্ট্রিং ফিল্ডের সাথে মেলাতে খালি রাখুন (ডিফল্ট)।',
       color: 'রং',

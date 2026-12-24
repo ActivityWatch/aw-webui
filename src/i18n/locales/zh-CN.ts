@@ -937,6 +937,8 @@ export default {
       addPattern: '添加模式',
       removePattern: '删除模式 {number}',
       caseInsensitive: '忽略大小写',
+      byField: '每个字段一个模式，必须全部匹配',
+      byFieldHelp: '例如 app 为“mstsc”且 title 为“office”。留空的字段不检查。',
       matchFields: '匹配字段',
       matchFieldsHelp: '留空则匹配所有字符串字段（默认）。',
       color: '颜色',

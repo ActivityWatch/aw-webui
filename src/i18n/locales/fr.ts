@@ -988,6 +988,9 @@ export default {
       addPattern: 'Ajouter un motif',
       removePattern: 'Supprimer le motif {number}',
       caseInsensitive: 'Insensible à la casse',
+      byField: 'Un motif par champ, tous doivent correspondre',
+      byFieldHelp:
+        'Par exemple app « mstsc » et title « office ». Un champ laissé vide n’est pas vérifié.',
       matchFields: 'Champs à comparer',
       matchFieldsHelp: 'Laissez vide pour comparer tous les champs de type chaîne (par défaut).',
       color: 'Couleur',

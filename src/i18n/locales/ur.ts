@@ -968,6 +968,8 @@ export default {
       addPattern: 'پیٹرن شامل کریں',
       removePattern: 'پیٹرن {number} ہٹائیں',
       caseInsensitive: 'حروف کی بڑائی چھوٹائی نظر انداز کریں',
+      byField: 'ہر فیلڈ کے لیے ایک پیٹرن، سب کا مماثل ہونا ضروری ہے',
+      byFieldHelp: 'مثلاً app "mstsc" اور title "office"۔ خالی چھوڑی گئی فیلڈ جانچی نہیں جاتی۔',
       matchFields: 'مطابقت کی فیلڈز',
       matchFieldsHelp: 'تمام اسٹرنگ فیلڈز سے مطابقت کے لیے خالی چھوڑیں (ڈیفالٹ)۔',
       color: 'رنگ',

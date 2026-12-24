@@ -968,6 +968,8 @@ export default {
       addPattern: 'पैटर्न जोड़ें',
       removePattern: 'पैटर्न {number} हटाएँ',
       caseInsensitive: 'अक्षर-भेद अनदेखा करें',
+      byField: 'हर फ़ील्ड के लिए एक पैटर्न, सभी का मिलान ज़रूरी',
+      byFieldHelp: 'उदाहरण: app "mstsc" और title "office"। खाली छोड़ा गया फ़ील्ड जाँचा नहीं जाता।',
       matchFields: 'मिलान फ़ील्ड',
       matchFieldsHelp: 'सभी स्ट्रिंग फ़ील्ड से मिलान के लिए खाली छोड़ें (डिफ़ॉल्ट)।',
       color: 'रंग',

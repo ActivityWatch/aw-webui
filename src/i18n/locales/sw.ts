@@ -976,6 +976,8 @@ export default {
       addPattern: 'Ongeza mfumo',
       removePattern: 'Ondoa mfumo {number}',
       caseInsensitive: 'Bila kuzingatia herufi kubwa/ndogo',
+      byField: 'Mfumo mmoja kwa kila sehemu, yote lazima ilingane',
+      byFieldHelp: 'Kwa mfano app "mstsc" na title "office". Sehemu iliyoachwa tupu haikaguliwi.',
       matchFields: 'Sehemu za kulinganisha',
       matchFieldsHelp: 'Acha tupu kulinganisha kila sehemu ya mfuatano (chaguo-msingi).',
       color: 'Rangi',

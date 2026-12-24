@@ -999,6 +999,8 @@ export default {
       addPattern: '패턴 추가',
       removePattern: '패턴 {number} 제거',
       caseInsensitive: '대소문자 구분 안 함',
+      byField: '필드마다 패턴 지정, 모두 일치해야 함',
+      byFieldHelp: '예: app은 "mstsc", title은 "office". 비워 둔 필드는 확인하지 않습니다.',
       matchFields: '일치시킬 필드',
       matchFieldsHelp: '비워 두면 모든 문자열 필드와 비교합니다(기본값).',
       color: '색상',
