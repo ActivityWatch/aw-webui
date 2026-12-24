@@ -23,7 +23,6 @@ export function timelineAxisOptions(timeFormat: TimelineTimeFormat) {
       },
     },
     // Reserve room for the longest label, so that "12:00 PM" labels don't overlap.
-    // The axis is always English: vis-timeline formats it with its own bundled moment.
     maxMinorChars: twelveHour ? 8 : 7,
   };
 }

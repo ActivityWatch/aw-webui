@@ -4,16 +4,26 @@ div
     div
       h5.mb-1 {{ $t('settings.notifications.activityTitle') }}
       small.text-muted {{ $t('settings.notifications.activityHelp') }}
-    b-btn(@click="save" size="sm" variant="primary" :disabled="saving || loading")
+    b-btn(@click="save" size="sm" variant="primary" :disabled="saving || loading || loadFailed")
       | {{ saving ? $t('settings.notifications.saving') : $t('common.save') }}
 
-  b-alert(v-if="error" show variant="danger") {{ error }}
+  b-alert(v-if="error" show variant="danger")
+    | {{ error }}
+    b-btn.ml-2(
+      v-if="loadFailed"
+      size="sm"
+      variant="outline-danger"
+      :disabled="loading"
+      @click="load"
+    ) {{ $t('common.retry') }}
   b-alert(v-if="success" show variant="success" dismissible @dismissed="success = false") {{ $t('settings.notifications.saved') }}
 
   div(v-if="loading")
     b-spinner(small) {{ $t('common.loading') }}
 
-  div(v-else)
+  //- Hidden after a failed load: edits there could not be saved, and a
+  //- successful Retry would replace them.
+  div(v-else-if="!loadFailed")
     b-form-group.mb-3
       b-form-checkbox(v-model="enabled" switch)
         | {{ $t('extraViews.notifications.enabled') }}
@@ -114,6 +124,9 @@ export default {
       alerts: [] as AlertRow[],
       config: {} as AwNotifyConfig,
       loading: false,
+      // Set when the saved config could not be read: the form then holds empty
+      // defaults, and saving it would overwrite the stored alerts.
+      loadFailed: false,
       saving: false,
       error: '',
       success: false,
@@ -129,6 +142,7 @@ export default {
   methods: {
     async load() {
       this.loading = true;
+      this.loadFailed = false;
       this.error = '';
       try {
         const client = getClient();
@@ -145,11 +159,12 @@ export default {
         }
         this.config = config;
         this.enabled = config.enabled ?? false;
-        this.alerts = config.alerts.map(dtoToRow);
+        this.alerts = config.alerts?.map(dtoToRow) ?? this.defaultAlerts();
       } catch (e: any) {
         if (e?.response?.status === 404) {
           this.useDefaults();
         } else {
+          this.loadFailed = true;
           this.error = this.$t('settings.notifications.loadFailed', { error: e?.message ?? e });
         }
       } finally {
@@ -157,35 +172,32 @@ export default {
       }
     },
     useDefaults() {
-      this.config = {} as AwNotifyConfig;
+      this.config = {};
       this.enabled = false;
       this.alerts = this.defaultAlerts();
     },
     async save() {
+      if (this.loadFailed) {
+        // Keep the load error visible; there is nothing safe to save.
+        return;
+      }
       this.error = '';
       this.success = false;
-      // When disabling, skip form validation and use the last-saved alerts so a
-      // pending invalid edit in a hidden field cannot block the toggle.
-      let alertDtos: AwNotifyAlert[];
+      // Spread config first to preserve unknown keys (e.g. http_port, future fields).
+      const payload: AwNotifyConfig = { ...this.config, enabled: this.enabled };
+      // When disabling, skip form validation and leave the last-saved alerts as they
+      // are, so a pending invalid edit in a hidden field cannot block the toggle. If
+      // none were saved, none are written and aw-notify keeps its built-in alerts.
       if (this.enabled) {
         if (this.alerts.some(row => parseThresholds(row.thresholdStr) === null)) {
           this.error = 'Thresholds must be comma-separated positive whole minutes.';
           return;
         }
-        alertDtos = this.alerts.map(rowToDto);
-      } else {
-        alertDtos = this.config.alerts ?? [];
+        payload.alerts = this.alerts.map(rowToDto);
       }
       this.saving = true;
       try {
         const client = getClient();
-        // Spread config first to preserve unknown keys (e.g. http_port, future fields),
-        // then override enabled and alerts with the form values.
-        const payload: AwNotifyConfig = {
-          ...this.config,
-          enabled: this.enabled,
-          alerts: alertDtos,
-        };
         await client.req.post(`/0/settings/${SETTINGS_KEY}`, payload, {
           headers: { 'Content-Type': 'application/json' },
         });
@@ -216,10 +228,25 @@ export default {
     removeAlert(idx: number) {
       this.alerts.splice(idx, 1);
     },
+    // Mirrors NotificationConfig::default() in aw-notify (src/main.rs), which is what
+    // actually fires while the setting has no `alerts` key. Keep the two in sync:
+    // test/unit/AwNotifySettings.test.ts pins this list.
     defaultAlerts(): AlertRow[] {
       return [
-        { label: 'All', category: 'All', thresholdStr: '60, 240, 480', positive: false },
-        { label: '💼 Work', category: 'Work', thresholdStr: '60, 120, 240', positive: true },
+        { label: 'All', category: 'All', thresholdStr: '60, 120, 240, 360, 480', positive: false },
+        {
+          label: '🐦 Social Media',
+          category: 'Media > Social Media',
+          thresholdStr: '15, 30, 60',
+          positive: false,
+        },
+        { label: '📺 Media', category: 'Media', thresholdStr: '30, 60, 120, 240', positive: false },
+        {
+          label: '💼 Work',
+          category: 'Work',
+          thresholdStr: '15, 30, 60, 120, 240',
+          positive: true,
+        },
       ];
     },
   },

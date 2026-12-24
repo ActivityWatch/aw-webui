@@ -34,6 +34,76 @@ describe('settings persistence scope', () => {
     });
   });
 
+  test('a delayed read cannot undo a newer supporter save', async () => {
+    server.supporter = false;
+    const store = newSession();
+    await store.load();
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const oldSettings = jsonCopy(server);
+    mockGetSettings.mockImplementationOnce(async () => {
+      await gate;
+      return oldSettings;
+    });
+
+    const homeReload = store.load();
+    await store.update({ supporter: true });
+    expect(store.supporter).toBe(true);
+    release();
+    await homeReload;
+
+    expect(server.supporter).toBe(true);
+    expect(store.supporter).toBe(true);
+  });
+
+  test('newer reads supersede older responses within a store, not across sessions', async () => {
+    const a = newSession();
+    const b = newSession();
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const oldSettings = jsonCopy(server);
+    mockGetSettings.mockImplementationOnce(async () => {
+      await gate;
+      return oldSettings;
+    });
+    const older = a.load();
+    server.theme = 'dark';
+    await a.load();
+    // Loading another session must not invalidate a's latest response.
+    await b.load();
+    release();
+    await older;
+
+    expect(a.theme).toBe('dark');
+    expect(b.theme).toBe('dark');
+  });
+
+  test("a read in another session does not discard this session's pending refresh", async () => {
+    const a = newSession();
+    const b = newSession();
+    server.theme = 'dark';
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    mockGetSettings.mockImplementationOnce(async () => {
+      await gate;
+      return jsonCopy(server);
+    });
+    const pendingRead = a.load();
+    await b.load();
+    release();
+    await pendingRead;
+
+    expect(a.loaded).toBe(true);
+    expect(a.theme).toBe('dark');
+    expect(b.theme).toBe('dark');
+  });
+
   test('a stale session writes only its intended key and reloads confirmed unrelated settings', async () => {
     const a = newSession();
     const b = newSession();
@@ -111,7 +181,8 @@ describe('settings persistence scope', () => {
     releaseFirst();
     await first;
     expect(server).toMatchObject({ theme: 'dark', startOfWeek: 'Monday' });
-    expect(store.startOfWeek).toBe('Monday'); // First save's reload has completed.
+    // The first save's reload must not hide the second edit from auto-save callers.
+    expect(store.startOfWeek).toBe('Sunday');
     releaseSecond();
     await second;
 

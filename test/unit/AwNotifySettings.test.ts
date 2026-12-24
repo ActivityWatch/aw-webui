@@ -7,8 +7,23 @@ jest.mock('~/util/awclient', () => ({
   }),
 }));
 
-import { shallowMount } from '@vue/test-utils';
+import { createLocalVue, mount, shallowMount } from '@vue/test-utils';
+import BootstrapVue from 'bootstrap-vue';
 import AwNotifySettings from '~/views/settings/AwNotifySettings.vue';
+
+// aw-notify's NotificationConfig::default() (aw-notify src/main.rs). These are the
+// alerts that fire while the setting has no `alerts` key, so the page must show them.
+const AW_NOTIFY_BUILTIN_ALERTS = [
+  { label: 'All', category: 'All', thresholdStr: '60, 120, 240, 360, 480', positive: false },
+  {
+    label: '🐦 Social Media',
+    category: 'Media > Social Media',
+    thresholdStr: '15, 30, 60',
+    positive: false,
+  },
+  { label: '📺 Media', category: 'Media', thresholdStr: '30, 60, 120, 240', positive: false },
+  { label: '💼 Work', category: 'Work', thresholdStr: '15, 30, 60, 120, 240', positive: true },
+];
 
 const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -31,7 +46,7 @@ describe('AwNotifySettings', () => {
     await flushPromises();
 
     expect(wrapper.vm.error).toBe('');
-    expect(wrapper.vm.alerts.map(a => a.category)).toEqual(['All', 'Work']);
+    expect(wrapper.vm.alerts).toEqual(AW_NOTIFY_BUILTIN_ALERTS);
   });
 
   test('shows an error for a malformed saved setting', async () => {
@@ -42,6 +57,74 @@ describe('AwNotifySettings', () => {
     await flushPromises();
 
     expect(wrapper.vm.error).toBe('settings.notifications.loadFailed');
+  });
+
+  // The tray toggle stores only `enabled` when nothing was saved before
+  // (ActivityWatch/activitywatch#1649).
+  test('loads a setting that only has enabled, with the default alerts', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true } });
+    const wrapper: any = shallowMount(AwNotifySettings, {
+      mocks: { $t: key => key },
+    });
+    await flushPromises();
+
+    expect(wrapper.vm.error).toBe('');
+    expect(wrapper.vm.enabled).toBe(true);
+    expect(wrapper.vm.alerts).toEqual(AW_NOTIFY_BUILTIN_ALERTS);
+
+    // Disabling must not store alerts the user never saved: aw-notify uses its
+    // own built-in alerts only while the key is absent.
+    wrapper.vm.enabled = false;
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
+  });
+
+  test('enabling from an enabled-only setting saves aw-notify built-in alerts, not a subset', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true } });
+    const wrapper: any = shallowMount(AwNotifySettings, {
+      mocks: { $t: key => key },
+    });
+    await flushPromises();
+
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toEqual({
+      enabled: true,
+      alerts: [
+        {
+          label: 'All',
+          category: 'All',
+          thresholds_minutes: [60, 120, 240, 360, 480],
+          positive: false,
+        },
+        {
+          label: '🐦 Social Media',
+          category: 'Media > Social Media',
+          thresholds_minutes: [15, 30, 60],
+          positive: false,
+        },
+        {
+          label: '📺 Media',
+          category: 'Media',
+          thresholds_minutes: [30, 60, 120, 240],
+          positive: false,
+        },
+        {
+          label: '💼 Work',
+          category: 'Work',
+          thresholds_minutes: [15, 30, 60, 120, 240],
+          positive: true,
+        },
+      ],
+    });
+  });
+
+  test('save() while disabled stores no alerts when nothing was stored', async () => {
+    mockGet.mockResolvedValue({ data: null });
+    const wrapper: any = shallowMount(AwNotifySettings);
+    await flushPromises();
+
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
   });
 
   test('reflects enabled: true from saved config', async () => {
@@ -160,5 +243,58 @@ describe('AwNotifySettings', () => {
       expect.objectContaining({ http_port: 5600 }),
       expect.anything()
     );
+  });
+  // A failed or unparseable load leaves the form on empty defaults; saving it
+  // would overwrite the user's stored alerts (and unknown keys) with nothing.
+  test.each([
+    ['a server error', () => mockGet.mockRejectedValue(new Error('timeout'))],
+    ['an unsupported format', () => mockGet.mockResolvedValue({ data: { alerts: 'bad' } })],
+  ])('does not overwrite the saved setting after %s on load', async (_name, setup) => {
+    setup();
+    const wrapper: any = shallowMount(AwNotifySettings, {
+      mocks: { $t: key => key },
+    });
+    await flushPromises();
+
+    wrapper.vm.enabled = true;
+    wrapper.vm.addAlert();
+    await wrapper.vm.save();
+
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(wrapper.vm.error).not.toBe('');
+  });
+
+  // A failed load hides the form behind the error, so the Save button must be
+  // unclickable and the banner needs a way back that is not a page refresh.
+  test('disables Save and offers a Retry that reloads after a failed load', async () => {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    mockGet.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({
+      data: { enabled: true, alerts: [] },
+    });
+    const wrapper: any = mount(AwNotifySettings, {
+      localVue,
+      mocks: { $t: (key: string) => key },
+    });
+    await flushPromises();
+
+    expect(wrapper.vm.loadFailed).toBe(true);
+    const saveButton = wrapper.find('button.btn-primary');
+    expect(saveButton.attributes('disabled')).toBe('disabled');
+    // No editor to type into: edits could not be saved and Retry would drop them.
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+
+    const retry = wrapper.findAll('button').filter(b => b.text() === 'common.retry');
+    expect(retry).toHaveLength(1);
+    await retry.at(0).trigger('click');
+    await flushPromises();
+
+    expect(mockGet).toHaveBeenCalledTimes(2);
+    expect(wrapper.vm.loadFailed).toBe(false);
+    expect(wrapper.vm.error).toBe('');
+    expect(wrapper.vm.enabled).toBe(true);
+    expect(wrapper.find('button.btn-primary').attributes('disabled')).toBeUndefined();
+    expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true);
+    wrapper.destroy();
   });
 });

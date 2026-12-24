@@ -72,6 +72,20 @@ export default {
     requiresAfk: 'nécessite aw-watcher-afk',
     unknown: 'inconnu',
   },
+  categoryNames: {
+    work: 'Travail',
+    programming: 'Programmation',
+    image: 'Image',
+    video: 'Vidéo',
+    audio: 'Audio',
+    media: 'Médias',
+    games: 'Jeux',
+    socialMedia: 'Réseaux sociaux',
+    music: 'Musique',
+    comms: 'Communication',
+    im: 'Messagerie',
+    email: 'E-mail',
+  },
   notFound: {
     title: 'Oups, cette page est introuvable !',
     hint: 'Essayez de revenir à la page précédente.',
@@ -206,6 +220,10 @@ export default {
       switchUnsavedConfirm:
         'Vous avez des modifications non enregistrées. Changer de jeu quand même ? (Les modifications seront perdues)',
     },
+    supporter: {
+      title: 'Je soutiens déjà ActivityWatch',
+      help: "Masque les messages dans l'application qui demandent de soutenir ActivityWatch. Sur la base de la confiance : stocké uniquement sur votre serveur local, jamais vérifié, rien n'est envoyé.",
+    },
     developer: {
       title: 'Paramètres développeur',
       note: 'Remarque :',
@@ -247,7 +265,7 @@ export default {
       category: 'Catégorie',
       all: 'Tout',
       categoryHelp:
-        'Saisissez le nom de la catégorie dans vos règles de catégorisation AW, ou utilisez Tout pour le temps total.',
+        'Saisissez le nom de la catégorie dans vos règles de catégorisation AW, ou utilisez « All » pour le temps total.',
       thresholds: 'Seuils',
       thresholdsPlaceholder: 'p. ex. 60, 120, 240',
       thresholdsHelp:
@@ -382,6 +400,12 @@ export default {
     exportFailed: 'Échec de l’exportation : {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher arrêté :',
+      lastReported: '{name} a envoyé son dernier rapport {ago}.',
+      hint: 'Vérifiez l’icône de la zone de notification ou {link}.',
+      restart: 'redémarrez le watcher',
+    },
     title: 'Activité',
     browserAllowlistMiss:
       'Aucune fenêtre de navigateur correspondante pour cette période. Si vous naviguiez avec un dérivé de Chromium/Firefox, le nom de son application n’est peut-être pas encore reconnu.',
@@ -392,9 +416,14 @@ export default {
     allDevicesCount: 'Tous les appareils ({count})',
     onlyThisDevice: 'uniquement',
     multideviceNote:
-      'Les données du navigateur et du chronomètre ne sont disponibles que pour un seul appareil à la fois.',
+      'Les données du chronomètre ne sont disponibles que pour un seul appareil à la fois.',
     deviceBreakdownTooltip:
       "Temps actif par appareil. Lorsque des appareils se chevauchent, le temps est compté une seule fois, pour l'appareil listé en premier.",
+    overlapPriority: 'Priorité de chevauchement',
+    overlapPriorityHint:
+      "Les appareils placés plus haut l'emportent en cas de chevauchement. Utilisez les flèches pour changer la priorité.",
+    moveDeviceUp: 'Monter {host}',
+    moveDeviceDown: 'Descendre {host}',
     overlap: 'chevauchement',
     timeActive: 'Temps actif :',
     timeActiveTooltip:
@@ -420,16 +449,18 @@ export default {
     rangeStart: 'Date de début',
     rangeEnd: 'Date de fin',
     invalidRange: 'Plage de dates invalide dans l’URL, affichage d’aujourd’hui à la place.',
-    // English fallback until these interval strings are translated.
-    periodExactInterval: 'exact times',
-    intervalStart: 'Start time',
-    intervalEnd: 'End time (exclusive)',
-    invalidInterval: 'Invalid time interval in URL, showing today instead.',
-    intervalNonexistentTime: 'That time does not exist in your time zone (clocks skip forward).',
+    invalidUrlPeriod: 'Date ou période invalide dans l’URL.',
+    periodExactInterval: 'heures exactes',
+    intervalStart: 'Heure de début',
+    intervalEnd: 'Heure de fin (exclue)',
+    invalidInterval: "Intervalle de temps invalide dans l'URL, affichage d'aujourd'hui à la place.",
+    intervalNonexistentTime:
+      "Cette heure n'existe pas dans votre fuseau horaire (l'horloge avance).",
     intervalAmbiguousTime:
-      'That time happens twice in your time zone (clocks go back). Pick which one to use:',
-    intervalTooLong: 'An exact interval can be at most 92 days; use a date range for longer spans.',
-    intervalEndAfterStart: 'The end time must be after the start time.',
+      "Cette heure se produit deux fois dans votre fuseau horaire (l'horloge recule). Choisissez celle à utiliser :",
+    intervalTooLong:
+      'Un intervalle exact peut couvrir au plus 92 jours ; utilisez une plage de dates pour des périodes plus longues.',
+    intervalEndAfterStart: "L'heure de fin doit être postérieure à l'heure de début.",
     diagnosticMissingWindow:
       'Aucun bucket de fenêtres pour {host}. Démarrez aw-watcher-window, puis actualisez cette page.',
     diagnosticMissingAfk:
@@ -450,6 +481,9 @@ export default {
     filterAudibleTooltip:
       'Si la fenêtre active est un onglet de navigateur audible, elle est comptée comme active. Nécessite un watcher de navigateur.',
     showCategory: 'Afficher la catégorie',
+    hideCategories: 'Masquer des catégories',
+    hideCategoriesHelp:
+      'Les catégories masquées et leurs sous-catégories sont exclues des totaux d’activité et des listes d’applications et de catégories. Sur Android, les listes de domaines et d’URL du navigateur ne sont pas filtrées. Enregistré comme réglage par défaut.',
     newViewTitle: 'Nouvelle vue',
     viewId: 'ID',
     viewName: 'Nom',
@@ -458,6 +492,7 @@ export default {
     invalidForm: 'Saisie du formulaire invalide : {errors}',
     errIdNotUnique: 'L’ID n’est pas unique',
     errMissingId: 'ID manquant',
+    errIdReserved: '"default" est réservé',
     errMissingName: 'Nom manquant',
   },
   activityView: {
@@ -487,10 +522,14 @@ export default {
     periodThisWeek: 'cette semaine',
     periodThisMonth: 'ce mois-ci',
     periodThisYear: 'cette année',
+    periodSelectedDay: 'sur le jour sélectionné',
+    periodSelectedWeek: 'sur la semaine sélectionnée',
+    periodSelectedMonth: 'sur le mois sélectionné',
+    periodSelectedYear: 'sur l’année sélectionnée',
     periodLast7d: 'sur les 7 derniers jours',
     periodLast30d: 'sur les 30 derniers jours',
     periodCustomRange: 'sur la plage sélectionnée',
-    periodExactInterval: 'in the selected time interval', // English fallback
+    periodExactInterval: "dans l'intervalle de temps sélectionné",
     periodAllTime: 'toutes périodes confondues',
   },
   visualizations: {
@@ -510,9 +549,9 @@ export default {
     topCategories: 'Catégories principales',
     categoryTree: 'Arbre des catégories',
     categorySunburst: 'Sunburst des catégories',
-    timelineBarchart: 'Chronologie (histogramme)',
+    timelineBarchart: 'Barres temporelles',
     sunburstClock: 'Horloge sunburst',
-    dailyTimeline: 'Chronologie quotidienne (ordre chronologique)',
+    dailyTimeline: 'Chronologie',
     customVis: 'Visualisation personnalisée',
     score: 'Score',
     topStopwatches: 'Événements de chronomètre principaux',
@@ -529,6 +568,7 @@ export default {
     scrollHint:
       'Faites défiler pour zoomer, balayez ou faites défiler horizontalement pour vous déplacer, utilisez les flèches pour naviguer',
     loading: 'Chargement…',
+    categorizedRow: 'Catégorisé',
   },
   stopwatch: {
     title: 'Chronomètre',
@@ -537,6 +577,7 @@ export default {
     aboutBody:
       'Suivez des sessions saisies manuellement en complément du suivi automatique. Pour voir vos totaux de chronomètre sur un tableau de bord, ouvrez une vue Activité, cliquez sur Modifier la vue, puis sur Ajouter une visualisation et choisissez Événements de chronomètre principaux.',
     placeholder: 'Sur quoi travaillez-vous ?',
+    tagsLabel: 'Étiquettes (séparées par des virgules)',
     noRunning:
       'Aucun chronomètre en cours. Lancez-en un ci-dessus pour suivre un travail concentré.',
     start: 'Démarrer',
@@ -587,6 +628,19 @@ export default {
     bucketLabel: 'Bucket :',
     eventsLabel: 'Événements :',
   },
+  datepicker: {
+    noDateSelected: 'Aucune date sélectionnée',
+    resetButton: 'Réinitialiser',
+    calendar: 'Calendrier',
+    nav: 'Navigation du calendrier',
+    prevYear: 'Année précédente',
+    prevMonth: 'Mois précédent',
+    currentMonth: 'Mois en cours',
+    nextMonth: 'Mois suivant',
+    nextYear: 'Année suivante',
+    today: 'Aujourd’hui',
+    selected: 'Date sélectionnée',
+  },
   ui: {
     activity: {
       missingView: 'Cette vue (« {view} ») n’existe pas sur ce tableau de bord.',
@@ -608,7 +662,7 @@ export default {
     },
     categoryTree: { showPercent: 'Afficher le pourcentage' },
     selectCategories: {
-      chooseTag: 'Choisir un tag...',
+      chooseTag: 'Choisir une catégorie...',
       customRegex: 'Regex personnalisée',
       useExisting: 'Utiliser les catégories existantes',
     },
@@ -659,6 +713,10 @@ export default {
       quickDurations: 'Durées rapides',
       startDate: 'Date de début',
       endDate: 'Date de fin (facultatif)',
+      startTime: 'Heure de début',
+      endTime: 'Heure de fin',
+      unresolvableTime:
+        "L'une des heures sélectionnées n'existe pas, ou se produit deux fois, en raison d'un changement d'heure. Ajustez-la.",
       optional: '(facultatif)',
       apply: 'Appliquer',
       refresh: 'Actualiser',
@@ -675,6 +733,7 @@ export default {
       duration: 'Durée',
       key: 'Clé',
       value: 'Valeur',
+      endBeforeStart: 'La fin est antérieure au début. Corrigez les heures pour enregistrer.',
     },
     visualizations: { bundleIds: 'Identifiants de bundle' },
     eventList: {
@@ -683,8 +742,12 @@ export default {
       expand: 'Développer la liste',
       condense: 'Réduire la liste',
       edit: 'Modifier',
+      showMore: 'Afficher {count} de plus',
     },
     calendar: {
+      source: 'Source :',
+      categories: 'Catégories',
+      rawBucket: 'Bucket brut',
       bucket: 'Bucket :',
       show: 'Afficher :',
       day: 'Jour',
@@ -926,6 +989,8 @@ export default {
       productivityScore: 'Score de productivité',
       inheritScore: 'Hériter du score du parent',
       score: 'Score',
+      invalidScore:
+        'Saisissez un nombre fini ou choisissez Hériter du score du parent. Au lieu de 1,125, utilisez 1.125 pour un nombre décimal ou 1125 pour un entier.',
       remove: 'Supprimer la catégorie',
       noRule: 'Aucune règle',
       none: 'Aucun',
@@ -939,6 +1004,13 @@ export default {
       hide: 'Masquer',
       bucketTools: 'Cette section est encore en cours de développement',
       timelineExperiment: 'Pas prêt pour la production, encore en phase d’expérimentation',
+    },
+    notices: {
+      title: 'Notifications',
+      bell: 'Notifications',
+      bellUnseen: 'Notifications, nouveau',
+      close: 'Fermer',
+      empty: 'Rien de nouveau pour le moment.',
     },
     release: {
       newAvailable: 'Une nouvelle version, v{version}, est disponible en',
@@ -987,6 +1059,9 @@ export default {
       editSaved:
         'Votre modification est enregistrée. Actualisez la chronologie pour la voir appliquée.',
       editSavedTitle: 'Information',
+      list: 'Liste',
+      listShowing: '{shown} événements affichés sur {total}',
+      showMore: 'Afficher plus',
     },
     buckets: { id: 'ID' },
     userPoll: {

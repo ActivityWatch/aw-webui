@@ -72,6 +72,20 @@ export default {
     requiresAfk: 'aw-watcher-afk आवश्यक है',
     unknown: 'अज्ञात',
   },
+  categoryNames: {
+    work: 'काम',
+    programming: 'प्रोग्रामिंग',
+    image: 'चित्र',
+    video: 'वीडियो',
+    audio: 'ऑडियो',
+    media: 'मीडिया',
+    games: 'गेम',
+    socialMedia: 'सोशल मीडिया',
+    music: 'संगीत',
+    comms: 'संचार',
+    im: 'मैसेजिंग',
+    email: 'ईमेल',
+  },
   notFound: {
     title: 'उफ़, यह पेज नहीं मिला!',
     hint: 'जहाँ से आए थे, वहाँ वापस जाने का प्रयास करें।',
@@ -200,6 +214,10 @@ export default {
       deleteSetConfirm: 'श्रेणी सेट "{id}" हटाएँ? इसे पूर्ववत नहीं किया जा सकता।',
       switchUnsavedConfirm:
         'आपके पास बिना सहेजे बदलाव हैं। फिर भी सेट बदलें? (बदलाव छोड़ दिए जाएँगे)',
+    },
+    supporter: {
+      title: 'मैं पहले से ActivityWatch का समर्थन करता हूँ',
+      help: 'ActivityWatch का समर्थन करने के अनुरोध वाले इन-ऐप संदेश छिपाता है। विश्वास-आधारित: केवल आपके स्थानीय सर्वर पर सहेजा जाता है, कभी सत्यापित नहीं होता, कुछ भी नहीं भेजा जाता।',
     },
     developer: {
       title: 'डेवलपर सेटिंग्स',
@@ -372,6 +390,12 @@ export default {
     exportFailed: 'एक्सपोर्ट विफल रहा: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'watcher रुक गया:',
+      lastReported: '{name} ने आख़िरी बार {ago} रिपोर्ट किया।',
+      hint: 'ट्रे आइकन जाँचें या {link}।',
+      restart: 'watcher को फिर से शुरू करें',
+    },
     title: 'गतिविधि',
     browserAllowlistMiss:
       'इस अवधि के लिए कोई मेल खाती ब्राउज़र विंडो नहीं मिली। अगर आप Chromium/Firefox के किसी फ़ोर्क में ब्राउज़ कर रहे थे, तो हो सकता है उसका ऐप नाम अभी पहचाना न जाता हो।',
@@ -381,9 +405,14 @@ export default {
     allDevices: 'सभी डिवाइस',
     allDevicesCount: 'सभी डिवाइस ({count})',
     onlyThisDevice: 'केवल',
-    multideviceNote: 'ब्राउज़र और स्टॉपवॉच डेटा केवल एक डिवाइस देखने पर उपलब्ध होता है।',
+    multideviceNote: 'स्टॉपवॉच डेटा केवल एक डिवाइस देखने पर उपलब्ध होता है।',
     deviceBreakdownTooltip:
       'प्रति डिवाइस सक्रिय समय। जब डिवाइस ओवरलैप होते हैं, तो समय केवल एक बार, पहले सूचीबद्ध डिवाइस के लिए गिना जाता है।',
+    overlapPriority: 'ओवरलैप प्राथमिकता',
+    overlapPriorityHint:
+      'ऊपर सूचीबद्ध डिवाइस ओवरलैप में प्राथमिकता पाते हैं। प्राथमिकता बदलने के लिए तीरों का उपयोग करें।',
+    moveDeviceUp: '{host} को ऊपर ले जाएँ',
+    moveDeviceDown: '{host} को नीचे ले जाएँ',
     overlap: 'ओवरलैप',
     timeActive: 'सक्रिय समय:',
     timeActiveTooltip:
@@ -409,16 +438,17 @@ export default {
     rangeStart: 'शुरुआती तारीख',
     rangeEnd: 'अंतिम तारीख',
     invalidRange: 'URL में तारीख की अवधि अमान्य है, इसलिए आज की अवधि दिखाई जा रही है।',
-    // English fallback until these interval strings are translated.
-    periodExactInterval: 'exact times',
-    intervalStart: 'Start time',
-    intervalEnd: 'End time (exclusive)',
-    invalidInterval: 'Invalid time interval in URL, showing today instead.',
-    intervalNonexistentTime: 'That time does not exist in your time zone (clocks skip forward).',
+    invalidUrlPeriod: 'URL में तारीख या अवधि अमान्य है।',
+    periodExactInterval: 'सटीक समय',
+    intervalStart: 'प्रारंभ समय',
+    intervalEnd: 'समाप्ति समय (शामिल नहीं)',
+    invalidInterval: 'URL में समय अंतराल अमान्य है, इसके बजाय आज दिखाया जा रहा है।',
+    intervalNonexistentTime: 'यह समय आपके समय क्षेत्र में मौजूद नहीं है (घड़ी आगे की जाती है)।',
     intervalAmbiguousTime:
-      'That time happens twice in your time zone (clocks go back). Pick which one to use:',
-    intervalTooLong: 'An exact interval can be at most 92 days; use a date range for longer spans.',
-    intervalEndAfterStart: 'The end time must be after the start time.',
+      'यह समय आपके समय क्षेत्र में दो बार आता है (घड़ी पीछे की जाती है)। चुनें कि किसका उपयोग करना है:',
+    intervalTooLong:
+      'सटीक अंतराल अधिकतम 92 दिनों का हो सकता है; लंबी अवधि के लिए तिथि सीमा का उपयोग करें।',
+    intervalEndAfterStart: 'समाप्ति समय प्रारंभ समय के बाद होना चाहिए।',
     diagnosticMissingWindow:
       '{host} के लिए कोई window bucket नहीं है। aw-watcher-window शुरू करें, फिर इस पेज को रीफ़्रेश करें।',
     diagnosticMissingAfk:
@@ -438,6 +468,9 @@ export default {
     filterAudibleTooltip:
       'अगर सक्रिय विंडो आवाज़ वाला ब्राउज़र टैब है, तो उसे सक्रिय गिनें। इसके लिए ब्राउज़र watcher ज़रूरी है।',
     showCategory: 'श्रेणी दिखाएँ',
+    hideCategories: 'श्रेणियाँ छिपाएँ',
+    hideCategoriesHelp:
+      'छिपाई गई श्रेणियाँ और उनकी उप-श्रेणियाँ गतिविधि के कुल समय और ऐप व श्रेणी सूचियों से बाहर रखी जाती हैं। Android पर ब्राउज़र की डोमेन और URL सूचियाँ फ़िल्टर नहीं होतीं। यह आपके डिफ़ॉल्ट के रूप में सहेजा जाता है।',
     newViewTitle: 'नया व्यू',
     viewId: 'ID',
     viewName: 'नाम',
@@ -446,6 +479,7 @@ export default {
     invalidForm: 'फ़ॉर्म इनपुट अमान्य है: {errors}',
     errIdNotUnique: 'ID अद्वितीय नहीं है',
     errMissingId: 'ID नहीं है',
+    errIdReserved: '"default" आरक्षित है',
     errMissingName: 'नाम नहीं है',
   },
   activityView: {
@@ -475,10 +509,14 @@ export default {
     periodThisWeek: 'इस सप्ताह',
     periodThisMonth: 'इस महीने',
     periodThisYear: 'इस साल',
+    periodSelectedDay: 'चुने गए दिन',
+    periodSelectedWeek: 'चुने गए सप्ताह',
+    periodSelectedMonth: 'चुने गए महीने',
+    periodSelectedYear: 'चुने गए साल',
     periodLast7d: 'पिछले 7 दिनों',
     periodLast30d: 'पिछले 30 दिनों',
     periodCustomRange: 'चुनी गई अवधि',
-    periodExactInterval: 'in the selected time interval', // English fallback
+    periodExactInterval: 'चयनित समय अंतराल में',
     periodAllTime: 'कुल',
   },
   visualizations: {
@@ -498,9 +536,9 @@ export default {
     topCategories: 'शीर्ष श्रेणियाँ',
     categoryTree: 'श्रेणी ट्री',
     categorySunburst: 'श्रेणी सनबर्स्ट',
-    timelineBarchart: 'टाइमलाइन (बार चार्ट)',
+    timelineBarchart: 'टाइमबार',
     sunburstClock: 'सनबर्स्ट घड़ी',
-    dailyTimeline: 'दैनिक टाइमलाइन (कालानुक्रमिक)',
+    dailyTimeline: 'टाइमलाइन',
     customVis: 'कस्टम विज़ुअलाइज़ेशन',
     score: 'स्कोर',
     topStopwatches: 'शीर्ष स्टॉपवॉच इवेंट',
@@ -516,6 +554,7 @@ export default {
     scrollHint:
       'ज़ूम के लिए स्क्रॉल करें, पैन के लिए स्वाइप/क्षैतिज स्क्रॉल करें, नेविगेट करने के लिए तीर कुंजियाँ दबाएँ',
     loading: 'लोड हो रहा है...',
+    categorizedRow: 'वर्गीकृत',
   },
   stopwatch: {
     title: 'स्टॉपवॉच',
@@ -524,6 +563,7 @@ export default {
     aboutBody:
       'स्वचालित ट्रैकिंग के साथ-साथ मैन्युअल रूप से लॉग किए गए सेशन ट्रैक करें। डैशबोर्ड पर अपना स्टॉपवॉच कुल समय देखने के लिए कोई गतिविधि व्यू खोलें, व्यू संपादित करें पर क्लिक करें, फिर विज़ुअलाइज़ेशन जोड़ें चुनें और शीर्ष स्टॉपवॉच इवेंट चुनें।',
     placeholder: 'आप किस पर काम कर रहे हैं?',
+    tagsLabel: 'टैग (कॉमा से अलग करें)',
     noRunning: 'कोई स्टॉपवॉच नहीं चल रहा। फ़ोकस्ड काम ट्रैक करने के लिए ऊपर से एक शुरू करें।',
     start: 'शुरू करें',
     running: 'चल रहा है',
@@ -573,6 +613,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'इवेंट:',
   },
+  datepicker: {
+    noDateSelected: 'कोई तारीख़ चयनित नहीं',
+    resetButton: 'रीसेट करें',
+    calendar: 'कैलेंडर',
+    nav: 'कैलेंडर नेविगेशन',
+    prevYear: 'पिछला वर्ष',
+    prevMonth: 'पिछला महीना',
+    currentMonth: 'वर्तमान महीना',
+    nextMonth: 'अगला महीना',
+    nextYear: 'अगला वर्ष',
+    today: 'आज',
+    selected: 'चयनित तिथि',
+  },
   ui: {
     activity: {
       missingView: 'यह व्यू ("{view}") इस डैशबोर्ड पर मौजूद नहीं है।',
@@ -594,7 +647,7 @@ export default {
     },
     categoryTree: { showPercent: 'प्रतिशत दिखाएँ' },
     selectCategories: {
-      chooseTag: 'टैग चुनें...',
+      chooseTag: 'श्रेणी चुनें...',
       customRegex: 'कस्टम regex',
       useExisting: 'मौजूदा श्रेणियाँ इस्तेमाल करें',
     },
@@ -645,6 +698,10 @@ export default {
       quickDurations: 'त्वरित अवधियाँ',
       startDate: 'आरंभ तिथि',
       endDate: 'समाप्ति तिथि (वैकल्पिक)',
+      startTime: 'प्रारंभ समय',
+      endTime: 'समाप्ति समय',
+      unresolvableTime:
+        'डेलाइट सेविंग बदलाव के कारण चयनित समयों में से एक मौजूद नहीं है या दो बार आता है। कृपया इसे समायोजित करें।',
       optional: '(वैकल्पिक)',
       apply: 'लागू करें',
       refresh: 'रीफ़्रेश करें',
@@ -661,6 +718,7 @@ export default {
       duration: 'अवधि',
       key: 'कुंजी',
       value: 'मान',
+      endBeforeStart: 'समाप्ति, शुरुआत से पहले है। सहेजने के लिए समय ठीक करें।',
     },
     visualizations: { bundleIds: 'बंडल ID' },
     eventList: {
@@ -669,8 +727,12 @@ export default {
       expand: 'सूची का विस्तार करें',
       condense: 'सूची संक्षिप्त करें',
       edit: 'संपादित करें',
+      showMore: '{count} और दिखाएँ',
     },
     calendar: {
+      source: 'स्रोत:',
+      categories: 'श्रेणियाँ',
+      rawBucket: 'कच्चा Bucket',
       bucket: 'Bucket:',
       show: 'दिखाएँ:',
       day: 'दिन',
@@ -908,6 +970,8 @@ export default {
       productivityScore: 'उत्पादकता स्कोर',
       inheritScore: 'मूल श्रेणी का स्कोर अपनाएँ',
       score: 'स्कोर',
+      invalidScore:
+        'एक परिमित संख्या दर्ज करें या “मूल श्रेणी का स्कोर अपनाएँ” चुनें। 1,125 के बजाय दशमलव संख्या के लिए 1.125 या पूर्णांक के लिए 1125 लिखें।',
       remove: 'श्रेणी हटाएँ',
       noRule: 'कोई नियम नहीं',
       none: 'कोई नहीं',
@@ -921,6 +985,13 @@ export default {
       hide: 'छिपाएँ',
       bucketTools: 'यह अनुभाग अभी विकास में है',
       timelineExperiment: 'प्रोडक्शन के लिए तैयार नहीं, अभी प्रयोग जारी है',
+    },
+    notices: {
+      title: 'सूचनाएँ',
+      bell: 'सूचनाएँ',
+      bellUnseen: 'सूचनाएँ, नई',
+      close: 'बंद करें',
+      empty: 'अभी कुछ नया नहीं है।',
     },
     release: {
       newAvailable: 'नया रिलीज़, v{version}, इसके लिए उपलब्ध है:',
@@ -967,6 +1038,9 @@ export default {
       bucketsNoEvents: 'चुनी गई सीमा में जिन bucket में कोई इवेंट नहीं है, वे छिपा दिए जाएँगे।',
       editSaved: 'आपका संपादन सहेज लिया गया है। इसे देखने के लिए टाइमलाइन रीफ़्रेश करें।',
       editSavedTitle: 'ध्यान दें',
+      list: 'सूची',
+      listShowing: '{total} में से {shown} इवेंट दिखाए जा रहे हैं',
+      showMore: 'और दिखाएँ',
     },
     buckets: { id: 'ID' },
     userPoll: {

@@ -93,9 +93,11 @@ import Color from 'color';
 import { buildTooltip } from '../util/tooltip';
 import { timelineAxisOptions } from '../util/timelineTimeFormat';
 import { seconds_to_duration } from '../util/time';
-import { getCategoryColorFromEvent, getColorFromCategory, getTitleAttr } from '../util/color';
+import { getCategoryColorFromEvent, getColorFromCategory } from '../util/color';
+import { getEventDisplayTitle } from '../util/eventDisplay';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
+import { i18n, restoreMomentLocale } from '~/i18n';
 import { getSwimlane } from '../util/swimlane';
 import {
   indexTimelineEvents,
@@ -104,11 +106,20 @@ import {
 } from '../util/timelineIndex';
 import { DataSet } from 'vis-data';
 import { IEvent } from '../util/interfaces';
-import { formatTimelineBucketLabelHtml, shortenBucketLabel } from '../util/timelineLabels';
+import { categoryPathLabel } from '~/util/categoryLabels';
+import {
+  formatTimelineBucketLabelHtml,
+  formatTimelineHostLabelHtml,
+  shortenBucketLabel,
+} from '../util/timelineLabels';
+import { HOST_GROUP_PREFIX, nestGroupsByHost } from '../util/timelineHostGroups';
 
 import { Timeline } from 'vis-timeline/esnext';
 import 'vis-timeline/styles/vis-timeline-graph2d.css';
 import EventEditor from '~/components/EventEditor.vue';
+
+// Importing vis-timeline resets moment's global locale to the browser language.
+restoreMomentLocale();
 
 const PIXELS_PER_WHEEL_LINE = 40;
 // Group id of the derived category row; its events are not editable.
@@ -136,6 +147,7 @@ export default {
       filterShortEvents: true,
       items: [],
       groups: [],
+      hostNested: false,
       options: {
         zoomMin: 1000 * 60, // 10min in milliseconds
         zoomMax: 1000 * 60 * 60 * 24 * 31 * 3, // about three months in milliseconds
@@ -208,6 +220,14 @@ export default {
     timeFormat(timeFormat) {
       Object.assign(this.options, timelineAxisOptions(timeFormat));
       if (this.timeline) this.timeline.setOptions(this.options);
+    },
+    '$i18n.locale'() {
+      // Labels are stored in vis DataSets, outside Vue's render cycle. Rebuild
+      // their cached strings without changing the user's viewport.
+      this.preparedItems?.clear();
+      this.renderedViewport = null;
+      this.update(false);
+      this.timeline?.redraw();
     },
     groupGranularity() {
       this.expandedGroups = [];
@@ -313,7 +333,7 @@ export default {
         const totals = new Map<string, number>();
         for (const member of item.members) {
           const label = String(
-            getTitleAttr(item.bucket, member.event) || JSON.stringify(member.event.data)
+            getEventDisplayTitle(item.bucket, member.event) || JSON.stringify(member.event.data)
           );
           totals.set(label, (totals.get(label) || 0) + member.event.duration);
         }
@@ -547,7 +567,10 @@ export default {
       });
 
       if (this.categorizedEvents?.length) {
-        groups.unshift({ id: CATEGORIZED_ROW, content: this.showRowLabels ? 'Categorized' : '' });
+        groups.unshift({
+          id: CATEGORIZED_ROW,
+          content: this.showRowLabels ? String(i18n.t('timeline.categorizedRow')) : '',
+        });
       }
 
       const visible = visibleTimelineEvents(index, start - buffer, end + buffer);
@@ -567,17 +590,20 @@ export default {
             )
           : getCategoryColorFromEvent(item.bucket, item.event);
         if (!colors.has(color)) colors.set(color, Color(color).darken(0.3).toString());
+        // vis-timeline renders content as HTML (after its xss filter, which
+        // keeps links), so category names and titles are escaped like tooltips.
+        const content = item.members
+          ? this.$t('ui.timeline.groupedEvents', {
+              count: item.members.length,
+              duration: this.formatGroupDuration(item.event.duration),
+            })
+          : categorized
+          ? categoryPathLabel(name)
+          : getEventDisplayTitle(item.bucket, item.event);
         return {
           id: item.id,
           group: item.bucket.id,
-          content: item.members
-            ? this.$t('ui.timeline.groupedEvents', {
-                count: item.members.length,
-                duration: this.formatGroupDuration(item.event.duration),
-              })
-            : categorized
-            ? name.join(' > ')
-            : getTitleAttr(item.bucket, item.event),
+          content: _.escape(content),
           start: item.start,
           end: item.end,
           style: `background-color: ${color}; border-color: ${colors.get(color)}`,
@@ -594,6 +620,29 @@ export default {
       // Keep group rows stable while panning through gaps in a bucket's data.
       this.preparedItems = new Map(items.map(item => [item.id, item]));
       groups = groups.filter(group => index.groups.has(group.id));
+      let isNested = false;
+      if (this.showRowLabels) {
+        const hostById = new Map<string, string | undefined>(buckets.map(b => [b.id, realHost(b)]));
+        const nested = nestGroupsByHost(
+          groups,
+          id => hostById.get(id),
+          formatTimelineHostLabelHtml
+        );
+        // nestGroupsByHost always returns explicit levels, so nesting is visible
+        // in the rows themselves rather than in array identity.
+        isNested = nested.some(g => g.id.startsWith(HOST_GROUP_PREFIX));
+        // A host parent row carries the hostname, so its children drop the
+        // "@ host" suffix. Flat rows have no parent row and keep it.
+        groups = nested.map(g =>
+          g.treeLevel === 1
+            ? { ...g, content: formatTimelineBucketLabelHtml(g.id, { omitHost: true }) }
+            : g
+        );
+      }
+      // vis-timeline hid the children of a collapsed host by writing visible:false
+      // into the group data. Once the host rows are gone, show the buckets again.
+      if (this.hostNested && !isNested) groups = groups.map(g => ({ ...g, visible: true }));
+      this.hostNested = isNested;
       if (this.queriedInterval && this.showQueriedInterval) {
         groups.push({ id: 'queried-interval', content: 'queried interval' });
         items.push({

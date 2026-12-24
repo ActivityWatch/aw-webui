@@ -23,7 +23,7 @@ import './style/style.scss';
 import './util/filters';
 
 // Internationalization
-import { i18n } from './i18n';
+import { i18n, initialLocaleReady } from './i18n';
 
 // Sets up the routing and the base app (using vue-router)
 import router from './route';
@@ -42,6 +42,8 @@ Vue.component('aw-footer', () => import('./components/Footer.vue'));
 Vue.component('aw-devonly', () => import('./components/DevOnly.vue'));
 Vue.component('aw-selectable-vis', () => import('./components/SelectableVisualization.vue'));
 Vue.component('aw-selectable-eventview', () => import('./components/SelectableEventView.vue'));
+Vue.component('notice-host', () => import('./components/NoticeHost.vue'));
+Vue.component('notice-bell', () => import('./components/NoticeBell.vue'));
 Vue.component('new-release-notification', () => import('./components/NewReleaseNotification.vue'));
 Vue.component('user-satisfaction-poll', () => import('./components/UserSatisfactionPoll.vue'));
 Vue.component('aw-query-options', () => import('./components/QueryOptions.vue'));
@@ -87,16 +89,26 @@ createClient();
 
 // Setup Vue app
 import App from './App.vue';
-new Vue({
-  el: '#app',
-  router: router,
-  i18n,
-  render: h => h(App),
-  pinia,
+import ApiTokenPrompt from './components/ApiTokenPrompt.vue';
+// Mount once the initial locale's messages are loaded, so the first render is translated.
+initialLocaleReady.then(() => {
+  new Vue({
+    el: '#app',
+    router: router,
+    i18n,
+    render: h => h(App),
+    pinia,
+  });
+
+  // Set the $aw global
+  Vue.prototype.$aw = getClient();
+
+  // The API key prompt lives outside App: App waits on the settings request before
+  // rendering, and that request is the first one to fail with 401.
+  const apiTokenPromptEl = document.createElement('div');
+  document.body.appendChild(apiTokenPromptEl);
+  new Vue({ i18n, render: h => h(ApiTokenPrompt) }).$mount(apiTokenPromptEl);
+
+  // Must be run after vue init since it relies on the settings store
+  configureClient();
 });
-
-// Set the $aw global
-Vue.prototype.$aw = getClient();
-
-// Must be run after vue init since it relies on the settings store
-configureClient();

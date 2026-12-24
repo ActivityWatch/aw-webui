@@ -50,8 +50,14 @@ function groupTimelineEntries(entries: IndexedEvent[], threshold: number): Index
       continue;
     }
     // Date truncates microsecond timestamps to milliseconds, while durations retain
-    // their precision. Treat differences below that resolution as adjacent.
-    if (members.length && Math.abs(item.start - members[members.length - 1].end) >= 1) flush();
+    // their precision. Watchers also stamp the closing heartbeat 1 ms before the
+    // next event (aw-watcher-web, aw-watcher-window on macOS, aw-watcher-afk), and
+    // truncation makes that gap read as anything below 2 ms. Treat such gaps, and
+    // overlaps below 1 ms, as adjacent.
+    if (members.length) {
+      const gap = item.start - members[members.length - 1].end;
+      if (gap <= -1 || gap >= 2) flush();
+    }
     members.push(item);
     if (item.end - members[0].start >= threshold * 1000) flush();
   }
@@ -130,14 +136,29 @@ export function visibleTimelineEvents(
   return result;
 }
 
+function sameValue(a: any, b: any): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
+  }
+  return a === b;
+}
+
 // DataSet updates notify vis-timeline. Avoid notifications for unchanged items.
 export function syncTimelineData(dataset, next: Record<string, any>[]): void {
   const ids = new Set(next.map(item => item.id));
   const removed = dataset.getIds().filter(id => !ids.has(id));
+  // vis-timeline writes nestedInGroup into child records and only adds level
+  // classes to existing labels. Recreate rows that change level to clear both
+  // the library-owned metadata and DOM classes; preserve unchanged parents so
+  // their showNested (collapse) state survives ordinary updates.
+  for (const item of next) {
+    const previous = dataset.get(item.id);
+    if (previous && previous.treeLevel !== item.treeLevel) removed.push(item.id);
+  }
   if (removed.length) dataset.remove(removed);
   const changed = next.filter(item => {
     const previous = dataset.get(item.id);
-    return !previous || Object.keys(item).some(key => item[key] !== previous[key]);
+    return !previous || Object.keys(item).some(key => !sameValue(item[key], previous[key]));
   });
   if (changed.length) dataset.update(changed);
 }

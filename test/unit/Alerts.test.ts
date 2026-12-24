@@ -334,6 +334,21 @@ describe('Alerts goal persistence', () => {
     expect(wrapper.vm.error).toBe('');
   });
 
+  test('refuses a goal whose name is already taken, so a delete cannot remove both', async () => {
+    const stored = [{ name: 'Focus', category: ['Work'], goal: 60 }];
+    const { wrapper, update } = mountAlerts({ storedAlerts: stored });
+    await settle();
+
+    wrapper.vm.editing_alert = { name: ' Focus ', category: ['Media'], goal: 30 };
+    await wrapper.vm.addAlert();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(wrapper.vm.alerts).toEqual(stored);
+    expect(wrapper.vm.error).toContain('"Focus" already exists');
+    // The form keeps the user's input so the name can be corrected.
+    expect(wrapper.vm.editing_alert.category).toEqual(['Media']);
+  });
+
   test('an added goal survives a remount', async () => {
     const { wrapper, settingsStore } = mountAlerts({ storedAlerts: [] });
     await settle();
@@ -473,5 +488,38 @@ describe('Alerts goal persistence', () => {
     for (const goal of patch.alerts) {
       expect(Object.keys(goal).sort()).toEqual(['category', 'goal', 'name']);
     }
+  });
+});
+
+describe('Alerts auto-refresh', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const flush = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+
+  test('stops querying once the view is destroyed', async () => {
+    const { wrapper, query } = mountAlerts();
+    await flush();
+    wrapper.setData({ autorefresh: true });
+    wrapper.vm.toggleAutoRefresh();
+
+    jest.advanceTimersByTime(10000);
+    await flush();
+    const callsWhileMounted = query.mock.calls.length;
+    expect(callsWhileMounted).toBeGreaterThan(0);
+
+    wrapper.destroy();
+    jest.advanceTimersByTime(30000);
+    await flush();
+    expect(query).toHaveBeenCalledTimes(callsWhileMounted);
+    expect(wrapper.vm.running_interval).toBeNull();
   });
 });

@@ -15,7 +15,9 @@ import EventEditorComponent from '~/components/EventEditor.vue';
 import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
+import { setAppLocale } from '~/i18n';
 import { DataSet } from 'vis-data';
+import { FilterXSS } from 'xss';
 
 const DataSetUpdate = DataSet.prototype.update;
 
@@ -364,6 +366,9 @@ test('panning preserves item IDs and editing uses the original bucket and event'
   vm.update();
   const ids = vm.itemData.getIds();
   expect(ids).toHaveLength(1);
+  expect(vm.itemData.get(ids[0]).content).toBe('Active');
+  expect(vm.itemData.get(ids[0]).style).toContain('#7F6');
+  expect(event.data.status).toBe('not-afk');
   const update = jest.spyOn(vm.itemData, 'update');
   vm.update(false);
   expect(update).not.toHaveBeenCalled();
@@ -520,6 +525,21 @@ describe('derived category row (#700)', () => {
     return vm;
   }
 
+  // ActivityWatch/aw-webui#1328 item 6
+  test('renders a category name as text, not HTML', () => {
+    const link = '<a href="https://evil.example/">Session expired</a>';
+    const vm = makeVm([
+      { timestamp: '2026-10-18T10:00:00Z', duration: 60, data: { $category: [link] } },
+    ]);
+    vm.update();
+    const [item] = vm.itemData.get();
+    // Render it as vis-timeline does: through its xss filter, then as HTML.
+    const rendered = document.createElement('div');
+    rendered.innerHTML = new FilterXSS().process(item.content);
+    expect(rendered.querySelector('a')).toBeNull();
+    expect(rendered.textContent).toBe(link);
+  });
+
   test('uses the assigned category color and keeps subsecond intervals in a single row', () => {
     const vm = makeVm([
       { timestamp: '2026-10-18T10:00:00Z', duration: 0.5, data: { $category: ['Uncategorized'] } },
@@ -539,6 +559,17 @@ describe('derived category row (#700)', () => {
     ]);
     vm.update();
     expect(vm.groups[0]).toMatchObject({ id: '__categorized__', content: 'Categorized' });
+    // The label follows the app locale, so it must not fall back to the en key.
+    await setAppLocale('de');
+    try {
+      vm.update();
+      expect(vm.groups[0]).toMatchObject({ id: '__categorized__', content: 'Kategorisiert' });
+      await setAppLocale('zh-TW');
+      vm.update();
+      expect(vm.groups[0]).toMatchObject({ id: '__categorized__', content: '已分類' });
+    } finally {
+      await setAppLocale('en');
+    }
     await vm.onSelect({ items: vm.itemData.getIds() });
     expect(vm.$aw.getEvent).not.toHaveBeenCalled();
   });
@@ -713,4 +744,100 @@ test('a saved edit replaces the rendered event and keeps the window in place', (
     animation: false,
   });
   expect(vm.pendingWindowRestore).toBeNull();
+});
+
+describe('host row labels', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  function groupsFor(buckets) {
+    const vm = {
+      ...VisTimeline.data(),
+      ...VisTimeline.methods,
+      showRowLabels: true,
+      bucketsFromEither: buckets,
+      $aw: { getEvent: jest.fn() },
+    };
+    VisTimeline.created.call(vm);
+    vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    vm.timeline = {
+      setOptions: jest.fn(),
+      setWindow: jest.fn(),
+      getWindow: () => ({
+        start: new Date('2026-10-18T09:00:00Z'),
+        end: new Date('2026-10-18T11:00:00Z'),
+      }),
+    };
+    vm.update();
+    // The visible text only: the title attribute always carries the full id.
+    const visibleText = (html: string) => {
+      const el = document.createElement('div');
+      el.innerHTML = html;
+      return el.textContent;
+    };
+    return Object.fromEntries(vm.groups.map(g => [g.id, visibleText(g.content)]));
+  }
+
+  const bucket = (id, hostname) => ({
+    id,
+    type: 'currentwindow',
+    hostname,
+    events: [{ id: 1, timestamp: '2026-10-18T10:00:00Z', duration: 60, data: { app: 'x' } }],
+  });
+
+  test('a single synced host keeps its host name, as there is no host row', () => {
+    const labels = groupsFor([bucket('aw-watcher-window_desk-synced-from-phone', 'phone')]);
+    expect(labels['aw-watcher-window_desk-synced-from-phone']).toBe('window @ phone');
+  });
+
+  test('rows nested under a host row drop the host name', () => {
+    const labels = groupsFor([
+      bucket('aw-watcher-window_desk-synced-from-phone', 'phone'),
+      bucket('aw-watcher-window_desk', 'desk'),
+    ]);
+    expect(labels['host-group:phone']).toBe('phone');
+    expect(labels['aw-watcher-window_desk-synced-from-phone']).toBe('window');
+  });
+});
+
+// Labels are presentation, never event or color identities.
+test('locale changes refresh real DataSet labels without resetting IDs, colors or viewport', () => {
+  const { i18n } = require('~/i18n');
+  const original = i18n.getLocaleMessage('de');
+  setAppLocale('en');
+  const vm = { ...VisTimeline.data(), ...VisTimeline.methods };
+  VisTimeline.created.call(vm);
+  const event = {
+    id: 42,
+    timestamp: '2020-01-01T00:00:00Z',
+    duration: 20,
+    data: { status: 'not-afk' },
+  };
+  vm.bucketsFromEither = [{ id: 'afk-host', type: 'afkstatus', events: [event] }];
+  vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+  const start = new Date(event.timestamp).getTime();
+  vm.timeline = {
+    getWindow: () => ({ start: new Date(start), end: new Date(start + 10000) }),
+    setOptions: jest.fn(),
+    setWindow: jest.fn(),
+    redraw: jest.fn(),
+  };
+  try {
+    vm.update();
+    const [id] = vm.itemData.getIds();
+    const before = vm.itemData.get(id);
+    expect(before.content).toBe('Active');
+    vm.timeline.getWindow = () => ({ start: new Date(start), end: new Date(start + 20000) });
+    vm.timeline.setWindow.mockClear();
+    i18n.mergeLocaleMessage('de', { common: { active: 'Aktiv' } });
+    setAppLocale('de');
+    VisTimeline.watch['$i18n.locale'].call(vm);
+    expect(vm.itemData.get(id).content).toBe('Aktiv');
+    expect(vm.itemData.get(id).style).toBe(before.style);
+    expect(vm.itemData.getIds()).toEqual([id]);
+    expect(vm.timeline.setWindow).not.toHaveBeenCalled();
+    expect(event.data.status).toBe('not-afk');
+  } finally {
+    i18n.setLocaleMessage('de', original);
+    setAppLocale('en');
+  }
 });

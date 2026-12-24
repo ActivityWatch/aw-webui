@@ -72,6 +72,20 @@ export default {
     requiresAfk: 'aw-watcher-afk が必要です',
     unknown: '不明',
   },
+  categoryNames: {
+    work: '仕事',
+    programming: 'プログラミング',
+    image: '画像',
+    video: '動画',
+    audio: '音声',
+    media: 'メディア',
+    games: 'ゲーム',
+    socialMedia: 'ソーシャルメディア',
+    music: '音楽',
+    comms: 'コミュニケーション',
+    im: 'チャット',
+    email: 'メール',
+  },
   notFound: {
     title: 'ページが見つかりませんでした。',
     hint: '元のページに戻ってお試しください。',
@@ -201,6 +215,10 @@ export default {
       switchUnsavedConfirm:
         '未保存の変更があります。それでもセットを切り替えますか？(変更は破棄されます)',
     },
+    supporter: {
+      title: 'すでに ActivityWatch を支援しています',
+      help: 'ActivityWatch の支援を求めるアプリ内の案内を非表示にします。信頼ベース：ローカルサーバーにのみ保存され、検証も送信も行われません。',
+    },
     developer: {
       title: '開発者向け設定',
       note: '注意:',
@@ -240,7 +258,7 @@ export default {
       category: 'カテゴリ',
       all: 'すべて',
       categoryHelp:
-        'AW のカテゴリ分けルールにあるカテゴリ名を指定するか、合計時間には「すべて」を使用します。',
+        'AW のカテゴリ分けルールにあるカテゴリ名を指定するか、合計時間には「All」を使用します。',
       thresholds: 'しきい値',
       thresholdsPlaceholder: '例: 60, 120, 240',
       thresholdsHelp:
@@ -373,6 +391,12 @@ export default {
     exportFailed: 'エクスポートに失敗しました：{error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'ウォッチャーが停止しました:',
+      lastReported: '{name} の最終報告は{ago}です。',
+      hint: 'トレイアイコンを確認するか、{link}。',
+      restart: 'ウォッチャーを再起動してください',
+    },
     title: 'アクティビティ',
     browserAllowlistMiss:
       'この期間に該当するブラウザウィンドウがありません。Chromium や Firefox の派生ブラウザを使用していた場合、そのアプリ名がまだ認識されていない可能性があります。',
@@ -383,9 +407,14 @@ export default {
     allDevicesCount: 'すべてのデバイス（{count}）',
     onlyThisDevice: 'のみ',
     multideviceNote:
-      'ブラウザとストップウォッチのデータは、単一のデバイスを表示している場合のみ利用できます。',
+      'ストップウォッチのデータは、単一のデバイスを表示している場合のみ利用できます。',
     deviceBreakdownTooltip:
       'デバイスごとのアクティブ時間。デバイスの時間が重なる場合は、先に表示されているデバイスに一度だけ計上されます。',
+    overlapPriority: '重複時の優先度',
+    overlapPriorityHint:
+      '上に表示されたデバイスが重複時に優先されます。矢印で優先度を変更できます。',
+    moveDeviceUp: '{host} を上に移動',
+    moveDeviceDown: '{host} を下に移動',
     overlap: '重複',
     timeActive: 'アクティブ時間：',
     timeActiveTooltip:
@@ -411,16 +440,18 @@ export default {
     rangeStart: '開始日',
     rangeEnd: '終了日',
     invalidRange: 'URL の日付範囲が無効なため、代わりに今日を表示しています。',
-    // English fallback until these interval strings are translated.
-    periodExactInterval: 'exact times',
-    intervalStart: 'Start time',
-    intervalEnd: 'End time (exclusive)',
-    invalidInterval: 'Invalid time interval in URL, showing today instead.',
-    intervalNonexistentTime: 'That time does not exist in your time zone (clocks skip forward).',
+    invalidUrlPeriod: 'URL の日付または期間が無効です。',
+    periodExactInterval: '正確な時刻',
+    intervalStart: '開始時刻',
+    intervalEnd: '終了時刻（含まない）',
+    invalidInterval: 'URL の時間間隔が無効なため、代わりに今日を表示しています。',
+    intervalNonexistentTime:
+      'その時刻はお使いのタイムゾーンには存在しません（時計が進められます）。',
     intervalAmbiguousTime:
-      'That time happens twice in your time zone (clocks go back). Pick which one to use:',
-    intervalTooLong: 'An exact interval can be at most 92 days; use a date range for longer spans.',
-    intervalEndAfterStart: 'The end time must be after the start time.',
+      'その時刻はお使いのタイムゾーンで 2 回発生します（時計が戻されます）。使用する方を選択してください:',
+    intervalTooLong:
+      '正確な時間間隔は最大 92 日までです。これより長い期間には日付範囲を使用してください。',
+    intervalEndAfterStart: '終了時刻は開始時刻より後である必要があります。',
     diagnosticMissingWindow:
       '{host} のウィンドウバケットがありません。aw-watcher-window を起動してから、このページを更新してください。',
     diagnosticMissingAfk:
@@ -440,6 +471,9 @@ export default {
     filterAudibleTooltip:
       'アクティブなウィンドウが音声の出ているブラウザタブの場合、アクティブとして扱います。ブラウザウォッチャーが必要です。',
     showCategory: 'カテゴリを表示',
+    hideCategories: 'カテゴリを非表示',
+    hideCategoriesHelp:
+      '非表示にしたカテゴリとそのサブカテゴリは、アクティビティの合計とアプリ・カテゴリの一覧から除外されます。Android ではブラウザのドメインと URL の一覧は絞り込まれません。既定の設定として保存されます。',
     newViewTitle: '新しいビュー',
     viewId: 'ID',
     viewName: '名前',
@@ -448,6 +482,7 @@ export default {
     invalidForm: 'フォームの入力が無効です：{errors}',
     errIdNotUnique: 'ID が重複しています',
     errMissingId: 'ID がありません',
+    errIdReserved: '"default" は予約されています',
     errMissingName: '名前がありません',
   },
   activityView: {
@@ -477,10 +512,14 @@ export default {
     periodThisWeek: '今週',
     periodThisMonth: '今月',
     periodThisYear: '今年',
+    periodSelectedDay: '選択した日',
+    periodSelectedWeek: '選択した週',
+    periodSelectedMonth: '選択した月',
+    periodSelectedYear: '選択した年',
     periodLast7d: '過去7日間',
     periodLast30d: '過去30日間',
     periodCustomRange: '選択した期間',
-    periodExactInterval: 'in the selected time interval', // English fallback
+    periodExactInterval: '選択した時間間隔',
     periodAllTime: '全期間',
   },
   visualizations: {
@@ -500,9 +539,9 @@ export default {
     topCategories: '上位カテゴリ',
     categoryTree: 'カテゴリツリー',
     categorySunburst: 'カテゴリサンバースト',
-    timelineBarchart: 'タイムライン（棒グラフ）',
+    timelineBarchart: 'タイムバー',
     sunburstClock: 'サンバーストクロック',
-    dailyTimeline: '日別タイムライン（時系列）',
+    dailyTimeline: 'タイムライン',
     customVis: 'カスタムビジュアライゼーション',
     score: 'スコア',
     topStopwatches: '上位ストップウォッチイベント',
@@ -517,6 +556,7 @@ export default {
     noEvents: '選択した条件に一致するイベントがありません。タイムラインは更新されません。',
     scrollHint: 'スクロールでズーム、スワイプまたは横スクロールでパン、矢印キーで移動',
     loading: '読み込み中...',
+    categorizedRow: '分類済み',
   },
   stopwatch: {
     title: 'ストップウォッチ',
@@ -525,6 +565,7 @@ export default {
     aboutBody:
       '自動トラッキングに加えて、手動で記録したセッションを管理できます。ダッシュボードでストップウォッチの合計を表示するには、アクティビティビューを開き、「ビューを編集」、「ビジュアライゼーションを追加」の順にクリックして、「上位ストップウォッチイベント」を選択してください。',
     placeholder: '何に取り組んでいますか？',
+    tagsLabel: 'タグ（カンマ区切り）',
     noRunning:
       '実行中のストップウォッチはありません。集中作業を記録するには、上で開始してください。',
     start: '開始',
@@ -574,6 +615,19 @@ export default {
     bucketLabel: 'バケット：',
     eventsLabel: 'イベント：',
   },
+  datepicker: {
+    noDateSelected: '日付が選択されていません',
+    resetButton: 'リセット',
+    calendar: 'カレンダー',
+    nav: 'カレンダーのナビゲーション',
+    prevYear: '前年',
+    prevMonth: '前月',
+    currentMonth: '今月',
+    nextMonth: '翌月',
+    nextYear: '翌年',
+    today: '今日',
+    selected: '選択した日付',
+  },
   ui: {
     activity: {
       missingView: 'このビュー（「{view}」）はこのダッシュボードに存在しません。',
@@ -595,7 +649,7 @@ export default {
     },
     categoryTree: { showPercent: '割合を表示' },
     selectCategories: {
-      chooseTag: 'タグを選択...',
+      chooseTag: 'カテゴリを選択...',
       customRegex: 'カスタム正規表現',
       useExisting: '既存のカテゴリを使用',
     },
@@ -646,6 +700,10 @@ export default {
       quickDurations: 'クイック期間',
       startDate: '開始日',
       endDate: '終了日（任意）',
+      startTime: '開始時刻',
+      endTime: '終了時刻',
+      unresolvableTime:
+        '選択した時刻のいずれかが、夏時間の切り替えにより存在しないか 2 回発生します。調整してください。',
       optional: '（任意）',
       apply: '適用',
       refresh: '更新',
@@ -662,6 +720,7 @@ export default {
       duration: '期間',
       key: 'キー',
       value: '値',
+      endBeforeStart: '終了が開始より前です。保存するには時刻を修正してください。',
     },
     visualizations: { bundleIds: 'バンドル ID' },
     eventList: {
@@ -670,8 +729,12 @@ export default {
       expand: '一覧を展開',
       condense: '一覧を折りたたむ',
       edit: '編集',
+      showMore: 'さらに {count} 件表示',
     },
     calendar: {
+      source: 'ソース：',
+      categories: 'カテゴリ',
+      rawBucket: '生のバケット',
       bucket: 'バケット：',
       show: '表示：',
       day: '日',
@@ -909,6 +972,10 @@ export default {
       productivityScore: '生産性スコア',
       inheritScore: '親のスコアを継承',
       score: 'スコア',
+      invalidScore:
+        '有限の数値を入力するか、「親のスコアを継承」を選んでください。 1,125 の代わりに、小数なら 1.125、整数なら 1125 と入力してください。',
+      descendantTaken:
+        'サブカテゴリの移動先 {path} は既に存在します。先にそのカテゴリの名前を変更するか移動してください。',
       remove: 'カテゴリを削除',
       noRule: 'ルールなし',
       none: 'なし',
@@ -922,6 +989,13 @@ export default {
       hide: '非表示',
       bucketTools: 'このセクションはまだ開発中です',
       timelineExperiment: '本番利用の準備はできておらず、実験中です',
+    },
+    notices: {
+      title: 'お知らせ',
+      bell: 'お知らせ',
+      bellUnseen: 'お知らせ、新着あり',
+      close: '閉じる',
+      empty: '今のところ新しいお知らせはありません。',
     },
     release: {
       newAvailable: '新しいリリース v{version} を',
@@ -968,6 +1042,9 @@ export default {
       bucketsNoEvents: '照会した期間にイベントがないバケットは非表示になります。',
       editSaved: '編集を保存しました。反映を確認するには、タイムラインを更新してください。',
       editSavedTitle: 'お知らせ',
+      list: 'リスト',
+      listShowing: '{total} 件中 {shown} 件のイベントを表示',
+      showMore: 'もっと見る',
     },
     buckets: { id: 'ID' },
     userPoll: {

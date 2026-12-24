@@ -71,6 +71,20 @@ export default {
     requiresAfk: 'требуется aw-watcher-afk',
     unknown: 'неизвестно',
   },
+  categoryNames: {
+    work: 'Работа',
+    programming: 'Программирование',
+    image: 'Изображения',
+    video: 'Видео',
+    audio: 'Аудио',
+    media: 'Медиа',
+    games: 'Игры',
+    socialMedia: 'Соцсети',
+    music: 'Музыка',
+    comms: 'Общение',
+    im: 'Мессенджеры',
+    email: 'Почта',
+  },
   notFound: {
     title: 'Ой, эта страница не найдена!',
     hint: 'Попробуйте вернуться туда, откуда пришли.',
@@ -255,6 +269,10 @@ export default {
       switchUnsavedConfirm:
         'Есть несохранённые изменения. Всё равно переключить набор? (Изменения будут потеряны)',
     },
+    supporter: {
+      title: 'Я уже поддерживаю ActivityWatch',
+      help: 'Скрывает в приложении предложения поддержать ActivityWatch. На доверии: хранится только на вашем локальном сервере, не проверяется и никуда не отправляется.',
+    },
     developer: {
       title: 'Настройки разработчика',
       note: 'Внимание:',
@@ -368,6 +386,12 @@ export default {
     exportFailed: 'Не удалось экспортировать: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher остановлен:',
+      lastReported: 'Последний отчёт от {name}: {ago}.',
+      hint: 'Проверьте значок в трее или {link}.',
+      restart: 'перезапустите watcher',
+    },
     title: 'Активность',
     browserAllowlistMiss:
       'Для этого периода не найдено подходящее окно браузера. Если вы использовали форк Chromium/Firefox, имя его приложения может пока не распознаваться.',
@@ -377,10 +401,14 @@ export default {
     allDevices: 'Все устройства',
     allDevicesCount: 'Все устройства ({count})',
     onlyThisDevice: 'только',
-    multideviceNote:
-      'Данные браузера и секундомера доступны только при просмотре одного устройства.',
+    multideviceNote: 'Данные секундомера доступны только при просмотре одного устройства.',
     deviceBreakdownTooltip:
       'Активное время по устройствам. Если устройства пересекаются по времени, время учитывается один раз — для устройства, указанного первым.',
+    overlapPriority: 'Приоритет при пересечении',
+    overlapPriorityHint:
+      'При пересечении приоритет у устройств, которые выше в списке. Стрелками можно изменить приоритет.',
+    moveDeviceUp: 'Переместить {host} вверх',
+    moveDeviceDown: 'Переместить {host} вниз',
     overlap: 'пересечение',
     timeActive: 'Активное время:',
     timeActiveTooltip:
@@ -406,16 +434,17 @@ export default {
     rangeStart: 'Дата начала',
     rangeEnd: 'Дата окончания',
     invalidRange: 'Неверный диапазон дат в URL, показан сегодняшний день.',
-    // English fallback until these interval strings are translated.
-    periodExactInterval: 'exact times',
-    intervalStart: 'Start time',
-    intervalEnd: 'End time (exclusive)',
-    invalidInterval: 'Invalid time interval in URL, showing today instead.',
-    intervalNonexistentTime: 'That time does not exist in your time zone (clocks skip forward).',
+    invalidUrlPeriod: 'Неверная дата или период в URL.',
+    periodExactInterval: 'точное время',
+    intervalStart: 'Время начала',
+    intervalEnd: 'Время окончания (не включая)',
+    invalidInterval: 'Недопустимый интервал времени в URL, вместо этого показан сегодняшний день.',
+    intervalNonexistentTime: 'Этого времени нет в вашем часовом поясе (часы переводятся вперёд).',
     intervalAmbiguousTime:
-      'That time happens twice in your time zone (clocks go back). Pick which one to use:',
-    intervalTooLong: 'An exact interval can be at most 92 days; use a date range for longer spans.',
-    intervalEndAfterStart: 'The end time must be after the start time.',
+      'Это время наступает дважды в вашем часовом поясе (часы переводятся назад). Выберите, какое использовать:',
+    intervalTooLong:
+      'Точный интервал может составлять не более 92 дней; для более длинных периодов используйте диапазон дат.',
+    intervalEndAfterStart: 'Время окончания должно быть позже времени начала.',
     diagnosticMissingWindow:
       'Нет bucket-а окон для {host}. Запустите aw-watcher-window и обновите страницу.',
     diagnosticMissingAfk:
@@ -435,6 +464,9 @@ export default {
     filterAudibleTooltip:
       'Если активное окно — вкладка браузера со звуком, считать активностью. Нужен browser watcher.',
     showCategory: 'Показать категорию',
+    hideCategories: 'Скрыть категории',
+    hideCategoriesHelp:
+      'Скрытые категории и их подкатегории исключаются из итогов активности и списков приложений и категорий. В Android списки доменов и URL браузера не фильтруются. Сохраняется как настройка по умолчанию.',
     newViewTitle: 'Новый просмотр',
     viewId: 'ID',
     viewName: 'Название',
@@ -443,6 +475,7 @@ export default {
     invalidForm: 'Некорректные данные формы: {errors}',
     errIdNotUnique: 'ID не уникален',
     errMissingId: 'Нет ID',
+    errIdReserved: 'ID "default" зарезервирован',
     errMissingName: 'Нет названия',
   },
   activityView: {
@@ -472,10 +505,14 @@ export default {
     periodThisWeek: 'эту неделю',
     periodThisMonth: 'этот месяц',
     periodThisYear: 'этот год',
+    periodSelectedDay: 'за выбранный день',
+    periodSelectedWeek: 'за выбранную неделю',
+    periodSelectedMonth: 'за выбранный месяц',
+    periodSelectedYear: 'за выбранный год',
     periodLast7d: 'последние 7 дней',
     periodLast30d: 'последние 30 дней',
     periodCustomRange: 'за выбранный период',
-    periodExactInterval: 'in the selected time interval', // English fallback
+    periodExactInterval: 'в выбранном интервале времени',
     periodAllTime: 'за всё время',
   },
   visualizations: {
@@ -495,9 +532,9 @@ export default {
     topCategories: 'Топ категорий',
     categoryTree: 'Дерево категорий',
     categorySunburst: 'Sunburst категорий',
-    timelineBarchart: 'Хронология (столбцы)',
+    timelineBarchart: 'Временные столбцы',
     sunburstClock: 'Sunburst часы',
-    dailyTimeline: 'Дневная хронология',
+    dailyTimeline: 'Хронология',
     customVis: 'Своя визуализация',
     score: 'Оценка',
     topStopwatches: 'Топ событий секундомера',
@@ -513,6 +550,7 @@ export default {
     scrollHint:
       'Колёсико — масштаб, свайп/горизонтальная прокрутка — панорама, стрелки — навигация',
     loading: 'Загрузка…',
+    categorizedRow: 'По категориям',
   },
   stopwatch: {
     title: 'Секундомер',
@@ -521,6 +559,7 @@ export default {
     aboutBody:
       'Отслеживайте сессии, записанные вручную, вместе с автоматическим учётом. Чтобы видеть итоги секундомера на панели, откройте вид активности, нажмите «Редактировать вид», затем «Добавить визуализацию» и выберите «Топ событий секундомера».',
     placeholder: 'Над чем вы работаете?',
+    tagsLabel: 'Теги (через запятую)',
     noRunning:
       'Секундомер не запущен. Запустите его выше, чтобы отслеживать сфокусированную работу.',
     start: 'Старт',
@@ -570,6 +609,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'Событий:',
   },
+  datepicker: {
+    noDateSelected: 'Дата не выбрана',
+    resetButton: 'Сбросить',
+    calendar: 'Календарь',
+    nav: 'Навигация по календарю',
+    prevYear: 'Предыдущий год',
+    prevMonth: 'Предыдущий месяц',
+    currentMonth: 'Текущий месяц',
+    nextMonth: 'Следующий месяц',
+    nextYear: 'Следующий год',
+    today: 'Сегодня',
+    selected: 'Выбранная дата',
+  },
   ui: {
     activity: {
       missingView: 'Вида «{view}» нет на этой панели.',
@@ -591,7 +643,7 @@ export default {
     },
     categoryTree: { showPercent: 'Показывать проценты' },
     selectCategories: {
-      chooseTag: 'Выберите тег…',
+      chooseTag: 'Выберите категорию…',
       customRegex: 'Своё регулярное выражение',
       useExisting: 'Использовать существующие категории',
     },
@@ -640,6 +692,10 @@ export default {
       quickDurations: 'Быстрый выбор длительности',
       startDate: 'Дата начала',
       endDate: 'Дата окончания (необязательно)',
+      startTime: 'Время начала',
+      endTime: 'Время окончания',
+      unresolvableTime:
+        'Одно из выбранных значений времени не существует или повторяется дважды из-за перевода часов. Измените его.',
       optional: '(необязательно)',
       apply: 'Применить',
       refresh: 'Обновить',
@@ -656,6 +712,7 @@ export default {
       duration: 'Длительность',
       key: 'Ключ',
       value: 'Значение',
+      endBeforeStart: 'Конец раньше начала. Исправьте время, чтобы сохранить.',
     },
     visualizations: { bundleIds: 'Идентификаторы bundle' },
     eventList: {
@@ -664,8 +721,12 @@ export default {
       expand: 'Развернуть список',
       condense: 'Свернуть список',
       edit: 'Редактировать',
+      showMore: 'Показать ещё {count}',
     },
     calendar: {
+      source: 'Источник:',
+      categories: 'Категории',
+      rawBucket: 'Исходный bucket',
       bucket: 'Bucket:',
       show: 'Показать:',
       day: 'День',
@@ -904,6 +965,8 @@ export default {
       productivityScore: 'Оценка продуктивности',
       inheritScore: 'Наследовать оценку родителя',
       score: 'Оценка',
+      invalidScore:
+        'Введите конечное число или выберите «Наследовать оценку родителя». Вместо 1,125 введите 1.125 для десятичного числа или 1125 для целого.',
       remove: 'Удалить категорию',
       noRule: 'Нет правила',
       none: 'Нет',
@@ -917,6 +980,13 @@ export default {
       hide: 'Скрыть',
       bucketTools: 'Этот раздел ещё в разработке',
       timelineExperiment: 'Не готово к релизу, пока экспериментируем',
+    },
+    notices: {
+      title: 'Уведомления',
+      bell: 'Уведомления',
+      bellUnseen: 'Уведомления, новое',
+      close: 'Закрыть',
+      empty: 'Сейчас ничего нового.',
     },
     release: {
       newAvailable: 'Доступен новый релиз v{version} для',
@@ -963,6 +1033,9 @@ export default {
       bucketsNoEvents: 'Bucket-и без событий в запрошенном диапазоне будут скрыты.',
       editSaved: 'Изменение сохранено. Обновите хронологию, чтобы увидеть его.',
       editSavedTitle: 'Обратите внимание',
+      list: 'Список',
+      listShowing: 'Показано {shown} из {total} событий',
+      showMore: 'Показать больше',
     },
     buckets: { id: 'ID' },
     userPoll: {

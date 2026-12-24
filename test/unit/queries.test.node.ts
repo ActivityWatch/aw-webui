@@ -78,7 +78,9 @@ import {
   editorActivityQuery,
   fullDesktopQuery,
   multideviceQuery,
+  canonicalMultideviceEvents,
   querystr_to_array,
+  replaceOutsideStrings,
 } from '~/queries';
 import type { DesktopQueryParams, MultiQueryParams } from '~/queries';
 import type { Rule } from '~/util/classes';
@@ -208,6 +210,23 @@ describe('browser_appname_regex', () => {
     }
   });
 
+  test('firefox pattern matches Zen when it reports to a Firefox web watcher bucket', () => {
+    const re = toRegex(browser_appname_regex.firefox);
+    expect(re.test('Zen')).toBe(true);
+    expect(re.test('Zen Browser')).toBe(true);
+    expect(re.test('app.zen_browser.zen')).toBe(true);
+    expect(re.test('appXzen_browserYzen')).toBe(false);
+    expect(re.test('app.zen_browser.zen.helper')).toBe(false);
+  });
+
+  test.each(['zenity', 'Zenmap', 'Citizen', 'Zen Browser Helper'])(
+    'Firefox and Zen patterns do not match unrelated app %s',
+    name => {
+      expect(toRegex(browser_appname_regex.firefox).test(name)).toBe(false);
+      expect(toRegex(browser_appname_regex.zen).test(name)).toBe(false);
+    }
+  );
+
   test('opera pattern matches all known Opera app names', () => {
     const re = toRegex(browser_appname_regex.opera);
     const knownNames = ['opera.exe', 'Opera.exe', 'Opera'];
@@ -307,6 +326,89 @@ describe('browser_appname_regex', () => {
     const knownNames = ['Floorp', 'floorp.exe', 'Floorp.exe', 'floorp'];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+    }
+  });
+});
+
+describe('Zen matching in generated query', () => {
+  const params = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    include_audible: false,
+    categories: [],
+    filter_categories: [],
+  };
+  const zenNames = ['Zen', 'Zen Browser', 'zen-browser', 'Zen.exe'];
+
+  test.each(['zenhost', 'firefox-zen-profile', 'arc-zen-desktop'])(
+    'does not discover dedicated browser buckets from hostname %s',
+    hostname => {
+      const query = fullDesktopQuery({
+        ...params,
+        bid_browsers: [`aw-watcher-web-chrome_${hostname}`, `aw-watcher-web-firefox_${hostname}`],
+      }).join('\n');
+      expect(query).toContain(
+        `events_firefox = flood(query_bucket("aw-watcher-web-firefox_${hostname}"));`
+      );
+      expect(query).not.toContain('events_zen =');
+      expect(query).not.toContain('events_arc =');
+      const firefoxMatch = query.match(
+        /window_firefox_re = filter_keyvals_regex\(events, "app", "(.*)"\);/
+      );
+      expect(firefoxMatch).not.toBeNull();
+      expect(toRegex(firefoxMatch?.[1] ?? '').test('app.zen_browser.zen')).toBe(true);
+    }
+  );
+
+  test.each([false, true])('Firefox fallback with dedicated Zen bucket=%s', dedicatedZen => {
+    const query = fullDesktopQuery({
+      ...params,
+      bid_browsers: [
+        'aw-watcher-web-firefox_testhost',
+        ...(dedicatedZen ? ['aw-watcher-web-zen_testhost'] : []),
+      ],
+    }).join('\n');
+    const firefoxMatch = query.match(
+      /window_firefox_re = filter_keyvals_regex\(events, "app", "(.*)"\);/
+    );
+    expect(firefoxMatch).not.toBeNull();
+    const firefoxRegex = toRegex(firefoxMatch?.[1] ?? '');
+    for (const name of zenNames) {
+      expect(firefoxRegex.test(name)).toBe(true);
+    }
+    for (const name of ['Firefox.exe', 'LibreWolf', 'Waterfox', 'Nightly']) {
+      expect(firefoxRegex.test(name)).toBe(true);
+    }
+    expect(firefoxRegex.test('zenity')).toBe(false);
+    expect(firefoxRegex.test('app.zen_browser.zen')).toBe(true);
+    expect(firefoxRegex.test('appXzen_browserYzen')).toBe(false);
+    expect(firefoxRegex.test('app.zen_browser.zen.helper')).toBe(false);
+    expect(query).toContain(
+      `window_firefox = filter_keyvals(events, "app", ${JSON.stringify(browser_appnames.firefox)});`
+    );
+    if (dedicatedZen) {
+      const zenMatch = query.match(
+        /window_zen_re = filter_keyvals_regex\(events, "app", "(.*)"\);/
+      );
+      expect(zenMatch).not.toBeNull();
+      for (const name of zenNames) {
+        expect(toRegex(zenMatch?.[1] ?? '').test(name)).toBe(true);
+      }
+      expect(query).toContain('"app.zen_browser.zen"');
+      expect(query).toContain('events_firefox_zen = union_no_overlap(events_zen, events_firefox);');
+      expect(query).toContain('browser_events = concat(browser_events, events_firefox_zen);');
+      expect(query).not.toContain('browser_events = concat(browser_events, events_zen);');
+      expect(query).not.toContain('browser_events = concat(browser_events, events_firefox);');
+      expect(query.indexOf('events_firefox_zen = union_no_overlap')).toBeGreaterThan(
+        query.indexOf('events_zen = filter_period_intersect')
+      );
+      expect(query.indexOf('events_firefox_zen = union_no_overlap')).toBeGreaterThan(
+        query.indexOf('events_firefox = filter_period_intersect')
+      );
+    } else {
+      expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
+      expect(query).not.toContain('events_firefox_zen');
     }
   });
 });
@@ -769,5 +871,499 @@ describe('browserOnlyQuery', () => {
     const stripped = joined.replace(/"[^"]*"/g, '""');
     expect(stripped).not.toMatch(/\/\//);
     expect(stripped).not.toMatch(/\/\*/);
+  });
+});
+
+describe('multideviceQuery browser support', () => {
+  const multiWithBrowsers: MultiQueryParams = {
+    hosts: ['laptop', 'phone'],
+    host_params: {
+      laptop: {
+        bid_window: 'aw-watcher-window_laptop',
+        bid_afk: 'aw-watcher-afk_laptop',
+        bid_browsers: ['aw-watcher-web-firefox_laptop'],
+      },
+      phone: {
+        bid_android: 'aw-watcher-android-synced-from-phone',
+        isIos: false,
+        bid_browsers: ['aw-watcher-android-web-synced-from-phone'],
+      },
+    },
+    filter_afk: true,
+    always_active_pattern: '',
+    categories: [],
+    filter_categories: [],
+  };
+
+  test('combines desktop and android browser buckets via union_no_overlap and returns browser', () => {
+    const joined = multideviceQuery(multiWithBrowsers).join('\n');
+    expect(joined).toContain('query_bucket("aw-watcher-web-firefox_laptop")');
+    expect(joined).toContain('query_bucket("aw-watcher-android-web-synced-from-phone")');
+    expect(joined).toContain('browser_events_laptop_0 = browser_events;');
+    expect(joined).toContain('browser_events_phone_1 = browser_events;');
+    expect(joined).toContain(
+      'browser_events = union_no_overlap(browser_events, browser_events_laptop_0);'
+    );
+    expect(joined).toContain(
+      'browser_events = union_no_overlap(browser_events, browser_events_phone_1);'
+    );
+    expect(joined).toContain('"browser": {');
+    expect(joined).toContain('"domains": browser_domains');
+    expect(joined).toContain('"urls": browser_urls');
+    expect(joined).toContain('"titles": browser_titles');
+    expect(joined).toContain('"duration": browser_duration');
+  });
+
+  test('handles iOS ScreenTime hosts with browser buckets without package intersection', () => {
+    const joined = multideviceQuery({
+      ...multiWithBrowsers,
+      hosts: ['laptop', 'iphone'],
+      host_params: {
+        laptop: multiWithBrowsers.host_params.laptop,
+        iphone: {
+          bid_android: 'aw-import-screentime_iphone',
+          isIos: true,
+          bid_browsers: ['aw-watcher-web-safari_iphone'],
+        },
+      },
+    }).join('\n');
+    expect(joined).toContain('query_bucket("aw-watcher-web-safari_iphone")');
+    expect(joined).not.toContain('filter_keyvals(events, "package"');
+    expect(joined).toContain(
+      'browser_events = union_no_overlap(browser_events, browser_events_iphone_1);'
+    );
+  });
+
+  test('categoryQuery skips browser buckets when include_audible is not enabled', () => {
+    const joined = categoryQuery(multiWithBrowsers).join('\n');
+    expect(joined).not.toContain('aw-watcher-web-firefox_laptop');
+    expect(joined).not.toContain('aw-watcher-android-web-synced-from-phone');
+  });
+
+  test('does not limit per-chunk browser aggregates before merging across days', () => {
+    const joined = multideviceQuery(multiWithBrowsers).join('\n');
+    expect(joined).not.toContain('limit_events(browser_urls');
+    expect(joined).not.toContain('limit_events(browser_domains');
+    expect(joined).not.toContain('limit_events(browser_titles');
+  });
+
+  test('canonicalEvents with return_variable_suffix and no bid_browsers avoids undefined browser_events', () => {
+    const q = canonicalEvents({
+      bid_window: 'aw-watcher-window_laptop',
+      bid_afk: 'aw-watcher-afk_laptop',
+      filter_afk: true,
+      categories: [],
+      filter_categories: [],
+      return_variable_suffix: 'timeline_0',
+    });
+    expect(q).toContain('browser_events_timeline_0 = [];');
+    expect(q).not.toContain('browser_events_timeline_0 = browser_events;');
+  });
+
+  test('emits no inline or block comments when browsers are included', () => {
+    const joined = multideviceQuery(multiWithBrowsers).join('\n');
+    const stripped = joined.replace(/"[^"]*"/g, '""');
+    expect(stripped).not.toMatch(/\/\//);
+    expect(stripped).not.toMatch(/\/\*/);
+  });
+});
+
+describe('replaceOutsideStrings', () => {
+  const marker = '__CATEGORIES__';
+  const categories = '[["Work",{"type":"regex","regex":"$& $1"}]]';
+
+  test('replaces an unquoted placeholder', () => {
+    const query = 'events = categorize(events, __CATEGORIES__); RETURN = events;';
+    expect(replaceOutsideStrings(query, marker, categories)).toBe(
+      `events = categorize(events, ${categories}); RETURN = events;`
+    );
+  });
+
+  test('leaves the marker alone inside a string literal', () => {
+    const query = 'RETURN = filter_keyvals(events, "app", ["__CATEGORIES__"]);';
+    expect(replaceOutsideStrings(query, marker, categories)).toBe(query);
+  });
+
+  test('replaces every unquoted placeholder and skips quoted ones', () => {
+    const query = 'a = __CATEGORIES__; b = "x__CATEGORIES__y"; c = __CATEGORIES__;';
+    expect(replaceOutsideStrings(query, marker, categories)).toBe(
+      `a = ${categories}; b = "x__CATEGORIES__y"; c = ${categories};`
+    );
+  });
+
+  test('does not treat a marker after an escaped quote as quoted', () => {
+    const query = 'a = "say \\"x\\""; b = __CATEGORIES__;';
+    expect(replaceOutsideStrings(query, marker, categories)).toBe(
+      `a = "say \\"x\\""; b = ${categories};`
+    );
+  });
+});
+
+describe('desktop browser AFK filtering', () => {
+  const params = {
+    bid_window: 'aw-watcher-window_host',
+    bid_afk: 'aw-watcher-afk_host',
+    bid_browsers: ['aw-watcher-web-firefox_host'],
+    filter_afk: true,
+    categories: [],
+    filter_categories: [],
+  };
+  const browserFilter = 'browser_events = filter_period_intersect(browser_events, not_afk);';
+
+  test.each([false, true])(
+    'clips browser statistics to the final active periods (include_audible=%s)',
+    include_audible => {
+      const statements = fullDesktopQuery({ ...params, include_audible });
+      const clip = statements.indexOf(browserFilter);
+      expect(clip).toBeGreaterThan(-1);
+      expect(clip).toBeGreaterThan(
+        statements.indexOf('browser_events = sort_by_timestamp(browser_events);')
+      );
+      if (include_audible) {
+        const audibleUnion = statements.indexOf('not_afk = period_union(not_afk, audible_events);');
+        expect(audibleUnion).toBeGreaterThan(-1);
+        expect(clip).toBeGreaterThan(audibleUnion);
+      }
+      expect(clip).toBeLessThan(
+        statements.indexOf('browser_urls = merge_events_by_keys(browser_events, ["url"]);')
+      );
+    }
+  );
+
+  test.each([false, true])(
+    'preserves unfiltered browser time when filter_afk=false (include_audible=%s)',
+    include_audible => {
+      const statements = fullDesktopQuery({ ...params, filter_afk: false, include_audible });
+      expect(statements).not.toContain(browserFilter);
+    }
+  );
+
+  test('does not reference browser events when browser buckets are omitted', () => {
+    const query = canonicalEvents({ ...params, bid_browsers: undefined });
+    expect(query).not.toContain('browser_events');
+  });
+});
+
+describe('exclude_categories', () => {
+  const categories: any[] = [[['Work'], { type: 'regex', regex: 'vim' }]];
+  const desktop: DesktopQueryParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    categories,
+    filter_categories: [],
+  };
+  const EXCLUDE = 'events = exclude_keyvals(events, "$category", [["Uncategorized"],["Work"]]);';
+
+  test('hides the listed paths after categorizing', () => {
+    const q = canonicalEvents({ ...desktop, exclude_categories: [['Uncategorized'], ['Work']] });
+    expect(q).toContain(EXCLUDE);
+    expect(q.indexOf(EXCLUDE)).toBeGreaterThan(q.indexOf('events = categorize('));
+  });
+
+  test('emits nothing for an empty or missing list', () => {
+    expect(canonicalEvents({ ...desktop, exclude_categories: [] })).not.toContain(
+      'exclude_keyvals'
+    );
+    expect(canonicalEvents(desktop)).not.toContain('exclude_keyvals');
+  });
+
+  describe('multidevice', () => {
+    const multi: MultiQueryParams = {
+      hosts: ['testhost', 'phone'],
+      host_params: { phone: { bid_android: 'aw-watcher-android-test' } },
+      filter_afk: true,
+      always_active_pattern: '',
+      categories,
+      filter_categories: [],
+      exclude_categories: [['Work']],
+    };
+    const HIDE = 'exclude_keyvals(events, "$category", [["Work"]])';
+
+    test('hides once on the merged events, not per host before the union', () => {
+      const q = multideviceQuery(multi).join('\n');
+      expect(q.match(/exclude_keyvals\(events, "\$category"/g)).toHaveLength(1);
+      // Per-host filtering would let a lower-priority host's overlapping event
+      // through where the priority host's hidden event was removed.
+      const lastUnion = q.lastIndexOf('events = union_no_overlap(events, events_phone_1);');
+      expect(lastUnion).toBeGreaterThan(-1);
+      expect(q.indexOf(HIDE)).toBeGreaterThan(lastUnion);
+    });
+
+    test('applies Show category once, after the union and after hide', () => {
+      const q = multideviceQuery({ ...multi, filter_categories: [['Games']] }).join('\n');
+      const show = 'events = filter_keyvals(events, "$category", [["Games"]]);';
+      expect(q.match(/filter_keyvals\(events, "\$category"/g)).toHaveLength(1);
+      expect(q.indexOf(show)).toBeGreaterThan(q.indexOf(HIDE));
+      expect(q.indexOf(HIDE)).toBeGreaterThan(
+        q.lastIndexOf('events = union_no_overlap(events, events_phone_1);')
+      );
+    });
+
+    test('emits no category step without a filter or hide', () => {
+      const q = multideviceQuery({ ...multi, exclude_categories: [] }).join('\n');
+      expect(q).not.toContain('exclude_keyvals');
+      expect(q).not.toContain('filter_keyvals(events, "$category"');
+    });
+
+    test('hides stopwatch sessions before they can replace underlying window time', () => {
+      const q = canonicalMultideviceEvents({
+        ...multi,
+        bid_stopwatch: 'aw-stopwatch',
+        exclude_categories: [['Uncategorized']],
+      });
+      const stopwatchHide = q.indexOf(
+        'stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", [["Uncategorized"]]);'
+      );
+      expect(stopwatchHide).toBeGreaterThan(-1);
+      expect(q.indexOf('events = union_no_overlap(stopwatch_shown, events);')).toBeGreaterThan(
+        stopwatchHide
+      );
+      expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+      // Only stopwatch sessions are hidden per host; windows still reserve
+      // their priority until the shared hide runs after the host union.
+      expect(q.match(/events = exclude_keyvals\(events, "\$category"/g)).toHaveLength(1);
+      expect(q.indexOf('events = exclude_keyvals(events, "$category"')).toBeGreaterThan(
+        q.lastIndexOf('events = union_no_overlap(events, events_phone_1);')
+      );
+    });
+
+    test('host-specific hides replace shared hides for stopwatch sessions', () => {
+      const q = canonicalMultideviceEvents({
+        ...multi,
+        hosts: ['testhost'],
+        bid_stopwatch: 'aw-stopwatch',
+        exclude_categories: [['Uncategorized']],
+        host_params: {
+          testhost: { bid_window: desktop.bid_window, exclude_categories: [['Media']] },
+        },
+      });
+      expect(q).toContain(
+        'stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", [["Media"]]);'
+      );
+    });
+
+    test.each(['filter_categories', 'exclude_categories'] as const)(
+      'preserves explicit desktop host %s overrides',
+      key => {
+        const q = canonicalMultideviceEvents({
+          ...multi,
+          exclude_categories: [],
+          host_params: {
+            ...multi.host_params,
+            testhost: { bid_window: desktop.bid_window, [key]: [['Work']] },
+          },
+        });
+        const transform = key === 'filter_categories' ? 'filter_keyvals' : 'exclude_keyvals';
+        const hostFilter = q.indexOf(`events = ${transform}(events, "$category", [["Work"]]);`);
+        expect(hostFilter).toBeGreaterThan(-1);
+        expect(hostFilter).toBeLessThan(
+          q.indexOf('events = union_no_overlap(events, events_testhost_0);')
+        );
+        expect(q.match(new RegExp(`${transform}\\(events, "\\$category"`, 'g'))).toHaveLength(1);
+      }
+    );
+
+    test.each(['filter_categories', 'exclude_categories'] as const)(
+      'host %s overrides replace rather than intersect with shared settings',
+      key => {
+        const q = canonicalMultideviceEvents(
+          {
+            ...multi,
+            [key]: [['Games']],
+            host_params: {
+              ...multi.host_params,
+              testhost: { bid_window: desktop.bid_window, [key]: [['Work']] },
+            },
+          },
+          true
+        );
+        const union = q.indexOf('events = union_no_overlap(events, events_testhost_0);');
+        expect(q.slice(union)).not.toContain('filter_keyvals');
+        expect(q.slice(union)).not.toContain('exclude_keyvals');
+        expect(q).toContain('host_cumulative_1 = sum_durations(events);');
+      }
+    );
+
+    test('per-host durations count only what the filter and hide leave', () => {
+      const q = canonicalMultideviceEvents(multi, true);
+      expect(q).toContain('shown_events = events;');
+      expect(q).toContain('shown_events = exclude_keyvals(shown_events, "$category", [["Work"]]);');
+      expect(q).toContain('host_cumulative_1 = sum_durations(shown_events);');
+      expect(q).toContain('raw_shown_events = events_phone_1;');
+      expect(q).toContain('host_raw_1 = sum_durations(raw_shown_events);');
+    });
+
+    test.each([true, false])(
+      'preserves mobile browser time without app overlap when hiding (isIos=%s)',
+      isIos => {
+        const q = canonicalMultideviceEvents(
+          {
+            ...multi,
+            host_params: {
+              phone: {
+                bid_android: isIos ? 'aw-import-screentime_phone' : 'aw-watcher-android_phone',
+                isIos,
+                bid_browsers: ['aw-watcher-custom_phone'],
+              },
+            },
+          },
+          false,
+          true
+        );
+        expect(q).toContain('query_bucket("aw-watcher-custom_phone")');
+        expect(q).not.toContain('filter_period_intersect(browser_events_phone_1,');
+        expect(q).not.toContain('filter_period_intersect(browser_events, events)');
+        expect(q).toContain(
+          'browser_events = union_no_overlap(browser_events, browser_events_phone_1);'
+        );
+      }
+    );
+
+    test.each([false, true])(
+      'clips desktop browsers after Hide but before Show (trackHostDurations=%s)',
+      trackHostDurations => {
+        const q = canonicalMultideviceEvents(
+          { ...multi, exclude_categories: [['Games']], filter_categories: [['Work']] },
+          trackHostDurations,
+          true
+        );
+        const hide = q.indexOf('events = exclude_keyvals(events, "$category", [["Games"]]);');
+        const clip = q.indexOf(
+          'browser_events_testhost_0 = filter_period_intersect(browser_events_testhost_0, events);'
+        );
+        const show = q.indexOf('events = filter_keyvals(events, "$category", [["Work"]]);');
+        expect(hide).toBeGreaterThan(
+          q.lastIndexOf('events = union_no_overlap(events, events_phone_1);')
+        );
+        expect(clip).toBeGreaterThan(hide);
+        expect(show).toBeGreaterThan(clip);
+        expect(
+          q.match(
+            /browser_events_testhost_0 = filter_period_intersect\(browser_events_testhost_0, events\);/g
+          )
+        ).toHaveLength(1);
+      }
+    );
+
+    test('clips browser results before Show category narrows events', () => {
+      const q = canonicalMultideviceEvents(
+        { ...multi, filter_categories: [['Games']] },
+        false,
+        true
+      );
+      const clip = q.indexOf(
+        'browser_events_testhost_0 = filter_period_intersect(browser_events_testhost_0, events);'
+      );
+      expect(clip).toBeGreaterThan(q.indexOf(HIDE));
+      expect(q.indexOf('events = filter_keyvals(events, "$category"')).toBeGreaterThan(clip);
+    });
+
+    test('hides browser time using its own host before another host can keep it alive', () => {
+      const q = canonicalMultideviceEvents(multi, false, true);
+      const hide = q.indexOf(
+        'browser_visible_events = exclude_keyvals(browser_visible_events, "$category", [["Work"]]);'
+      );
+      const clip = q.indexOf(
+        'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
+      );
+      expect(hide).toBeGreaterThan(-1);
+      expect(clip).toBeGreaterThan(hide);
+      expect(clip).toBeLessThan(
+        q.indexOf('browser_events = union_no_overlap(browser_events, browser_events_testhost_0);')
+      );
+      expect(q).not.toContain('events_testhost_0 = exclude_keyvals');
+    });
+
+    test('hides desktop browser time before a shown stopwatch can cover its hidden window', () => {
+      const q = canonicalMultideviceEvents(
+        { ...multi, bid_stopwatch: 'aw-stopwatch' },
+        false,
+        true
+      );
+      const clip = q.indexOf(
+        'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
+      );
+      expect(clip).toBeGreaterThan(-1);
+      expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
+    });
+
+    test('clips desktop browser results to what is left when hiding', () => {
+      const q = canonicalMultideviceEvents(multi, false, true);
+      const clip =
+        'browser_events_testhost_0 = filter_period_intersect(browser_events_testhost_0, events);';
+      expect(q.indexOf(clip)).toBeGreaterThan(q.indexOf(HIDE));
+      expect(q.indexOf(clip)).toBeLessThan(
+        q.indexOf('browser_events = union_no_overlap(browser_events, browser_events_testhost_0);')
+      );
+      expect(
+        canonicalMultideviceEvents({ ...multi, exclude_categories: [] }, false, true)
+      ).not.toContain(clip);
+    });
+  });
+
+  test('clips desktop browser results to the remaining window events, before the stopwatch union', () => {
+    const q = canonicalEvents({
+      ...desktop,
+      bid_browsers: ['aw-watcher-web-firefox'],
+      bid_stopwatch: 'aw-stopwatch',
+      exclude_categories: [['Work']],
+    });
+    const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
+    expect(clip).toBeGreaterThan(q.indexOf('events = exclude_keyvals('));
+    expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
+  });
+
+  test('hides stopwatch sessions on their own so they do not cut the window time under them', () => {
+    const q = canonicalEvents({
+      ...desktop,
+      bid_stopwatch: 'aw-stopwatch',
+      exclude_categories: [['Uncategorized']],
+    });
+    const hide = '[["Uncategorized"]]';
+    const windowHide = q.indexOf(`events = exclude_keyvals(events, "$category", ${hide});`);
+    const swHide = q.indexOf(
+      `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${hide});`
+    );
+    const union = q.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    expect(windowHide).toBeGreaterThan(q.indexOf('events = categorize('));
+    expect(q).toContain('stopwatch_shown = categorize(stopwatch_events,');
+    expect(swHide).toBeGreaterThan(-1);
+    // Union runs after both sides are hidden, never on the raw window events.
+    expect(union).toBeGreaterThan(windowHide);
+    expect(union).toBeGreaterThan(swHide);
+    expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(q).toContain(
+      'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
+    );
+  });
+
+  test('clips browser results before the Show category filter narrows events', () => {
+    const q = canonicalEvents({
+      ...desktop,
+      bid_browsers: ['aw-watcher-web-firefox'],
+      filter_categories: [['Work']],
+      exclude_categories: [['Games']],
+    });
+    const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
+    const show = q.indexOf('events = filter_keyvals(events, "$category"');
+    expect(clip).toBeGreaterThan(-1);
+    expect(show).toBeGreaterThan(clip);
+  });
+
+  test('leaves browser and stopwatch results alone when nothing is hidden', () => {
+    const q = canonicalEvents({
+      ...desktop,
+      bid_browsers: ['aw-watcher-web-firefox'],
+      bid_stopwatch: 'aw-stopwatch',
+    });
+    expect(q).not.toContain('filter_period_intersect(browser_events, events)');
+    expect(q).not.toContain('stopwatch_shown');
+    expect(q).toContain('events = union_no_overlap(stopwatch_events, events);');
+  });
+
+  test('appQuery passes the list to the Android path', () => {
+    const q = appQuery('aw-watcher-android-test', categories, [], false, 100, [['Work']]);
+    expect(q.join('\n')).toContain('exclude_keyvals(events, "$category", [["Work"]])');
   });
 });

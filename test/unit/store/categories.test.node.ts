@@ -1,6 +1,7 @@
 import { isEqual } from 'lodash';
 import { setActivePinia, createPinia } from 'pinia';
 
+import { i18n } from '~/i18n';
 import { useCategoryStore } from '~/stores/categories';
 import {
   createMissingParents,
@@ -16,6 +17,49 @@ describe('categories store', () => {
 
   beforeEach(() => {
     categoryStore.clearAll();
+  });
+
+  test('category_select lists categories alphabetically', () => {
+    categoryStore.load(
+      ['Work', 'Admin', 'Media', 'Media > Games'].map(n => ({
+        name: n.split(' > '),
+        rule: { type: 'none' as const },
+      }))
+    );
+    expect(categoryStore.category_select(false).map(o => o.text)).toEqual([
+      'Admin',
+      'Media',
+      'Media > Games',
+      'Work',
+    ]);
+    // The meta entries stay first, ahead of the sorted categories.
+    expect(categoryStore.category_select(true).map(o => o.text)).toEqual([
+      'All',
+      'Uncategorized',
+      'Admin',
+      'Media',
+      'Media > Games',
+      'Work',
+    ]);
+  });
+
+  test('category_select lists Uncategorized once and translates default names', () => {
+    categoryStore.restoreDefaultClasses();
+    const isUncategorized = o => isEqual(o.value, ['Uncategorized']);
+    expect(categoryStore.category_select(true).filter(isUncategorized)).toHaveLength(1);
+    // Without the meta entries it is an ordinary category and stays listed.
+    expect(categoryStore.category_select(false).filter(isUncategorized)).toHaveLength(1);
+
+    i18n.setLocaleMessage('sv', { categoryNames: { work: 'Arbete' } });
+    i18n.locale = 'sv';
+    try {
+      expect(categoryStore.category_select(true)).toContainEqual({
+        text: 'Arbete',
+        value: ['Work'],
+      });
+    } finally {
+      i18n.locale = 'en';
+    }
   });
 
   test('loads default categories', async () => {
@@ -208,6 +252,38 @@ describe('categories store', () => {
 
     expect(decoded).toEqual(42);
     expect(encoded).toEqual(42);
+  });
+
+  test('score and color lookups keep a stored name that contains a literal %XX', () => {
+    // The stored name is already decoded; decoding it again would miss it.
+    categoryStore.load([
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales' },
+        data: { color: '#654321', score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_color(['Sales%20Q4'])).toEqual('#654321');
+  });
+
+  test('an exact stored name wins over its decoded form', () => {
+    categoryStore.load([
+      {
+        name: ['Sales Q4'],
+        rule: { type: 'regex', regex: 'sales q4' },
+        data: { score: 1 },
+      } as Category,
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales%20q4' },
+        data: { score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_score(['Sales Q4'])).toEqual(1);
   });
 
   test('addClass after clearAll assigns id 0, not NaN/null', () => {

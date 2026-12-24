@@ -72,6 +72,20 @@ export default {
     requiresAfk: 'kräver aw-watcher-afk',
     unknown: 'okänd',
   },
+  categoryNames: {
+    work: 'Arbete',
+    programming: 'Programmering',
+    image: 'Bild',
+    video: 'Video',
+    audio: 'Ljud',
+    media: 'Media',
+    games: 'Spel',
+    socialMedia: 'Sociala medier',
+    music: 'Musik',
+    comms: 'Kommunikation',
+    im: 'Chatt',
+    email: 'E-post',
+  },
   notFound: {
     title: 'Hoppsan, sidan kunde inte hittas!',
     hint: 'Försök gå tillbaka till sidan du kom från.',
@@ -200,6 +214,10 @@ export default {
       deleteSetConfirm: 'Ta bort kategoriuppsättningen "{id}"? Detta kan inte ångras.',
       switchUnsavedConfirm:
         'Du har osparade ändringar. Vill du byta uppsättning ändå? (Ändringarna går förlorade)',
+    },
+    supporter: {
+      title: 'Jag stödjer redan ActivityWatch',
+      help: 'Döljer uppmaningarna i appen om att stödja ActivityWatch. Hederssystem: sparas bara på din lokala server, verifieras aldrig, inget skickas.',
     },
     developer: {
       title: 'Utvecklarinställningar',
@@ -375,6 +393,12 @@ export default {
     exportFailed: 'Exporten misslyckades: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Bevakaren har slutat rapportera:',
+      lastReported: '{name} rapporterade senast {ago}.',
+      hint: 'Kontrollera ikonen i systemfältet eller {link}.',
+      restart: 'starta om bevakaren',
+    },
     title: 'Aktivitet',
     browserAllowlistMiss:
       'Inget matchande webbläsarfönster för den här perioden. Om du surfade i en Chromium-/Firefox-fork kanske dess appnamn inte känns igen ännu.',
@@ -384,9 +408,14 @@ export default {
     allDevices: 'Alla enheter',
     allDevicesCount: 'Alla enheter ({count})',
     onlyThisDevice: 'endast',
-    multideviceNote: 'Webbläsar- och stoppursdata visas bara när en enskild enhet är vald.',
+    multideviceNote: 'Stoppursdata visas bara när en enskild enhet är vald.',
     deviceBreakdownTooltip:
       'Aktiv tid per enhet. När enheter överlappar räknas tiden en gång, för den enhet som listas först.',
+    overlapPriority: 'Prioritet vid överlapp',
+    overlapPriorityHint:
+      'Enheter högre upp vinner över överlappningar. Använd pilarna för att ändra prioritet.',
+    moveDeviceUp: 'Flytta {host} uppåt',
+    moveDeviceDown: 'Flytta {host} nedåt',
     overlap: 'överlapp',
     timeActive: 'Aktiv tid:',
     timeActiveTooltip:
@@ -412,16 +441,17 @@ export default {
     rangeStart: 'Startdatum',
     rangeEnd: 'Slutdatum',
     invalidRange: 'Ogiltigt datumintervall i URL:en, visar idag istället.',
-    // English fallback until these interval strings are translated.
-    periodExactInterval: 'exact times',
-    intervalStart: 'Start time',
-    intervalEnd: 'End time (exclusive)',
-    invalidInterval: 'Invalid time interval in URL, showing today instead.',
-    intervalNonexistentTime: 'That time does not exist in your time zone (clocks skip forward).',
+    invalidUrlPeriod: 'Ogiltigt datum eller period i URL:en.',
+    periodExactInterval: 'exakta tider',
+    intervalStart: 'Starttid',
+    intervalEnd: 'Sluttid (exklusiv)',
+    invalidInterval: 'Ogiltigt tidsintervall i URL:en, visar idag istället.',
+    intervalNonexistentTime: 'Den tiden finns inte i din tidszon (klockan ställs fram).',
     intervalAmbiguousTime:
-      'That time happens twice in your time zone (clocks go back). Pick which one to use:',
-    intervalTooLong: 'An exact interval can be at most 92 days; use a date range for longer spans.',
-    intervalEndAfterStart: 'The end time must be after the start time.',
+      'Den tiden inträffar två gånger i din tidszon (klockan ställs tillbaka). Välj vilken som ska användas:',
+    intervalTooLong:
+      'Ett exakt intervall får vara högst 92 dagar; använd ett datumintervall för längre perioder.',
+    intervalEndAfterStart: 'Sluttiden måste vara efter starttiden.',
     diagnosticMissingWindow:
       'Ingen fönsterbucket för {host}. Starta aw-watcher-window och uppdatera sedan sidan.',
     diagnosticMissingAfk:
@@ -441,6 +471,10 @@ export default {
     filterAudibleTooltip:
       'Om det aktiva fönstret är en hörbar webbläsarflik räknas den som aktiv. Kräver en webbläsarbevakare.',
     showCategory: 'Visa kategori',
+    hideCategories: 'Dölj kategorier',
+    hideCategoriesHelp:
+      'Dolda kategorier och deras underkategorier utesluts från aktivitetstotalerna och listorna över ' +
+      'appar och kategorier. På Android filtreras inte webbläsarens domän- och URL-listor. Sparas som standard.',
     newViewTitle: 'Ny vy',
     viewId: 'ID',
     viewName: 'Namn',
@@ -449,6 +483,7 @@ export default {
     invalidForm: 'Ogiltig formulärinmatning: {errors}',
     errIdNotUnique: 'ID:t är inte unikt',
     errMissingId: 'ID saknas',
+    errIdReserved: '"default" är reserverat',
     errMissingName: 'Namn saknas',
   },
   activityView: {
@@ -478,10 +513,14 @@ export default {
     periodThisWeek: 'den här veckan',
     periodThisMonth: 'den här månaden',
     periodThisYear: 'det här året',
+    periodSelectedDay: 'på den valda dagen',
+    periodSelectedWeek: 'under den valda veckan',
+    periodSelectedMonth: 'under den valda månaden',
+    periodSelectedYear: 'under det valda året',
     periodLast7d: 'de senaste 7 dagarna',
     periodLast30d: 'de senaste 30 dagarna',
     periodCustomRange: 'i det valda intervallet',
-    periodExactInterval: 'in the selected time interval', // English fallback
+    periodExactInterval: 'i det valda tidsintervallet',
     periodAllTime: 'totalt',
   },
   visualizations: {
@@ -501,9 +540,9 @@ export default {
     topCategories: 'Vanligaste kategorierna',
     categoryTree: 'Kategoriträd',
     categorySunburst: 'Kategorisol',
-    timelineBarchart: 'Tidslinje (stapeldiagram)',
+    timelineBarchart: 'Tidsstaplar',
     sunburstClock: 'Solur',
-    dailyTimeline: 'Daglig tidslinje (kronologisk)',
+    dailyTimeline: 'Tidslinje',
     customVis: 'Anpassad visualisering',
     score: 'Poäng',
     topStopwatches: 'Vanligaste stoppurshändelserna',
@@ -519,6 +558,7 @@ export default {
     scrollHint:
       'Rulla för att zooma, svep/rulla horisontellt för att panorera, använd piltangenterna för att navigera',
     loading: 'Läser in...',
+    categorizedRow: 'Kategoriserat',
   },
   stopwatch: {
     title: 'Stoppur',
@@ -527,6 +567,7 @@ export default {
     aboutBody:
       'Spåra manuellt loggade sessioner tillsammans med automatisk spårning. Om du vill se stoppurssummor på en instrumentpanel öppnar du en aktivitetsvy, klickar på Redigera vy, sedan Lägg till visualisering och väljer Vanligaste stoppurshändelserna.',
     placeholder: 'Vad arbetar du med?',
+    tagsLabel: 'Taggar (kommaseparerade)',
     noRunning: 'Inget stoppur körs. Starta ett ovan för att registrera fokuserat arbete.',
     start: 'Starta',
     running: 'Körs',
@@ -575,6 +616,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'Händelser:',
   },
+  datepicker: {
+    noDateSelected: 'Inget datum valt',
+    resetButton: 'Återställ',
+    calendar: 'Kalender',
+    nav: 'Kalendernavigering',
+    prevYear: 'Föregående år',
+    prevMonth: 'Föregående månad',
+    currentMonth: 'Aktuell månad',
+    nextMonth: 'Nästa månad',
+    nextYear: 'Nästa år',
+    today: 'Idag',
+    selected: 'Valt datum',
+  },
   ui: {
     activity: {
       missingView: 'Vyn "{view}" finns inte på den här instrumentpanelen.',
@@ -598,7 +652,7 @@ export default {
       showPercent: 'Visa procent',
     },
     selectCategories: {
-      chooseTag: 'Välj en tagg...',
+      chooseTag: 'Välj en kategori...',
       customRegex: 'Anpassat regex',
       useExisting: 'Använd befintliga kategorier',
     },
@@ -652,6 +706,10 @@ export default {
       quickDurations: 'Snabbval för varaktighet',
       startDate: 'Startdatum',
       endDate: 'Slutdatum (valfritt)',
+      startTime: 'Starttid',
+      endTime: 'Sluttid',
+      unresolvableTime:
+        'En av de valda tiderna finns inte, eller inträffar två gånger, på grund av sommartid. Justera den.',
       optional: '(valfritt)',
       apply: 'Tillämpa',
       refresh: 'Uppdatera',
@@ -668,6 +726,7 @@ export default {
       duration: 'Varaktighet',
       key: 'Nyckel',
       value: 'Värde',
+      endBeforeStart: 'Slutet ligger före starten. Rätta tiderna för att spara.',
     },
     visualizations: {
       bundleIds: 'Bundle-ID:n',
@@ -678,8 +737,12 @@ export default {
       expand: 'Expandera listan',
       condense: 'Komprimera listan',
       edit: 'Redigera',
+      showMore: 'Visa {count} till',
     },
     calendar: {
+      source: 'Källa:',
+      categories: 'Kategorier',
+      rawBucket: 'Rå bucket',
       bucket: 'Bucket:',
       show: 'Visa:',
       day: 'Dag',
@@ -920,6 +983,8 @@ export default {
       productivityScore: 'Produktivitetspoäng',
       inheritScore: 'Ärv överordnads poäng',
       score: 'Poäng',
+      invalidScore:
+        'Ange ett ändligt tal eller välj Ärv överordnads poäng. Skriv 1.125 för ett decimaltal eller 1125 för ett heltal i stället för 1,125.',
       remove: 'Ta bort kategori',
       noRule: 'Ingen regel',
       none: 'Ingen',
@@ -935,6 +1000,13 @@ export default {
       hide: 'Dölj',
       bucketTools: 'Den här sektionen är fortfarande under utveckling',
       timelineExperiment: 'Inte redo för produktion, fortfarande experimentellt',
+    },
+    notices: {
+      title: 'Meddelanden',
+      bell: 'Meddelanden',
+      bellUnseen: 'Meddelanden, nytt',
+      close: 'Stäng',
+      empty: 'Inget nytt just nu.',
     },
     release: {
       newAvailable: 'En ny version, v{version}, finns tillgänglig för',
@@ -981,6 +1053,9 @@ export default {
       bucketsNoEvents: 'Buckets utan händelser i det efterfrågade intervallet döljs.',
       editSaved: 'Din ändring har sparats. Uppdatera tidslinjen för att se den.',
       editSavedTitle: 'Observera',
+      list: 'Lista',
+      listShowing: 'Visar {shown} av {total} händelser',
+      showMore: 'Visa mer',
     },
     buckets: {
       id: 'ID',

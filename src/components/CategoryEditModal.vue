@@ -6,6 +6,10 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
       b-form-input(v-model="editing.name")
     b-input-group(:prepend="$t('ui.categoryEditor.parent')")
       b-select(v-model="editing.parent", :options="allCategories")
+    small.text-danger(v-if="nameCollision && nameCollision.descendant")
+      | {{ $t('ui.categoryEditor.descendantTaken', { path: nameCollision.path.join(' > ') }) }}
+    small.text-danger(v-else-if="nameTaken")
+      | {{ $t('ui.categoryEditor.nameTaken') }}
     //| ID: {{editing.id}}
 
   hr
@@ -61,7 +65,16 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
     b-form-checkbox(v-model="editing.inherit_score" switch)
       | {{ $t('ui.categoryEditor.inheritScore') }}
     b-input-group.my-1(:prepend="$t('ui.categoryEditor.score')" v-if="!editing.inherit_score")
-      b-form-input(v-model="editing.score")
+      b-form-input(
+        v-model="editing.score"
+        :state="validScore ? null : false"
+        :aria-describedby="validScore ? null : 'category-score-error-' + categoryId"
+      )
+    small.text-danger(
+      v-if="!validScore"
+      :id="'category-score-error-' + categoryId"
+    )
+      | {{ $t('ui.categoryEditor.invalidScore') }}
 
   hr
   div.my-1
@@ -73,11 +86,45 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
 <script lang="ts">
 import _ from 'lodash';
 import ColorPicker from '~/components/ColorPicker.vue';
+import { parseCategoryScore } from '~/util/categoryScore';
 import { useCategoryStore } from '~/stores/categories';
 import { validateRegex, isRegexBroad } from '~/util/validate';
-import { CANONICAL_SELECT_KEYS, normalizeSelectKeys } from '~/util/classes';
+import { CANONICAL_SELECT_KEYS, normalizeSelectKeys, isEmptyCategoryParent } from '~/util/classes';
 
 import 'vue-awesome/icons/trash';
+
+// The first destination path of an edit that collides with a category
+// outside the moved subtree (the edited root first), or null when none does.
+function findNameCollision(
+  classes: any[],
+  editing: any
+): { path: string[]; descendant: boolean } | null {
+  // Check the whole moved subtree: updateClass also renames descendants,
+  // whose destination paths must not collide with categories outside it.
+  const isValid = s => s !== null && s !== undefined && s !== '';
+  if (!isValid(editing.name)) {
+    return null;
+  }
+  const parent = Array.isArray(editing.parent) ? editing.parent.filter(isValid) : [];
+  const path = parent.concat(editing.name);
+  const own = classes.find(c => c.id === editing.id)?.name;
+  const isMoving = c =>
+    c.id === editing.id ||
+    (own && c.name.length > own.length && _.isEqual(c.name.slice(0, own.length), own));
+  const destinations = [path];
+  if (own) {
+    destinations.push(
+      ...classes
+        .filter(c => c.id !== editing.id && isMoving(c))
+        .map(c => path.concat(c.name.slice(own.length)))
+    );
+  }
+  // Empty generated parents may be replaced, but a rule-less parent with
+  // user metadata is a real collision, just like an explicit category.
+  const blocking = classes.filter(c => !isEmptyCategoryParent(c) && !isMoving(c));
+  const index = destinations.findIndex(p => blocking.some(c => _.isEqual(c.name, p)));
+  return index === -1 ? null : { path: destinations[index], descendant: index > 0 };
+}
 
 export default {
   name: 'CategoryEditModal',
@@ -107,9 +154,15 @@ export default {
   },
   computed: {
     allCategories() {
+      // A category cannot be its own parent or sit under one of its
+      // descendants: updateClass renames children by path prefix, so that would
+      // nest the category inside its own path and orphan the original tree.
+      const own = this.categoryStore.classes.find(c => c.id === this.categoryId)?.name;
+      const isOwnOrDescendant = (path: string[]) =>
+        !!own && own.length <= path.length && own.every((segment, i) => path[i] === segment);
       return [
         { value: [], text: this.$t('ui.categoryEditor.none') },
-        ...this.categoryStore.allCategoriesSelect,
+        ...this.categoryStore.allCategoriesSelect.filter(c => !isOwnOrDescendant(c.value)),
       ];
     },
     allRuleTypes: function () {
@@ -123,6 +176,9 @@ export default {
       return this.canSubmit;
     },
     canSubmit: function () {
+      if (this.nameTaken || !this.validScore) {
+        return false;
+      }
       if (this.editing.rule.type === 'regex') {
         return this.validPattern && this.validPriority;
       }
@@ -133,6 +189,15 @@ export default {
     },
     broad_pattern: function () {
       return this.editing.rule.type === 'regex' && isRegexBroad(this.editing.rule.regex || '');
+    },
+    nameTaken: function () {
+      return this.nameCollision !== null;
+    },
+    nameCollision: function () {
+      return findNameCollision(this.categoryStore.classes || [], this.editing);
+    },
+    validScore: function () {
+      return this.editing.inherit_score || parseCategoryScore(this.editing.score) !== undefined;
     },
     validPriority: function () {
       if (this.editing.rule.type !== 'regex') {
@@ -182,6 +247,9 @@ export default {
       this.categoryStore.removeClass(this.categoryId);
     },
     checkFormValidity() {
+      if (this.nameTaken || !this.validScore) {
+        return false;
+      }
       if (this.editing.rule.type === 'regex' && !this.validPriority) {
         return false;
       }
@@ -203,20 +271,24 @@ export default {
         return;
       }
       event.preventDefault();
-      this.handleSubmit();
-      this.$emit('ok');
+      // `ok` means "the category was updated": a rejected submit keeps the
+      // modal open and must not let the caller treat the draft as accepted.
+      if (this.handleSubmit()) {
+        this.$emit('ok');
+      }
     },
     handleOk(event) {
       // Prevent modal from closing
       event.preventDefault();
       // Trigger submit handler
-      this.handleSubmit();
-      this.$emit('ok');
+      if (this.handleSubmit()) {
+        this.$emit('ok');
+      }
     },
-    handleSubmit() {
+    handleSubmit(): boolean {
       // Exit when the form isn't valid
       if (!this.checkFormValidity()) {
-        return;
+        return false;
       }
 
       // Save the category
@@ -231,7 +303,7 @@ export default {
       // The leaf name must be valid on its own — do NOT let a blank name
       // silently collapse a child into its parent's path.
       if (!isValid(this.editing.name)) {
-        return;
+        return false;
       }
       const nameSegments = parent.concat(this.editing.name);
       const rule =
@@ -261,7 +333,10 @@ export default {
         rule,
         data: {
           color: this.editing.inherit_color === true ? undefined : this.editing.color,
-          score: this.editing.inherit_score === true ? undefined : this.editing.score,
+          score:
+            this.editing.inherit_score === true
+              ? undefined
+              : parseCategoryScore(this.editing.score),
         },
       };
       this.categoryStore.updateClass(new_class);
@@ -271,13 +346,16 @@ export default {
       this.$nextTick(() => {
         this.$refs.edit?.hide();
       });
+      return true;
     },
     resetModal() {
       const cat = this.categoryStore.get_category_by_id(this.categoryId);
       const color = cat.data ? cat.data.color : undefined;
       const inherit_color = !color;
-      const score = cat.data ? cat.data.score : undefined;
-      const inherit_score = score === null || score === undefined;
+      const storedScore = cat.data?.score;
+      // Show malformed legacy values for correction instead of silently inheriting.
+      const score = parseCategoryScore(storedScore) ?? storedScore;
+      const inherit_score = storedScore === null || storedScore === undefined;
       const rule = _.cloneDeep(cat.rule) || {};
       const storedKeys = normalizeSelectKeys(rule.select_keys);
       this.editing = {

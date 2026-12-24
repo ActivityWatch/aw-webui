@@ -101,7 +101,9 @@ div
         | {{ builderOpen ? $t('settings.categorization.hideBuilder') : $t('settings.categorization.openBuilder') }}
     b-collapse#category-builder-collapse(v-model="builderOpen")
       div.mt-3(v-if="builderMounted")
-        CategoryBuilder(embedded)
+        //- The builder stays mounted while collapsed, so it needs to know it is
+        //- hidden and must not query activity for the suggestions list.
+        CategoryBuilder(embedded :visible="builderOpen")
 
   b-modal(
     v-model="showCreateSetModal"
@@ -213,7 +215,11 @@ export default {
       } catch (e) {
         console.error('Failed to save categories', e);
         const httpStatus = e && e.response && e.response.status;
-        const detail = (e && e.message) || String(e);
+        const serverMessage = e?.response?.data?.message;
+        const detail =
+          typeof serverMessage === 'string' && serverMessage.trim()
+            ? serverMessage
+            : (e && e.message) || String(e);
         const prefix = httpStatus
           ? `Failed to save categories (HTTP ${httpStatus})`
           : 'Failed to save categories';

@@ -27,16 +27,25 @@ b-form-tags#tags-component-select(
 </template>
 
 <script lang="ts">
+import _ from 'lodash';
 import Vue, { PropType } from 'vue';
 import { useCategoryStore } from '~/stores/categories';
+import { categoryPathLabel } from '~/util/categoryLabels';
 
 const SEP = ' > ';
+const UNCATEGORIZED = ['Uncategorized'];
 
 export default Vue.extend({
   props: {
     value: {
       type: Array as PropType<string[][]>,
       default: () => [],
+    },
+    // Offer Uncategorized even when it is not a configured category: events
+    // that match no rule are categorized as ['Uncategorized'].
+    includeUncategorized: {
+      type: Boolean,
+      default: false,
     },
   },
   computed: {
@@ -53,15 +62,19 @@ export default Vue.extend({
       },
     },
     options() {
-      return useCategoryStore().classes.map(category => ({
-        value: JSON.stringify(category.name),
-        text: category.name.join(SEP),
+      const names = useCategoryStore().classes.map(category => category.name);
+      if (this.includeUncategorized && !names.some(name => _.isEqual(name, UNCATEGORIZED))) {
+        names.push(UNCATEGORIZED);
+      }
+      return names.map(name => ({
+        value: JSON.stringify(name),
+        text: categoryPathLabel(name, SEP),
       }));
     },
   },
   methods: {
     tagLabel(tag: string): string {
-      return JSON.parse(tag).join(SEP);
+      return categoryPathLabel(JSON.parse(tag), SEP);
     },
   },
 });

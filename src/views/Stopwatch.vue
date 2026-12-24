@@ -28,6 +28,9 @@ div
         icon(name="play")
         | {{ $t('stopwatch.start') }}
 
+  b-form-group.mt-2(:label="$t('stopwatch.tagsLabel')" label-for="stopwatch-tags")
+    b-input(id="stopwatch-tags" data-testid="stopwatch-tags" v-model="tags" placeholder="work, meeting")
+
   hr
 
   b-alert(v-if="error" show variant="danger")
@@ -57,7 +60,7 @@ div
         h5.mt-3.mb-1 {{ k }}
         div(v-for="e in timersByDate[k]" :key="e.id")
           stopwatch-entry(:event="e", :bucket_id="bucket_id", :now="now",
-            @delete="removeTimer", @update="updateTimer", @new="startTimer(e.data.label)")
+            @delete="removeTimer", @update="updateTimer", @new="startTimer(e.data.label, e.data.tags || [])")
       b-button.mt-3(
         v-if="hasMoreHistory" :disabled="refreshing"
         @click="getEvents(runningLimit, historyLimit + 100)"
@@ -79,6 +82,7 @@ div
 <script lang="ts">
 import _ from 'lodash';
 import moment from 'moment';
+import { parseTags } from '../util/tags';
 
 import StopwatchEntry from '../components/StopwatchEntry.vue';
 import 'vue-awesome/icons/play';
@@ -105,6 +109,7 @@ export default {
       bucket_id: 'aw-stopwatch',
       events: [],
       label: '',
+      tags: '',
       now: moment(),
     };
   },
@@ -120,6 +125,10 @@ export default {
     },
   },
   mounted: async function () {
+    // Start the clock before any await so beforeDestroy can always clear it,
+    // even if the view is left while the initial load is still pending.
+    this.clockInterval = setInterval(() => (this.now = moment()), 1000);
+
     // TODO: List all possible timer buckets
     //this.getBuckets();
 
@@ -127,16 +136,21 @@ export default {
     await this.$aw.ensureBucket(this.bucket_id, 'general.stopwatch', 'unknown');
 
     await this.getEvents();
-
-    setInterval(() => (this.now = moment()), 1000);
+  },
+  beforeDestroy: function () {
+    clearInterval(this.clockInterval);
   },
   methods: {
-    startTimer: async function (label) {
+    startTimer: async function (label, tags = parseTags(this.tags)) {
+      // Old events may carry comma-separated text or an unsupported shape.
+      // Normalize only the new timer; never rewrite the historical event.
+      tags = Array.isArray(tags) ? tags : typeof tags === 'string' ? parseTags(tags) : [];
       const event = {
         timestamp: new Date(),
         data: {
           running: true,
           label: label,
+          tags: [...tags],
         },
       };
       await this.$aw.heartbeat(this.bucket_id, 1, event);
