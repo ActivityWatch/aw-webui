@@ -848,7 +848,13 @@ export default {
     },
     activityDiagnostic: function (): ActivityDiagnostic | null {
       const settled = this.settledDiagnostic;
-      if (!this.activityQueryComplete && settled && settled.key === this.activityDiagnosticKey) {
+      // Only while loading: a failed load must not leave the old notice up.
+      if (
+        this.refreshing &&
+        !this.activityQueryComplete &&
+        settled &&
+        settled.key === this.activityDiagnosticKey
+      ) {
         return settled.value;
       }
       return this.currentActivityDiagnostic;

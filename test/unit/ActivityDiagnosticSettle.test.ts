@@ -52,6 +52,7 @@ function mountActivity(host: string) {
 // The store as the Activity page's refresh() leaves it.
 function finishLoad(vm, host: string, rawDuration: number) {
   const store = vm.activityStore;
+  vm.refreshing = false;
   store.query_options = { host, timeperiod: TIMEPERIOD };
   store.loaded = true;
   store.window.top_apps = [];
@@ -60,6 +61,7 @@ function finishLoad(vm, host: string, rawDuration: number) {
 
 function startLoad(vm, host: string) {
   const store = vm.activityStore;
+  vm.refreshing = true;
   store.query_options = { host, timeperiod: TIMEPERIOD };
   store.window.top_apps = null;
 }
@@ -83,6 +85,19 @@ test('keeps the notice on screen while the same device refreshes', async () => {
   startLoad(vm, 'empty');
   await vm.$nextTick();
   expect(vm.activityDiagnostic).toEqual({ kind: 'no-window-events', host: 'empty' });
+});
+
+test('drops the notice when the refresh fails', async () => {
+  const vm = mountActivity('empty');
+  finishLoad(vm, 'empty', 0);
+  await vm.$nextTick();
+  startLoad(vm, 'empty');
+  await vm.$nextTick();
+
+  // refresh() ends without a result: top_apps stays null.
+  vm.refreshing = false;
+  await vm.$nextTick();
+  expect(vm.activityDiagnostic).toBeNull();
 });
 
 test("does not carry the previous device's notice to the device just selected", async () => {
