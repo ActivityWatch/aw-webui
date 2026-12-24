@@ -673,6 +673,14 @@ export const useCategoryStore = defineStore('categories', {
       this.classes = this.classes.filter((c: Category) => !dropped.has(c.id));
       this.classes_unsaved_changes = true;
     },
+    /**
+     * Take back a placeholder from addClass() whose editor was cancelled, and
+     * nothing else: other unsaved edits stay, and stay marked as unsaved.
+     */
+    discardDraft(draft: Category) {
+      this.classes = this.classes.filter((c: Category) => c !== draft);
+      this.classes_unsaved_changes = pendingRestoredPrimary.has(this) || this.hasUnsavedChanges;
+    },
     appendClassRule(this: State, classId: number, pattern: string) {
       const cat = this.classes.find((c: Category) => c.id === classId);
       // "This or that word" can't be added to a rule whose fields all have to match.

@@ -759,6 +759,16 @@ function customAppnameRegex(browserName: string): string {
   return `(?i)(^|[^a-z])${browserName}(browser)?([^a-z]|$)`;
 }
 
+/** Whether an app name, as the window watchers report it, is a web browser's. */
+export function isBrowserAppname(app: string): boolean {
+  return (
+    Object.values(browser_appnames).some(names => names.includes(app)) ||
+    Object.values(browser_appname_regex).some(re =>
+      new RegExp(re.replace('(?i)', ''), 'i').test(app)
+    )
+  );
+}
+
 // Returns a list of active browser events (where the browser was the active window) from all browser buckets
 function browserEvents(
   params: Pick<DesktopQueryParams, 'bid_browsers'>,

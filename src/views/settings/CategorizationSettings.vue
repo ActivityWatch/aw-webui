@@ -70,7 +70,7 @@ div
     div(v-for="_class in classes_hierarchy")
       CategoryEditTree(:_class="_class")
     div(v-if="editingId !== null")
-      CategoryEditModal(:categoryId='editingId', @hidden="hideEditModal()")
+      CategoryEditModal(:categoryId='editingId', @ok="draft = null", @hidden="hideEditModal()")
 
   div.row
     div.col-sm-12
@@ -152,6 +152,8 @@ export default {
   data: () => ({
     categoryStore: useCategoryStore(),
     editingId: null,
+    // The category "Add category" just created, until its editor is accepted
+    draft: null,
     activeSetId: 'default',
     builderOpen: false,
     builderMounted: false,
@@ -203,11 +205,11 @@ export default {
   },
   methods: {
     addClass: function () {
-      const lastId = this.categoryStore.addClass({
+      this.editingId = this.categoryStore.addClass({
         name: ['New class'],
         rule: { type: 'regex', regex: 'FILL ME' },
       });
-      this.editingId = lastId;
+      this.draft = this.categoryStore.classes.find(c => c.id === this.editingId);
     },
     saveClasses: async function () {
       try {
@@ -233,6 +235,8 @@ export default {
       await this.categoryStore.restoreDefaultClasses();
     },
     hideEditModal: function () {
+      if (this.draft) this.categoryStore.discardDraft(this.draft);
+      this.draft = null;
       this.editingId = null;
     },
     exportClasses: async function () {
