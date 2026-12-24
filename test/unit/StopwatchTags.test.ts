@@ -54,6 +54,48 @@ describe('Stopwatch event tags', () => {
     wrapper.destroy();
   });
 
+  test('offers recent tags newest first and toggles them in the visible input', async () => {
+    const older = { ...timer(['work', 'deep work']), timestamp: new Date('2026-10-19T12:00:00Z') };
+    const newer = { ...timer(['meeting', 'work']), id: 2 };
+    const { wrapper, aw } = stopwatch([older, newer]);
+    await flush();
+    await wrapper.vm.$nextTick();
+    const chips = wrapper.findAll('.stopwatch-recent-tag');
+    expect(chips.wrappers.map(c => c.text())).toEqual(['meeting', 'work', 'deep work']);
+
+    wrapper.vm.tags = 'urgent';
+    wrapper.vm.toggleTag('work');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.tags).toBe('urgent, work');
+    expect(chips.at(1).attributes('aria-pressed')).toBe('true');
+
+    wrapper.vm.toggleTag('work');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.tags).toBe('urgent');
+    expect(chips.at(1).attributes('aria-pressed')).toBe('false');
+
+    wrapper.vm.toggleTag('meeting');
+    await wrapper.vm.startTimer('Study');
+    expect(aw.heartbeat.mock.calls[0][2].data.tags).toEqual(['urgent', 'meeting']);
+    wrapper.destroy();
+  });
+
+  test('suggests legacy string tags and skips tags the input cannot hold', async () => {
+    const legacy = { ...timer(), data: { ...timer().data, tags: 'work, meeting' } };
+    const { wrapper } = stopwatch([legacy, { ...timer(['research, development']), id: 2 }]);
+    await flush();
+    expect(wrapper.vm.recentTags).toEqual(['work', 'meeting']);
+    wrapper.destroy();
+  });
+
+  test('hides the recent-tag row when no event has tags', async () => {
+    const { wrapper } = stopwatch([timer()]);
+    await flush();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="stopwatch-recent-tags"]').exists()).toBe(false);
+    wrapper.destroy();
+  });
+
   test.each<[string[] | undefined]>([[undefined], [['work', 'meeting']]])(
     'Start New inherits tags without mutating history: %p',
     async tags => {
