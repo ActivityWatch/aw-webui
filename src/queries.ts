@@ -697,7 +697,10 @@ export const browser_appname_regex: Record<string, string> = {
 };
 
 // Returns a list of active browser events (where the browser was the active window) from all browser buckets
-function browserEvents(params: DesktopQueryParams): string {
+function browserEvents(
+  params: Pick<DesktopQueryParams, 'bid_browsers'>,
+  includeUrlSplit = true
+): string {
   const browsers = browsersWithBuckets(params.bid_browsers);
   const hasFirefoxAndZen = ['firefox', 'zen'].every(name =>
     browsers.some(([browserName]) => browserName === name)
@@ -737,8 +740,11 @@ function browserEvents(params: DesktopQueryParams): string {
     }
 
     code += `
-       events_${browserName} = filter_period_intersect(events_${browserName}, window_${browserName});
-       events_${browserName} = split_url_events(events_${browserName});`;
+       events_${browserName} = filter_period_intersect(events_${browserName}, window_${browserName});${
+      includeUrlSplit
+        ? `\n       events_${browserName} = split_url_events(events_${browserName});`
+        : ''
+    }`;
     if (!hasFirefoxAndZen || !['firefox', 'zen'].includes(browserName)) {
       code += `
        browser_events = concat(browser_events, events_${browserName});
@@ -982,6 +988,10 @@ export function activeDurationQuery(
   sources: ActivityQuerySource[],
   options: ActivityQueryOptions = {}
 ): string[] {
+  const filterAfk = options.filter_afk !== false;
+  const alwaysActivePattern = options.always_active_pattern
+    ? escape_doublequote(options.always_active_pattern)
+    : undefined;
   let code = 'history_events = [];';
   for (const source of sources) {
     if (source.bid_android) {
@@ -990,22 +1000,47 @@ export function activeDurationQuery(
         escape_doublequote(source.bid_android)
       )}));`;
     } else if (source.bid_window) {
-      code += canonicalEvents({
-        ...options,
-        filter_afk: options.filter_afk !== false,
-        bid_window: escape_doublequote(source.bid_window),
-        bid_afk: escape_doublequote(source.bid_afk),
-        bid_browsers: (source.bid_browsers || []).map(escape_doublequote),
-        always_active_pattern: options.always_active_pattern
-          ? escape_doublequote(options.always_active_pattern)
-          : undefined,
-        categories: null,
-        filter_categories: null,
-        exclude_categories: null,
-      });
-      code += `history_events = union_no_overlap(history_events, ${
-        options.filter_afk === false ? 'events' : 'not_afk'
-      });`;
+      const bid_window = escape_doublequote(source.bid_window);
+      if (!filterAfk) {
+        // Window coverage mode: only the flooded window bucket is needed.
+        code += `events = flood(${queryBucket(bid_window)});`;
+        code += 'history_events = union_no_overlap(history_events, events);';
+      } else {
+        const bid_afk = source.bid_afk ? escape_doublequote(source.bid_afk) : '';
+        const bid_browsers = (source.bid_browsers || []).map(escape_doublequote);
+        const includeAudible =
+          Boolean(options.include_audible) && browsersWithBuckets(bid_browsers).length > 0;
+        const needsWindowEvents = Boolean((bid_afk && alwaysActivePattern) || includeAudible);
+
+        if (needsWindowEvents) {
+          code += `events = flood(${queryBucket(bid_window)});`;
+        }
+        if (bid_afk) {
+          code += `
+            not_afk = flood(${queryBucket(bid_afk)});
+            not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);
+          `;
+          if (alwaysActivePattern) {
+            code += `
+              not_treat_as_afk = filter_keyvals_regex(events, "app", "${alwaysActivePattern}");
+              not_afk = period_union(not_afk, not_treat_as_afk);
+              not_treat_as_afk = filter_keyvals_regex(events, "title", "${alwaysActivePattern}");
+              not_afk = period_union(not_afk, not_treat_as_afk);
+            `;
+          }
+        } else {
+          code += 'not_afk = [];';
+        }
+        if (includeAudible) {
+          code += browserEvents({ bid_browsers }, false);
+          code += `
+            audible_events = filter_keyvals(browser_events, "audible", [true]);
+            audible_events = filter_period_intersect(audible_events, audible_events);
+            not_afk = period_union(not_afk, audible_events);
+          `;
+        }
+        code += 'history_events = union_no_overlap(history_events, not_afk);';
+      }
     } else {
       // No window source means there is no app/title or browser context; retain
       // the observed AFK signal even when filter_afk is disabled.
@@ -1024,7 +1059,7 @@ export function activeDurationQuery(
       code += 'history_events = union_no_overlap(history_events, not_afk);';
     }
   }
-  return querystr_to_array(code + 'RETURN = history_events;');
+  return querystr_to_array(code + 'RETURN = sum_durations(history_events);');
 }
 
 // Equivalent function to activityQuery, but for Android (which doesn't have an afk bucket)

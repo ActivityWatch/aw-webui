@@ -52,7 +52,7 @@ describe('activity store', () => {
     activityStore.buckets.afk = ['aw-watcher-afk_test'];
     const querySpy = jest
       .spyOn(getClient(), 'query')
-      .mockImplementation(async periods => periods.map(() => []));
+      .mockImplementation(async periods => periods.map(() => 0));
 
     await activityStore.query_active_history({
       host: 'test',
@@ -65,19 +65,16 @@ describe('activity store', () => {
     querySpy.mockRestore();
   });
 
-  // Each chunk request returns one event list per period in that chunk; the
+  // Each chunk request returns one summed duration per period in that chunk; the
   // per-chunk results must be flattened so every period keeps its own data.
   test('keeps active history aligned with its period across chunks', async () => {
     activityStore.active.history = {};
     activityStore.buckets.afk = ['aw-watcher-afk_test'];
-    const eventFor = (period: string) => ({
-      timestamp: period.split('/')[0],
-      duration: 1,
-      data: { status: 'not-afk', period },
-    });
+    // Unique per period (epoch seconds of its start), so a chunk offset shows up as a mismatch.
+    const durationFor = (period: string) => new Date(period.split('/')[0]).getTime() / 1000;
     const querySpy = jest
       .spyOn(getClient(), 'query')
-      .mockImplementation(async periods => periods.map(p => [eventFor(p as string)]));
+      .mockImplementation(async periods => periods.map(p => durationFor(p as string)));
 
     await activityStore.query_active_history({
       host: 'test',
@@ -87,7 +84,13 @@ describe('activity store', () => {
     expect(querySpy.mock.calls.length).toBeGreaterThan(1);
     const requested = querySpy.mock.calls.flatMap(call => call[0] as string[]);
     for (const period of requested) {
-      expect(activityStore.active.history[period]).toEqual([eventFor(period)]);
+      expect(activityStore.active.history[period]).toEqual([
+        {
+          timestamp: period.split('/')[0],
+          duration: durationFor(period),
+          data: { status: 'not-afk' },
+        },
+      ]);
     }
     querySpy.mockRestore();
   });

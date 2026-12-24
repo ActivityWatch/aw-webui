@@ -16,15 +16,7 @@ const source = {
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  mockQuery
-    .mockReset()
-    .mockImplementation(periods =>
-      Promise.resolve(
-        periods.map(() => [
-          { timestamp: '2026-09-01T10:00:00Z', duration: 60, data: { app: 'Test' } },
-        ])
-      )
-    );
+  mockQuery.mockReset().mockImplementation(periods => Promise.resolve(periods.map(() => 60)));
 });
 
 test('uses canonical active evidence with optional audible and app/title patterns', () => {
@@ -36,7 +28,19 @@ test('uses canonical active evidence with optional audible and app/title pattern
   expect(query).toContain('filter_keyvals_regex(events, "app", "a\\"b;code")');
   expect(query).toContain('filter_keyvals_regex(events, "title", "a\\"b;code")');
   expect(query).toContain('union_no_overlap(history_events, not_afk)');
+  expect(query).toContain('RETURN = sum_durations(history_events);');
   expect(query).not.toContain('categorize(');
+  expect(query).not.toContain('split_url_events(');
+  expect(query).not.toContain('filter_period_intersect(events, not_afk)');
+  expect(query).not.toContain('filter_period_intersect(browser_events, not_afk)');
+});
+
+test('skips window and browser buckets when AFK filtering needs neither audible nor always-active', () => {
+  const query = activeDurationQuery([source], { include_audible: false }).join('\n');
+  expect(query).toContain('not_afk = flood(query_bucket("afk_host"));');
+  expect(query).not.toContain('query_bucket("window_host")');
+  expect(query).not.toContain('query_bucket("aw-watcher-web-chrome_host")');
+  expect(query).toContain('RETURN = sum_durations(history_events);');
 });
 
 test('disabled AFK filtering returns window coverage while AFK-only sources retain the fallback', () => {
@@ -56,7 +60,10 @@ test('missing browsers and an empty source list never introduce missing bucket r
       ' '
     )
   ).not.toMatch(/query_bucket\("(?:undefined|null)"\)/);
-  expect(activeDurationQuery([])).toEqual(['history_events = [];', 'RETURN = history_events;']);
+  expect(activeDurationQuery([])).toEqual([
+    'history_events = [];',
+    'RETURN = sum_durations(history_events);',
+  ]);
 });
 
 test('store passes activity options and normalizes every returned event for the history chart', async () => {
@@ -146,7 +153,7 @@ describe('AFK-only sources keep their interval structure', () => {
   test('a mixed desktop and AFK-only set contributes both', () => {
     const q = gen([{ bid_afk: 'afk_a', bid_window: 'win_a' }, { bid_afk: 'afk_b' }]);
 
-    expect(q).toContain('query_bucket("win_a")');
+    expect(q).toContain('not_afk = flood(query_bucket("afk_a"));');
     expect(q).toContain('not_afk = flood(query_bucket("afk_b"));');
     expect(q).not.toContain('merge_events_by_keys');
   });
