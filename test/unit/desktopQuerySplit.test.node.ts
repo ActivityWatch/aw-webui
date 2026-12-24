@@ -199,7 +199,7 @@ describe('mergeEventsByKeys grouping', () => {
 });
 
 describe('fullDesktopMerger', () => {
-  test('gives the same result as merging all chunks at once', () => {
+  test('sums groups across chunks added one at a time', () => {
     const chunk = (app: string, duration: number) => ({
       window: {
         app_events: [ev({ app }, duration), ev({ app: 'shared' }, 1)],
@@ -209,12 +209,32 @@ describe('fullDesktopMerger', () => {
       browser: { domains: [ev({ $domain: `${app}.example` }, duration)], duration },
       stopwatch: { stopwatch_events: [ev({ label: app }, duration)] },
     });
-    const chunks = [chunk('a', 0.1), chunk('b', 0.2), {}, chunk('a', 0.3)];
     const merger = fullDesktopMerger();
-    chunks.forEach(c => merger.add(c));
-    const merged = merger.result();
-    expect(merged).toEqual(mergeFullDesktopResults(chunks));
-    expect(merged.window?.app_events?.map(e => e.data.app)).toEqual(['shared', 'a', 'b']);
+    [chunk('a', 0.1), chunk('b', 0.2), {}, chunk('a', 0.3)].forEach(c => merger.add(c));
+    const { window, browser, stopwatch } = merger.result();
+    const totals = (events: IEvent[] | undefined, key: string) =>
+      events?.map(e => [e.data[key], e.duration]);
+
+    expect(totals(window?.app_events, 'app')).toEqual([
+      ['shared', 3],
+      ['a', 0.4],
+      ['b', 0.2],
+    ]);
+    expect(totals(browser?.domains, '$domain')).toEqual([
+      ['a.example', 0.4],
+      ['b.example', 0.2],
+    ]);
+    expect(totals(stopwatch?.stopwatch_events, 'label')).toEqual([
+      ['a', 0.4],
+      ['b', 0.2],
+    ]);
+    expect(totals(window?.active_events, 'app')).toEqual([
+      ['a', 0.1],
+      ['b', 0.2],
+      ['a', 0.3],
+    ]);
+    expect(window?.duration).toBeCloseTo(0.6);
+    expect(browser?.duration).toBeCloseTo(0.6);
   });
 });
 
