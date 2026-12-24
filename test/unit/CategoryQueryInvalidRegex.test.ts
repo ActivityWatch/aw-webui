@@ -55,6 +55,12 @@ describe('classes_for_query with uncompilable regexes (#1482)', () => {
     expect(q.bad).toEqual({ type: 'none' });
   });
 
+  it('still sends atomic groups and possessive quantifiers', () => {
+    const patterns = ['Notepad++', 'a*+b', 'colou?+r', 'x{2}+', '(?>Firefox|Chrome)'];
+    const q = sent(patterns.map((regex, i) => ({ name: `r${i}`, regex })));
+    patterns.forEach((regex, i) => expect(q[`r${i}`]).toEqual({ type: 'regex', regex }));
+  });
+
   it('still sends server-valid inline-flag patterns', () => {
     const q = sent([{ name: 'ci', regex: '(?i)github' }]);
     expect(q.ci).toEqual({ type: 'regex', regex: '(?i)github' });

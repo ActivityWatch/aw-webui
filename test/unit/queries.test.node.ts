@@ -593,6 +593,30 @@ function stripStringLiterals(query: string): string {
   return query.replace(/"(?:[^"\\]|\\.)*"/g, '""');
 }
 
+describe('user patterns stay inside their string literals', () => {
+  const desktop: DesktopQueryParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    categories: [],
+    filter_categories: [],
+  };
+
+  test('a category regex ending in a backslash does not escape the closing quote', () => {
+    // The pattern is C:\\ (an escaped backslash), which is a valid regex.
+    const regex = String.raw`C:\\`;
+    const rule: Rule = { type: 'regex', regex };
+    const q = canonicalEvents({ ...desktop, categories: [[['Win'], rule]] });
+    expect(q).toContain(String.raw`"regex":"C:\\(?:)"`);
+    expect(rule.regex).toBe(regex);
+  });
+
+  test('a quote in the always-active pattern is escaped', () => {
+    const q = canonicalEvents({ ...desktop, always_active_pattern: 'Meeting "Daily"' });
+    expect(q).toContain(String.raw`filter_keyvals_regex(events, "title", "Meeting \"Daily\"")`);
+  });
+});
+
 describe('generated AQL contains no JavaScript comments', () => {
   // A category regex with comment-like text, which must not be flagged
   const categories: [string[], Rule][] = [

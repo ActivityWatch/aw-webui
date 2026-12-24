@@ -612,7 +612,9 @@ export function hasMatchableRegex(c: Category): boolean {
  *  - comment groups `(?#...)` are dropped;
  *  - standalone flag groups anywhere, e.g. `(?i)`, `(?-i)`, `(?i-s)`, `(?i)(?m)`;
  *  - scoped flag groups `(?i:x)` become `(?:x)`;
- *  - Python named groups `(?P<n>x)` and `(?P=n)` become `(?<n>x)` and `\k<n>`.
+ *  - Python named groups `(?P<n>x)` and `(?P=n)` become `(?<n>x)` and `\k<n>`;
+ *  - atomic groups `(?>x)` become `(?:x)`;
+ *  - possessive quantifiers such as `++` and `*+` become greedy ones.
  * A pattern that turns on verbose mode (`x`) cannot be checked this way, since
  * its comments and whitespace are ignored by the server but not by JS, so it is
  * left for the server to judge. Other differences (e.g. Rust rejecting
@@ -626,7 +628,9 @@ export function hasCompilableRegex(c: Category): boolean {
     .replace(/\(\?(?:[a-zA-Z]+(?:-[a-zA-Z]+)?|-[a-zA-Z]+)\)/g, '')
     .replace(/\(\?[a-zA-Z]*(?:-[a-zA-Z]+)?:/g, '(?:')
     .replace(/\(\?P<([A-Za-z_]\w*)>/g, '(?<$1>')
-    .replace(/\(\?P=([A-Za-z_]\w*)\)/g, '\\k<$1>');
+    .replace(/\(\?P=([A-Za-z_]\w*)\)/g, '\\k<$1>')
+    .replace(/\(\?>/g, '(?:')
+    .replace(/([*+?}])\+/g, '$1');
   try {
     new RegExp(jsPattern);
     return true;
