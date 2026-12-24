@@ -208,10 +208,10 @@ const pendingRenames = new WeakMap<State, RenameStep[]>();
 // After a change of sets, a rename may belong to a set that is deleted or inactive now.
 // Record which categories are left: a path that leads to none of them keeps its old name.
 function checkPendingRenames(state: State) {
-  const pending = pendingRenames.get(state);
-  if (pending?.length) {
+  const steps = pendingRenames.get(state);
+  if (steps?.length) {
     const categories = state.classes.map(c => [...c.name]);
-    pendingRenames.set(state, [...pending, { categories }]);
+    pendingRenames.set(state, [...steps, { categories }]);
   }
 }
 
