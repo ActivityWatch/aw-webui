@@ -21,7 +21,8 @@ for (const file of files) {
     parse(source, { ecmaVersion: 2019 });
   } catch (error) {
     if (error.pos === undefined) throw error;
-    errors.push(`${file}: ${error.message}\n  …${source.slice(error.pos - 60, error.pos + 40)}…`);
+    const context = source.slice(Math.max(0, error.pos - 60), error.pos + 40);
+    errors.push(`${file}: ${error.message}\n  …${context}…`);
   }
 }
 if (files.length === 0) errors.push(`No scripts found in ${dist}, build the page first.`);
