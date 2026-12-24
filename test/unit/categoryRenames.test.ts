@@ -204,6 +204,20 @@ describe('with two category sets', () => {
     expect(movedUpdates()).toEqual([{ alerts: [goal('Media', 'Code')] }]);
   });
 
+  test('a category renamed twice and deleted leaves no goal on a name it had in between', async () => {
+    store.category_sets = [
+      { id: 'a', categories: [category('Work')] },
+      { id: 'b', categories: [category('Job')] },
+    ];
+    store.discardChanges();
+    rename(['Work'], ['Job']);
+    rename(['Job'], ['Career']);
+    store.removeClass(store.get_category(['Career']).id);
+    store.setActiveSets(['a', 'b']);
+    await store.save();
+    expect(movedUpdates()).toEqual([]);
+  });
+
   test('adding a second set keeps the move', async () => {
     store.setActiveSets(['a', 'b']);
     await store.save();
