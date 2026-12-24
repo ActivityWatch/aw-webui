@@ -331,50 +331,30 @@ describe('AwNotifySettings', () => {
     );
   });
 
-  test('re-enabling does not report a previous run as stopped', async () => {
-    // The heartbeat bucket outlives the daemon, so a stale last event after a
-    // fresh enable says nothing about the daemon that is starting now.
+  test('enabling hides the reading from page load until a new one arrives', async () => {
     mockGet.mockResolvedValue({ data: { enabled: false, alerts: [] } });
     mockGetBuckets.mockResolvedValue({ 'aw-notify_host': {} });
-    const stale = new Date(Date.now() - 3_600_000).toISOString();
-    mockGetEvents.mockResolvedValue([{ timestamp: stale, duration: 5 }]);
-    const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key },
-    });
-    await flushPromises();
-
-    wrapper.vm.enabled = true;
-    await wrapper.vm.save();
-    await flushPromises();
-
-    expect(wrapper.vm.liveness).toBe('never');
-
-    // Once the daemon we just started heartbeats, it reports running.
     mockGetEvents.mockResolvedValue([{ timestamp: new Date().toISOString(), duration: 5 }]);
-    await wrapper.vm.refreshLiveness();
-    expect(wrapper.vm.liveness).toBe('running');
-    wrapper.destroy();
-  });
-
-  test('re-enable with no new heartbeat becomes stopped after the stale window', async () => {
-    mockGet.mockResolvedValue({ data: { enabled: false, alerts: [] } });
-    mockGetBuckets.mockResolvedValue({ 'aw-notify_host': {} });
-    const stale = new Date(Date.now() - 3_600_000).toISOString();
-    mockGetEvents.mockResolvedValue([{ timestamp: stale, duration: 5 }]);
     const wrapper: any = shallowMount(AwNotifySettings, {
       mocks: { $t: key => key },
     });
     await flushPromises();
+    expect(wrapper.vm.liveness).toBe('running');
 
+    // aw-notify has stopped since, and the server is slow to say so.
+    let answer: (events: unknown[]) => void;
+    mockGetEvents.mockReturnValue(new Promise(resolve => (answer = resolve)));
     wrapper.vm.enabled = true;
     await wrapper.vm.save();
     await flushPromises();
-    expect(wrapper.vm.liveness).toBe('never');
+    expect(wrapper.find('[data-test="aw-notify-liveness"]').exists()).toBe(false);
 
-    wrapper.vm.livenessSince = new Date(Date.now() - 31_000);
-    await wrapper.vm.refreshLiveness();
-    expect(wrapper.vm.liveness).toBe('stopped');
-    wrapper.destroy();
+    // Saving starts nothing, so an old heartbeat reads as stopped at once.
+    answer([{ timestamp: new Date(Date.now() - 3_600_000).toISOString(), duration: 5 }]);
+    await flushPromises();
+    expect(wrapper.find('[data-test="aw-notify-liveness"]').text()).toBe(
+      'settings.notifications.livenessStopped'
+    );
   });
 
   describe('liveness polling', () => {
