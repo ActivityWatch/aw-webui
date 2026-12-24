@@ -184,10 +184,7 @@ export default {
     };
   },
   computed: {
-    ...mapState(useSettingsStore, ['always_active_pattern', 'timelineShowCategorized']),
-    showCategorized() {
-      return this.timelineShowCategorized !== false;
-    },
+    ...mapState(useSettingsStore, ['always_active_pattern']),
     swimlaneOptions() {
       return [
         { value: null, text: this.$t('ui.timeline.none') },
@@ -197,6 +194,9 @@ export default {
     },
     timelineGroupGranularity() {
       return Number(useSettingsStore().timelineGroupGranularity);
+    },
+    showCategorized() {
+      return useSettingsStore().timelineShowCategorized !== false;
     },
     timeintervalDefaultDuration() {
       const settingsStore = useSettingsStore();
