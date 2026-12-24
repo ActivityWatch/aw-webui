@@ -608,24 +608,23 @@ export const browser_appnames: Record<string, string[]> = {
   helium: ['net.imput.helium'],
 };
 
-// Returns a list of (browserName, bucketId) pairs for found browser buckets
-function browsersWithBuckets(browserbuckets: string[]): [string, string][] {
-  const browsername_to_bucketid: [string, string | undefined][] = _.map(
-    Object.keys(browser_appnames),
-    browserName => {
+// Returns a list of (browserName, bucketIds) pairs for found browser buckets.
+// A browser has several buckets when its profiles are named in the extension settings.
+function browsersWithBuckets(browserbuckets: string[]): [string, string[]][] {
+  return Object.keys(browser_appnames)
+    .map((browserName): [string, string[]] => {
       const prefix = `aw-watcher-web-${browserName}`;
-      const bucketId = _.find(
-        browserbuckets,
-        bucket_id =>
-          bucket_id === prefix ||
-          bucket_id.startsWith(`${prefix}_`) ||
-          bucket_id.startsWith(`${prefix}-synced-from-`)
-      );
-      return [browserName, bucketId];
-    }
-  );
-  // Skip browsers for which a bucket couldn't be found
-  return _.filter(browsername_to_bucketid, ([, bucketId]) => bucketId !== undefined);
+      return [
+        browserName,
+        browserbuckets.filter(
+          bucket_id =>
+            bucket_id === prefix ||
+            bucket_id.startsWith(`${prefix}_`) ||
+            bucket_id.startsWith(`${prefix}-synced-from-`)
+        ),
+      ];
+    })
+    .filter(([, bucketIds]) => bucketIds.length > 0);
 }
 
 // Case-insensitive regex patterns covering all OS/platform process name variants
@@ -716,9 +715,16 @@ function browserEvents(params: DesktopQueryParams): string {
     browser_events = [];
   `;
 
-  _.each(browsers, ([browserName, bucketId]) => {
+  _.each(browsers, ([browserName, [bucketId, ...otherBucketIds]]) => {
     const browser_appnames_str = JSON.stringify(browser_appnames[browserName]);
-    code += `events_${browserName} = flood(query_bucket("${bucketId}"));
+    code += `events_${browserName} = flood(query_bucket("${bucketId}"));`;
+    // Each open profile records its active tab even when another profile's window has
+    // focus, so the buckets can overlap. Count that time once; the first bucket wins.
+    otherBucketIds.forEach(otherBucketId => {
+      code += `
+       events_${browserName} = union_no_overlap(events_${browserName}, flood(query_bucket("${otherBucketId}")));`;
+    });
+    code += `
        window_${browserName} = filter_keyvals(events, "app", ${browser_appnames_str});`;
 
     // Add regex-based matching to cover case/spacing/versioning variants (e.g., Firefox.exe, firefox-esr-esr140).
