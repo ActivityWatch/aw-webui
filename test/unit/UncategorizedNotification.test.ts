@@ -2,6 +2,7 @@ import { createLocalVue, shallowMount } from '@vue/test-utils';
 import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
 import moment from 'moment';
 import UncategorizedNotification from '~/components/UncategorizedNotification.vue';
+import { useActivityStore } from '~/stores/activity';
 
 const localVue = createLocalVue();
 localVue.use(PiniaVuePlugin);
@@ -14,6 +15,7 @@ function mount(propsData) {
     pinia,
     propsData,
     mocks: { $t: (key: string) => key, $route: { query: {} } },
+    stubs: { 'router-link': true },
   } as any);
 }
 
@@ -85,6 +87,50 @@ describe('UncategorizedNotification period wording', () => {
     const vm: any = wrapper.vm;
     jest.advanceTimersByTime(1000);
     expect(vm.periodText).toBe('uncategorized.periodThisYear');
+    wrapper.destroy();
+  });
+});
+
+describe('UncategorizedNotification during a refresh', () => {
+  const day = (date: string) => ({ start: `${date}T04:00:00+01:00`, length: [1, 'day'] });
+  const categories = (uncategorized: number, work: number) =>
+    [
+      { duration: uncategorized, data: { $category: ['Uncategorized'] } },
+      { duration: work, data: { $category: ['Work'] } },
+    ] as any;
+
+  test('stays while the same day loads again, then shows the new numbers', async () => {
+    const wrapper = mount({ periodLength: 'day', timeperiod: day('2026-12-01') });
+    const vm: any = wrapper.vm;
+    const store = useActivityStore();
+    expect(vm.isVisible).toBe(false);
+
+    store.category.top = categories(6000, 4000);
+    await vm.$nextTick();
+    expect(vm.isVisible).toBe(true);
+
+    store.category.top = null; // what a refresh does first
+    await vm.$nextTick();
+    expect(vm.isVisible).toBe(true);
+    expect(vm.ratio).toBeCloseTo(0.6);
+
+    store.category.top = categories(1000, 9000);
+    await vm.$nextTick();
+    expect(vm.isVisible).toBe(false);
+    wrapper.destroy();
+  });
+
+  test('does not carry the numbers over to another day', async () => {
+    const wrapper = mount({ periodLength: 'day', timeperiod: day('2026-12-01') });
+    const vm: any = wrapper.vm;
+    const store = useActivityStore();
+    store.category.top = categories(6000, 4000);
+    await vm.$nextTick();
+
+    await wrapper.setProps({ timeperiod: day('2026-12-02') });
+    store.category.top = null;
+    await vm.$nextTick();
+    expect(vm.isVisible).toBe(false);
     wrapper.destroy();
   });
 });
