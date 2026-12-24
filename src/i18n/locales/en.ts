@@ -423,6 +423,11 @@ export default {
     exportFailed: 'Export failed: {error}',
   },
   activity: {
+    sameNameDevices: {
+      title: 'More than one computer has the same name:',
+      body: 'Activity shows only one of them. Give each computer its own name; the others are listed on the Data page.',
+      link: 'Syncing',
+    },
     watcherLiveness: {
       stopped: 'Watcher stopped:',
       lastReported: '{name} last reported {ago}.',
