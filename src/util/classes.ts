@@ -104,7 +104,8 @@ export const defaultCategories: Category[] = [
     name: ['Work'],
     rule: {
       type: 'regex',
-      regex: 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian',
+      regex:
+        'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian|Microsoft Word|WINWORD|Microsoft Excel|EXCEL\\.EXE|PowerPoint|POWERPNT|Adobe Acrobat|^Acrobat( Reader|\\.exe)?$|AcroRd|Zotero|^Notion(\\.exe)?$',
     },
     data: { color: '#4ADE80', score: 10 },
   },
@@ -113,14 +114,21 @@ export const defaultCategories: Category[] = [
     rule: {
       type: 'regex',
       regex:
-        'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code|^(Windows)?Terminal(\\.exe)?$|^kitty$|Alacritty|alacritty|WezTerm|wezterm|JetBrains|jetbrains|PyCharm|pycharm|IntelliJ|^idea(64)?\\.exe$|WebStorm|webstorm|DBeaver|dbeaver|^[Pp]ostman(\\.exe)?$',
     },
   },
   {
     name: ['Work', 'Programming', 'ActivityWatch'],
     rule: { type: 'regex', regex: 'ActivityWatch|aw-', ignore_case: true },
   },
-  { name: ['Work', 'Image'], rule: { type: 'regex', regex: 'GIMP|Inkscape' } },
+  {
+    name: ['Work', 'Image'],
+    rule: {
+      type: 'regex',
+      regex:
+        'GIMP|Inkscape|^Figma(\\.exe)?$|– Figma|^(Adobe )?(Photoshop|Illustrator)( \\d+|\\.exe)?$',
+    },
+  },
   { name: ['Work', 'Video'], rule: { type: 'regex', regex: 'Kdenlive' } },
   { name: ['Work', 'Audio'], rule: { type: 'regex', regex: 'Audacity' } },
   { name: ['Work', '3D'], rule: { type: 'regex', regex: 'Blender' } },
@@ -136,7 +144,7 @@ export const defaultCategories: Category[] = [
   },
   {
     name: ['Media', 'Video'],
-    rule: { type: 'regex', regex: 'YouTube|Plex|VLC' },
+    rule: { type: 'regex', regex: 'YouTube|Plex|VLC|Netflix' },
     data: { color: '#F87171' },
   },
   {
@@ -167,7 +175,7 @@ export const defaultCategories: Category[] = [
     rule: {
       type: 'regex',
       regex:
-        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
+        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$|^(Zoom|zoom\\.us|Zoom\\.exe|zoom)$|Zoom Workplace|Microsoft Teams',
     },
   },
   {
@@ -176,6 +184,26 @@ export const defaultCategories: Category[] = [
   },
   { name: ['Uncategorized'], rule: { type: null }, data: { color: COLOR_UNCAT } },
 ];
+
+// The defaults as shipped before adding common office, design, terminal, and
+// meeting apps. Only used to recognize untouched saved defaults.
+const PRE_OFFICE_DESIGN_RULES = new Map<string, string>([
+  ['Work', 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian'],
+  [
+    'Work>Programming',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+  ],
+  ['Work>Image', 'GIMP|Inkscape'],
+  ['Media>Video', 'YouTube|Plex|VLC'],
+  [
+    'Comms>IM',
+    'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
+  ],
+]);
+const preOfficeDesignDefaults = defaultCategories.map(cat => {
+  const regex = PRE_OFFICE_DESIGN_RULES.get(cat.name.join('>'));
+  return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
+});
 
 // First-run settings saves persisted these exact rules before #495. Recognize
 // the complete old taxonomy for preset activation, without rewriting user data
@@ -191,7 +219,7 @@ const PRE_COMMON_APP_RULES = new Map<string, string>([
   ],
   ['Comms>Email', 'Gmail|Thunderbird|mutt|alpine'],
 ]);
-const preCommonAppCategories = defaultCategories.map(cat => {
+const preCommonAppCategories = preOfficeDesignDefaults.map(cat => {
   const regex = PRE_COMMON_APP_RULES.get(cat.name.join('>'));
   return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
 });
@@ -481,7 +509,7 @@ function matchesInstallDefault(
 
 // Retain the install-default signature from before the Kate whole-field fix.
 // This is only a detection reference; persisted rules are never rewritten.
-const preKateFixDefaults: Category[] = defaultCategories.map(c =>
+const preKateFixDefaults: Category[] = preOfficeDesignDefaults.map(c =>
   categoryNameKey(c) === 'Work>Programming'
     ? {
         ...c,
@@ -499,6 +527,7 @@ export function classesLookUnconfigured(classes: Category[] | undefined | null):
   if (classes == null) return true;
   if (classes.length === 0) return false;
   if (matchesInstallDefault(classes, defaultCategories, true)) return true;
+  if (matchesInstallDefault(classes, preOfficeDesignDefaults, true)) return true;
   if (matchesInstallDefault(classes, preCommonAppCategories, true)) return true;
   if (matchesInstallDefault(classes, preKateFixDefaults, true)) return true;
   return getPresetCategorySets().some(p => matchesInstallDefault(classes, p.categories));
