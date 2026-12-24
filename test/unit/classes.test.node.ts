@@ -259,6 +259,10 @@ test.each<[string, string, string[] | null]>([
   ['Adobe Photoshop', 'banner.psd', ['Work', 'Image']],
   ['Firefox', 'Netflix - Watch TV Shows', ['Media', 'Video']],
   ['Zoom', 'Weekly Standup', ['Comms', 'IM']],
+  ['zoom.us', 'Zoom Meeting', ['Comms', 'IM']],
+  ['Zoom.exe', 'Zoom Meeting', ['Comms', 'IM']],
+  ['zoom', 'Zoom Meeting', ['Comms', 'IM']],
+  ['Notion.exe', 'Q4 Notes', ['Work']],
   ['Microsoft Teams', 'Design Sync', ['Comms', 'IM']],
   ['Firefox', 'How to zoom in on a photo', null],
 ])('default common-app rule for app=%s title=%s', (app, title, expected) => {
