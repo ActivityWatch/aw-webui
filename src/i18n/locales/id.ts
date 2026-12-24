@@ -361,10 +361,9 @@ export default {
     importing: 'Mengimpor...',
     importSuccess: 'Impor berhasil diselesaikan!',
     importFailedGeneric: 'Impor gagal, lihat log aw-server untuk info lebih lanjut',
-    importHelpNew:
-      'Berikan file JSON yang diekspor dari satu bucket atau dari beberapa bucket. Impor gagal jika sudah ada bucket dengan ID yang sama.',
+    importHelpNew: 'Berikan file JSON yang diekspor dari satu bucket atau dari beberapa bucket.',
     exportHelp:
-      'Unduh semua bucket di server ini sebagai satu file JSON. Gunakan ini untuk pencadangan.',
+      'Unduh semua bucket di server ini sebagai satu file JSON. Gunakan ini untuk pencadangan. Kategori dan pengaturan tidak disertakan. Ekspor kategori Anda di Pengaturan > Pengategorian.',
     currentDevice: '(perangkat saat ini)',
     lastUpdated: 'Terakhir diperbarui:',
     firstSeen: 'Pertama terlihat:',

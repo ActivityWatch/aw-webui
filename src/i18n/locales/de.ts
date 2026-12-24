@@ -382,9 +382,9 @@ export default {
     importing: 'Importiere…',
     importSuccess: 'Import erfolgreich abgeschlossen!',
     importFailedGeneric: 'Import fehlgeschlagen, siehe aw-server-Logs für weitere Informationen',
-    importHelpNew:
-      'JSON-Datei aus einem oder mehreren Buckets. Der Import schlägt fehl, wenn bereits ein Bucket mit derselben ID existiert.',
-    exportHelp: 'Alle Buckets auf diesem Server als eine JSON-Datei herunterladen. Für Backups.',
+    importHelpNew: 'JSON-Datei aus einem oder mehreren Buckets.',
+    exportHelp:
+      'Alle Buckets auf diesem Server als eine JSON-Datei herunterladen. Für Backups. Kategorien und Einstellungen sind nicht enthalten. Kategorien unter Einstellungen > Kategorisierung exportieren.',
     currentDevice: '(aktuelles Gerät)',
     lastUpdated: 'Zuletzt aktualisiert:',
     firstSeen: 'Zuerst gesehen:',

@@ -354,9 +354,9 @@ export default {
     importing: 'جارٍ الاستيراد...',
     importSuccess: 'اكتمل الاستيراد بنجاح!',
     importFailedGeneric: 'فشل الاستيراد، راجع سجلات aw-server لمزيد من المعلومات',
-    importHelpNew:
-      'قدّم ملف JSON مُصدَّرًا من bucket واحد أو من عدة buckets. يفشل الاستيراد إذا كان هناك bucket بالمعرّف نفسه موجودًا بالفعل.',
-    exportHelp: 'نزّل كل bucket على هذا الخادم في ملف JSON واحد. استخدم هذا للنسخ الاحتياطي.',
+    importHelpNew: 'قدّم ملف JSON مُصدَّرًا من bucket واحد أو من عدة buckets.',
+    exportHelp:
+      'نزّل كل bucket على هذا الخادم في ملف JSON واحد. استخدم هذا للنسخ الاحتياطي. لا يتضمن الملف الفئات ولا الإعدادات. صدّر الفئات من الإعدادات > التصنيف.',
     currentDevice: '(الجهاز الحالي)',
     lastUpdated: 'آخر تحديث:',
     firstSeen: 'أول ظهور:',

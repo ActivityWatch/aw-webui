@@ -373,9 +373,9 @@ export default {
     importing: '匯入中…',
     importSuccess: '匯入成功！',
     importFailedGeneric: '匯入失敗，詳情請查看 aw-server 記錄檔',
-    importHelpNew:
-      '請提供從單一或多個資料桶匯出的 JSON 檔案。若已有相同 ID 的資料桶，匯入將會失敗。',
-    exportHelp: '將此伺服器上的所有資料桶下載為單一 JSON 檔案，可用於備份。',
+    importHelpNew: '請提供從單一或多個資料桶匯出的 JSON 檔案。',
+    exportHelp:
+      '將此伺服器上的所有資料桶下載為單一 JSON 檔案，可用於備份。其中不含分類與設定。請在「設定 > 分類」匯出分類。',
     currentDevice: '（目前裝置）',
     lastUpdated: '最後更新：',
     firstSeen: '首次記錄：',

@@ -369,9 +369,9 @@ export default {
     importFailedGeneric:
       'Échec de l’importation, consultez les journaux d’aw-server pour plus d’informations',
     importHelpNew:
-      'Fournissez un fichier JSON exporté depuis un seul bucket ou depuis plusieurs buckets. L’importation échoue si un bucket avec le même ID existe déjà.',
+      'Fournissez un fichier JSON exporté depuis un seul bucket ou depuis plusieurs buckets.',
     exportHelp:
-      'Téléchargez tous les buckets de ce serveur dans un seul fichier JSON. Utile pour les sauvegardes.',
+      'Téléchargez tous les buckets de ce serveur dans un seul fichier JSON. Utile pour les sauvegardes. Les catégories et les paramètres ne sont pas inclus. Exportez vos catégories dans Paramètres > Catégorisation.',
     currentDevice: '(l’appareil actuel)',
     lastUpdated: 'Dernière mise à jour :',
     firstSeen: 'Première apparition :',
