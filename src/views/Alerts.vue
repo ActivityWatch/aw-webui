@@ -15,6 +15,19 @@ div
   b-alert(v-if="hostnames.length === 0" show variant="info")
     | {{ $t('ui.alerts.noHost') }}
 
+  // Goals are counted for one device, so always say which.
+  div.d-flex.align-items-center.mb-3(v-if="hostname")
+    label.mb-0.mr-2(for="alerts-device") {{ $t('ui.bucketDetail.hostname') }}
+    b-form-select#alerts-device(
+      v-if="hostnames.length > 1"
+      size="sm"
+      :value="hostname"
+      :options="hostnames"
+      @change="onHostChange"
+      style="width: auto"
+    )
+    b#alerts-device(v-else) {{ hostname }}
+
   b-card(v-for="alert in alerts", :key="alert.name")
     b-button.float-right(@click="deleteAlert(alert.name)" size="sm" variant="outline-danger" :disabled="saving")
       icon(name="trash")
@@ -69,6 +82,7 @@ import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
 import { get_day_start_with_offset } from '~/util/time';
+import { deviceHostnames } from '~/util/hostnames';
 import { cleanAlertGoal, cleanAlertGoals, getDefaultAlertGoals } from '~/util/alerts';
 
 export default {
@@ -94,6 +108,8 @@ export default {
 
       hostnames: [],
       hostname: '',
+      // Counts device changes, so a check started before one can be told apart.
+      host_changes: 0,
 
       last_updated: null,
 
@@ -134,9 +150,12 @@ export default {
     // Filter to hosts that actually have the buckets we query against.
     // Prevents "There's no bucket named 'aw-watcher-afk_<host>'" when the
     // hosts list contains a stale hostname with only one orphan bucket.
-    this.hostnames = this.bucketsStore.hosts.filter(
-      h =>
-        this.bucketsStore.bucketsWindow(h).length > 0 && this.bucketsStore.bucketsAFK(h).length > 0
+    this.hostnames = deviceHostnames(
+      this.bucketsStore.hosts.filter(
+        h =>
+          this.bucketsStore.bucketsWindow(h).length > 0 &&
+          this.bucketsStore.bucketsAFK(h).length > 0
+      )
     );
     this.hostname = this.hostnames[0];
   },
@@ -206,8 +225,19 @@ export default {
       }
     },
 
+    onHostChange: async function (hostname) {
+      this.hostname = hostname;
+      this.host_changes++;
+      // The times shown belong to the previous device.
+      this.alert_times = [];
+      this.last_updated = null;
+      this.error = '';
+      await this.check();
+    },
+
     // Check current time of alert goals
     check: async function () {
+      const host_changes = this.host_changes;
       let query = canonicalEvents({
         ...this.bucketsStore.desktopBucketIds(this.hostname),
         filter_afk: this.filter_afk,
@@ -235,10 +265,13 @@ export default {
       try {
         this.status = 'searching';
         const data = await this.$aw.query(timeperiods, query_array);
+        // Another device was chosen while this query ran.
+        if (host_changes !== this.host_changes) return;
         this.events = data[0];
         this.error = '';
       } catch (e) {
         console.error(e);
+        if (host_changes !== this.host_changes) return;
         this.error = e?.response?.data?.message || e?.message || this.$t('common.requestFailed');
         return;
       } finally {

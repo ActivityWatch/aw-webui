@@ -523,3 +523,93 @@ describe('Alerts auto-refresh', () => {
     expect(wrapper.vm.running_interval).toBeNull();
   });
 });
+
+describe('Alerts device', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  const settle = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+
+  const bucketsFor = (...hosts) =>
+    hosts.flatMap(h => [
+      { id: `aw-watcher-window_${h}`, type: 'currentwindow', hostname: h, data: {} },
+      { id: `aw-watcher-afk_${h}`, type: 'afkstatus', hostname: h, data: {} },
+    ]);
+
+  async function mountWithHosts(...hosts) {
+    const mounted = mountAlerts({ full: true, storedAlerts: [] });
+    useBucketsStore().update_buckets(<any[]>bucketsFor(...hosts));
+    await settle();
+    // mountAlerts() presets a hostname that these buckets do not have.
+    await mounted.wrapper.setData({ hostname: mounted.wrapper.vm.hostnames[0] });
+    return mounted;
+  }
+
+  const work = duration => [[{ duration, data: { $category: ['Work'] } }]];
+
+  test('names the only device without offering a choice', async () => {
+    const { wrapper } = await mountWithHosts('laptop');
+    expect(wrapper.find('b#alerts-device').text()).toBe('laptop');
+    expect(wrapper.find('select#alerts-device').exists()).toBe(false);
+    wrapper.destroy();
+  });
+
+  test('counts another device once it is chosen', async () => {
+    const { wrapper, query } = await mountWithHosts('desktop', 'laptop', 'unknown');
+    const select = wrapper.find('select#alerts-device');
+    expect(select.element.value).toBe('desktop');
+    expect(select.findAll('option').wrappers.map(o => o.text())).toEqual(['desktop', 'laptop']);
+
+    query.mockResolvedValueOnce(work(60));
+    await wrapper.vm.check();
+    expect(query.mock.calls[0][1].join()).toContain('aw-watcher-window_desktop');
+    expect(wrapper.vm.alertTime(['Work'])).toBe(60);
+
+    let finish;
+    query.mockReturnValueOnce(new Promise(resolve => (finish = () => resolve(work(600)))));
+    await select.setValue('laptop');
+    // The desktop's time must not stay on screen under the laptop's name.
+    expect(wrapper.vm.alertTime(['Work'])).toBe(0);
+    finish();
+    await settle();
+    expect(query.mock.calls[1][1].join()).toContain('aw-watcher-window_laptop');
+    expect(wrapper.vm.alertTime(['Work'])).toBe(600);
+    wrapper.destroy();
+  });
+
+  test.each(['resolves', 'rejects'])(
+    'ignores a check from before the device was changed that %s late',
+    async outcome => {
+      const { wrapper, query } = await mountWithHosts('desktop', 'laptop');
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      let finish;
+      query.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          finish = () =>
+            outcome === 'resolves' ? resolve(work(60)) : reject(new Error('desktop'));
+        })
+      );
+      const desktopCheck = wrapper.vm.check();
+
+      query.mockResolvedValueOnce(work(600));
+      await wrapper.find('select#alerts-device').setValue('laptop');
+      await settle();
+      expect(wrapper.vm.alertTime(['Work'])).toBe(600);
+
+      // Back on the desktop, the first desktop check is still out of date.
+      query.mockResolvedValueOnce(work(120));
+      await wrapper.find('select#alerts-device').setValue('desktop');
+      await settle();
+      finish();
+      await desktopCheck;
+
+      expect(wrapper.vm.alertTime(['Work'])).toBe(120);
+      expect(wrapper.vm.error).toBe('');
+      logged.mockRestore();
+      wrapper.destroy();
+    }
+  );
+});
