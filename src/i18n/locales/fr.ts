@@ -165,6 +165,8 @@ export default {
         'Les applications ou titres correspondant à cette expression régulière ne seront jamais comptés comme AFK.',
       help2:
         'Permet de compter le temps comme actif malgré l’absence d’entrée (réunions, jeux avec manette, etc.). Une chaîne vide désactive cette option.',
+      caseSensitive:
+        'Les majuscules et minuscules doivent correspondre : zoom ne correspond pas à Zoom.',
       example: 'Exemple d’expression :',
       invalid: 'Motif invalide',
       tooBroad: 'Motif trop large',

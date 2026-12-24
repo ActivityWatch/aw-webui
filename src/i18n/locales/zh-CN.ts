@@ -155,6 +155,7 @@ export default {
       help1: '匹配此正则表达式的应用或窗口标题不会被计为离开键盘（AFK）。',
       help2:
         '参加会议或使用手柄玩游戏时，即使没有键鼠输入，也可以将时间计为活跃。留空表示关闭此设置。',
+      caseSensitive: '区分大小写：zoom 不匹配 Zoom。',
       example: '示例表达式：',
       invalid: '模式无效',
       tooBroad: '模式过宽',

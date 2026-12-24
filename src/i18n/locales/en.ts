@@ -197,6 +197,7 @@ export default {
         'Apps or window titles matching this regular expression will not be counted as inactive in activity reports.',
       help2:
         'Can be used to count time as active, despite no input (like meetings, or games with controllers). An empty string disables it.',
+      caseSensitive: 'Upper and lower case must match: zoom does not match Zoom.',
       example: 'Example expression:',
       invalid: 'Invalid pattern',
       tooBroad: 'Pattern too broad',

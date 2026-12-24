@@ -165,6 +165,7 @@ export default {
         'Apps ou títulos que correspondam a esta expressão regular nunca serão contados como AFK.',
       help2:
         'Pode ser usado para contar o tempo como ativo mesmo sem entrada do usuário (como reuniões ou jogos com controle). Uma string vazia desativa o recurso.',
+      caseSensitive: 'Maiúsculas e minúsculas devem coincidir: zoom não corresponde a Zoom.',
       example: 'Exemplo de expressão:',
       invalid: 'Padrão inválido',
       tooBroad: 'Padrão muito abrangente',
