@@ -205,6 +205,8 @@ import 'vue-awesome/icons/layer-group';
 import 'vue-awesome/icons/sync';
 import 'vue-awesome/icons/key';
 import 'vue-awesome/icons/external-link-alt';
+import 'vue-awesome/icons/pause';
+import 'vue-awesome/icons/play';
 
 import _ from 'lodash';
 

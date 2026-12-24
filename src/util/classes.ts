@@ -579,12 +579,17 @@ export function loadCategories(): { sets: CategorySet[]; activeIds: string[] } {
   return { sets, activeIds };
 }
 
+/** Rank of a category without an explicit priority: 10 per level of depth. */
+export function defaultCategoryRank(depth: number): number {
+  return depth * 10;
+}
+
 function categoryRank(category: Category): number {
   const explicit = category.rule.priority ?? category.rule.weight;
   if (typeof explicit === 'number' && Number.isInteger(explicit)) {
     return explicit;
   }
-  return category.name.length * 10;
+  return defaultCategoryRank(category.name.length);
 }
 
 /**

@@ -12,6 +12,9 @@ export const NATIVE_MENU_ACTIONS = [
   { id: 'sync-settings', label: 'nav.syncSettings', icon: 'sync' },
   { id: 'auth-settings', label: 'nav.apiAuthentication', icon: 'key' },
   { id: 'open-in-browser', label: 'nav.openInBrowser', icon: 'external-link-alt' },
+  // The app reports whichever of the two applies.
+  { id: 'pause-logging', label: 'nav.pauseLogging', icon: 'pause' },
+  { id: 'resume-logging', label: 'nav.resumeLogging', icon: 'play' },
 ];
 
 const KNOWN_ACTIONS = NATIVE_MENU_ACTIONS.map(a => a.id);

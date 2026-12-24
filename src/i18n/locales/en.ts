@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Sync settings',
     apiAuthentication: 'API authentication',
     openInBrowser: 'Open in browser',
+    pauseLogging: 'Pause web and media logging',
+    resumeLogging: 'Resume web and media logging',
     app: 'App',
   },
   footer: {
@@ -126,6 +128,10 @@ export default {
       groupGranularity: 'Group short events (seconds)',
       groupGranularityHelp:
         'Combines consecutive short events into groups of this duration. Set to 0 to turn grouping off. The timeline duration filter remains independent and removes events before grouping.',
+      timeFormat: 'Time format',
+      timeFormat24h: '24-hour (13:00)',
+      timeFormat12h: '12-hour (1:00 PM)',
+      timeFormatHelp: 'How clock times are shown on the timeline axis and in event tooltips.',
     },
     landingPage: {
       title: 'Landing page',
@@ -193,6 +199,7 @@ export default {
         'Apps or window titles matching this regular expression will not be counted as inactive in activity reports.',
       help2:
         'Can be used to count time as active, despite no input (like meetings, or games with controllers). An empty string disables it.',
+      caseSensitive: 'Upper and lower case must match: zoom does not match Zoom.',
       example: 'Example expression:',
       invalid: 'Invalid pattern',
       tooBroad: 'Pattern too broad',
@@ -590,6 +597,8 @@ export default {
     scrollHint: 'Scroll to zoom, swipe/horizontal-scroll to pan, arrow keys to navigate',
     loading: 'Loading...',
     categorizedRow: 'Categorized',
+    loadError: 'Could not load events for this range.',
+    retry: 'Retry',
   },
   stopwatch: {
     title: 'Stopwatch',
@@ -995,6 +1004,8 @@ export default {
       rule: 'Rule',
       type: 'Type',
       pattern: 'Pattern',
+      addPattern: 'Add pattern',
+      removePattern: 'Remove pattern {number}',
       caseInsensitive: 'Case insensitive',
       matchFields: 'Match fields',
       matchFieldsHelp: 'Leave blank to match every string field (default).',
@@ -1005,6 +1016,8 @@ export default {
       score: 'Score',
       invalidScore:
         'Enter a finite number or choose Inherit parent score. Use 1.125 for a decimal or 1125 for a whole number instead of 1,125.',
+      scoreHint:
+        'Scores add up in the {score} visualization. To show it on the {activity} page, click {editView}, then {addVisualization}, and choose {score} from the new panel’s settings menu. Click {save} to keep it.',
       nameTaken: 'Another category already has this name under this parent.',
       descendantTaken:
         'A subcategory would move to {path}, which already exists. Rename or move that category first.',
@@ -1067,6 +1080,7 @@ export default {
       none: 'none',
       groupByCategory: 'Group by category',
       groupByBucketType: 'Group by bucket type',
+      showCategorizedRow: 'Show Categorized row',
       groupedEvents: '{count} events · {duration}',
       collapseGroups: 'Collapse groups',
       groupBreakdown: 'Activity breakdown',

@@ -9,7 +9,14 @@ div
     p.mb-0.mt-2
       a(href="https://docs.activitywatch.net/en/latest/watchers.html" target="_blank" rel="noopener") {{ $t('home.documentation') }}
 
-  input-timeinterval(v-model="daterange", :defaultDuration="timeintervalDefaultDuration", :maxDuration="maxDuration", :allowTime="true").mb-3
+  input-timeinterval(
+    v-model="daterange",
+    :defaultDuration="timeintervalDefaultDuration",
+    :maxDuration="maxDuration",
+    :allowTime="true",
+    :initialStart="urlRange.start",
+    :initialEnd="urlRange.end"
+  ).mb-3
 
   // Toolbar: filters (primary), display kebab (swimlanes etc.), event count,
   // and keyboard hint. Flex-wrap so it doesn't overlap at narrow widths.
@@ -108,12 +115,23 @@ div
         :active="swimlane === opt.value"
         @click="swimlane = opt.value"
       ) {{ opt.text }}
+      b-dropdown-divider
+      // Off skips the categorization query, which dominates load time with
+      // many regex rules (ActivityWatch/aw-webui#1451).
+      b-dropdown-item-button(
+        :active="showCategorized"
+        @click="toggleCategorized"
+      ) {{ $t('ui.timeline.showCategorizedRow') }}
 
     div.timeline-chip.mr-2.text-muted
       | {{ num_events }} {{ $t('timeline.eventsShown') }}
 
     small.text-muted.ml-auto(v-if="view_mode === 'timeline'")
       | {{ $t('timeline.scrollHint') }}
+
+  b-alert.mb-2(v-if="loadError", variant="danger", show, role="alert")
+    | {{ $t('timeline.loadError') }}
+    b-button.ml-2(size="sm", variant="outline-danger", @click="getBuckets()") {{ $t('timeline.retry') }}
 
   b-alert.mb-2(v-if="buckets !== null && num_events === 0", variant="warning", show)
     | {{ $t('timeline.noEvents') }}
@@ -129,7 +147,7 @@ div
 
     aw-devonly(:reason="$t('ui.devOnly.timelineExperiment')")
       aw-calendar(:buckets="buckets", :categorizedEvents="categorizedEvents")
-  div(v-else)
+  div(v-else-if="!loadError")
     h1.aw-loading {{ $t('common.loading') }}
 </template>
 
@@ -161,6 +179,7 @@ export default {
       buckets: null,
       categorizedEvents: [],
       categoryError: false,
+      loadError: false,
       clients: null,
       fetchSeq: 0,
       daterange: null,
@@ -178,6 +197,12 @@ export default {
   },
   computed: {
     ...mapState(useSettingsStore, ['always_active_pattern']),
+    // Range to open on, from the `start` and `end` URL query parameters.
+    urlRange() {
+      const query = this.$route ? this.$route.query : {};
+      const param = value => (typeof value === 'string' ? value : null);
+      return { start: param(query.start), end: param(query.end) };
+    },
     swimlaneOptions() {
       return [
         { value: null, text: this.$t('ui.timeline.none') },
@@ -187,6 +212,9 @@ export default {
     },
     timelineGroupGranularity() {
       return Number(useSettingsStore().timelineGroupGranularity);
+    },
+    showCategorized() {
+      return useSettingsStore().timelineShowCategorized !== false;
     },
     timeintervalDefaultDuration() {
       const settingsStore = useSettingsStore();
@@ -260,12 +288,21 @@ export default {
       this.updateTimelineWindow = false;
       this.getBuckets();
     },
+    showCategorized() {
+      this.updateTimelineWindow = false;
+      this.getBuckets();
+    },
   },
   created() {
     useCategoryStore().load();
   },
   methods: {
     categoryPathLabel,
+    toggleCategorized() {
+      useSettingsStore()
+        .update({ timelineShowCategorized: !this.showCategorized })
+        .catch(e => console.error('Failed to save the Categorized row setting', e));
+    },
     onCategorySelect(event) {
       const text = event.target.value;
       if (!text) return;
@@ -291,18 +328,52 @@ export default {
       const range = this.daterange;
       if (this.fetchedRange !== range) {
         this.fetchedRange = range;
-        this.bucketsRequest = useBucketsStore().getBucketsWithEvents({
-          start: range[0].format(),
-          end: range[1].format(),
-        });
+        const refreshBuckets = this.loadError;
+        this.loadError = false;
+        const store = useBucketsStore();
+        const fetchEvents = () =>
+          store.getBucketsWithEvents({
+            start: range[0].format(),
+            end: range[1].format(),
+          });
+        // A bucket may have been deleted in another tab. Retrying events against
+        // the cached catalogue would fail again even though the server recovered.
+        if (refreshBuckets && !this.bucketsRefreshRequest) {
+          this.bucketsRefreshRequest = store.loadBuckets().finally(() => {
+            this.bucketsRefreshRequest = null;
+          });
+        }
+        // Range changes during Retry must also wait for the fresh catalogue.
+        this.bucketsRequest = this.bucketsRefreshRequest
+          ? this.bucketsRefreshRequest.then(() =>
+              // An empty refreshed catalogue is valid; ensureLoaded would fetch it again.
+              store.buckets.length === 0 ? [] : fetchEvents()
+            )
+          : fetchEvents();
         // Let the next call retry a failed fetch
         this.bucketsRequest.catch(() => {
           if (this.fetchedRange === range) this.fetchedRange = null;
         });
       }
-      const fetched = await this.bucketsRequest;
+      let fetched;
+      try {
+        fetched = await this.bucketsRequest;
+      } catch (error) {
+        if (seq !== this.fetchSeq) return;
+        console.error('Could not load timeline events', error);
+        // Don't keep showing the previous range's events under the new range.
+        this.all_buckets = null;
+        this.hosts = null;
+        this.clients = null;
+        this.buckets = null;
+        this.categorizedEvents = [];
+        this.categoryError = false;
+        this.loadError = true;
+        return;
+      }
       // A newer call (range or filter change) took over while this one was loading
       if (seq !== this.fetchSeq) return;
+      this.loadError = false;
       this.all_buckets = Object.freeze(fetched);
 
       this.hosts = this.all_buckets
@@ -326,11 +397,15 @@ export default {
         events: ReturnType<typeof mergeCategoryIntervals>;
         error: boolean;
       }>;
-      const categoryQuery = categoryTimelineQuery(buckets, this.all_buckets, {
-        categories: useCategoryStore().classes_for_query,
-        filter_categories: this.filter_categories,
-        always_active_pattern: this.always_active_pattern || undefined,
-      });
+      // `!== false`: a caller without the computed (tests) keeps the row on.
+      const categoryQuery =
+        this.showCategorized !== false
+          ? categoryTimelineQuery(buckets, this.all_buckets, {
+              categories: useCategoryStore().classes_for_query,
+              filter_categories: this.filter_categories,
+              always_active_pattern: this.always_active_pattern || undefined,
+            })
+          : null;
       if (categoryQuery) {
         categoryPromise = getClient()
           .query([`${this.daterange[0].format()}/${this.daterange[1].format()}`], categoryQuery)

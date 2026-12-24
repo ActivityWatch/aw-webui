@@ -18,9 +18,17 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
     b-input-group.my-1(:prepend="$t('ui.categoryEditor.type')")
       b-select(v-model="editing.rule.type", :options="allRuleTypes")
     div(v-if="editing.rule.type === 'regex'")
-      b-input-group.my-1(:prepend="$t('ui.categoryEditor.pattern')")
-        b-form-input(v-model="editing.rule.regex")
-      div.d-flex
+      div.my-1(v-for="(pattern, index) in editing.rulePatterns" :key="index")
+        b-input-group
+          b-input-group-prepend
+            span.input-group-text {{ $t('ui.categoryEditor.pattern') }} {{ index + 1 }}
+          b-form-input(v-model="editing.rulePatterns[index]" :aria-label="$t('ui.categoryEditor.pattern') + ' ' + (index + 1)")
+          b-input-group-append
+            b-btn(variant="outline-danger" @click="removePattern(index)" :disabled="editing.rulePatterns.length <= 1" :aria-label="$t('ui.categoryEditor.removePattern', { number: index + 1 })")
+              icon(name="trash")
+      b-btn.mt-1(size="sm" variant="outline-primary" @click="addPattern()" :aria-label="$t('ui.categoryEditor.addPattern')")
+        icon(name="plus")
+      div.d-flex.mt-2
         div.flex-grow-1
           b-form-checkbox(v-model="editing.rule.ignore_case" switch)
             | {{ $t('ui.categoryEditor.caseInsensitive') }}
@@ -44,7 +52,7 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
           type="number"
           min="0"
           step="1"
-          :placeholder="$t('settings.categorization.priorityDefault')"
+          :placeholder="priorityPlaceholder"
           :state="priorityState"
         )
       small.text-danger(v-if="!validPriority")
@@ -68,13 +76,17 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
       b-form-input(
         v-model="editing.score"
         :state="validScore ? null : false"
-        :aria-describedby="validScore ? null : 'category-score-error-' + categoryId"
+        :aria-describedby="scoreDescribedBy"
       )
     small.text-danger(
       v-if="!validScore"
       :id="'category-score-error-' + categoryId"
     )
       | {{ $t('ui.categoryEditor.invalidScore') }}
+    //- Scores only show up in the Score visualization, which is not in the
+    //- default views, so say where to find it (#1364).
+    small.form-text.text-muted(:id="'category-score-hint-' + categoryId")
+      | {{ scoreHint }}
 
   hr
   div.my-1
@@ -87,11 +99,22 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
 import _ from 'lodash';
 import ColorPicker from '~/components/ColorPicker.vue';
 import { parseCategoryScore } from '~/util/categoryScore';
+import { splitRegexPipe, joinRegexPipe } from '~/util/validate';
 import { useCategoryStore } from '~/stores/categories';
 import { validateRegex, isRegexBroad } from '~/util/validate';
-import { CANONICAL_SELECT_KEYS, normalizeSelectKeys, isEmptyCategoryParent } from '~/util/classes';
+import {
+  CANONICAL_SELECT_KEYS,
+  defaultCategoryRank,
+  normalizeSelectKeys,
+  isEmptyCategoryParent,
+} from '~/util/classes';
 
 import 'vue-awesome/icons/trash';
+import 'vue-awesome/icons/plus';
+
+function samePatterns(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((p, i) => p === b[i]);
+}
 
 // The first destination path of an edit that collides with a category
 // outside the moved subtree (the edited root first), or null when none does.
@@ -142,6 +165,9 @@ export default {
         id: 0, // Placeholder; replaced with the stored category id by resetModal()
         name: null,
         rule: {},
+        rulePatterns: [] as string[],
+        savedEmptyRows: [] as boolean[],
+        originalRegex: '',
         parent: [],
         inherit_color: true,
         color: null,
@@ -185,16 +211,31 @@ export default {
       return true;
     },
     validPattern: function () {
-      return this.editing.rule.type === 'regex' && validateRegex(this.editing.rule.regex || '');
+      if (this.editing.rule.type !== 'regex') return false;
+      return validateRegex(this.storedRegex());
     },
     broad_pattern: function () {
-      return this.editing.rule.type === 'regex' && isRegexBroad(this.editing.rule.regex || '');
+      if (this.editing.rule.type !== 'regex') return false;
+      return isRegexBroad(this.storedRegex());
     },
     nameTaken: function () {
       return this.nameCollision !== null;
     },
     nameCollision: function () {
       return findNameCollision(this.categoryStore.classes || [], this.editing);
+    },
+    scoreDescribedBy: function () {
+      const hint = 'category-score-hint-' + this.categoryId;
+      return this.validScore ? hint : `category-score-error-${this.categoryId} ${hint}`;
+    },
+    scoreHint: function () {
+      return this.$t('ui.categoryEditor.scoreHint', {
+        score: this.$t('visualizations.score'),
+        activity: this.$t('nav.activity'),
+        editView: this.$t('activityView.editView'),
+        addVisualization: this.$t('activityView.addVisualization'),
+        save: this.$t('activityView.save'),
+      });
     },
     validScore: function () {
       return this.editing.inherit_score || parseCategoryScore(this.editing.score) !== undefined;
@@ -204,6 +245,15 @@ export default {
         return true;
       }
       return this.priorityFromInput(this.editing.priority) !== undefined;
+    },
+    // Show the rank a blank priority falls back to, which depends on the depth
+    // the category is saved at. The field itself stays blank, so the saved rule
+    // still follows the depth if the category is moved later.
+    priorityPlaceholder: function () {
+      const isValid = s => s !== null && s !== undefined && s !== '';
+      const parent = Array.isArray(this.editing.parent) ? this.editing.parent.filter(isValid) : [];
+      const rank = defaultCategoryRank(parent.length + 1);
+      return `${this.$t('settings.categorization.priorityDefault')} (${rank})`;
     },
     priorityState: function () {
       if (
@@ -235,6 +285,30 @@ export default {
     }
   },
   methods: {
+    storedRegex() {
+      const patterns = this.editing.rulePatterns;
+      if (Array.isArray(patterns) && patterns.length) {
+        const original = this.editing.originalRegex || this.editing.rule.regex || '';
+        // Only a row that was already an empty alternative in the saved rule
+        // may stay empty. Cleared non-empty rows and new placeholders are omitted.
+        const storedPatterns = patterns.filter(
+          (pattern, index) => pattern !== '' || this.editing.savedEmptyRows?.[index]
+        );
+        if (samePatterns(storedPatterns, splitRegexPipe(original))) {
+          return original;
+        }
+        const joined = joinRegexPipe(storedPatterns);
+        // An incomplete row can escape the separator or swallow it into a group
+        // or class. Reject that edit, but keep the untouched-original path above.
+        // A row may itself contain pasted top-level alternatives. Expand those
+        // for comparison; only separators inserted *between* rows must survive.
+        const alternatives = storedPatterns.flatMap(pattern =>
+          pattern === '' ? [''] : splitRegexPipe(pattern)
+        );
+        return samePatterns(splitRegexPipe(joined), alternatives) ? joined : '';
+      }
+      return this.editing.rule.regex || '';
+    },
     showModal() {
       this.$refs.edit?.show();
     },
@@ -309,6 +383,7 @@ export default {
       const rule =
         this.editing.rule.type !== 'none' ? _.cloneDeep(this.editing.rule) : { type: 'none' };
       if (rule.type === 'regex') {
+        rule.regex = this.storedRegex();
         const selected = normalizeSelectKeys(this.editing.match_fields);
         if (!selected) {
           delete rule.select_keys;
@@ -348,6 +423,15 @@ export default {
       });
       return true;
     },
+    addPattern() {
+      this.editing.rulePatterns.push('');
+      this.editing.savedEmptyRows.push(false);
+    },
+    removePattern(index: number) {
+      if (this.editing.rulePatterns.length <= 1) return;
+      this.editing.rulePatterns.splice(index, 1);
+      this.editing.savedEmptyRows.splice(index, 1);
+    },
     resetModal() {
       const cat = this.categoryStore.get_category_by_id(this.categoryId);
       const color = cat.data ? cat.data.color : undefined;
@@ -358,10 +442,21 @@ export default {
       const inherit_score = storedScore === null || storedScore === undefined;
       const rule = _.cloneDeep(cat.rule) || {};
       const storedKeys = normalizeSelectKeys(rule.select_keys);
+      // Imported/legacy rules may contain non-text values. Open an invalid blank
+      // row for correction instead of passing them to the string splitter.
+      if (rule.type === 'regex' && typeof rule.regex !== 'string') {
+        rule.regex = '';
+      }
+      const originalRegex = rule.type === 'regex' ? rule.regex : '';
       this.editing = {
         id: cat.id,
         name: cat.subname,
         rule,
+        rulePatterns: originalRegex ? splitRegexPipe(originalRegex) : [''],
+        savedEmptyRows: (originalRegex ? splitRegexPipe(originalRegex) : ['']).map(
+          pattern => originalRegex !== '' && pattern === ''
+        ),
+        originalRegex,
         parent: cat.parent ? cat.parent : [],
         color,
         inherit_color,
