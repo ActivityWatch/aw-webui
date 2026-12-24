@@ -13,7 +13,7 @@ function mount(propsData) {
     localVue,
     pinia,
     propsData,
-    mocks: { $t: (key: string) => key, $route: { query: {} } },
+    mocks: { $t: (key: string) => key, $route: { query: {}, params: { host: 'laptop' } } },
   } as any);
 }
 
@@ -35,6 +35,68 @@ describe('UncategorizedNotification period wording', () => {
 
     jest.advanceTimersByTime(2 * 60 * 1000);
     expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
+    wrapper.destroy();
+  });
+
+  test('links to the builder with the device and days it is about', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-12-24T12:00:00').toDate());
+    const link = (start, periodLength) => {
+      const wrapper = mount({
+        periodLength: 'week',
+        timeperiod: { start: moment(start).format(), length: periodLength },
+      });
+      const query = (wrapper.vm as any).builderQuery;
+      wrapper.destroy();
+      return query;
+    };
+    const base = { builder: 'open', host: 'laptop' };
+    // A past week, a week that isn't over, and a year (cut to its last month)
+    expect(link('2026-12-07T04:00:00', [1, 'week'])).toEqual({
+      ...base,
+      start: '2026-12-07',
+      stop: '2026-12-14',
+    });
+    expect(link('2026-12-21T04:00:00', [1, 'week'])).toEqual({
+      ...base,
+      start: '2026-12-21',
+      stop: '2026-12-25',
+    });
+    expect(link('2026-01-01T04:00:00', [1, 'year'])).toEqual({
+      ...base,
+      start: '2026-11-24',
+      stop: '2026-12-25',
+    });
+  });
+
+  test.each([
+    ['10:00', '2026-12-07T12:00:00', '2026-12-08'],
+    ['10:00', '2026-12-09T12:00:00', '2026-12-10'],
+    ['10:00', '2026-12-08T00:00:00', '2026-12-08'],
+  ])('includes the last day of an exact interval (%s to %s)', (from, to, stop) => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-12-24T12:00:00').toDate());
+    const start = moment(`2026-12-07T${from}:00`);
+    const wrapper = mount({
+      periodLength: 'interval',
+      timeperiod: { start: start.format(), length: [moment(to).diff(start), 'milliseconds'] },
+    });
+    expect((wrapper.vm as any).builderQuery).toMatchObject({ start: '2026-12-07', stop });
+    wrapper.destroy();
+  });
+
+  test('moves the builder link on at midnight while the week is still open', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-12-22T23:59:00').toDate());
+    const wrapper = mount({
+      periodLength: 'week',
+      timeperiod: { start: moment('2026-12-21T00:00:00').format(), length: [1, 'week'] },
+    });
+    const vm: any = wrapper.vm;
+    expect(vm.builderQuery.stop).toBe('2026-12-23');
+
+    jest.advanceTimersByTime(2 * 60 * 1000);
+    expect(vm.builderQuery.stop).toBe('2026-12-24');
     wrapper.destroy();
   });
 

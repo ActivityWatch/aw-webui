@@ -1,4 +1,5 @@
 import { IEvent } from '~/util/interfaces';
+import { isBrowserAppname } from '~/queries';
 
 // Regex used to split event titles into words
 const SPLIT_REGEX = /[\s\-,:()[\]/]/;
@@ -18,6 +19,10 @@ export interface WordEntry {
  * durations are reduced accordingly. This means "Mozilla Firefox" appears
  * instead of separate "Mozilla" and "Firefox" entries when they almost
  * always co-occur.
+ *
+ * Names of apps are suggested as a whole, because a title often doesn't name its
+ * app ("hero.psd @ 66.7%", "pytest tests/"). Browsers are not: a rule for the
+ * browser would swallow every website.
  *
  * Words with length <= 2 or in `ignored_words` are skipped.
  */
@@ -117,5 +122,24 @@ export function findCommonPhrases(
     );
   }
 
-  return words;
+  // Step 4: Add the apps. A rule for "Figma" matches the app and titles that
+  // mention it, so an app and a word with the same name become one entry.
+  const apps = new Map<string, Set<IEvent>>();
+  for (const event of events) {
+    const app = event.data.app;
+    if (!app || app.length <= 2 || ignored_words.includes(app) || isBrowserAppname(app)) continue;
+    if (!apps.has(app)) apps.set(app, new Set(words.get(app)?.events));
+    apps.get(app).add(event);
+  }
+  // Apps go first, so that on equal time the app is listed above its title's words.
+  const result = new Map<string, WordEntry>();
+  for (const [app, covered] of apps) {
+    const appEvents = [...covered];
+    const duration = appEvents.reduce((sum, event) => sum + event.duration, 0);
+    result.set(app, { word: app, duration, events: appEvents });
+  }
+  for (const [word, entry] of words) {
+    if (!result.has(word)) result.set(word, entry);
+  }
+  return result;
 }
