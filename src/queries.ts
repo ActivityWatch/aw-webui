@@ -696,17 +696,19 @@ export const browser_appname_regex: Record<string, string> = {
   helium: '(?i)(helium)',
 };
 
-// Returns (browserName, bucketId) pairs for buckets named after a browser we don't know.
+// Returns (browserName, bucketIds) pairs for buckets named after a browser we don't know.
 //
 // The extension lets the user pick "Other..." and type a name ([a-z]*), e.g. waterfox,
 // librewolf or thorium. "unknown" is what the extension calls a browser it can't detect,
 // and also what aw-watcher-window calls an app it can't detect, so it identifies nothing.
-function customBrowsersWithBuckets(browserbuckets: string[]): [string, string][] {
-  const pairs = browserbuckets.flatMap((bucketId): [string, string][] => {
-    const name = bucketId.match(/^aw-watcher-web-([a-z]+)(?:_|-synced-from-|$)/)?.[1];
-    return name && name !== 'unknown' && !(name in browser_appnames) ? [[name, bucketId]] : [];
-  });
-  return _.uniqBy(pairs, ([name]) => name);
+function customBrowsersWithBuckets(browserbuckets: string[]): [string, string[]][] {
+  const byName = _.groupBy(
+    browserbuckets,
+    bucketId => bucketId.match(/^aw-watcher-web-([a-z]+)(?:_|-synced-from-|$)/)?.[1] ?? 'unknown'
+  );
+  return Object.entries(byName).filter(
+    ([name]) => name !== 'unknown' && !(name in browser_appnames)
+  );
 }
 
 // Matches apps that have the name as a word: waterfox matches "Waterfox.exe",
@@ -778,9 +780,16 @@ function browserEvents(params: DesktopQueryParams): string {
 
   // The firefox and chrome patterns also match some of these apps (e.g. Waterfox), so
   // the same time can be covered by both buckets. Prefer the browser's own bucket.
-  customBrowsersWithBuckets(params.bid_browsers).forEach(([browserName, bucketId]) => {
+  // With several buckets, one per named profile, the first one wins where they overlap.
+  customBrowsersWithBuckets(params.bid_browsers).forEach(([browserName, bucketIds]) => {
+    const [bucketId, ...otherBucketIds] = bucketIds;
     code += `
-      events_${browserName} = flood(query_bucket("${bucketId}"));
+      events_${browserName} = flood(query_bucket("${bucketId}"));`;
+    otherBucketIds.forEach(otherBucketId => {
+      code += `
+      events_${browserName} = union_no_overlap(events_${browserName}, flood(query_bucket("${otherBucketId}")));`;
+    });
+    code += `
       window_${browserName} = filter_keyvals_regex(events, "app", "${customAppnameRegex(
       browserName
     )}");
