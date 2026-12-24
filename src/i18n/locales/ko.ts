@@ -116,6 +116,10 @@ export default {
       groupGranularity: '짧은 이벤트 묶기(초)',
       groupGranularityHelp:
         '연속된 짧은 이벤트를 이 길이 단위로 묶습니다. 0으로 설정하면 묶지 않습니다. 타임라인의 기간 필터는 이와 별개이며 묶기 전에 이벤트를 걸러냅니다.',
+      timeFormat: '시간 형식',
+      timeFormat24h: '24시간제(13:00)',
+      timeFormat12h: '12시간제(1:00 PM)',
+      timeFormatHelp: '타임라인 축과 이벤트 도구 설명에 시각을 표시하는 방식입니다.',
     },
     landingPage: {
       title: '시작 페이지',
@@ -181,6 +185,7 @@ export default {
       help1: '이 정규식과 일치하는 앱이나 창 제목은 활동 보고서에서 비활성으로 계산되지 않습니다.',
       help2:
         '입력이 없어도 활성 시간으로 계산하고 싶을 때 사용합니다(예: 회의, 컨트롤러로 하는 게임). 빈 문자열이면 사용하지 않습니다.',
+      caseSensitive: '대소문자를 구분합니다. zoom은 Zoom과 일치하지 않습니다.',
       example: '예시 정규식:',
       invalid: '잘못된 패턴',
       tooBroad: '패턴이 너무 광범위합니다',
@@ -576,6 +581,8 @@ export default {
     scrollHint: '스크롤로 확대/축소, 스와이프/가로 스크롤로 이동, 화살표 키로 탐색',
     loading: '불러오는 중...',
     categorizedRow: '분류됨',
+    loadError: '이 기간의 이벤트를 불러오지 못했습니다.',
+    retry: '다시 시도',
   },
   stopwatch: {
     title: '스톱워치',
@@ -989,6 +996,8 @@ export default {
       rule: '규칙',
       type: '유형',
       pattern: '패턴',
+      addPattern: '패턴 추가',
+      removePattern: '패턴 {number} 제거',
       caseInsensitive: '대소문자 구분 안 함',
       matchFields: '일치시킬 필드',
       matchFieldsHelp: '비워 두면 모든 문자열 필드와 비교합니다(기본값).',
@@ -999,6 +1008,8 @@ export default {
       score: '점수',
       invalidScore:
         "유한한 숫자를 입력하거나 '부모 점수 상속'을 선택하세요. 1,125 대신 소수는 1.125, 정수는 1125로 입력하세요.",
+      scoreHint:
+        "점수는 '{score}' 시각화에 합산됩니다. '{activity}' 페이지에 표시하려면 '{editView}' 버튼과 '{addVisualization}' 버튼을 차례로 클릭한 다음, 새 패널의 설정 메뉴에서 '{score}' 항목을 선택하세요. 유지하려면 '{save}' 버튼을 클릭하세요.",
       descendantTaken:
         '하위 카테고리가 옮겨질 위치 {path}이(가) 이미 있습니다. 먼저 그 카테고리의 이름을 바꾸거나 옮기세요.',
       remove: '카테고리 삭제',
@@ -1062,6 +1073,7 @@ export default {
       none: '없음',
       groupByCategory: '카테고리별 그룹',
       groupByBucketType: '버킷 유형별 그룹',
+      showCategorizedRow: '‘분류됨’ 행 표시',
       groupedEvents: '이벤트 {count}개 · {duration}',
       collapseGroups: '그룹 접기',
       groupBreakdown: '활동 내역',
