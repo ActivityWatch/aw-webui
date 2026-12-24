@@ -697,7 +697,10 @@ export const browser_appname_regex: Record<string, string> = {
 };
 
 // Returns a list of active browser events (where the browser was the active window) from all browser buckets
-function browserEvents(params: DesktopQueryParams, includeUrlSplit = true): string {
+function browserEvents(
+  params: Pick<DesktopQueryParams, 'bid_browsers'>,
+  includeUrlSplit = true
+): string {
   const browsers = browsersWithBuckets(params.bid_browsers);
   const hasFirefoxAndZen = ['firefox', 'zen'].every(name =>
     browsers.some(([browserName]) => browserName === name)
@@ -1029,14 +1032,7 @@ export function activeDurationQuery(
           code += 'not_afk = [];';
         }
         if (includeAudible) {
-          code += browserEvents(
-            {
-              bid_window,
-              bid_afk,
-              bid_browsers,
-            },
-            false
-          );
+          code += browserEvents({ bid_browsers }, false);
           code += `
             audible_events = filter_keyvals(browser_events, "audible", [true]);
             audible_events = filter_period_intersect(audible_events, audible_events);
