@@ -982,6 +982,8 @@ export default {
       score: '分數',
       invalidScore:
         '請輸入有限數值，或選擇「繼承上層分類分數」。小數請輸入 1.125，整數請輸入 1125，請勿使用 1,125。',
+      scoreHint:
+        '分數會在「{score}」視覺化中加總。若要在「{activity}」頁面顯示，請點選「{editView}」，再點選「{addVisualization}」，然後在新面板的設定選單中選擇「{score}」。點選「{save}」即可保留。',
       descendantTaken: '子分類將被移至 {path}，但該分類已存在。請先重新命名或移動該分類。',
       remove: '移除分類',
       noRule: '無規則',

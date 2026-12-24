@@ -68,13 +68,17 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
       b-form-input(
         v-model="editing.score"
         :state="validScore ? null : false"
-        :aria-describedby="validScore ? null : 'category-score-error-' + categoryId"
+        :aria-describedby="scoreDescribedBy"
       )
     small.text-danger(
       v-if="!validScore"
       :id="'category-score-error-' + categoryId"
     )
       | {{ $t('ui.categoryEditor.invalidScore') }}
+    //- Scores only show up in the Score visualization, which is not in the
+    //- default views, so say where to find it (#1364).
+    small.form-text.text-muted(:id="'category-score-hint-' + categoryId")
+      | {{ scoreHint }}
 
   hr
   div.my-1
@@ -200,6 +204,19 @@ export default {
     },
     nameCollision: function () {
       return findNameCollision(this.categoryStore.classes || [], this.editing);
+    },
+    scoreDescribedBy: function () {
+      const hint = 'category-score-hint-' + this.categoryId;
+      return this.validScore ? hint : `category-score-error-${this.categoryId} ${hint}`;
+    },
+    scoreHint: function () {
+      return this.$t('ui.categoryEditor.scoreHint', {
+        score: this.$t('visualizations.score'),
+        activity: this.$t('nav.activity'),
+        editView: this.$t('activityView.editView'),
+        addVisualization: this.$t('activityView.addVisualization'),
+        save: this.$t('activityView.save'),
+      });
     },
     validScore: function () {
       return this.editing.inherit_score || parseCategoryScore(this.editing.score) !== undefined;

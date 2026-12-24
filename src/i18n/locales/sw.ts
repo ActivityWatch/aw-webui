@@ -980,6 +980,8 @@ export default {
       score: 'Alama',
       invalidScore:
         'Weka nambari yenye kikomo au uchague “Rithi alama ya mzazi”. Badala ya 1,125, tumia 1.125 kwa nambari ya desimali au 1125 kwa nambari kamili.',
+      scoreHint:
+        'Alama hujumlishwa katika taswira ya “{score}”. Ili kuionyesha kwenye ukurasa wa “{activity}”, bofya “{editView}”, kisha “{addVisualization}”, na uchague “{score}” kutoka kwenye menyu ya mipangilio ya paneli mpya. Bofya “{save}” ili kuihifadhi.',
       remove: 'Ondoa kategoria',
       noRule: 'Hakuna sheria',
       none: 'Hakuna',

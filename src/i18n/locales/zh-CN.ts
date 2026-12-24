@@ -941,6 +941,8 @@ export default {
       score: '得分',
       invalidScore:
         '请输入一个有限的数字，或选择“继承父分类得分”。 不要输入 1,125；如果是小数，请输入 1.125；如果是整数，请输入 1125。',
+      scoreHint:
+        '得分会在“{score}”可视化中汇总。要在“{activity}”页面显示它，请点击“{editView}”，再点击“{addVisualization}”，然后在新面板的设置菜单中选择“{score}”。点击“{save}”即可保留。',
       remove: '移除分类',
       noRule: '无规则',
       none: '无',

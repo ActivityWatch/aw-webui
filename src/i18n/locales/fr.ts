@@ -991,6 +991,8 @@ export default {
       score: 'Score',
       invalidScore:
         'Saisissez un nombre fini ou choisissez Hériter du score du parent. Au lieu de 1,125, utilisez 1.125 pour un nombre décimal ou 1125 pour un entier.',
+      scoreHint:
+        'Les scores sont additionnés dans la visualisation {score}. Pour l’afficher sur la page {activity}, cliquez sur {editView}, puis sur {addVisualization}, et choisissez {score} dans le menu des paramètres du nouveau panneau. Cliquez sur {save} pour la conserver.',
       remove: 'Supprimer la catégorie',
       noRule: 'Aucune règle',
       none: 'Aucun',

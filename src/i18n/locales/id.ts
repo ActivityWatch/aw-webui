@@ -974,6 +974,8 @@ export default {
       score: 'Skor',
       invalidScore:
         'Masukkan angka berhingga atau pilih “Gunakan skor induk”. Gunakan 1.125 untuk desimal atau 1125 untuk bilangan bulat, bukan 1,125.',
+      scoreHint:
+        'Skor dijumlahkan dalam visualisasi “{score}”. Untuk menampilkannya di halaman “{activity}”, klik “{editView}”, lalu “{addVisualization}”, dan pilih “{score}” dari menu pengaturan panel baru. Klik “{save}” untuk menyimpannya.',
       remove: 'Hapus kategori',
       noRule: 'Tanpa aturan',
       none: 'Tidak ada',

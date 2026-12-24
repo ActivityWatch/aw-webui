@@ -985,6 +985,8 @@ export default {
       score: 'Puntuación',
       invalidScore:
         'Introduce un número finito o elige Heredar la puntuación de la categoría principal. En lugar de 1,125, escribe 1.125 para un decimal o 1125 para un número entero.',
+      scoreHint:
+        'Las puntuaciones se suman en la visualización {score}. Para mostrarla en la página {activity}, haz clic en {editView}, luego en {addVisualization}, y elige {score} en el menú de ajustes del nuevo panel. Haz clic en {save} para conservarla.',
       remove: 'Eliminar categoría',
       noRule: 'Sin regla',
       none: 'Ninguna',
