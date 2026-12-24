@@ -105,7 +105,7 @@ export const defaultCategories: Category[] = [
     rule: {
       type: 'regex',
       regex:
-        'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian|Microsoft Word|WINWORD|Microsoft Excel|EXCEL\\.EXE|PowerPoint|POWERPNT|Acrobat|AcroRd|Zotero|^Notion(\\.exe)?$',
+        'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian|Microsoft Word|WINWORD|Microsoft Excel|EXCEL\\.EXE|PowerPoint|POWERPNT|Adobe Acrobat|^Acrobat( Reader|\\.exe)?$|AcroRd|Zotero|^Notion(\\.exe)?$',
     },
     data: { color: '#4ADE80', score: 10 },
   },
@@ -114,7 +114,7 @@ export const defaultCategories: Category[] = [
     rule: {
       type: 'regex',
       regex:
-        'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code|^Terminal$|^kitty$|Alacritty|WezTerm|JetBrains|PyCharm|IntelliJ|WebStorm|DBeaver|Postman',
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code|^(Windows)?Terminal(\\.exe)?$|^kitty$|Alacritty|alacritty|WezTerm|wezterm|JetBrains|jetbrains|PyCharm|pycharm|IntelliJ|^idea(64)?\\.exe$|WebStorm|webstorm|DBeaver|dbeaver|^[Pp]ostman(\\.exe)?$',
     },
   },
   {
@@ -123,7 +123,10 @@ export const defaultCategories: Category[] = [
   },
   {
     name: ['Work', 'Image'],
-    rule: { type: 'regex', regex: 'GIMP|Inkscape|Figma|Photoshop|Illustrator' },
+    rule: {
+      type: 'regex',
+      regex: 'GIMP|Inkscape|Figma|Photoshop|Adobe Illustrator|^Illustrator(\\.exe)?$',
+    },
   },
   { name: ['Work', 'Video'], rule: { type: 'regex', regex: 'Kdenlive' } },
   { name: ['Work', 'Audio'], rule: { type: 'regex', regex: 'Audacity' } },
