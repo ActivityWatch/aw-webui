@@ -1020,6 +1020,7 @@ export default {
       none: 'بلا',
       groupByCategory: 'التجميع حسب الفئة',
       groupByBucketType: 'التجميع حسب نوع الـ bucket',
+      showCategorizedRow: 'إظهار صف «مصنّف»',
       groupedEvents: '{count} أحداث · {duration}',
       collapseGroups: 'طي المجموعات',
       groupBreakdown: 'تفصيل الأنشطة',

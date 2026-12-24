@@ -1028,6 +1028,7 @@ export default {
       none: 'কিছুই নয়',
       groupByCategory: 'বিভাগ অনুযায়ী গ্রুপ করুন',
       groupByBucketType: 'বাকেটের ধরন অনুযায়ী গ্রুপ করুন',
+      showCategorizedRow: '"বিভাগযুক্ত" সারি দেখান',
       groupedEvents: '{count}টি ইভেন্ট · {duration}',
       collapseGroups: 'গোষ্ঠী সংকুচিত করুন',
       groupBreakdown: 'কার্যকলাপের বিবরণ',

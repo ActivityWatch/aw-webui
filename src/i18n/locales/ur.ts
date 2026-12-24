@@ -1033,6 +1033,7 @@ export default {
       none: 'کوئی نہیں',
       groupByCategory: 'زمرے کے مطابق گروپ کریں',
       groupByBucketType: 'بکٹ کی قسم کے مطابق گروپ کریں',
+      showCategorizedRow: '"زمرہ بند" قطار دکھائیں',
       groupedEvents: '{count} ایونٹس · {duration}',
       collapseGroups: 'گروپس سمیٹیں',
       groupBreakdown: 'سرگرمی کی تفصیل',

@@ -1002,6 +1002,7 @@ export default {
       none: '无',
       groupByCategory: '按分类分组',
       groupByBucketType: '按存储桶类型分组',
+      showCategorizedRow: '显示“已分类”行',
       groupedEvents: '{count} 个事件 · {duration}',
       collapseGroups: '折叠分组',
       groupBreakdown: '活动明细',

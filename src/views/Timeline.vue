@@ -115,6 +115,13 @@ div
         :active="swimlane === opt.value"
         @click="swimlane = opt.value"
       ) {{ opt.text }}
+      b-dropdown-divider
+      // Off skips the categorization query, which dominates load time with
+      // many regex rules (ActivityWatch/aw-webui#1451).
+      b-dropdown-item-button(
+        :active="showCategorized"
+        @click="toggleCategorized"
+      ) {{ $t('ui.timeline.showCategorizedRow') }}
 
     div.timeline-chip.mr-2.text-muted
       | {{ num_events }} {{ $t('timeline.eventsShown') }}
@@ -201,6 +208,9 @@ export default {
     timelineGroupGranularity() {
       return Number(useSettingsStore().timelineGroupGranularity);
     },
+    showCategorized() {
+      return useSettingsStore().timelineShowCategorized !== false;
+    },
     timeintervalDefaultDuration() {
       const settingsStore = useSettingsStore();
       return Number(settingsStore.durationDefault);
@@ -273,12 +283,21 @@ export default {
       this.updateTimelineWindow = false;
       this.getBuckets();
     },
+    showCategorized() {
+      this.updateTimelineWindow = false;
+      this.getBuckets();
+    },
   },
   created() {
     useCategoryStore().load();
   },
   methods: {
     categoryPathLabel,
+    toggleCategorized() {
+      useSettingsStore()
+        .update({ timelineShowCategorized: !this.showCategorized })
+        .catch(e => console.error('Failed to save the Categorized row setting', e));
+    },
     onCategorySelect(event) {
       const text = event.target.value;
       if (!text) return;
@@ -339,11 +358,15 @@ export default {
         events: ReturnType<typeof mergeCategoryIntervals>;
         error: boolean;
       }>;
-      const categoryQuery = categoryTimelineQuery(buckets, this.all_buckets, {
-        categories: useCategoryStore().classes_for_query,
-        filter_categories: this.filter_categories,
-        always_active_pattern: this.always_active_pattern || undefined,
-      });
+      // `!== false`: a caller without the computed (tests) keeps the row on.
+      const categoryQuery =
+        this.showCategorized !== false
+          ? categoryTimelineQuery(buckets, this.all_buckets, {
+              categories: useCategoryStore().classes_for_query,
+              filter_categories: this.filter_categories,
+              always_active_pattern: this.always_active_pattern || undefined,
+            })
+          : null;
       if (categoryQuery) {
         categoryPromise = getClient()
           .query([`${this.daterange[0].format()}/${this.daterange[1].format()}`], categoryQuery)

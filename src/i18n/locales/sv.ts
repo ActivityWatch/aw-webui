@@ -1048,6 +1048,7 @@ export default {
       none: 'ingen',
       groupByCategory: 'Gruppera efter kategori',
       groupByBucketType: 'Gruppera efter buckettyp',
+      showCategorizedRow: 'Visa raden ”Kategoriserat”',
       groupedEvents: '{count} händelser · {duration}',
       collapseGroups: 'Fäll ihop grupper',
       groupBreakdown: 'Aktivitetsfördelning',

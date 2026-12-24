@@ -1048,6 +1048,7 @@ export default {
       none: 'nenhuma',
       groupByCategory: 'Agrupar por categoria',
       groupByBucketType: 'Agrupar por tipo de bucket',
+      showCategorizedRow: 'Mostrar a linha "Categorizado"',
       groupedEvents: '{count} eventos · {duration}',
       collapseGroups: 'Recolher grupos',
       groupBreakdown: 'Detalhamento das atividades',

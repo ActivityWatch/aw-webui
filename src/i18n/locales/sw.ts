@@ -1041,6 +1041,7 @@ export default {
       none: 'hakuna',
       groupByCategory: 'Panga kwa kategoria',
       groupByBucketType: 'Panga kwa aina ya bucket',
+      showCategorizedRow: 'Onyesha safu ya "Iliyopangwa"',
       groupedEvents: 'Matukio {count} · {duration}',
       collapseGroups: 'Kunja makundi',
       groupBreakdown: 'Mchanganuo wa shughuli',

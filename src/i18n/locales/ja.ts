@@ -1037,6 +1037,7 @@ export default {
       none: 'なし',
       groupByCategory: 'カテゴリでグループ化',
       groupByBucketType: 'バケットの種類でグループ化',
+      showCategorizedRow: '「分類済み」行を表示',
       groupedEvents: '{count}件のイベント · {duration}',
       collapseGroups: 'グループを折りたたむ',
       groupBreakdown: 'アクティビティの内訳',

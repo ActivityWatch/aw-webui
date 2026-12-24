@@ -1033,6 +1033,7 @@ export default {
       none: 'कोई नहीं',
       groupByCategory: 'श्रेणी के अनुसार समूहित करें',
       groupByBucketType: 'bucket प्रकार के अनुसार समूहित करें',
+      showCategorizedRow: '"वर्गीकृत" पंक्ति दिखाएँ',
       groupedEvents: '{count} इवेंट · {duration}',
       collapseGroups: 'समूह समेटें',
       groupBreakdown: 'गतिविधि विवरण',

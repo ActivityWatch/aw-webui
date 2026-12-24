@@ -1046,6 +1046,7 @@ export default {
       none: '無',
       groupByCategory: '依分類分組',
       groupByBucketType: '依資料桶類型分組',
+      showCategorizedRow: '顯示「已分類」列',
       groupedEvents: '{count} 筆事件 · {duration}',
       collapseGroups: '收合群組',
       groupBreakdown: '活動明細',
