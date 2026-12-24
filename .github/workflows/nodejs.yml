@@ -43,6 +43,8 @@ jobs:
       run: npm ci
     - name: Build
       run: make build
+    - name: Check that older browsers can read it
+      run: node scripts/check-bundle-syntax.mjs
     - name: Upload build
       uses: actions/upload-artifact@v7
       with:
