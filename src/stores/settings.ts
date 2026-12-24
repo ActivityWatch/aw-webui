@@ -1,7 +1,13 @@
 import { defineStore } from 'pinia';
 import moment, { Moment } from 'moment';
 import { getClient } from '~/util/awclient';
-import { Category, CategorySet, getDefaultClasses, cleanCategory } from '~/util/classes';
+import {
+  Category,
+  CategorySet,
+  getDefaultClasses,
+  cleanCategory,
+  repairCategories,
+} from '~/util/classes';
 import { SavedQuery } from '~/util/savedQueries';
 import { AlertGoal, cleanAlertGoals } from '~/util/alerts';
 import { View, defaultViews } from '~/stores/views';
@@ -344,6 +350,16 @@ export const useSettingsStore = defineStore('settings', {
           console.error('failed to parse', key, raw, e);
         }
       }
+      if (storage.classes) {
+        storage.classes = repairCategories(storage.classes as Category[]);
+      }
+      if (Array.isArray(storage.category_sets)) {
+        storage.category_sets = (storage.category_sets as CategorySet[]).map(set => ({
+          ...set,
+          categories: repairCategories(set.categories),
+        }));
+      }
+
       // Missing supporter storage means the default, including when reconciling
       // an optimistic first-ever choice after a rejected POST.
       this.$patch({

@@ -327,6 +327,39 @@ export function cleanCategory(cat: Category): Category {
   return cat;
 }
 
+/**
+ * Repair what an earlier category editor saved (activitywatch#1355): names with
+ * `null` in them, such as `[null, "Programming"]`, and rules without a type.
+ * The servers read that `null` as an unknown variable, aw-server-rust also
+ * refuses the untyped rule, and either one fails the whole query, so a single
+ * such category empties Activity, Timeline and Trends.
+ *
+ * A category without any name is dropped, unless it has a pattern to keep.
+ * Intact categories are returned as they are.
+ */
+export function repairCategories(categories: Category[]): Category[] {
+  if (!Array.isArray(categories)) return categories;
+  const isDamaged = (c: Category) => Array.isArray(c?.name) && c.name.some(s => s == null);
+  const taken = new Set(categories.filter(c => !isDamaged(c)).map(c => JSON.stringify(c?.name)));
+
+  return categories.flatMap(c => {
+    if (c?.rule && c.rule.type === undefined) {
+      c = { ...c, rule: { ...c.rule, type: c.rule.regex ? 'regex' : 'none' } };
+    }
+    if (!isDamaged(c)) return [c];
+    const rest = c.name.filter(s => s != null);
+    if (rest.length === 0 && !c.rule?.regex) return [];
+    // Sets are merged by name and the first one wins, so a repaired name must
+    // not hide a category that the user has created again in the meantime.
+    const parent = rest.slice(0, -1);
+    const leaf = rest.length > 0 ? rest[rest.length - 1] : 'Unnamed';
+    let name = [...parent, leaf];
+    for (let i = 2; taken.has(JSON.stringify(name)); i++) name = [...parent, `${leaf} (${i})`];
+    taken.add(JSON.stringify(name));
+    return [{ ...c, name }];
+  });
+}
+
 export function loadClasses(): Category[] {
   const settingsStore = useSettingsStore();
   const classes = settingsStore.classes;
