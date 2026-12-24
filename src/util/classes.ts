@@ -328,8 +328,9 @@ export function cleanCategory(cat: Category): Category {
 }
 
 const isDamaged = (c: Category) => Array.isArray(c?.name) && c.name.some(s => s == null);
-// Neither a name nor a pattern: nothing to keep
-const isEmpty = (c: Category) => c.name.every(s => s == null) && !c.rule?.regex;
+const named = (path: string[]) => path.filter(s => s != null);
+// Neither a name of its own nor a pattern: nothing to keep
+const isEmpty = (c: Category) => c.name[c.name.length - 1] == null && !c.rule?.regex;
 
 // The new name for each damaged one, keyed by the old one
 function repairedNames(categories: Category[], hidden: string[]): Map<string, string[]> {
@@ -346,17 +347,16 @@ function repairedNames(categories: Category[], hidden: string[]): Map<string, st
   for (const { name } of damaged) {
     const key = JSON.stringify(name);
     if (renames.has(key)) continue;
-    const rest = name.filter(s => s != null);
-    let path = rest.length > 0 ? rest : ['Unnamed'];
+    let path = named(name);
     for (let n = name.length - 1; n > 0; n--) {
-      const parent = name.slice(0, n);
-      const renamed = renames.get(JSON.stringify(parent));
-      // A parent that had no name at all was not really a parent
-      if (renamed && parent.some(s => s != null)) {
-        path = [...renamed, ...name.slice(n).filter(s => s != null)];
+      const renamed = renames.get(JSON.stringify(name.slice(0, n)));
+      // A parent without a name of its own was not really a parent
+      if (renamed && name[n - 1] != null) {
+        path = [...renamed, ...named(name.slice(n))];
         break;
       }
     }
+    if (name[name.length - 1] == null) path.push('Unnamed');
     // Sets are merged by name and the first one wins, so a repaired name must
     // not hide a category that the user has created again in the meantime.
     const leaf = path[path.length - 1];
@@ -377,10 +377,12 @@ function repairedNames(categories: Category[], hidden: string[]): Map<string, st
  * refuses the untyped rule, and either one fails the whole query, so a single
  * such category empties Activity, Timeline and Trends.
  *
- * A category without any name is dropped, unless it has a pattern to keep.
+ * A category without a name of its own is dropped, unless it has a pattern to
+ * keep; then it is called "Unnamed".
  * All sets are repaired together, so that they agree on the new names, and a
  * category that was deleted from the merged view stays deleted. `classes` is a
- * copy of that view, saved separately, so its names are not taken for the sets.
+ * copy of that view, saved separately: it gets the names that the sets got, but
+ * its own names are not taken for the sets.
  * Settings that are not there stay absent.
  */
 export function repairCategorySettings<T extends Record<string, any>>(settings: T): T {
@@ -402,18 +404,24 @@ export function repairCategorySettings<T extends Record<string, any>>(settings: 
     });
 
   const repaired: Record<string, any> = { ...settings };
-  if (classes) repaired.classes = repair(classes, repairedNames([...classes, ...presets], []));
+  const setRenames = repairedNames(
+    [
+      ...(sets || []).flatMap(set => (Array.isArray(set.categories) ? set.categories : [])),
+      ...presets,
+    ],
+    (sets || []).flatMap(set => set.tombstones || [])
+  );
+  if (classes) {
+    const renames = new Map([...repairedNames([...classes, ...presets], []), ...setRenames]);
+    repaired.classes = repair(classes, renames);
+  }
   if (sets) {
-    const renames = repairedNames(
-      [...sets.flatMap(set => (Array.isArray(set.categories) ? set.categories : [])), ...presets],
-      sets.flatMap(set => set.tombstones || [])
-    );
     repaired.category_sets = sets.map(set => {
       if (!Array.isArray(set.categories)) return set;
-      const fixed = { ...set, categories: repair(set.categories, renames) };
+      const fixed = { ...set, categories: repair(set.categories, setRenames) };
       if (set.tombstones) {
         fixed.tombstones = set.tombstones.map(key =>
-          renames.has(key) ? JSON.stringify(renames.get(key)) : key
+          setRenames.has(key) ? JSON.stringify(setRenames.get(key)) : key
         );
       }
       return fixed;

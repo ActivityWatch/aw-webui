@@ -81,6 +81,34 @@ describe('categories saved with null in the name or without a rule type (activit
     ]);
   });
 
+  test('stay under their parent when only their own name is missing', async () => {
+    const classes = [
+      { name: ['Work'], rule: regex('work') },
+      { name: ['Work', null], rule: regex('nameless') },
+      { name: ['Work', null, 'Coding'], rule: regex('code') },
+      { name: ['Media', null], rule: {} },
+    ];
+    expect(await queried({ classes })).toEqual([
+      [['Work'], regex('work')],
+      [['Work', 'Unnamed'], regex('nameless')],
+      [['Work', 'Coding'], regex('code')],
+    ]);
+  });
+
+  test('get the same names in the list and in the sets', async () => {
+    const active = [
+      { name: ['Work'], rule: regex('new') },
+      { name: [null, 'Work', 'Coding'], rule: regex('code') },
+    ];
+    const category_sets = [
+      { id: 'default', categories: active },
+      { id: 'inactive', categories: [{ name: [null, 'Work'], rule: regex('old') }] },
+    ];
+    await queried({ classes: active, category_sets, active_set_ids: ['default'] });
+    const settings = useSettingsStore();
+    expect(settings.classes).toEqual(settings.category_sets[0].categories);
+  });
+
   test('do not hide a category of another active set', async () => {
     const category_sets = [
       { id: 'default', categories: [{ name: [null, 'Work'], rule: regex('old') }] },
