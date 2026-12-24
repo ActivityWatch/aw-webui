@@ -517,4 +517,16 @@ describe('AwNotifySettings', () => {
     expect(wrapper.vm.liveness).toBe('never');
     expect(wrapper.find('[data-test="aw-notify-liveness"]').exists()).toBe(false);
   });
+
+  test('on Android neither shows nor asks for liveness', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+    const wrapper: any = shallowMount(AwNotifySettings, {
+      mocks: { $t: key => key, $isAndroid: true },
+    });
+    await flushPromises();
+
+    expect(mockGetBuckets).not.toHaveBeenCalled();
+    expect(wrapper.vm.livenessTimer).toBeNull();
+    expect(wrapper.find('[data-test="aw-notify-liveness"]').exists()).toBe(false);
+  });
 });

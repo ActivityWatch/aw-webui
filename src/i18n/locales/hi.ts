@@ -272,7 +272,7 @@ export default {
       livenessStopped:
         'aw-notify ने पिछले 30 सेकंड में कोई संकेत नहीं भेजा। सूचनाएँ सक्षम रहने पर यह ActivityWatch के साथ शुरू होता है; अगर यह रुका रहे, तो ActivityWatch को फिर से शुरू करें।',
       livenessNever:
-        'aw-notify ने अभी तक इस सर्वर को कोई संकेत नहीं भेजा है। सूचनाएँ सक्षम करके सहेजने के बाद ActivityWatch इसे शुरू करता है।',
+        'aw-notify ने अभी तक इस सर्वर को कोई संकेत नहीं भेजा है। ActivityWatch को फिर से शुरू करें, या इसके ट्रे मेनू में Enable notifications चालू करें।',
     },
     privacyFilters: {
       title: 'गोपनीयता फ़िल्टर',

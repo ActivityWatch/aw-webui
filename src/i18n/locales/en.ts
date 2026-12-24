@@ -305,7 +305,7 @@ export default {
       livenessStopped:
         'aw-notify has not reported in the last 30 seconds. It starts with ActivityWatch while notifications are enabled; if it stays stopped, restart ActivityWatch.',
       livenessNever:
-        'aw-notify has not reported to this server yet. After you enable notifications and save, ActivityWatch starts it.',
+        'aw-notify has not reported to this server yet. Restart ActivityWatch, or switch Enable notifications on in its tray menu.',
     },
     privacyFilters: {
       title: 'Privacy filters',

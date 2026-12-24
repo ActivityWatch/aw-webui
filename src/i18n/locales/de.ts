@@ -189,7 +189,7 @@ export default {
       livenessStopped:
         'aw-notify hat sich in den letzten 30 Sekunden nicht gemeldet. Es startet mit ActivityWatch, solange Benachrichtigungen aktiviert sind; bleibt es gestoppt, starte ActivityWatch neu.',
       livenessNever:
-        'aw-notify hat sich bei diesem Server noch nicht gemeldet. Nachdem du Benachrichtigungen aktiviert und gespeichert hast, startet ActivityWatch es.',
+        'aw-notify hat sich bei diesem Server noch nicht gemeldet. Starte ActivityWatch neu oder schalte im Tray-Menü Enable notifications ein.',
     },
     privacyFilters: {
       title: 'Datenschutzfilter',

@@ -283,7 +283,8 @@ export default {
       livenessRunning: 'aw-notify 正在執行。',
       livenessStopped:
         'aw-notify 在過去 30 秒內未回報狀態。啟用通知時，它會隨 ActivityWatch 啟動；若持續停止執行，請重新啟動 ActivityWatch。',
-      livenessNever: 'aw-notify 尚未向此伺服器回報狀態。啟用通知並儲存後，ActivityWatch 會啟動它。',
+      livenessNever:
+        'aw-notify 尚未向此伺服器回報狀態。請重新啟動 ActivityWatch，或在系統匣選單中開啟 Enable notifications。',
     },
     privacyFilters: {
       title: '隱私篩選器',

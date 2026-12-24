@@ -273,7 +273,7 @@ export default {
       livenessStopped:
         'aw-notify tidak memberi sinyal dalam 30 detik terakhir. aw-notify dimulai bersama ActivityWatch selama notifikasi diaktifkan; jika tetap berhenti, mulai ulang ActivityWatch.',
       livenessNever:
-        'aw-notify belum memberi sinyal ke server ini. Setelah Anda mengaktifkan notifikasi dan menyimpan, ActivityWatch akan menjalankannya.',
+        'aw-notify belum memberi sinyal ke server ini. Mulai ulang ActivityWatch, atau aktifkan Enable notifications di menu baki sistemnya.',
     },
     privacyFilters: {
       title: 'Filter privasi',

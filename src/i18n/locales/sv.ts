@@ -274,7 +274,7 @@ export default {
       livenessStopped:
         'aw-notify har inte hörts av de senaste 30 sekunderna. Det startar med ActivityWatch så länge aviseringar är aktiverade; om det förblir stoppat, starta om ActivityWatch.',
       livenessNever:
-        'aw-notify har inte hörts av till den här servern ännu. När du har aktiverat aviseringar och sparat startar ActivityWatch det.',
+        'aw-notify har inte hörts av till den här servern ännu. Starta om ActivityWatch eller slå på Enable notifications i dess meny i aktivitetsfältet.',
     },
     privacyFilters: {
       title: 'Integritetsfilter',

@@ -269,7 +269,7 @@ export default {
       livenessStopped:
         'গত ৩০ সেকেন্ডে aw-notify কোনো সংকেত পাঠায়নি। বিজ্ঞপ্তি চালু থাকলে এটি ActivityWatch-এর সঙ্গে শুরু হয়; বন্ধ থাকলে ActivityWatch পুনরায় চালু করুন।',
       livenessNever:
-        'aw-notify এখনও এই সার্ভারে কোনো সংকেত পাঠায়নি। বিজ্ঞপ্তি চালু করে সংরক্ষণ করার পর ActivityWatch এটি চালু করে।',
+        'aw-notify এখনও এই সার্ভারে কোনো সংকেত পাঠায়নি। ActivityWatch পুনরায় চালু করুন, অথবা এর ট্রে মেনুতে Enable notifications চালু করুন।',
     },
     privacyFilters: {
       title: 'গোপনীয়তা ফিল্টার',

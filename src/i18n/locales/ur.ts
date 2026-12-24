@@ -273,7 +273,7 @@ export default {
       livenessStopped:
         'aw-notify نے پچھلے 30 سیکنڈ میں کوئی سگنل نہیں بھیجا۔ اطلاعات فعال ہونے تک یہ ActivityWatch کے ساتھ شروع ہوتا ہے؛ اگر یہ رکا رہے تو ActivityWatch دوبارہ شروع کریں۔',
       livenessNever:
-        'aw-notify نے ابھی تک اس سرور کو کوئی سگنل نہیں بھیجا۔ اطلاعات فعال کر کے محفوظ کرنے کے بعد ActivityWatch اسے شروع کرتا ہے۔',
+        'aw-notify نے ابھی تک اس سرور کو کوئی سگنل نہیں بھیجا۔ ActivityWatch کو دوبارہ شروع کریں، یا اس کے ٹرے مینو میں Enable notifications آن کریں۔',
     },
     privacyFilters: {
       title: 'رازداری کے فلٹرز',

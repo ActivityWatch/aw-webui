@@ -174,7 +174,7 @@ export default {
     // the component was destroyed mid-load.
     syncLivenessPolling() {
       this.stopLivenessPolling();
-      if (this.destroyed || !this.config.enabled) return;
+      if (this.destroyed || this.$isAndroid || !this.config.enabled) return;
       this.livenessTimer = setInterval(() => this.refreshLiveness(), LIVENESS_POLL_MS);
     },
     stopLivenessPolling() {
@@ -184,6 +184,9 @@ export default {
       }
     },
     async refreshLiveness(opts: { preempt?: boolean } = {}) {
+      // On Android the app posts notifications itself; there is no aw-notify
+      // heartbeat to read.
+      if (this.$isAndroid) return;
       // Poll ticks skip while a read is in flight. Otherwise a 15 s interval
       // overlapping a 15–30 s getBuckets/getEvents pair increments
       // livenessRequest forever and every completion is discarded, so the

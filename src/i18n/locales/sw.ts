@@ -275,7 +275,7 @@ export default {
       livenessStopped:
         'aw-notify haijatuma ishara katika sekunde 30 zilizopita. Huanza pamoja na ActivityWatch wakati arifa zimewashwa; ikiendelea kusimama, anzisha upya ActivityWatch.',
       livenessNever:
-        'aw-notify bado haijatuma ishara kwa seva hii. Baada ya kuwasha arifa na kuhifadhi, ActivityWatch huianzisha.',
+        'aw-notify bado haijatuma ishara kwa seva hii. Anzisha ActivityWatch upya, au washa Enable notifications katika menyu yake ya trei.',
     },
     privacyFilters: {
       title: 'Vichujio vya faragha',

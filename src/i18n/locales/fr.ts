@@ -279,7 +279,7 @@ export default {
       livenessStopped:
         'aw-notify ne s’est pas manifesté depuis 30 secondes. Il démarre avec ActivityWatch tant que les notifications sont activées ; s’il reste arrêté, redémarrez ActivityWatch.',
       livenessNever:
-        'aw-notify ne s’est pas encore manifesté auprès de ce serveur. Une fois les notifications activées et enregistrées, ActivityWatch le démarre.',
+        'aw-notify ne s’est pas encore manifesté auprès de ce serveur. Redémarrez ActivityWatch ou activez Enable notifications dans son menu de la zone de notification.',
     },
     privacyFilters: {
       title: 'Filtres de confidentialité',

@@ -269,7 +269,7 @@ export default {
       livenessStopped:
         'لم يُرسل aw-notify أي إشارة خلال آخر 30 ثانية. يبدأ مع ActivityWatch ما دامت الإشعارات مفعّلة؛ إذا بقي متوقفًا، فأعد تشغيل ActivityWatch.',
       livenessNever:
-        'لم يُرسل aw-notify أي إشارة إلى هذا الخادم بعد. بعد تفعيل الإشعارات والحفظ، يشغّله ActivityWatch.',
+        'لم يُرسل aw-notify أي إشارة إلى هذا الخادم بعد. أعد تشغيل ActivityWatch، أو فعّل Enable notifications من قائمته في شريط النظام.',
     },
     privacyFilters: {
       title: 'عوامل تصفية الخصوصية',

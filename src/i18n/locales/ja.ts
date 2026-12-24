@@ -272,7 +272,7 @@ export default {
       livenessStopped:
         'aw-notify から過去 30 秒間応答がありません。通知が有効な間は ActivityWatch と一緒に起動します。停止したままの場合は ActivityWatch を再起動してください。',
       livenessNever:
-        'aw-notify はまだこのサーバーに応答していません。通知を有効にして保存すると、ActivityWatch が起動します。',
+        'aw-notify はまだこのサーバーに応答していません。ActivityWatch を再起動するか、トレイメニューで Enable notifications をオンにしてください。',
     },
     privacyFilters: {
       title: 'プライバシーフィルター',

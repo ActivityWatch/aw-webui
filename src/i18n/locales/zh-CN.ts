@@ -267,7 +267,8 @@ export default {
       livenessRunning: 'aw-notify 正在运行。',
       livenessStopped:
         'aw-notify 在过去 30 秒内没有发出心跳。启用通知后，它会随 ActivityWatch 一起启动；如果一直处于停止状态，请重启 ActivityWatch。',
-      livenessNever: 'aw-notify 尚未向此服务器发出心跳。启用通知并保存后，ActivityWatch 会启动它。',
+      livenessNever:
+        'aw-notify 尚未向此服务器发出心跳。请重启 ActivityWatch，或在其托盘菜单中开启 Enable notifications。',
     },
     privacyFilters: {
       title: '隐私过滤器',

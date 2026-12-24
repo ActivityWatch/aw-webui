@@ -169,7 +169,7 @@ export default {
       livenessStopped:
         'aw-notify не подавал сигналов последние 30 секунд. Он запускается вместе с ActivityWatch, пока уведомления включены; если он остаётся остановленным, перезапустите ActivityWatch.',
       livenessNever:
-        'aw-notify ещё не подавал сигналов этому серверу. После того как вы включите уведомления и сохраните, ActivityWatch запустит его.',
+        'aw-notify ещё не подавал сигналов этому серверу. Перезапустите ActivityWatch или включите Enable notifications в его меню в трее.',
     },
     privacyFilters: {
       title: 'Фильтры конфиденциальности',

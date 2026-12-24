@@ -277,7 +277,7 @@ export default {
       livenessStopped:
         'aw-notify no ha dado señales en los últimos 30 segundos. Se inicia con ActivityWatch mientras las notificaciones estén activadas; si sigue detenido, reinicia ActivityWatch.',
       livenessNever:
-        'aw-notify aún no ha dado señales a este servidor. Cuando actives las notificaciones y guardes, ActivityWatch lo iniciará.',
+        'aw-notify aún no ha dado señales a este servidor. Reinicia ActivityWatch o activa Enable notifications en el menú de la bandeja.',
     },
     privacyFilters: {
       title: 'Filtros de privacidad',

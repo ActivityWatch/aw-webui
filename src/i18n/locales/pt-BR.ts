@@ -278,7 +278,7 @@ export default {
       livenessStopped:
         'O aw-notify não deu sinal nos últimos 30 segundos. Ele inicia com o ActivityWatch enquanto as notificações estiverem ativadas; se continuar parado, reinicie o ActivityWatch.',
       livenessNever:
-        'O aw-notify ainda não deu sinal a este servidor. Depois que você ativar as notificações e salvar, o ActivityWatch o iniciará.',
+        'O aw-notify ainda não deu sinal a este servidor. Reinicie o ActivityWatch ou ative Enable notifications no menu da bandeja.',
     },
     privacyFilters: {
       title: 'Filtros de privacidade',
