@@ -163,6 +163,7 @@ const IDENTICAL_OK = {
     'Media',
   ],
   ja: ['Raw JSON'],
+  ko: ['Raw JSON'],
   'pt-BR': ['App', 'h', 's', 'Buckets', 'Hosts', 'Total', 'Prompt', 'download'],
   sv: [
     'App',
