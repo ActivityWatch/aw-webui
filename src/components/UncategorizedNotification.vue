@@ -198,7 +198,9 @@ export default {
       // boundary comes next, so the future→current transition is handled too,
       // not just the current→past one.
       const start = moment(this.timeperiod.start).valueOf();
-      const delay = (now < start ? start : end) - now;
+      // Also wake at midnight, since the builder link ends with the current day.
+      const midnight = moment(now).startOf('day').add(1, 'day').valueOf();
+      const delay = Math.min(now < start ? start : end, midnight) - now;
       this.clockTimer = setTimeout(() => {
         this.clockNow = Date.now();
         this.scheduleClock();
