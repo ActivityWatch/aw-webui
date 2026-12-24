@@ -3,6 +3,7 @@ import moment from 'moment';
 import {
   DESKTOP_QUERY_EVENT_LIMIT,
   categoryByPeriodFromChunks,
+  fullDesktopMerger,
   mergeEventsByKeys,
   mergeFullDesktopResults,
   periodsForFullDesktopQuery,
@@ -162,6 +163,58 @@ describe('mergeEventsByKeys', () => {
     const merged = mergeEventsByKeys(events, ['app'], DESKTOP_QUERY_EVENT_LIMIT);
     expect(merged).toHaveLength(DESKTOP_QUERY_EVENT_LIMIT);
     expect(merged[0].duration).toBe(DESKTOP_QUERY_EVENT_LIMIT + 5);
+  });
+});
+
+describe('mergeEventsByKeys grouping', () => {
+  const durations = (events: IEvent[], keys: string[]) =>
+    mergeEventsByKeys(events, keys).map(e => e.duration);
+
+  test('keeps values apart that only look alike', () => {
+    const values = [undefined, null, 'null', 'undefined', '', 1, '1', ['1'], '["1"]', '\0"1"'];
+    const events = values.map((title, i) => ev({ title }, i + 1));
+    // every value forms its own group, and merges with its own repeat
+    expect(durations(events, ['title'])).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(durations([...events, ...events], ['title'])).toEqual([
+      20, 18, 16, 14, 12, 10, 8, 6, 4, 2,
+    ]);
+  });
+
+  test('keeps the parts of a multi-key group apart', () => {
+    const events = [
+      ev({ app: 'a\0b', title: 'c' }, 3),
+      ev({ app: 'a', title: 'b\0c' }, 2),
+      ev({ app: 'a', title: ['b'] }, 1),
+      ev({ app: 'a', title: ['b'] }, 1),
+    ];
+    expect(durations(events, ['app', 'title'])).toEqual([3, 2, 2]);
+  });
+
+  test('keeps first-seen order between equal durations, without changing the input', () => {
+    const events = [ev({ app: 'b' }, 1), ev({ app: 'a' }, 2), ev({ app: 'b' }, 1)];
+    const before = JSON.stringify(events);
+    expect(mergeEventsByKeys(events, ['app']).map(e => e.data.app)).toEqual(['b', 'a']);
+    expect(JSON.stringify(events)).toBe(before);
+  });
+});
+
+describe('fullDesktopMerger', () => {
+  test('gives the same result as merging all chunks at once', () => {
+    const chunk = (app: string, duration: number) => ({
+      window: {
+        app_events: [ev({ app }, duration), ev({ app: 'shared' }, 1)],
+        active_events: [ev({ app }, duration)],
+        duration,
+      },
+      browser: { domains: [ev({ $domain: `${app}.example` }, duration)], duration },
+      stopwatch: { stopwatch_events: [ev({ label: app }, duration)] },
+    });
+    const chunks = [chunk('a', 0.1), chunk('b', 0.2), {}, chunk('a', 0.3)];
+    const merger = fullDesktopMerger();
+    chunks.forEach(c => merger.add(c));
+    const merged = merger.result();
+    expect(merged).toEqual(mergeFullDesktopResults(chunks));
+    expect(merged.window?.app_events?.map(e => e.data.app)).toEqual(['shared', 'a', 'b']);
   });
 });
 

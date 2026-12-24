@@ -39,6 +39,7 @@ import {
   FullDesktopQueryResult,
   categoryByPeriodFromChunks,
   mergeEventsByKeys,
+  fullDesktopMerger,
   mergeFullDesktopResults,
   periodsForFullDesktopQuery,
 } from '~/util/desktopQuerySplit';
@@ -123,6 +124,7 @@ async function queryDesktopPeriods(
   const client = getClient();
   const signal = client.controller.signal;
   const chunks: [string, FullDesktopQueryResult][] = [];
+  const merger = fullDesktopMerger();
   for (const period of periods) {
     if (signal.aborted) {
       throw signal['reason'] || 'unknown reason';
@@ -130,10 +132,11 @@ async function queryDesktopPeriods(
     const data = await client.query([period], query, { name, verbose: true });
     if (data && data[0]) {
       chunks.push([period, data[0]]);
+      merger.add(data[0]);
     }
     if (onProgress) onProgress();
   }
-  return { merged: mergeFullDesktopResults(chunks.map(([, r]) => r)), chunks };
+  return { merged: merger.result(), chunks };
 }
 
 /**
