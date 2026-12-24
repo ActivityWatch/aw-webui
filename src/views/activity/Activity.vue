@@ -316,6 +316,7 @@ div
   aw-periodusage(v-else-if="periodLength !== 'range' && periodLength !== 'interval'", :periodusage_arr="periodusage", @update="setUsagePeriod")
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
+  aw-same-name-devices-banner(:hosts="selectedHosts")
   aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
 
   div.row.mt-4.activity-view-navigation
@@ -607,6 +608,7 @@ export default {
     'input-date': InputDate,
     'aw-uncategorized-notification': () => import('~/components/UncategorizedNotification.vue'),
     'aw-watcher-liveness-banner': () => import('~/components/WatcherLivenessBanner.vue'),
+    'aw-same-name-devices-banner': () => import('~/components/SameNameDevicesBanner.vue'),
   },
   props: {
     host: String,
