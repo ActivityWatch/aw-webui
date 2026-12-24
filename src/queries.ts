@@ -696,6 +696,28 @@ export const browser_appname_regex: Record<string, string> = {
   helium: '(?i)(helium)',
 };
 
+// Returns (browserName, bucketIds) pairs for buckets named after a browser we don't know.
+//
+// The extension lets the user pick "Other..." and type a name ([a-z]*), e.g. waterfox,
+// librewolf or thorium. "unknown" is what the extension calls a browser it can't detect,
+// and also what aw-watcher-window calls an app it can't detect, so it identifies nothing.
+function customBrowsersWithBuckets(browserbuckets: string[]): [string, string[]][] {
+  const byName = _.groupBy(
+    browserbuckets,
+    bucketId => bucketId.match(/^aw-watcher-web-([a-z]+)(?:_|-synced-from-|$)/)?.[1] ?? 'unknown'
+  );
+  return Object.entries(byName).filter(
+    ([name]) => name !== 'unknown' && !(name in browser_appnames)
+  );
+}
+
+// Matches apps that have the name as a word: waterfox matches "Waterfox.exe",
+// "waterfox-default" and "net.waterfox.waterfox", but dia doesn't match "Dialog".
+// "browser" may be attached, as in "mullvadbrowser.exe".
+function customAppnameRegex(browserName: string): string {
+  return `(?i)(^|[^a-z])${browserName}(browser)?([^a-z]|$)`;
+}
+
 // Returns a list of active browser events (where the browser was the active window) from all browser buckets
 function browserEvents(params: DesktopQueryParams): string {
   const browsers = browsersWithBuckets(params.bid_browsers);
@@ -755,6 +777,27 @@ function browserEvents(params: DesktopQueryParams): string {
       browser_events = concat(browser_events, events_firefox_zen);
       browser_events = sort_by_timestamp(browser_events);`;
   }
+
+  // The firefox and chrome patterns also match some of these apps (e.g. Waterfox), so
+  // the same time can be covered by both buckets. Prefer the browser's own bucket.
+  // With several buckets, one per named profile, the first one wins where they overlap.
+  customBrowsersWithBuckets(params.bid_browsers).forEach(([browserName, bucketIds]) => {
+    const [bucketId, ...otherBucketIds] = bucketIds;
+    code += `
+      events_${browserName} = flood(query_bucket("${bucketId}"));`;
+    otherBucketIds.forEach(otherBucketId => {
+      code += `
+      events_${browserName} = union_no_overlap(events_${browserName}, flood(query_bucket("${otherBucketId}")));`;
+    });
+    code += `
+      window_${browserName} = filter_keyvals_regex(events, "app", "${customAppnameRegex(
+      browserName
+    )}");
+      events_${browserName} = filter_period_intersect(events_${browserName}, window_${browserName});
+      events_${browserName} = split_url_events(events_${browserName});
+      browser_events = union_no_overlap(events_${browserName}, browser_events);
+      browser_events = sort_by_timestamp(browser_events);`;
+  });
 
   return code;
 }

@@ -551,6 +551,70 @@ describe('browser regex escaping in generated query', () => {
   });
 });
 
+describe('browser names typed into the extension settings', () => {
+  const query = (...bid_browsers: string[]) =>
+    fullDesktopQuery({
+      bid_window: 'aw-watcher-window_testhost',
+      bid_afk: 'aw-watcher-afk_testhost',
+      filter_afk: true,
+      include_audible: false,
+      categories: [],
+      filter_categories: [],
+      bid_browsers,
+    }).join('\n');
+  const appRegex = (q: string, name: string) =>
+    toRegex(
+      q.match(
+        new RegExp(`window_${name} = filter_keyvals_regex\\(events, "app", "(.*)"\\);`)
+      )?.[1] ?? '(?!)'
+    );
+
+  test.each([
+    ['waterfox', ['waterfox', 'Waterfox.exe', 'waterfox-default', 'net.waterfox.waterfox']],
+    ['librewolf', ['LibreWolf', 'LibreWolf-Portable.exe', 'io.gitlab.librewolf-community']],
+    ['thorium', ['Thorium-browser', 'thorium.exe']],
+    ['mullvad', ['Mullvad Browser', 'mullvadbrowser.exe']],
+  ])('%s bucket is matched to its windows', (name, apps) => {
+    for (const bucketId of [
+      `aw-watcher-web-${name}`,
+      `aw-watcher-web-${name}_testhost`,
+      `aw-watcher-web-${name}-synced-from-testhost`,
+    ]) {
+      const q = query(bucketId);
+      expect(q).toContain(`events_${name} = flood(query_bucket("${bucketId}"));`);
+      const re = appRegex(q, name);
+      for (const app of apps) expect(re.test(app)).toBe(true);
+      for (const app of ['Firefox', 'konsole', `my${name}`, `${name}log`])
+        expect(re.test(app)).toBe(false);
+    }
+  });
+
+  test('time covered by the firefox bucket too is counted once', () => {
+    const q = query('aw-watcher-web-waterfox_testhost', 'aw-watcher-web-firefox_testhost');
+    const union = 'browser_events = union_no_overlap(events_waterfox, browser_events);';
+    expect(q).toContain(union);
+    expect(q).not.toContain('concat(browser_events, events_waterfox)');
+    expect(q.indexOf(union)).toBeGreaterThan(q.indexOf('concat(browser_events, events_firefox)'));
+  });
+
+  test('all buckets of a name are used, the first wins where they overlap', () => {
+    const q = query('aw-watcher-web-waterfox_testhost', 'aw-watcher-web-waterfox_testhost~Work');
+    expect(q).toContain(
+      'events_waterfox = flood(query_bucket("aw-watcher-web-waterfox_testhost"));'
+    );
+    expect(q).toContain(
+      'events_waterfox = union_no_overlap(events_waterfox, flood(query_bucket("aw-watcher-web-waterfox_testhost~Work")));'
+    );
+    expect(q.match(/window_waterfox = /g)).toHaveLength(1);
+  });
+
+  test('known and unidentified browsers are not treated as custom names', () => {
+    const q = query('aw-watcher-web-chrome_testhost', 'aw-watcher-web-unknown_testhost');
+    expect(q).not.toContain('union_no_overlap');
+    expect(q).not.toContain('aw-watcher-web-unknown_testhost');
+  });
+});
+
 describe('querystr_to_array', () => {
   test('splits simple multi-statement query correctly', () => {
     const query = 'events = query_bucket("aw-watcher-window_host"); RETURN = {"events": events};';
