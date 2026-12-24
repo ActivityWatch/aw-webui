@@ -5,7 +5,7 @@ import { map, filter, values, groupBy, sortBy, flow, reverse } from 'lodash/fp';
 import { IEvent } from '~/util/interfaces';
 
 import { window_events } from '~/util/fakedata';
-import queries, { ActivityQuerySource, MultiQueryParams } from '~/queries';
+import queries, { ActivityQuerySource, EditorQuerySource, MultiQueryParams } from '~/queries';
 import { get_day_start_with_offset, get_offset_duration } from '~/util/time';
 import {
   TimePeriod,
@@ -1078,10 +1078,42 @@ export const useActivityStore = defineStore('activity', {
       }
     },
 
-    async query_editor({ timeperiod }) {
-      const periods = splitTimeperiodStrs(timeperiod, EDITOR_MAX_DAYS_PER_REQUEST);
+    // Each selected device's editor buckets, with the buckets that tell when
+    // the user was there.
+    editor_sources(query_options: QueryOptions): EditorQuerySource[] {
+      if (this.query_hosts.length > 1) {
+        const { host_params } = this.multidevice_params(query_options, this.query_hosts);
+        return this.query_hosts.map(host => ({
+          ...(host_params[host] as ActivityQuerySource),
+          bid_editors: useBucketsStore().bucketsEditor(host),
+        }));
+      }
+      return [
+        {
+          bid_window: this.buckets.window[0],
+          bid_afk: this.buckets.afk[0],
+          bid_browsers: this.buckets.browser,
+          bid_editors: this.buckets.editor,
+        },
+      ];
+    },
+
+    async query_editor(query_options: QueryOptions) {
+      const { timeperiod, filter_afk, include_audible, always_active_pattern } = query_options;
+      const sources = this.editor_sources(query_options);
+      const options = {
+        filter_afk,
+        // Like the combined window query, which doesn't count audible tabs
+        include_audible: include_audible && this.query_hosts.length <= 1,
+        always_active_pattern,
+      };
+      // Reading window events is slow, so then split like the window query does.
+      const periods = sources.some(source => queries.editorQueryReadsWindows(source, options))
+        ? periodsForFullDesktopQuery(timeperiod)
+        : splitTimeperiodStrs(timeperiod, EDITOR_MAX_DAYS_PER_REQUEST);
       const q = queries.editorActivityQuery(
-        this.buckets.editor,
+        sources,
+        options,
         periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined
       );
       this.progress_add(periods.length);
