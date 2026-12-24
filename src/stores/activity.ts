@@ -1183,7 +1183,7 @@ export const useActivityStore = defineStore('activity', {
       const query = queries.activeDurationQuery(sources, query_options);
       const client = getClient();
       const signal = client.controller.signal;
-      const data: IEvent[][] = [];
+      const data: number[] = [];
       const chunks = chunkPeriodsBySpan(periods);
       this.progress_add(chunks.length);
       for (const chunk of chunks) {
@@ -1199,7 +1199,13 @@ export const useActivityStore = defineStore('activity', {
       if (this.active.history_generation !== generation) return;
       const active_history = _.zipObject(
         periods,
-        data.map(events => events.map(e => ({ ...e, data: { ...e.data, status: 'not-afk' } })))
+        periods.map((period, i) => [
+          {
+            timestamp: period.split('/')[0],
+            duration: data[i] || 0,
+            data: { status: 'not-afk' },
+          },
+        ])
       );
       this.query_active_history_completed({ active_history, fetched_at: queried_at });
     },
@@ -1352,7 +1358,7 @@ export const useActivityStore = defineStore('activity', {
       });
       const client = getClient();
       const signal = client.controller.signal;
-      const data: IEvent[][] = [];
+      const data: number[] = [];
       const chunks = chunkPeriodsBySpan(periods);
       this.progress_add(chunks.length);
       for (const chunk of chunks) {
@@ -1368,7 +1374,13 @@ export const useActivityStore = defineStore('activity', {
       if (this.active.history_generation !== generation) return;
       const active_history = _.zipObject(
         periods,
-        data.map(events => events.map(e => ({ ...e, data: { ...e.data, status: 'not-afk' } })))
+        periods.map((period, i) => [
+          {
+            timestamp: period.split('/')[0],
+            duration: data[i] || 0,
+            data: { status: 'not-afk' },
+          },
+        ])
       );
       this.query_active_history_completed({ active_history, fetched_at: queried_at });
     },
