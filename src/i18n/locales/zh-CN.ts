@@ -404,6 +404,11 @@ export default {
     includeStopwatch: '包含手动记录的事件（秒表）',
     newView: '新建视图',
     loadDemo: '加载演示数据',
+    colorPeriodCategories: '按类别给柱条着色',
+    periodCategoryHint:
+      '柱条高度仍然是设备的活跃时间。灰色表示未分类或不可用的部分。超过活跃时间的类别总计会按比例缩小。',
+    periodCategoryNormalized: '类别占比已缩小以匹配设备活跃时间',
+    periodCategoryError: '无法加载类别颜色。关闭该选项后再打开即可重试。',
     periodDay: '天',
     periodWeek: '周',
     periodMonth: '月',

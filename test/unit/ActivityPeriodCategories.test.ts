@@ -164,3 +164,22 @@ test('a disposed Activity view never restarts category queries', async () => {
   await load.call(vm);
   expect(vm.activityStore.ensure_period_category_history).not.toHaveBeenCalled();
 });
+
+test('the choice is read from and saved to the settings', async () => {
+  const update = jest.fn().mockResolvedValue(undefined);
+  const vm = { settingsStore: { activityPeriodCategories: true, update } };
+  const choice = Activity.computed.showPeriodCategories;
+  expect(choice.get.call(vm)).toBe(true);
+  expect(choice.get.call({ settingsStore: { activityPeriodCategories: undefined } })).toBe(false);
+  choice.set.call(vm, false);
+  expect(update).toHaveBeenCalledWith({ activityPeriodCategories: false });
+});
+
+test('a failed save of the choice is logged, not thrown', async () => {
+  const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  const update = jest.fn().mockRejectedValue(new Error('offline'));
+  Activity.computed.showPeriodCategories.set.call({ settingsStore: { update } }, true);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(error).toHaveBeenCalled();
+  error.mockRestore();
+});

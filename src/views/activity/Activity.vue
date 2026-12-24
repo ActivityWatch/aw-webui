@@ -279,6 +279,11 @@ div
         icon#includeAudibleHelp(name="question-circle" style="opacity: 0.4")
         b-tooltip(target="includeAudibleHelp" v-b-tooltip.hover :title="$t('activity.filterAudibleTooltip')")
 
+      b-form-checkbox(v-model="showPeriodCategories" :disabled="!periodCategoriesAvailable" size="sm")
+        | {{ $t('activity.colorPeriodCategories') }}
+        icon#periodCategoriesHelp(name="question-circle" style="opacity: 0.4")
+        b-tooltip(target="periodCategoriesHelp" v-b-tooltip.hover :title="$t('activity.periodCategoryHint')")
+
       b-form-checkbox(v-if="devmode" v-model="include_stopwatch" size="sm")
         // WIP: https://github.com/ActivityWatch/aw-webui/pull/368
         | {{ $t('activity.includeStopwatch') }}
@@ -314,13 +319,8 @@ div
   // them can span decades of AFK data for long ranges.
   div(v-else-if="periodLength !== 'range' && periodLength !== 'interval'")
     aw-periodusage(:periodusage_arr="periodusage", :category_history="activityStore.periodCategoryHistory", :show_categories="showPeriodCategories && periodCategoriesAvailable", @update="setUsagePeriod")
-    template(v-if="periodCategoriesAvailable")
-      b-form-checkbox.small.mt-1(v-model="showPeriodCategories", @change="loadPeriodCategories")
-        | {{ $t('activity.colourPeriodCategories') }}
-      span.small.text-muted(v-if="showPeriodCategories")
-        | {{ $t('activity.periodCategoryHint') }}
-      span.small.text-danger.ml-2(v-if="periodCategoryError", role="status")
-        | {{ $t('activity.periodCategoryError') }}
+    span.small.text-danger(v-if="periodCategoriesAvailable && periodCategoryError", role="status")
+      | {{ $t('activity.periodCategoryError') }}
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
   aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
@@ -599,7 +599,7 @@ import {
   activityDiagnostic as diagnoseActivity,
 } from '~/util/activityDiagnostics';
 
-// Category colours query every neighbouring bar in daily chunks: 31 bars x 7
+// Category colors query every neighbouring bar in daily chunks: 31 bars x 7
 // days is ~217 requests on Week, but ~930 on Month and ~11k on Year, which
 // never finishes in practice. Offer them only where the request count stays
 // bounded.
@@ -653,7 +653,6 @@ export default {
       deferredRolloverForce: false,
       navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
-      showPeriodCategories: false,
       periodCategoryError: false,
       multideviceNoteDismissed: isMultideviceNoteDismissed(),
       showDeviceBreakdown: false,
@@ -730,6 +729,18 @@ export default {
 
     // Categories hidden by default, persisted in settings (not the URL) so
     // that e.g. Uncategorized stays hidden across sessions.
+    // Remembered in the settings, like the hidden categories below.
+    showPeriodCategories: {
+      get(): boolean {
+        return this.settingsStore.activityPeriodCategories === true;
+      },
+      set(value: boolean) {
+        this.settingsStore
+          .update({ activityPeriodCategories: value })
+          .catch(e => console.error('Failed to save the category colors choice', e));
+      },
+    },
+
     hidden_categories: {
       get(): string[][] {
         return this.settingsStore.activityHiddenCategories || [];
@@ -1102,6 +1113,10 @@ export default {
       // moveHost refreshes after save: an early refresh aborts the shared
       // client's in-flight settings request, losing persistence on reload.
       if (this.isMultidevice && !this.prioritySaving) this.refresh();
+    },
+    // Fires for the toggle and when the remembered choice arrives with the settings.
+    showPeriodCategories() {
+      this.loadPeriodCategories();
     },
     async needsCategoryHistory(needed) {
       // Switched to a view with the timeline barchart after a load that skipped it

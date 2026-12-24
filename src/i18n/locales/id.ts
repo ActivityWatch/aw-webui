@@ -424,6 +424,12 @@ export default {
     includeStopwatch: 'Sertakan event yang dicatat manual (stopwatch)',
     newView: 'Tampilan baru',
     loadDemo: 'Muat data demo',
+    colorPeriodCategories: 'Warnai batang menurut kategori',
+    periodCategoryHint:
+      'Tinggi batang tetap berupa waktu aktif perangkat. Abu-abu menunjukkan bagian yang belum dikategorikan atau tidak tersedia. Total kategori yang melebihi waktu aktif diperkecil agar pas.',
+    periodCategoryNormalized: 'Porsi kategori diperkecil agar sesuai dengan waktu aktif perangkat',
+    periodCategoryError:
+      'Tidak dapat memuat warna kategori. Matikan lalu nyalakan lagi opsi ini untuk mencoba lagi.',
     periodDay: 'hari',
     periodWeek: 'minggu',
     periodMonth: 'bulan',

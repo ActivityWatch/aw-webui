@@ -427,6 +427,12 @@ export default {
     includeStopwatch: 'Incluir eventos registrados manualmente (cronómetro)',
     newView: 'Nueva vista',
     loadDemo: 'Cargar datos de demostración',
+    colorPeriodCategories: 'Colorear las barras por categoría',
+    periodCategoryHint:
+      'La altura de las barras sigue siendo el tiempo activo del dispositivo. El gris indica cobertura sin clasificar o no disponible. Los totales de categoría que superan el tiempo activo se reducen para ajustarse.',
+    periodCategoryNormalized: 'Partes de categoría ajustadas al tiempo activo del dispositivo',
+    periodCategoryError:
+      'No se pudieron cargar los colores de categoría. Desactiva la opción y vuelve a activarla para reintentar.',
     periodDay: 'día',
     periodWeek: 'semana',
     periodMonth: 'mes',
