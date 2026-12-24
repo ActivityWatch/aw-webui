@@ -78,7 +78,7 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
 
   hr
   div.my-1
-    b-btn(variant="danger", @click="removeClass() && $refs.edit.hide()")
+    b-btn(variant="danger", @click="removeAndClose")
       icon(name="trash")
       | {{ $t('ui.categoryEditor.remove') }}
 </template>
@@ -245,7 +245,7 @@ export default {
     hidden() {
       this.$emit('hidden');
     },
-    removeClass() {
+    async removeClass() {
       const removed = this.categoryStore.classes.find(c => c.id === this.categoryId);
       if (!removed) {
         return false;
@@ -253,12 +253,29 @@ export default {
       const childCount = this.categoryStore.removal_descendants(this.categoryId).length;
       if (childCount > 0) {
         const name = removed.name.join(' > ');
-        if (!confirm(this.$tc('ui.categoryEditor.removeWithSubcategories', childCount, { name }))) {
+        const confirmed = await this.$bvModal.msgBoxConfirm(
+          this.$tc('ui.categoryEditor.removeWithSubcategories', childCount, { name }),
+          {
+            title: this.$t('ui.categoryEditor.remove'),
+            okTitle: this.$t('ui.categoryEditor.remove'),
+            okVariant: 'danger',
+            cancelTitle: this.$t('common.cancel'),
+            centered: true,
+          }
+        );
+        if (!confirmed) {
           return false;
         }
       }
       this.categoryStore.removeClass(this.categoryId);
       return true;
+    },
+    async removeAndClose() {
+      // Close the editor only once the category is gone: a cancelled
+      // question leaves it open.
+      if (await this.removeClass()) {
+        this.$refs.edit.hide();
+      }
     },
     checkFormValidity() {
       if (this.nameTaken || !this.validScore) {
