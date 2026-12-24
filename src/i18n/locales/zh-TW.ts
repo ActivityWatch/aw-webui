@@ -116,6 +116,10 @@ export default {
       groupGranularity: '合併短事件（秒）',
       groupGranularityHelp:
         '將連續的短事件合併為此時長的群組。設為 0 可停用合併。時間軸時長篩選器獨立運作，會在合併前先移除事件。',
+      timeFormat: '時間格式',
+      timeFormat24h: '24 小時制（13:00）',
+      timeFormat12h: '12 小時制（1:00 PM）',
+      timeFormatHelp: '時間軸刻度與事件提示中的時間顯示方式。',
     },
     landingPage: {
       title: '起始頁',
