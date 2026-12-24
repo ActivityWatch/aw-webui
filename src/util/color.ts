@@ -4,6 +4,7 @@ import Color from 'color';
 import * as d3 from 'd3';
 import { IEvent, IBucket } from './interfaces';
 import { useSettingsStore } from '~/stores/settings';
+import { isDarkThemeApplied } from '~/util/theme';
 
 // See here for examples:
 //   https://bl.ocks.org/pstuffa/3393ff2711a53975040077b7453781a9
@@ -78,6 +79,27 @@ export function isValidColor(value: unknown): value is string {
   } catch {
     return false;
   }
+}
+
+// The color seen on screen: a see-through color lets the page show through.
+function flattenOnPage(color: string) {
+  const c = Color(color).rgb();
+  const alpha = c.alpha();
+  if (alpha === 1) return c;
+  // Background of .aw-container, see static/dark.css
+  const page = Color(isDarkThemeApplied() ? '#1a1d24' : '#fff');
+  return Color.rgb(
+    c.red() * alpha + page.red() * (1 - alpha),
+    c.green() * alpha + page.green() * (1 - alpha),
+    c.blue() * alpha + page.blue() * (1 - alpha)
+  );
+}
+
+// Text drawn on a category color: whichever of dark/white contrasts better with
+// it, so a dark bar gets white text and a light bar dark text in every theme.
+export function getReadableTextColor(background: string, dark = '#333'): string {
+  const bg = flattenOnPage(background);
+  return bg.contrast(Color(dark)) >= bg.contrast(Color('#fff')) ? dark : '#fff';
 }
 
 // TODO: Move into vuex?

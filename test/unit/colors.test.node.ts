@@ -60,3 +60,14 @@ describe('getTitleAttr with missing fields', () => {
     ).toEqual('c.py');
   });
 });
+
+// ActivityWatch/activitywatch#1007, #827: text on a category color has to be
+// readable on dark and on light colors.
+test.each([
+  ['#0B3D91', '#fff'],
+  ['#8B0000', '#fff'],
+  ['#7CFC00', '#333'],
+  ['#ADD8E6', '#333'],
+])('text on %s is %s', (background, expected) => {
+  expect(color.getReadableTextColor(background)).toBe(expected);
+});

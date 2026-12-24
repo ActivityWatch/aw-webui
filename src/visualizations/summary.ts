@@ -5,7 +5,7 @@ import Color from 'color';
 import _ from 'lodash';
 
 import { useCategoryStore } from '~/stores/categories';
-import { getCategoryColorFromString } from '~/util/color';
+import { getCategoryColorFromString, getReadableTextColor } from '~/util/color';
 import { seconds_to_duration } from '~/util/time';
 import { IEvent } from '~/util/interfaces';
 
@@ -19,8 +19,7 @@ let chartCounter = 0;
 // contrasts better with the bar itself, so dark bars get light labels and
 // light bars get dark labels, in both light and dark theme.
 function inBarColors(barColor: string): { name: string; duration: string } {
-  const bar = Color(barColor);
-  return bar.contrast(Color(textColor)) >= bar.contrast(Color('#fff'))
+  return getReadableTextColor(barColor, textColor) === textColor
     ? { name: textColor, duration: textColor }
     : { name: '#fff', duration: '#eee' };
 }
@@ -124,7 +123,7 @@ function update(container: HTMLElement, apps: Entry[], noDataLabel = 'No data') 
         const computedFill = window.getComputedStyle(barRect).fill;
         if (!computedFill) return;
         try {
-          const colors = inBarColors(Color(computedFill).hex());
+          const colors = inBarColors(computedFill);
           eg.selectAll<SVGTextElement, unknown>(`text[clip-path="url(#${clipIn})"]`).each(function (
             _e,
             j
@@ -249,13 +248,12 @@ function update(container: HTMLElement, apps: Entry[], noDataLabel = 'No data') 
         if (!barRect) continue;
         const computedFill = window.getComputedStyle(barRect).fill;
         if (!computedFill) continue;
-        let actualHex: string;
+        let colors: ReturnType<typeof inBarColors>;
         try {
-          actualHex = Color(computedFill).hex();
+          colors = inBarColors(computedFill);
         } catch {
           continue;
         }
-        const colors = inBarColors(actualHex);
         const clipInRef = `url(#${chartId}-in-${i})`;
         const inBarTexts = group.querySelectorAll<SVGTextElement>(`text[clip-path="${clipInRef}"]`);
         if (inBarTexts[0]) inBarTexts[0].style.setProperty('fill', colors.name, 'important');
