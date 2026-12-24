@@ -17,8 +17,9 @@ export function bucketOrigin(bucketId: string): string {
  * Give each computer behind a shared host name a host name of its own.
  *
  * Only host names with window buckets from more than one origin are changed.
- * The first origin (this computer, if it is one of them) keeps the plain name,
- * so existing links and settings go on showing the same data.
+ * This computer keeps the plain name. If all of them are synced, the first one by
+ * bucket id does: the one whose data the plain name stood for before they were
+ * told apart. A computer that syncs in later can still take that place.
  */
 export function separateSameNameDevices(buckets: IBucket[]): IBucket[] {
   const origins = new Map<string, Set<string>>();
