@@ -50,11 +50,11 @@ div
 
 <script lang="ts">
 import _ from 'lodash';
-import moment from 'moment';
 import { earliestEventInBucket, rangeCoveringEarliest } from '~/util/earliestEvent';
 import { useActivityStore } from '~/stores/activity';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
+import { timeperiodEnd } from '~/util/timeperiod';
 interface AggregatedEvent {
   duration: number;
   data: Record<string, any>;
@@ -125,9 +125,7 @@ export default {
       const opts = this.activityStore.query_options;
       if (!opts || !opts.timeperiod) return null;
       const start = opts.timeperiod.start;
-      const end = moment(start)
-        .add(...opts.timeperiod.length)
-        .toISOString();
+      const end = timeperiodEnd(opts.timeperiod).toISOString();
       return { start, end };
     },
     namefunc(): (e: AggregatedEvent) => string {

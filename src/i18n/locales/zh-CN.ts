@@ -41,6 +41,14 @@ export default {
     reddit: 'Reddit',
     donate: '捐赠',
   },
+  apiToken: {
+    title: '需要 API 密钥',
+    help: '此 ActivityWatch 服务器需要 API 密钥。请输入服务器配置文件中 [auth] 部分的 api_key。',
+    label: 'API 密钥',
+    rejected: '服务器拒绝了此密钥，请检查后重试。',
+    storageNote: '密钥仅保存在当前浏览器标签页中。',
+    connect: '连接',
+  },
   common: {
     loading: '加载中...',
     save: '保存',
@@ -369,6 +377,12 @@ export default {
     exportFailed: '导出失败：{error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher 已停止：',
+      lastReported: '{name} 最后一次报告于{ago}。',
+      hint: '请检查托盘图标或{link}。',
+      restart: '重启 watcher',
+    },
     title: '活动',
     browserAllowlistMiss:
       '此时间段内未找到匹配的浏览器窗口。如果您使用的是 Chromium/Firefox 衍生浏览器，其应用名称可能尚未被识别。',
@@ -378,7 +392,7 @@ export default {
     allDevices: '所有设备',
     allDevicesCount: '所有设备（{count}）',
     onlyThisDevice: '仅此',
-    multideviceNote: '仅在查看单个设备时显示浏览器和秒表数据。',
+    multideviceNote: '仅在查看单个设备时显示秒表数据。',
     deviceBreakdownTooltip:
       '每台设备的活跃时间。设备时间重叠时，该时间只计算一次，计入列表中排在前面的设备。',
     overlapPriority: '重叠优先级',
@@ -410,6 +424,7 @@ export default {
     rangeStart: '开始日期',
     rangeEnd: '结束日期',
     invalidRange: 'URL 中的日期范围无效，改为显示今天。',
+    invalidUrlPeriod: 'URL 中的日期或时间段无效。',
     periodExactInterval: '精确时间',
     intervalStart: '开始时间',
     intervalEnd: '结束时间（不含）',
@@ -434,6 +449,9 @@ export default {
     filterAfkTooltip: '过滤空闲状态监控检测到没有键鼠输入的时段。',
     filterAudibleTooltip: '如果活动窗口是有声音的浏览器标签页，则计为活跃。需要浏览器 watcher。',
     showCategory: '显示分类',
+    hideCategories: '隐藏分类',
+    hideCategoriesHelp:
+      '隐藏的分类及其子分类不会计入活动总计，也不会出现在应用和分类列表中。在 Android 上，浏览器的域名和网址列表不会被筛选。此设置将保存为默认值。',
     newViewTitle: '新建视图',
     viewId: 'ID',
     viewName: '名称',
@@ -441,6 +459,7 @@ export default {
     invalidForm: '表单输入无效：{errors}',
     errIdNotUnique: 'ID 不唯一',
     errMissingId: '缺少 ID',
+    errIdReserved: '"default" 是保留的 ID',
     errMissingName: '缺少名称',
   },
   activityView: {
@@ -469,6 +488,10 @@ export default {
     periodThisWeek: '本周',
     periodThisMonth: '本月',
     periodThisYear: '今年',
+    periodSelectedDay: '在所选日期内',
+    periodSelectedWeek: '在所选周内',
+    periodSelectedMonth: '在所选月份内',
+    periodSelectedYear: '在所选年份内',
     periodLast7d: '最近 7 天',
     periodLast30d: '最近 30 天',
     periodCustomRange: '在所选范围内',
@@ -509,6 +532,7 @@ export default {
     noEvents: '没有符合筛选条件的事件。未更新时间线。',
     scrollHint: '滚动缩放，滑动/水平滚动平移，方向键导航',
     loading: '加载中...',
+    categorizedRow: '已分类',
   },
   stopwatch: {
     title: '秒表',
@@ -565,6 +589,19 @@ export default {
     bucketLabel: '存储桶：',
     eventsLabel: '事件：',
   },
+  datepicker: {
+    noDateSelected: '未选择日期',
+    resetButton: '重置',
+    calendar: '日历',
+    nav: '日历导航',
+    prevYear: '上一年',
+    prevMonth: '上个月',
+    currentMonth: '本月',
+    nextMonth: '下个月',
+    nextYear: '下一年',
+    today: '今天',
+    selected: '所选日期',
+  },
   ui: {
     activity: {
       missingView: '此视图（“{view}”）在此仪表板中不存在。',
@@ -586,7 +623,7 @@ export default {
     },
     categoryTree: { showPercent: '显示百分比' },
     selectCategories: {
-      chooseTag: '选择标签...',
+      chooseTag: '选择分类...',
       customRegex: '自定义正则表达式',
       useExisting: '使用现有分类',
     },
@@ -654,6 +691,7 @@ export default {
       duration: '时长',
       key: '键',
       value: '值',
+      endBeforeStart: '结束时间早于开始时间。请更正时间后再保存。',
     },
     visualizations: { bundleIds: 'Bundle ID' },
     eventList: {
@@ -897,6 +935,8 @@ export default {
       productivityScore: '生产力得分',
       inheritScore: '继承父分类得分',
       score: '得分',
+      invalidScore:
+        '请输入一个有限的数字，或选择“继承父分类得分”。 不要输入 1,125；如果是小数，请输入 1.125；如果是整数，请输入 1125。',
       remove: '移除分类',
       noRule: '无规则',
       none: '无',

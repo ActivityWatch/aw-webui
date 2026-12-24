@@ -2,6 +2,43 @@ import _ from 'lodash';
 
 // TODO: Sanitize string input of buckets
 
+// Substitute `marker` everywhere except inside double-quoted string literals.
+//
+// The Query Explorer's `__CATEGORIES__` placeholder is usually code, but a query
+// may also search for that literal text ("RETURN = filter_keyvals(events,
+// "app", ["__CATEGORIES__"])"). Replacing every occurrence injects the category
+// JSON into the search string, which breaks it. Quoting rules match
+// querystr_to_array, and the result is rebuilt rather than passed to
+// String.replace as a pattern (category names contain `$` sequences).
+export function replaceOutsideStrings(
+  querystr: string,
+  marker: string,
+  replacement: string
+): string {
+  let out = '';
+  let inString = false;
+  let inEscape = false;
+  for (let i = 0; i < querystr.length; i++) {
+    const char = querystr[i];
+    if (inEscape) {
+      out += char;
+      inEscape = false;
+    } else if (char === '\\' && inString) {
+      out += char;
+      inEscape = true;
+    } else if (char === '"') {
+      inString = !inString;
+      out += char;
+    } else if (!inString && querystr.startsWith(marker, i)) {
+      out += replacement;
+      i += marker.length - 1;
+    } else {
+      out += char;
+    }
+  }
+  return out;
+}
+
 export function querystr_to_array(querystr: string): string[] {
   // Split on ';' but only when not inside a double-quoted string literal.
   // A naive .split(';') breaks category rules whose regex contains semicolons,
@@ -58,6 +95,9 @@ export interface BaseQueryParams {
   include_audible?: boolean;
   categories: Category[];
   filter_categories: string[][];
+  // Category paths to hide. Like filter_categories, each path is matched
+  // exactly, so callers must pass a hidden category's descendants too.
+  exclude_categories?: string[][];
   bid_browsers?: string[];
   bid_stopwatch?: string;
   return_variable_suffix?: string;
@@ -104,7 +144,11 @@ function hostVariableSuffix(params: MultiQueryParams, i: number): string {
   return `${safeHostname(params.hosts[i])}_${i}`;
 }
 
-function get_params(params: MultiQueryParams, i: number): DesktopQueryParams | AndroidQueryParams {
+function get_params(
+  params: MultiQueryParams,
+  i: number,
+  includeBrowsers = false
+): DesktopQueryParams | AndroidQueryParams {
   const host = params.hosts[i];
   // Return the params for a given host, based on the self params and any overrides in host_params.
   // If no overrides are found, return the base (desktop) params.
@@ -114,10 +158,14 @@ function get_params(params: MultiQueryParams, i: number): DesktopQueryParams | A
   // a phone synced via aw-sync) queries via the android path instead, which
   // has no afk filter — see buildMultideviceHostParams.
   if (host_params && isAndroidParams(host_params) && host_params.bid_android) {
+    const bid_browsers = includeBrowsers
+      ? _.map(host_params.bid_browsers || [], escape_doublequote)
+      : [];
     const new_params: AndroidQueryParams = {
       ...params,
-      bid_android: host_params.bid_android,
+      bid_android: escape_doublequote(host_params.bid_android),
       isIos: host_params.isIos,
+      bid_browsers,
       keep_event_timestamps: true,
       return_variable_suffix: hostVariableSuffix(params, i),
     };
@@ -126,8 +174,8 @@ function get_params(params: MultiQueryParams, i: number): DesktopQueryParams | A
 
   const new_params: DesktopQueryParams = {
     ...params,
-    bid_window: 'aw-watcher-window_' + host,
-    bid_afk: 'aw-watcher-afk_' + host,
+    bid_window: escape_doublequote('aw-watcher-window_' + host),
+    bid_afk: escape_doublequote('aw-watcher-afk_' + host),
     bid_browsers: [],
     return_variable_suffix: hostVariableSuffix(params, i),
   };
@@ -140,9 +188,16 @@ function get_params(params: MultiQueryParams, i: number): DesktopQueryParams | A
     const overrides = host_params as Record<string, unknown>;
     const target = new_params as unknown as Record<string, unknown>;
     Object.keys(overrides).forEach(key => {
+      if (key === 'bid_browsers' && !includeBrowsers && !params.include_audible) {
+        return;
+      }
       const value = overrides[key];
-      if ((typeof value === 'string' || Array.isArray(value)) && value.length > 0) {
-        target[key] = value;
+      if (typeof value === 'string' && value.length > 0) {
+        target[key] = escape_doublequote(value);
+      } else if (Array.isArray(value) && value.length > 0) {
+        target[key] = value.map(item =>
+          typeof item === 'string' ? escape_doublequote(item) : item
+        );
       }
     });
   }
@@ -177,8 +232,12 @@ function queryBucket(bid: string): string {
 //  - AFK filtering (if filter_afk is true)
 //  - Categorization (if categories specified)
 //  - Filters by category (if filter_categories set)
+//  - Hides categories (if exclude_categories set)
 // Puts it's results in `events` and `not_afk` (if not_afk available for platform).
-export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams): string {
+export function canonicalEvents(
+  params: DesktopQueryParams | AndroidQueryParams,
+  stopwatchExcludeCategories = params.exclude_categories
+): string {
   // Needs escaping for regex patterns like '\w' to work (JSON.stringify adds extra unnecessary escaping)
   const categories_str = params.categories
     ? JSON.stringify(params.categories).replace(/\\\\/g, '\\')
@@ -187,9 +246,24 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
     ? params.always_active_pattern
     : undefined;
   const cat_filter_str = JSON.stringify(params.filter_categories);
+  const hide_str =
+    params.exclude_categories && params.exclude_categories.length > 0
+      ? JSON.stringify(params.exclude_categories)
+      : '';
+
+  // Multidevice defers shared window filters until after the host union, but
+  // hidden stopwatch sessions must never replace the window time below them.
+  const stopwatch_hide_str =
+    stopwatchExcludeCategories && stopwatchExcludeCategories.length > 0
+      ? JSON.stringify(stopwatchExcludeCategories)
+      : '';
 
   // For simplicity, we assume that bid_window and bid_android are exchangeable (note however it needs special treatment)
   const bid_window = isDesktopParams(params) ? params.bid_window : params.bid_android;
+  const hasBrowserEvents = Boolean(
+    (isDesktopParams(params) && params.bid_browsers) ||
+      (isAndroidParams(params) && params.bid_browsers && params.bid_browsers.length > 0)
+  );
 
   return [
     // Fetch window/app events
@@ -239,20 +313,67 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
       ? browserEvents(params) +
         // Include focused and audible browser events as indications of not-afk
         (params.include_audible
-          ? `audible_events = filter_keyvals(browser_events, "audible", [true]);
+          ? // Self-intersect to copy: older aw-server (Python) period_union clears
+            // .data in place, which would wipe url/title from browser_events.
+            `audible_events = filter_keyvals(browser_events, "audible", [true]);
+             audible_events = filter_period_intersect(audible_events, audible_events);
              not_afk = period_union(not_afk, audible_events);`
           : '')
+      : isAndroidParams(params) && params.bid_browsers && params.bid_browsers.length > 0
+      ? androidBrowserEvents(params.bid_browsers, params.isIos)
       : '',
     // Filter out window events when the user was afk
     isDesktopParams(params) && params.filter_afk
       ? 'events = filter_period_intersect(events, not_afk);'
       : '',
+    // Audible tabs must extend not_afk before browser statistics are clipped.
+    isDesktopParams(params) && params.filter_afk && params.bid_browsers
+      ? 'browser_events = filter_period_intersect(browser_events, not_afk);'
+      : '',
     params.bid_stopwatch
-      ? `stopwatch_events = query_bucket("${params.bid_stopwatch}");
-         events = union_no_overlap(stopwatch_events, events);`
+      ? `stopwatch_events = query_bucket("${params.bid_stopwatch}");` +
+        // With hidden categories, the union moves below: a stopwatch session
+        // is usually Uncategorized, and union_no_overlap would cut the
+        // window time under it out before the hide step could keep it.
+        (stopwatch_hide_str ? '' : 'events = union_no_overlap(stopwatch_events, events);')
       : 'stopwatch_events = [];',
     // Categorize
     params.categories ? `events = categorize(events, ${categories_str});` : '',
+    // Hide excluded categories. exclude_keyvals is supported by both
+    // aw-server (aw-core query2) and aw-server-rust.
+    // Runs before the 'Show category' filter, so the clip below depends only on
+    // what is hidden, not on which categories are shown.
+    // Browser and stopwatch results are returned beside events, so clip them
+    // to what is left: their time overlaps only the window (or stopwatch)
+    // events it came from, so this drops exactly the hidden part.
+    hide_str
+      ? `events = exclude_keyvals(events, "$category", ${hide_str});` +
+        // Desktop browser events are already window-intersected; mobile ones
+        // need not overlap an app event, so they are left as they are. Clip
+        // before the stopwatch union below, so a shown stopwatch session
+        // cannot keep browser time that sat under hidden window events.
+        (isDesktopParams(params) && params.bid_browsers
+          ? 'browser_events = filter_period_intersect(browser_events, events);'
+          : '')
+      : '',
+    // In multidevice merged mode, window hiding is deferred, but browser
+    // provenance must be checked before shown stopwatch sessions replace it.
+    !hide_str && stopwatch_hide_str && isDesktopParams(params) && params.bid_browsers
+      ? 'browser_visible_events = events;' +
+        `browser_visible_events = exclude_keyvals(browser_visible_events, "$category", ${stopwatch_hide_str});` +
+        'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
+      : '',
+    // Stopwatch sessions are categorized and hidden on their own, then
+    // unioned over the window events that stay: hiding an Uncategorized
+    // session must not remove the window time under it.
+    params.bid_stopwatch && stopwatch_hide_str
+      ? (params.categories
+          ? `stopwatch_shown = categorize(stopwatch_events, ${categories_str});`
+          : 'stopwatch_shown = stopwatch_events;') +
+        `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${stopwatch_hide_str});` +
+        'events = union_no_overlap(stopwatch_shown, events);' +
+        'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
+      : '',
     // Filter out selected categories. Only emit when the list is non-empty: an
     // empty allow-list would drop every event rather than skip the filter.
     params.filter_categories && params.filter_categories.length > 0
@@ -260,24 +381,78 @@ export function canonicalEvents(params: DesktopQueryParams | AndroidQueryParams)
       : '',
     // "Return" events by setting variable named with return_variable if set
     params.return_variable_suffix
-      ? `events_${params.return_variable_suffix} = events;
-         not_afk_${params.return_variable_suffix} = not_afk;`
+      ? [
+          `events_${params.return_variable_suffix} = events;`,
+          `not_afk_${params.return_variable_suffix} = not_afk;`,
+          hasBrowserEvents
+            ? `browser_events_${params.return_variable_suffix} = browser_events;`
+            : `browser_events_${params.return_variable_suffix} = [];`,
+        ].join('\n')
       : '',
   ].join('\n');
+}
+
+// Hide and "Show category" steps for a multidevice query, applied to `target`
+// after the host-priority union. They must run on the merged events: filtering
+// each host first lets a lower-priority host's overlapping event through where
+// the higher-priority host's event was filtered away, so a filter or hide would
+// hand time to another category. Hide runs before show, as in canonicalEvents.
+function multideviceHide(params: MultiQueryParams, target: string): string {
+  return params.exclude_categories && params.exclude_categories.length > 0
+    ? `${target} = exclude_keyvals(${target}, "$category", ${JSON.stringify(
+        params.exclude_categories
+      )});`
+    : '';
+}
+
+function multideviceShow(params: MultiQueryParams, target: string): string {
+  return params.filter_categories && params.filter_categories.length > 0
+    ? `${target} = filter_keyvals(${target}, "$category", ${JSON.stringify(
+        params.filter_categories
+      )});`
+    : '';
+}
+
+function multideviceCategoryFilter(params: MultiQueryParams, target: string): string {
+  return multideviceHide(params, target) + multideviceShow(params, target);
 }
 
 // With trackHostDurations, also records per-host durations for the
 // per-device breakdown: host_cumulative_<i> is the merged duration after host
 // i is added (its credited share is the difference from host i-1, so shares add
 // up to the merged total), and host_raw_<i> is the host's own duration before
-// overlap resolution.
+// overlap resolution. Both count only what the category filter and hide leave.
 export function canonicalMultideviceEvents(
   params: MultiQueryParams,
-  trackHostDurations = false
+  trackHostDurations = false,
+  includeBrowsers = false
 ): string {
-  // First, query each device individually
+  // Explicit desktop category overrides replace shared settings in get_params.
+  // Keep that legacy per-host mode for callers asking for different filters on
+  // different devices; the UI's shared category selection uses the merged mode.
+  const perHostCategories = params.hosts.some(host => {
+    const overrides = params.host_params[host];
+    return (
+      overrides &&
+      !isAndroidParams(overrides) &&
+      (overrides.filter_categories?.length || overrides.exclude_categories?.length)
+    );
+  });
+  const mergedParams = perHostCategories
+    ? { ...params, filter_categories: [], exclude_categories: [] }
+    : params;
+  // Shared filters run after the union unless per-host filters were requested.
   const queries: string[] = _.map(params.hosts, (_hostname, i) => {
-    return canonicalEvents(get_params(params, i));
+    const hostParams = get_params(params, i, includeBrowsers);
+    if (perHostCategories) return canonicalEvents(hostParams);
+    return canonicalEvents(
+      {
+        ...hostParams,
+        filter_categories: [],
+        exclude_categories: [],
+      },
+      hostParams.exclude_categories
+    );
   });
 
   // Now we need to combine the queries to get a single series of events.
@@ -286,18 +461,52 @@ export function canonicalMultideviceEvents(
   let query = queries.join('\n');
   query += 'events = [];';
   query += 'not_afk = [];';
+  if (includeBrowsers) {
+    query += 'browser_events = [];';
+  }
   for (let i = 0; i < queries.length; i++) {
+    const suffix = hostVariableSuffix(params, i);
     query += `
-    events = union_no_overlap(events, events_${hostVariableSuffix(params, i)});
-    not_afk = union_no_overlap(not_afk, not_afk_${hostVariableSuffix(params, i)});
+    events = union_no_overlap(events, events_${suffix});
+    not_afk = union_no_overlap(not_afk, not_afk_${suffix});
     `;
     if (trackHostDurations) {
-      query += `
+      const shown = multideviceCategoryFilter(mergedParams, 'shown_events');
+      query += shown
+        ? `
+    shown_events = events;
+    ${shown}
+    host_cumulative_${i} = sum_durations(shown_events);
+    raw_shown_events = events_${suffix};
+    ${multideviceCategoryFilter(mergedParams, 'raw_shown_events')}
+    host_raw_${i} = sum_durations(raw_shown_events);
+    `
+        : `
     host_cumulative_${i} = sum_durations(events);
-    host_raw_${i} = sum_durations(events_${hostVariableSuffix(params, i)});
+    host_raw_${i} = sum_durations(events_${suffix});
     `;
     }
   }
+
+  query += multideviceHide(mergedParams, 'events');
+  if (includeBrowsers) {
+    for (let i = 0; i < queries.length; i++) {
+      const suffix = hostVariableSuffix(params, i);
+      // Match canonicalEvents: only desktop browsers are clipped by category
+      // hides. iOS and custom Android buckets need not overlap app periods.
+      // Clip desktops before merging browsers so mobile-only time survives.
+      if (mergedParams.exclude_categories?.length && isDesktopParams(get_params(params, i, true))) {
+        query += `
+    browser_events_${suffix} = filter_period_intersect(browser_events_${suffix}, events);
+    `;
+      }
+      query += `
+    browser_events = union_no_overlap(browser_events, browser_events_${suffix});
+    `;
+    }
+  }
+  // Show category must not narrow browser statistics, even with a hide set.
+  query += multideviceShow(mergedParams, 'events');
 
   return query;
 }
@@ -309,13 +518,15 @@ export function appQuery(
   categories: Category[],
   filter_categories: string[][],
   isIos = false,
-  limit = default_limit
+  limit = default_limit,
+  exclude_categories: string[][] = []
 ): string[] {
   appbucket = escape_doublequote(appbucket);
   const params: AndroidQueryParams = {
     bid_android: appbucket,
     categories,
     filter_categories,
+    exclude_categories,
     isIos,
   };
 
@@ -494,9 +705,8 @@ function browserEvents(params: DesktopQueryParams): string {
   // The chrome regex matches forks so a fork without a dedicated bucket still
   // counts (#927). A settings-override Arc bucket can coexist with the default
   // chrome bucket, and then the same Arc activity would be counted by both
-  // streams. There is no exclude primitive common to both aw-server
-  // implementations (exclude_keyvals is Rust-only), so the chrome stream
-  // strips only the forks that actually have a dedicated bucket.
+  // streams. The chrome stream strips only the forks that actually have a
+  // dedicated bucket.
   // Dia stays on the chrome stream: it has no dedicated bucket today.
   const dedicatedChromeForks = browsers
     .map(([browserName]) => browserName)
@@ -578,7 +788,10 @@ export function browserSearchQuery(browserBuckets: string[], pattern: string): s
   return querystr_to_array(code);
 }
 
-export function fullDesktopQuery(params: DesktopQueryParams): string[] {
+// `limit` caps each top list (apps, titles, urls, ...). A period queried as
+// several chunks must over-fetch per chunk: the client merges the chunks and
+// re-limits, and an entry outside one chunk's top `limit` loses that chunk's time.
+export function fullDesktopQuery(params: DesktopQueryParams, limit = default_limit): string[] {
   return querystr_to_array(
     `
     ${canonicalEvents({
@@ -593,8 +806,8 @@ export function fullDesktopQuery(params: DesktopQueryParams): string[] {
     cat_events   = sort_by_duration(merge_events_by_keys(events, ["$category"]));
     app_cat_events = sort_by_duration(merge_events_by_keys(events, ["app", "$category"]));
 
-    app_events  = limit_events(app_events, ${default_limit});
-    title_events  = limit_events(title_events, ${default_limit});
+    app_events  = limit_events(app_events, ${limit});
+    title_events  = limit_events(title_events, ${limit});
     duration = sum_durations(events);
     raw_window_duration = sum_durations(raw_window_events);
     ` + // Browser events are retrieved in canonicalQuery
@@ -602,17 +815,17 @@ export function fullDesktopQuery(params: DesktopQueryParams): string[] {
     browser_events = split_url_events(browser_events);
     browser_urls = merge_events_by_keys(browser_events, ["url"]);
     browser_urls = sort_by_duration(browser_urls);
-    browser_urls = limit_events(browser_urls, ${default_limit});
+    browser_urls = limit_events(browser_urls, ${limit});
     browser_domains = merge_events_by_keys(browser_events, ["$domain"]);
     browser_domains = sort_by_duration(browser_domains);
-    browser_domains = limit_events(browser_domains, ${default_limit});
+    browser_domains = limit_events(browser_domains, ${limit});
     browser_titles = merge_events_by_keys(browser_events, ["title"]);
     browser_titles = sort_by_duration(browser_titles);
-    browser_titles = limit_events(browser_titles, ${default_limit});
+    browser_titles = limit_events(browser_titles, ${limit});
     browser_duration = sum_durations(browser_events);
     stopwatch_events = merge_events_by_keys(stopwatch_events, ["label"]);
     stopwatch_events = sort_by_duration(stopwatch_events);
-    stopwatch_events = limit_events(stopwatch_events, ${default_limit});
+    stopwatch_events = limit_events(stopwatch_events, ${limit});
 
     RETURN = {
         "window": {
@@ -648,9 +861,9 @@ export function fullDesktopQuery(params: DesktopQueryParams): string[] {
 // NOTE: Desktop hosts (window+afk buckets) and android/ScreenTime-only hosts
 //       (no afkstatus bucket) are both supported, per buildMultideviceHostParams.
 //       Android hosts have no afk filter, matching the single-device Android view.
-// NOTE: Doesn't support browser buckets (and therefore not browser audible detection either)
-//       This is due to the 'unknown' hostname of browser buckets (will hopefully be fixed soon).
-export function multideviceQuery(params: MultiQueryParams): string[] {
+// Combines window/app, category, active-time, and host-attributed browser
+// events across all selected devices using union_no_overlap in host order.
+export function multideviceQuery(params: MultiQueryParams, limit = default_limit): string[] {
   // app_events is computed from events directly, not chained off
   // title_events: aw-watcher-android events have no "title" key, so
   // merge_events_by_keys(events, ["app", "title"]) drops them from
@@ -663,15 +876,24 @@ export function multideviceQuery(params: MultiQueryParams): string[] {
   const hostRaw = hostIndexes.map(i => `host_raw_${i}`).join(', ');
   return querystr_to_array(
     `
-    ${canonicalMultideviceEvents(params, true)}
+    ${canonicalMultideviceEvents(params, true, true)}
     title_events = sort_by_duration(merge_events_by_keys(events, ["app", "title"]));
     app_events   = sort_by_duration(merge_events_by_keys(events, ["app"]));
     cat_events   = sort_by_duration(merge_events_by_keys(events, ["$category"]));
     app_cat_events = sort_by_duration(merge_events_by_keys(events, ["app", "$category"]));
 
-    app_events  = limit_events(app_events, ${default_limit});
-    title_events  = limit_events(title_events, ${default_limit});
+    app_events  = limit_events(app_events, ${limit});
+    title_events  = limit_events(title_events, ${limit});
     duration = sum_durations(events);
+
+    browser_events = split_url_events(browser_events);
+    browser_urls = merge_events_by_keys(browser_events, ["url"]);
+    browser_urls = sort_by_duration(browser_urls);
+    browser_domains = merge_events_by_keys(browser_events, ["$domain"]);
+    browser_domains = sort_by_duration(browser_domains);
+    browser_titles = merge_events_by_keys(browser_events, ["title"]);
+    browser_titles = sort_by_duration(browser_titles);
+    browser_duration = sum_durations(browser_events);
 
     RETURN = {
         "window": {
@@ -683,6 +905,12 @@ export function multideviceQuery(params: MultiQueryParams): string[] {
             "duration": duration,
             "host_cumulative_durations": [${hostCumulative}],
             "host_raw_durations": [${hostRaw}]
+        },
+        "browser": {
+            "domains": browser_domains,
+            "urls": browser_urls,
+            "titles": browser_titles,
+            "duration": browser_duration
         }
     };`
   );
@@ -773,6 +1001,7 @@ export function activeDurationQuery(
           : undefined,
         categories: null,
         filter_categories: null,
+        exclude_categories: null,
       });
       code += `history_events = union_no_overlap(history_events, ${
         options.filter_afk === false ? 'events' : 'not_afk'
@@ -917,6 +1146,72 @@ export function browserOnlyQuery(browserbuckets: string[]): string[] {
 // Returns { browser: { domains, urls, titles, duration } } — the same shape
 // as query_browser_only / fullDesktopQuery so query_browser_completed can
 // consume it unchanged.
+// Returns browser events for a mobile host (expects `events` to hold mobile app events).
+// ScreenTime (iOS) imports do not provide a reliable browser foreground timeline, so
+// their browser buckets are queried directly without package intersection.
+function androidBrowserEvents(escaped_browsers: string[], isIos = false): string {
+  let browser_code = `browser_events = [];`;
+  if (isIos) {
+    escaped_browsers.forEach((bucketId, i) => {
+      browser_code += `
+      events_custom_${i} = flood(query_bucket("${bucketId}"));
+      events_custom_${i} = split_url_events(events_custom_${i});
+      browser_events = concat(browser_events, events_custom_${i});
+      browser_events = sort_by_timestamp(browser_events);`;
+    });
+    return browser_code;
+  }
+
+  // Unlike the desktop selector, keep every profile bucket for each browser.
+  const browsers: [string, string][] = Object.keys(browser_appnames)
+    .filter(browserName => browser_appnames[browserName].length > 0)
+    .flatMap(browserName =>
+      escaped_browsers
+        .filter(
+          bucketId =>
+            bucketId === `aw-watcher-web-${browserName}` ||
+            bucketId.startsWith(`aw-watcher-web-${browserName}_`) ||
+            bucketId.startsWith(`aw-watcher-web-${browserName}-synced-from-`)
+        )
+        .map(bucketId => [browserName, bucketId] as [string, string])
+    );
+
+  // Mirror browserEvents() but rely on the `events` variable set by
+  // canonicalEvents(AndroidQueryParams) — which holds the android app events.
+  // Exact filter_keyvals matching against "package" therefore selects the
+  // periods when a browser was in the foreground on the Android device, giving
+  // a proper intersection rather than raw URL totals.
+  _.each(browsers, ([browserName, bucketId]) => {
+    const appnames_str = JSON.stringify(browser_appnames[browserName]);
+    browser_code += `
+      events_${browserName} = flood(query_bucket("${bucketId}"));
+      window_${browserName} = filter_keyvals(events, "package", ${appnames_str});`;
+    // Mobile watcher events put display labels in app and exact IDs in package.
+    // Desktop substring regexes
+    // can select a different browser (e.g. Firefox's "nightly" matches Brave Nightly).
+    browser_code += `
+      events_${browserName} = filter_period_intersect(events_${browserName}, window_${browserName});
+      events_${browserName} = split_url_events(events_${browserName});
+      browser_events = concat(browser_events, events_${browserName});
+      browser_events = sort_by_timestamp(browser_events);`;
+  });
+
+  // A custom extension name (or aw-watcher-android-web) has no known package mapping.
+  // Preserve the previous browser-only behavior for those buckets instead of dropping them.
+  const matchedBuckets = new Set(browsers.map(([, bucketId]) => bucketId));
+  escaped_browsers
+    .filter(bucketId => !matchedBuckets.has(bucketId))
+    .forEach((bucketId, i) => {
+      browser_code += `
+      events_custom_${i} = flood(query_bucket("${bucketId}"));
+      events_custom_${i} = split_url_events(events_custom_${i});
+      browser_events = concat(browser_events, events_custom_${i});
+      browser_events = sort_by_timestamp(browser_events);`;
+    });
+
+  return browser_code;
+}
+
 export function androidBrowserQuery(
   bid_android: string,
   bid_browsers: string[],
@@ -937,6 +1232,14 @@ export function androidBrowserQuery(
   // those sites belong to the selected category. Desktop selects browser
   // periods before the category filter; the previous Android browser-only
   // query ignored it too.
+  //
+  // exclude_categories (the persisted hide list) is likewise not applied to
+  // this path, for the same reason: browser periods here are selected by
+  // package, not derived from the categorized `events` variable, so hiding a
+  // category would silently drop every URL for the browser app. The desktop
+  // path can clip browser_events by period instead. The UI help text
+  // (`hideCategoriesHelp`) is scoped to the totals and app/category lists so
+  // it does not promise more than this path delivers.
   const params: AndroidQueryParams = {
     bid_android,
     categories,
@@ -944,52 +1247,7 @@ export function androidBrowserQuery(
     isIos,
     keep_event_timestamps: true,
   };
-  // Unlike the desktop selector, keep every profile bucket for each browser.
-  const browsers: [string, string][] = Object.keys(browser_appnames)
-    .filter(browserName => browser_appnames[browserName].length > 0)
-    .flatMap(browserName =>
-      escaped_browsers
-        .filter(
-          bucketId =>
-            bucketId === `aw-watcher-web-${browserName}` ||
-            bucketId.startsWith(`aw-watcher-web-${browserName}_`) ||
-            bucketId.startsWith(`aw-watcher-web-${browserName}-synced-from-`)
-        )
-        .map(bucketId => [browserName, bucketId] as [string, string])
-    );
-
-  // Mirror browserEvents() but rely on the `events` variable set by
-  // canonicalEvents(AndroidQueryParams) — which holds the android app events.
-  // Exact filter_keyvals matching against "package" therefore selects the
-  // periods when a browser was in the foreground on the Android device, giving
-  // a proper intersection rather than raw URL totals.
-  let browser_code = `browser_events = [];`;
-  _.each(browsers, ([browserName, bucketId]) => {
-    const appnames_str = JSON.stringify(browser_appnames[browserName]);
-    browser_code += `
-      events_${browserName} = flood(query_bucket("${bucketId}"));
-      window_${browserName} = filter_keyvals(events, "package", ${appnames_str});`;
-    // Mobile watcher events put display labels in app and exact IDs in package.
-    // Desktop substring regexes
-    // can select a different browser (e.g. Firefox's "nightly" matches Brave Nightly).
-    browser_code += `
-      events_${browserName} = filter_period_intersect(events_${browserName}, window_${browserName});
-      events_${browserName} = split_url_events(events_${browserName});
-      browser_events = concat(browser_events, events_${browserName});
-      browser_events = sort_by_timestamp(browser_events);`;
-  });
-
-  // A custom extension name has no known package mapping. Preserve the
-  // previous browser-only behavior for those buckets instead of dropping them.
-  const matchedBuckets = new Set(browsers.map(([, bucketId]) => bucketId));
-  escaped_browsers
-    .filter(bucketId => !matchedBuckets.has(bucketId))
-    .forEach((bucketId, i) => {
-      browser_code += `
-      events_custom_${i} = flood(query_bucket("${bucketId}"));
-      events_custom_${i} = split_url_events(events_custom_${i});
-      browser_events = concat(browser_events, events_custom_${i});`;
-    });
+  const browser_code = androidBrowserEvents(escaped_browsers, isIos);
 
   const code = `
     ${canonicalEvents({ ...params, filter_categories: [] })}

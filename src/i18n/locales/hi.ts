@@ -386,6 +386,12 @@ export default {
     exportFailed: 'एक्सपोर्ट विफल रहा: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'watcher रुक गया:',
+      lastReported: '{name} ने आख़िरी बार {ago} रिपोर्ट किया।',
+      hint: 'ट्रे आइकन जाँचें या {link}।',
+      restart: 'watcher को फिर से शुरू करें',
+    },
     title: 'गतिविधि',
     browserAllowlistMiss:
       'इस अवधि के लिए कोई मेल खाती ब्राउज़र विंडो नहीं मिली। अगर आप Chromium/Firefox के किसी फ़ोर्क में ब्राउज़ कर रहे थे, तो हो सकता है उसका ऐप नाम अभी पहचाना न जाता हो।',
@@ -395,7 +401,7 @@ export default {
     allDevices: 'सभी डिवाइस',
     allDevicesCount: 'सभी डिवाइस ({count})',
     onlyThisDevice: 'केवल',
-    multideviceNote: 'ब्राउज़र और स्टॉपवॉच डेटा केवल एक डिवाइस देखने पर उपलब्ध होता है।',
+    multideviceNote: 'स्टॉपवॉच डेटा केवल एक डिवाइस देखने पर उपलब्ध होता है।',
     deviceBreakdownTooltip:
       'प्रति डिवाइस सक्रिय समय। जब डिवाइस ओवरलैप होते हैं, तो समय केवल एक बार, पहले सूचीबद्ध डिवाइस के लिए गिना जाता है।',
     overlapPriority: 'ओवरलैप प्राथमिकता',
@@ -428,6 +434,7 @@ export default {
     rangeStart: 'शुरुआती तारीख',
     rangeEnd: 'अंतिम तारीख',
     invalidRange: 'URL में तारीख की अवधि अमान्य है, इसलिए आज की अवधि दिखाई जा रही है।',
+    invalidUrlPeriod: 'URL में तारीख या अवधि अमान्य है।',
     periodExactInterval: 'सटीक समय',
     intervalStart: 'प्रारंभ समय',
     intervalEnd: 'समाप्ति समय (शामिल नहीं)',
@@ -457,6 +464,9 @@ export default {
     filterAudibleTooltip:
       'अगर सक्रिय विंडो आवाज़ वाला ब्राउज़र टैब है, तो उसे सक्रिय गिनें। इसके लिए ब्राउज़र watcher ज़रूरी है।',
     showCategory: 'श्रेणी दिखाएँ',
+    hideCategories: 'श्रेणियाँ छिपाएँ',
+    hideCategoriesHelp:
+      'छिपाई गई श्रेणियाँ और उनकी उप-श्रेणियाँ गतिविधि के कुल समय और ऐप व श्रेणी सूचियों से बाहर रखी जाती हैं। Android पर ब्राउज़र की डोमेन और URL सूचियाँ फ़िल्टर नहीं होतीं। यह आपके डिफ़ॉल्ट के रूप में सहेजा जाता है।',
     newViewTitle: 'नया व्यू',
     viewId: 'ID',
     viewName: 'नाम',
@@ -465,6 +475,7 @@ export default {
     invalidForm: 'फ़ॉर्म इनपुट अमान्य है: {errors}',
     errIdNotUnique: 'ID अद्वितीय नहीं है',
     errMissingId: 'ID नहीं है',
+    errIdReserved: '"default" आरक्षित है',
     errMissingName: 'नाम नहीं है',
   },
   activityView: {
@@ -494,6 +505,10 @@ export default {
     periodThisWeek: 'इस सप्ताह',
     periodThisMonth: 'इस महीने',
     periodThisYear: 'इस साल',
+    periodSelectedDay: 'चुने गए दिन',
+    periodSelectedWeek: 'चुने गए सप्ताह',
+    periodSelectedMonth: 'चुने गए महीने',
+    periodSelectedYear: 'चुने गए साल',
     periodLast7d: 'पिछले 7 दिनों',
     periodLast30d: 'पिछले 30 दिनों',
     periodCustomRange: 'चुनी गई अवधि',
@@ -535,6 +550,7 @@ export default {
     scrollHint:
       'ज़ूम के लिए स्क्रॉल करें, पैन के लिए स्वाइप/क्षैतिज स्क्रॉल करें, नेविगेट करने के लिए तीर कुंजियाँ दबाएँ',
     loading: 'लोड हो रहा है...',
+    categorizedRow: 'वर्गीकृत',
   },
   stopwatch: {
     title: 'स्टॉपवॉच',
@@ -593,6 +609,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'इवेंट:',
   },
+  datepicker: {
+    noDateSelected: 'कोई तारीख़ चयनित नहीं',
+    resetButton: 'रीसेट करें',
+    calendar: 'कैलेंडर',
+    nav: 'कैलेंडर नेविगेशन',
+    prevYear: 'पिछला वर्ष',
+    prevMonth: 'पिछला महीना',
+    currentMonth: 'वर्तमान महीना',
+    nextMonth: 'अगला महीना',
+    nextYear: 'अगला वर्ष',
+    today: 'आज',
+    selected: 'चयनित तिथि',
+  },
   ui: {
     activity: {
       missingView: 'यह व्यू ("{view}") इस डैशबोर्ड पर मौजूद नहीं है।',
@@ -614,7 +643,7 @@ export default {
     },
     categoryTree: { showPercent: 'प्रतिशत दिखाएँ' },
     selectCategories: {
-      chooseTag: 'टैग चुनें...',
+      chooseTag: 'श्रेणी चुनें...',
       customRegex: 'कस्टम regex',
       useExisting: 'मौजूदा श्रेणियाँ इस्तेमाल करें',
     },
@@ -685,6 +714,7 @@ export default {
       duration: 'अवधि',
       key: 'कुंजी',
       value: 'मान',
+      endBeforeStart: 'समाप्ति, शुरुआत से पहले है। सहेजने के लिए समय ठीक करें।',
     },
     visualizations: { bundleIds: 'बंडल ID' },
     eventList: {
@@ -936,6 +966,8 @@ export default {
       productivityScore: 'उत्पादकता स्कोर',
       inheritScore: 'मूल श्रेणी का स्कोर अपनाएँ',
       score: 'स्कोर',
+      invalidScore:
+        'एक परिमित संख्या दर्ज करें या “मूल श्रेणी का स्कोर अपनाएँ” चुनें। 1,125 के बजाय दशमलव संख्या के लिए 1.125 या पूर्णांक के लिए 1125 लिखें।',
       remove: 'श्रेणी हटाएँ',
       noRule: 'कोई नियम नहीं',
       none: 'कोई नहीं',

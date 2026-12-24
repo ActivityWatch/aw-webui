@@ -2,14 +2,24 @@
 /* eslint jest/no-test-callback: "off" */
 /* eslint jest/expect-expect: "off" */
 
-import { Selector } from 'testcafe';
+import { RequestHook, Selector } from 'testcafe';
 import { RequestLogger } from 'testcafe';
 
 const MAX_REFRESH = 2; // the max number of times to refresh if "Loading..." dosent go away
 const REFRESH_TIMEPERIOD = 5000; //ms - refresh page after waiting for this amount of ms for "Loading..." to disappear
 const MAX_WAIT_TIME = 20000; //ms - max time to wait for "Loading..." to disappear after all refreshes
 
-const baseURL = 'http://127.0.0.1:27180';
+// Defaults target the dev setup (webui dev server + `aw-server --testing`).
+// AW_E2E_BASE_URL points the suite at a server that serves a production webui
+// build itself, such as a packaged release bundle on :5600 or :5667. A production
+// build calls the API on its own origin, so the API URL follows the base URL
+// unless AW_E2E_API_URL overrides it. Trailing slashes are stripped because every
+// use appends a path starting with `/`.
+const stripSlash = (url: string) => url.replace(/\/+$/, '');
+const baseURL = stripSlash(process.env.AW_E2E_BASE_URL || 'http://127.0.0.1:27180');
+const apiURL = stripSlash(
+  process.env.AW_E2E_API_URL || process.env.AW_E2E_BASE_URL || 'http://127.0.0.1:5666'
+);
 const HTTPLogger = RequestLogger(/^(?:(?!\.js|\.css|\.png|\.woff2).)+$/, {
   logRequestHeaders: true,
   logResponseHeaders: true,
@@ -87,9 +97,9 @@ async function applyTheme(t, theme) {
   await t.eval(
     () => {
       window.localStorage.setItem('theme', theme);
-      // Match createClient()'s default development/test API, not the webui
-      // dev server at baseURL, which does not proxy /api requests.
-      return fetch('http://127.0.0.1:5666/api/0/settings/theme', {
+      // The API the webui talks to (see apiURL), not the webui dev server at
+      // baseURL, which does not proxy /api requests.
+      return fetch(`${apiURL}/api/0/settings/theme`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(theme),
@@ -99,7 +109,7 @@ async function applyTheme(t, theme) {
         }
       });
     },
-    { dependencies: { theme } }
+    { dependencies: { theme, apiURL } }
   );
   await t.eval(() => location.reload());
   // App.vue only renders the wrapper after settings have loaded and the theme
@@ -189,6 +199,84 @@ test('Screenshot home: dark mobile drawer open', async t => {
 // ─── Activity view ──────────────────────────────────────────────────────────
 // 4-cell matrix: light/dark × desktop/mobile
 
+// Slow only the refresh queries so even a fast loopback server paints progress.
+// Keep the real data and response order under the app's control.
+class SlowQueries extends RequestHook {
+  constructor() {
+    super([/\/api\/0\/query/]);
+  }
+
+  async onRequest() {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+
+  async onResponse() {
+    // Leave the actual server response untouched.
+  }
+}
+
+async function checkActivityRefresh(t, dark: boolean) {
+  // Start with a populated chart. A cold load also moves the tabs as the
+  // chart arrives. CLS ignores movement shortly after the refresh click.
+  // A full-page screenshot can leave the viewport scrolled to the bottom.
+  // Refresh from the top, where the button and tabs are actually visible.
+  await t.scroll(0, 0);
+  const slowQueries = new SlowQueries();
+  await t.addRequestHooks(slowQueries);
+  const result = await t.eval(() => {
+    const tabsTop = () =>
+      document.querySelector('.activity-view-navigation').getBoundingClientRect().top;
+    const initial = tabsTop();
+    let jump = 0;
+    let peak = -1;
+    let settled = 0;
+    const start = performance.now();
+    document
+      .querySelector<HTMLButtonElement>('.activity-toolbar button[aria-label="Refresh"]')
+      .click();
+    return new Promise((resolve, reject) => {
+      function sample() {
+        try {
+          const bar = document.querySelector<HTMLElement>('.progress');
+          jump = Math.max(jump, Math.abs(tabsTop() - initial));
+          if (bar && bar.offsetHeight) {
+            // Composite the track over the page. A pale track on the dark
+            // surface flashes even if it's gone by the settled screenshot.
+            const channels = el =>
+              getComputedStyle(el)
+                .backgroundColor.match(/[\d.]+/g)
+                .map(Number);
+            const [r, g, b, opacity = 1] = channels(bar);
+            const [br, bg, bb] = channels(document.body);
+            const brightness = (r + g + b) * opacity + (br + bg + bb) * (1 - opacity);
+            peak = Math.max(peak, brightness / 3);
+            settled = 0;
+          } else if (peak >= 0 && ++settled >= 4) {
+            resolve({ jump, peak });
+            return;
+          }
+          if (performance.now() - start > 10000) {
+            reject(
+              new Error(peak >= 0 ? 'Progress never cleared' : 'No visible progress on refresh')
+            );
+            return;
+          }
+          requestAnimationFrame(sample);
+        } catch (error) {
+          reject(error);
+        }
+      }
+      requestAnimationFrame(sample);
+    });
+  });
+  await t.removeRequestHooks(slowQueries);
+  if (dark) {
+    await t.expect(result.peak).lt(180, 'Pale progress track on dark Activity page');
+  }
+  await t.expect(result.jump).lte(1, 'Activity tabs moved while refreshing');
+  await checkNoError(t);
+}
+
 fixture(`Activity view`).page(`${baseURL}/#/activity/fakedata`).requestHooks(HTTPLogger);
 
 test.clientScripts({
@@ -202,6 +290,7 @@ test.clientScripts({
     fullPage: true,
   });
   await checkNoError(t);
+  await checkActivityRefresh(t, false);
 });
 
 test.clientScripts({
@@ -215,6 +304,7 @@ test.clientScripts({
     fullPage: true,
   });
   await checkNoError(t);
+  await checkActivityRefresh(t, true);
 });
 
 test.clientScripts({
@@ -229,6 +319,7 @@ test.clientScripts({
     fullPage: true,
   });
   await checkNoError(t);
+  await checkActivityRefresh(t, false);
 });
 
 test.clientScripts({
@@ -243,13 +334,14 @@ test.clientScripts({
     fullPage: true,
   });
   await checkNoError(t);
+  await checkActivityRefresh(t, true);
 });
 
 // ─── Timeline view ──────────────────────────────────────────────────────────
 // Kept as a single fixture; the mobile-overflow test already covers the mobile
 // layout assertion, and timeline-initial.png captures the loading state.
 
-const timelineBucketURL = `http://127.0.0.1:5666/api/0/buckets/aw-watcher-window_timeline-e2e-${process.pid}`;
+const timelineBucketURL = `${apiURL}/api/0/buckets/aw-watcher-window_timeline-e2e-${process.pid}`;
 
 fixture(`Timeline view`)
   .page(`${baseURL}/#/timeline`)

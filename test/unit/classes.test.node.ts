@@ -2,6 +2,27 @@ import * as classes from '~/util/classes';
 import { IEvent } from '~/util/interfaces';
 import { Category } from '~/util/classes';
 
+describe('empty category parents', () => {
+  test.each([
+    [undefined, true],
+    [{}, true],
+    [{ color: undefined, score: undefined }, true],
+    [{ color: null, score: null }, true],
+    [{ score: 0 }, false],
+    [{ color: '#123456' }, false],
+    [{ custom: false }, false],
+    [{ custom: '' }, false],
+  ])('only considers unset metadata disposable: %j', (data, empty) => {
+    expect(classes.isEmptyCategoryParent({ name: ['Parent'], rule: { type: null }, data })).toBe(
+      empty
+    );
+  });
+
+  test('an explicit category is never disposable, even without metadata', () => {
+    expect(classes.isEmptyCategoryParent({ name: ['Parent'], rule: { type: 'none' } })).toBe(false);
+  });
+});
+
 const testClasses: Category[] = [
   { name: ['Test', 'Subtest'], rule: { type: 'regex', regex: 'subtest' } },
   { name: ['Test', 'Subtest', 'Subsubtest'], rule: { type: 'regex', regex: 'subsubtest' } },
@@ -310,5 +331,33 @@ describe('default category carry for common apps (#495)', () => {
 
     expect(JSON.stringify(custom)).toBe(customBefore);
     expect(JSON.stringify(classes.defaultCategories)).toBe(defaultsBefore);
+  });
+});
+
+describe('category rules whose regex JS cannot compile (#1405)', () => {
+  const cat = (name: string, regex: string): Category => ({
+    name: [name],
+    rule: { type: 'regex', regex },
+  });
+
+  beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => undefined));
+  afterEach(() => jest.restoreAllMocks());
+
+  test.each(['(?i)youtube', '['])(
+    'matchString skips the uncompilable rule %s and still matches other categories',
+    bad => {
+      const cats = [cat('Good', 'github'), cat('Bad', bad)];
+      expect(() => classes.matchString('github.com', cats)).not.toThrow();
+      expect(classes.matchString('github.com', cats)?.name).toEqual(['Good']);
+      expect(classes.matchString('youtube', cats)).toBeNull();
+      expect(console.warn).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  test('an edited rule is recompiled once its pattern becomes valid', () => {
+    const rule = cat('Fixable', '[');
+    expect(classes.matchString('abc', [rule])).toBeNull();
+    rule.rule.regex = 'abc';
+    expect(classes.matchString('abc', [rule])?.name).toEqual(['Fixable']);
   });
 });

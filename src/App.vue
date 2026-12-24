@@ -12,6 +12,13 @@ div#wrapper(v-if="loaded")
     new-release-notification(v-if="isNewReleaseCheckEnabled")
 
   aw-footer
+
+//- Cancelling the API key prompt leaves the settings request unauthorized, so
+//- the app cannot load. Say so and offer the prompt again instead of a blank page.
+div.container.my-5.text-center(v-else-if="authRequired")
+  h4 {{ $t('apiToken.title') }}
+  p {{ $t('apiToken.cancelled') }}
+  b-button(variant="primary" @click="loadApp") {{ $t('apiToken.enterKey') }}
 </template>
 
 <script lang="ts">
@@ -22,12 +29,34 @@ import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
 //import darkCssUrl from '../static/dark.css?url';
 //import darkCssContent from '../static/dark.css?inline';
 
+// Keep the load promise outside `methods`: the global async-method mixin
+// swallows rejections before Vue's lifecycle/event error handler can see them.
+async function loadApp(vm) {
+  vm.authRequired = false;
+  // Get Theme From LocalStorage
+  const settingsStore = useSettingsStore();
+  try {
+    await settingsStore.ensureLoaded();
+  } catch (error) {
+    // A 401 that reaches here means the API key prompt was cancelled.
+    if (error?.response?.status === 401) {
+      vm.authRequired = true;
+      return;
+    }
+    throw error;
+  }
+  vm.applyTheme(settingsStore.theme);
+  vm.loaded = true;
+}
+
 export default {
   data: function () {
     return {
       activityViews: [],
       isNewReleaseCheckEnabled: !process.env.VUE_APP_ON_ANDROID,
       loaded: false,
+      authRequired: false,
+      loadApp: () => loadApp(this),
     };
   },
 
@@ -41,36 +70,6 @@ export default {
       // Bootstrap's route-specific breakpoints untouched in automatic mode.
       return width === 0 ? {} : { maxWidth: `${width}px`, width: '100%' };
     },
-  },
-
-  async beforeCreate() {
-    // Get Theme From LocalStorage
-    const settingsStore = useSettingsStore();
-    await settingsStore.ensureLoaded();
-    const theme = settingsStore.theme;
-    const detectedTheme = theme === 'auto' ? detectPreferredTheme() : theme;
-
-    // Apply the dark theme if detected
-    if (detectedTheme === 'dark') {
-      const method: 'link' | 'style' = 'link';
-
-      if (method === 'link') {
-        // Method 1: Create <link> Element
-        // Create Dark Theme Element
-        const themeLink = document.createElement('link');
-        themeLink.href = DARK_THEME_HREF; // darkCssUrl
-        themeLink.rel = 'stylesheet';
-        // Append Dark Theme Element
-        document.querySelector('head').appendChild(themeLink);
-      } else {
-        // Not supported for Webpack due to not supporting ?inline import in a cross-compatible way (afaik)
-        // Method 2: Create <style> Element
-        //const style = document.createElement('style');
-        //style.innerHTML = darkCssContent;
-        //theme === 'dark' ? document.querySelector('head').appendChild(style) : '';
-      }
-    }
-    this.loaded = true;
   },
 
   created() {
@@ -87,11 +86,40 @@ export default {
       if (previousSize) root.style.setProperty('font-size', previousSize, previousPriority);
       else root.style.removeProperty('font-size');
     });
+    // Returning the promise lets Vue route a non-auth load failure to its error handler.
+    return this.loadApp();
   },
 
   mounted: async function () {
     const serverStore = useServerStore();
     await serverStore.getInfo();
+  },
+
+  methods: {
+    applyTheme(theme: string) {
+      const detectedTheme = theme === 'auto' ? detectPreferredTheme() : theme;
+
+      // Apply the dark theme if detected
+      if (detectedTheme === 'dark') {
+        const method: 'link' | 'style' = 'link';
+
+        if (method === 'link') {
+          // Method 1: Create <link> Element
+          // Create Dark Theme Element
+          const themeLink = document.createElement('link');
+          themeLink.href = DARK_THEME_HREF; // darkCssUrl
+          themeLink.rel = 'stylesheet';
+          // Append Dark Theme Element
+          document.querySelector('head').appendChild(themeLink);
+        } else {
+          // Not supported for Webpack due to not supporting ?inline import in a cross-compatible way (afaik)
+          // Method 2: Create <style> Element
+          //const style = document.createElement('style');
+          //style.innerHTML = darkCssContent;
+          //theme === 'dark' ? document.querySelector('head').appendChild(style) : '';
+        }
+      }
+    },
   },
 };
 </script>

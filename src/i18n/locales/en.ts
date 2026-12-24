@@ -7,7 +7,7 @@ export default {
     activity: 'Activity',
     loading: 'Loading...',
     noActivityReports:
-      'No activity reports available. Make sure you have both an AFK and window watcher running.',
+      'No activity reports available. Make sure the idle-detection and active-window tracking components (aw-watcher-afk and aw-watcher-window) are running.',
     timeline: 'Timeline',
     stopwatch: 'Stopwatch',
     tools: 'Tools',
@@ -21,7 +21,7 @@ export default {
     categoryBuilder: 'Category Builder',
     query: 'Query',
     graph: 'Graph',
-    rawData: 'Raw Data',
+    rawData: 'Data',
     settings: 'Settings',
     syncSettings: 'Sync settings',
     apiAuthentication: 'API authentication',
@@ -41,7 +41,18 @@ export default {
     reddit: 'Reddit',
     donate: 'Donate',
   },
+  apiToken: {
+    title: 'API key required',
+    help: 'This ActivityWatch server requires an API key. Enter the api_key from the [auth] section of the server config.',
+    label: 'API key',
+    rejected: 'The server rejected that key. Check it and try again.',
+    storageNote: 'The key is kept for this browser tab only.',
+    connect: 'Connect',
+    cancelled: 'The dashboard cannot load without the API key.',
+    enterKey: 'Enter API key',
+  },
   common: {
+    retry: 'Retry',
     loading: 'Loading...',
     save: 'Save',
     cancel: 'Cancel',
@@ -50,6 +61,7 @@ export default {
     export: 'Export',
     open: 'Open',
     more: 'More',
+    moreInformation: 'More information',
     delete: 'Delete',
     enabled: 'Enabled',
     disabled: 'Disabled',
@@ -69,7 +81,9 @@ export default {
     requestFailed: 'The request failed.',
     all: 'All',
     uncategorized: 'Uncategorized',
-    requiresAfk: 'requires aw-watcher-afk',
+    requiresAfk: 'requires idle-detection data (aw-watcher-afk)',
+    active: 'Active',
+    inactive: 'Inactive',
     unknown: 'unknown',
   },
   categoryNames: {
@@ -175,7 +189,8 @@ export default {
     },
     activePattern: {
       title: 'Always count as active pattern',
-      help1: 'Apps or titles matching this regular expression will never be counted as AFK.',
+      help1:
+        'Apps or window titles matching this regular expression will not be counted as inactive in activity reports.',
       help2:
         'Can be used to count time as active, despite no input (like meetings, or games with controllers). An empty string disables it.',
       example: 'Example expression:',
@@ -272,7 +287,7 @@ export default {
       category: 'Category',
       all: 'All',
       categoryHelp:
-        'Match the category name in your AW categorization rules, or use All for total time.',
+        'Match the category name in your AW categorization rules (use "Parent > Child" for a subcategory), or use "All" for total time.',
       thresholds: 'Thresholds',
       thresholdsPlaceholder: 'e.g. 60, 120, 240',
       thresholdsHelp:
@@ -308,6 +323,8 @@ export default {
     androidNote:
       'ActivityWatch on Android is in a very early stage of development. There will be bugs, but we hope you bear with us as we refine things and get it on par with the desktop version of ActivityWatch (which you should try!).',
     greeting: 'Welcome to ActivityWatch',
+    trackingIntro:
+      'Watchers record activity such as windows and browser tabs. Idle detection marks time without input as inactive; reports may also count configured apps or audible tabs as active.',
     intro1:
       "We've come a long way{android} but we still need users (like you!) to provide feedback and help us turn ActivityWatch into a successful project. We'd love to hear any ideas you have for improvements.",
     introAndroid: ' (especially on Android!)',
@@ -356,7 +373,9 @@ export default {
     },
   },
   buckets: {
-    title: 'Buckets',
+    title: 'Data',
+    intro:
+      'Browse recordings by device, or import and export them. Each watcher stores its events in a bucket.',
     moreWatchers: 'Are you looking to collect more data? Check out',
     docsLink: 'the docs',
     thisDevice: 'this device',
@@ -404,6 +423,12 @@ export default {
     exportFailed: 'Export failed: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher stopped:',
+      lastReported: '{name} last reported {ago}.',
+      hint: 'Check the tray icon or {link}.',
+      restart: 'restart the watcher',
+    },
     title: 'Activity',
     browserAllowlistMiss:
       'No matching browser window for this period. If you were browsing in a Chromium/Firefox fork, its app name may not be recognized yet.',
@@ -413,7 +438,7 @@ export default {
     allDevices: 'All devices',
     allDevicesCount: 'All devices ({count})',
     onlyThisDevice: 'only',
-    multideviceNote: 'Browser and stopwatch data are only available when viewing a single device.',
+    multideviceNote: 'Stopwatch data is only available when viewing a single device.',
     timeActive: 'Time active:',
     deviceBreakdownTooltip:
       'Active time per device. When devices overlap, the time is counted once, for the device listed first.',
@@ -428,7 +453,7 @@ export default {
     filters: 'Filters',
     filtersTitle: 'Filters',
     refresh: 'Refresh',
-    excludeAfk: 'Exclude AFK time',
+    excludeAfk: 'Exclude inactive time',
     audibleActive: 'Count audible browser tab as active',
     includeStopwatch: 'Include manually logged events (stopwatch)',
     newView: 'New view',
@@ -445,6 +470,9 @@ export default {
     rangeStart: 'Start date',
     rangeEnd: 'End date',
     invalidRange: 'Invalid date range in URL, showing today instead.',
+    // No fallback is named: an unknown period keeps the URL date, but an
+    // invalid date falls back to today, so neither wording is always true.
+    invalidUrlPeriod: 'Invalid date or period in URL.',
     periodExactInterval: 'exact times',
     intervalStart: 'Start time',
     intervalEnd: 'End time (exclusive)',
@@ -458,20 +486,25 @@ export default {
       'No window bucket for {host}. Start aw-watcher-window, then refresh this page.',
     diagnosticMissingAfk: 'No AFK bucket for {host}. Start aw-watcher-afk, then refresh this page.',
     diagnosticAmbiguousWindow:
-      'Multiple window buckets may describe {host}: {buckets}. Choose the correct device above or inspect Raw Data.',
+      'Multiple window buckets may describe {host}: {buckets}. Choose the correct device above or inspect Data.',
     diagnosticMismatchedHostnames:
       'aw-watcher-window reports {host} as {windowHosts}, but aw-watcher-afk reports it as {afkHosts}. Activity needs both under the same hostname: restart both watchers, then refresh this page.',
     diagnosticNoWindowEvents:
       'No window activity was found for this period. Check that aw-watcher-window is running. On Wayland, try awatcher.',
-    diagnosticOpenRawData: 'Open Raw Data.',
+    diagnosticOpenRawData: 'Open Data.',
     periodAllTime: 'all time',
     previousPeriod: 'Previous {period}',
     nextPeriod: 'Next {period}',
     allTimeSlowHint: 'All time can take a while on large databases.',
-    filterAfkTooltip: 'Filter away time where the AFK watcher did not detect any input.',
+    filterAfkTooltip:
+      'Exclude time marked inactive by the idle-detection component (aw-watcher-afk), usually after no keyboard or mouse input. Missing idle-detection data does not mean you were inactive. Apps matching the always-active pattern are still included.',
     filterAudibleTooltip:
       'If the active window is an audible browser tab, count as active. Requires a browser watcher.',
     showCategory: 'Show category',
+    hideCategories: 'Hide categories',
+    hideCategoriesHelp:
+      'Hidden categories and their subcategories are left out of the activity totals and the app and ' +
+      'category lists. On Android the browser domain and URL lists are not filtered. Saved as your default.',
     newViewTitle: 'New view',
     viewId: 'ID',
     viewName: 'Name',
@@ -480,6 +513,7 @@ export default {
     invalidForm: 'Invalid form input: {errors}',
     errIdNotUnique: 'ID is not unique',
     errMissingId: 'Missing ID',
+    errIdReserved: '"default" is reserved',
     errMissingName: 'Missing name',
   },
   activityView: {
@@ -509,6 +543,10 @@ export default {
     periodThisWeek: 'this week',
     periodThisMonth: 'this month',
     periodThisYear: 'this year',
+    periodSelectedDay: 'on the selected day',
+    periodSelectedWeek: 'in the selected week',
+    periodSelectedMonth: 'in the selected month',
+    periodSelectedYear: 'in the selected year',
     periodLast7d: 'the last 7 days',
     periodLast30d: 'the last 30 days',
     periodCustomRange: 'in the selected range',
@@ -518,7 +556,7 @@ export default {
   visualizations: {
     noData: '(no data)',
     unsupportedPeriod: "This feature doesn't support the current time period.",
-    missingWatcher: 'This feature is missing data from a required watcher.',
+    missingWatcher: 'This feature is missing data from a required tracking component (watcher).',
     docLink: 'documentation',
     allCategories: 'All',
     topApps: 'Top Applications',
@@ -542,13 +580,16 @@ export default {
   },
   timeline: {
     title: 'Timeline',
+    intro:
+      'Explore recorded events from each tracking component (watcher). Active and Inactive describe detected input, not productivity. Missing idle-detection data is not evidence of inactivity.',
     eventsShown: 'Events shown:',
     swimlanes: 'Swimlanes:',
-    filterAfk: 'Filter AFK',
+    filterAfk: 'Filter window events',
     mergeByApp: 'Merge by app',
     noEvents: 'No events match selected criteria. Timeline is not updated.',
     scrollHint: 'Scroll to zoom, swipe/horizontal-scroll to pan, arrow keys to navigate',
     loading: 'Loading...',
+    categorizedRow: 'Categorized',
   },
   stopwatch: {
     title: 'Stopwatch',
@@ -606,6 +647,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'Events:',
   },
+  datepicker: {
+    noDateSelected: 'No date selected',
+    resetButton: 'Reset',
+    calendar: 'Calendar',
+    nav: 'Calendar navigation',
+    prevYear: 'Previous year',
+    prevMonth: 'Previous month',
+    currentMonth: 'Current month',
+    nextMonth: 'Next month',
+    nextYear: 'Next year',
+    today: 'Today',
+    selected: 'Selected date',
+  },
   ui: {
     activity: {
       missingView: 'This view ("{view}") does not exist on this dashboard.',
@@ -627,14 +681,15 @@ export default {
     },
     categoryTree: { showPercent: 'Show percent' },
     selectCategories: {
-      chooseTag: 'Choose a tag...',
+      chooseTag: 'Choose a category...',
       customRegex: 'Custom regex',
       useExisting: 'Use existing categories',
     },
     bucketDetail: {
       type: 'Type:',
       client: 'Client:',
-      hostname: 'Hostname:',
+      hostname: 'Device:',
+      help: 'Type identifies the event format; client is the recorder; device is its hostname. Event count covers the whole bucket, not just the selected dates.',
       created: 'Created:',
       firstLastEvent: 'First/last event:',
       eventCount: 'Event count:',
@@ -697,6 +752,7 @@ export default {
       duration: 'Duration',
       key: 'Key',
       value: 'Value',
+      endBeforeStart: 'The end is before the start. Fix the times to save.',
     },
     visualizations: { bundleIds: 'Bundle IDs' },
     eventList: {
@@ -947,6 +1003,11 @@ export default {
       productivityScore: 'Productivity score',
       inheritScore: 'Inherit parent score',
       score: 'Score',
+      invalidScore:
+        'Enter a finite number or choose Inherit parent score. Use 1.125 for a decimal or 1125 for a whole number instead of 1,125.',
+      nameTaken: 'Another category already has this name under this parent.',
+      descendantTaken:
+        'A subcategory would move to {path}, which already exists. Rename or move that category first.',
       remove: 'Remove category',
       noRule: 'No rule',
       none: 'None',
@@ -1000,7 +1061,7 @@ export default {
       hours: '{count}+ hrs',
       merge: 'Merge:',
       categories: 'Categories:',
-      afkFiltered: 'AFK filtered',
+      afkFiltered: 'inactive time excluded',
       mergedByApp: 'merged by app',
       categoriesCount: '{count} categories',
       none: 'none',
@@ -1010,7 +1071,7 @@ export default {
       collapseGroups: 'Collapse groups',
       groupBreakdown: 'Activity breakdown',
       totalTime: 'Total time',
-      bucketsNoEvents: 'Buckets with no events in the queried range will be hidden.',
+      bucketsNoEvents: 'Buckets without events in the selected time range are hidden.',
       editSaved: 'Your edit is saved. Refresh the timeline to see it reflected.',
       editSavedTitle: 'Heads up',
       list: 'List',

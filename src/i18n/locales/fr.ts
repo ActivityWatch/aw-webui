@@ -260,7 +260,7 @@ export default {
       category: 'Catégorie',
       all: 'Tout',
       categoryHelp:
-        'Saisissez le nom de la catégorie dans vos règles de catégorisation AW, ou utilisez Tout pour le temps total.',
+        'Saisissez le nom de la catégorie dans vos règles de catégorisation AW, ou utilisez « All » pour le temps total.',
       thresholds: 'Seuils',
       thresholdsPlaceholder: 'p. ex. 60, 120, 240',
       thresholdsHelp:
@@ -395,6 +395,12 @@ export default {
     exportFailed: 'Échec de l’exportation : {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher arrêté :',
+      lastReported: '{name} a envoyé son dernier rapport {ago}.',
+      hint: 'Vérifiez l’icône de la zone de notification ou {link}.',
+      restart: 'redémarrez le watcher',
+    },
     title: 'Activité',
     browserAllowlistMiss:
       'Aucune fenêtre de navigateur correspondante pour cette période. Si vous naviguiez avec un dérivé de Chromium/Firefox, le nom de son application n’est peut-être pas encore reconnu.',
@@ -405,7 +411,7 @@ export default {
     allDevicesCount: 'Tous les appareils ({count})',
     onlyThisDevice: 'uniquement',
     multideviceNote:
-      'Les données du navigateur et du chronomètre ne sont disponibles que pour un seul appareil à la fois.',
+      'Les données du chronomètre ne sont disponibles que pour un seul appareil à la fois.',
     deviceBreakdownTooltip:
       "Temps actif par appareil. Lorsque des appareils se chevauchent, le temps est compté une seule fois, pour l'appareil listé en premier.",
     overlapPriority: 'Priorité de chevauchement',
@@ -438,6 +444,7 @@ export default {
     rangeStart: 'Date de début',
     rangeEnd: 'Date de fin',
     invalidRange: 'Plage de dates invalide dans l’URL, affichage d’aujourd’hui à la place.',
+    invalidUrlPeriod: 'Date ou période invalide dans l’URL.',
     periodExactInterval: 'heures exactes',
     intervalStart: 'Heure de début',
     intervalEnd: 'Heure de fin (exclue)',
@@ -469,6 +476,9 @@ export default {
     filterAudibleTooltip:
       'Si la fenêtre active est un onglet de navigateur audible, elle est comptée comme active. Nécessite un watcher de navigateur.',
     showCategory: 'Afficher la catégorie',
+    hideCategories: 'Masquer des catégories',
+    hideCategoriesHelp:
+      'Les catégories masquées et leurs sous-catégories sont exclues des totaux d’activité et des listes d’applications et de catégories. Sur Android, les listes de domaines et d’URL du navigateur ne sont pas filtrées. Enregistré comme réglage par défaut.',
     newViewTitle: 'Nouvelle vue',
     viewId: 'ID',
     viewName: 'Nom',
@@ -477,6 +487,7 @@ export default {
     invalidForm: 'Saisie du formulaire invalide : {errors}',
     errIdNotUnique: 'L’ID n’est pas unique',
     errMissingId: 'ID manquant',
+    errIdReserved: '"default" est réservé',
     errMissingName: 'Nom manquant',
   },
   activityView: {
@@ -506,6 +517,10 @@ export default {
     periodThisWeek: 'cette semaine',
     periodThisMonth: 'ce mois-ci',
     periodThisYear: 'cette année',
+    periodSelectedDay: 'sur le jour sélectionné',
+    periodSelectedWeek: 'sur la semaine sélectionnée',
+    periodSelectedMonth: 'sur le mois sélectionné',
+    periodSelectedYear: 'sur l’année sélectionnée',
     periodLast7d: 'sur les 7 derniers jours',
     periodLast30d: 'sur les 30 derniers jours',
     periodCustomRange: 'sur la plage sélectionnée',
@@ -548,6 +563,7 @@ export default {
     scrollHint:
       'Faites défiler pour zoomer, balayez ou faites défiler horizontalement pour vous déplacer, utilisez les flèches pour naviguer',
     loading: 'Chargement…',
+    categorizedRow: 'Catégorisé',
   },
   stopwatch: {
     title: 'Chronomètre',
@@ -607,6 +623,19 @@ export default {
     bucketLabel: 'Bucket :',
     eventsLabel: 'Événements :',
   },
+  datepicker: {
+    noDateSelected: 'Aucune date sélectionnée',
+    resetButton: 'Réinitialiser',
+    calendar: 'Calendrier',
+    nav: 'Navigation du calendrier',
+    prevYear: 'Année précédente',
+    prevMonth: 'Mois précédent',
+    currentMonth: 'Mois en cours',
+    nextMonth: 'Mois suivant',
+    nextYear: 'Année suivante',
+    today: 'Aujourd’hui',
+    selected: 'Date sélectionnée',
+  },
   ui: {
     activity: {
       missingView: 'Cette vue (« {view} ») n’existe pas sur ce tableau de bord.',
@@ -628,7 +657,7 @@ export default {
     },
     categoryTree: { showPercent: 'Afficher le pourcentage' },
     selectCategories: {
-      chooseTag: 'Choisir un tag...',
+      chooseTag: 'Choisir une catégorie...',
       customRegex: 'Regex personnalisée',
       useExisting: 'Utiliser les catégories existantes',
     },
@@ -699,6 +728,7 @@ export default {
       duration: 'Durée',
       key: 'Clé',
       value: 'Valeur',
+      endBeforeStart: 'La fin est antérieure au début. Corrigez les heures pour enregistrer.',
     },
     visualizations: { bundleIds: 'Identifiants de bundle' },
     eventList: {
@@ -954,6 +984,8 @@ export default {
       productivityScore: 'Score de productivité',
       inheritScore: 'Hériter du score du parent',
       score: 'Score',
+      invalidScore:
+        'Saisissez un nombre fini ou choisissez Hériter du score du parent. Au lieu de 1,125, utilisez 1.125 pour un nombre décimal ou 1125 pour un entier.',
       remove: 'Supprimer la catégorie',
       noRule: 'Aucune règle',
       none: 'Aucun',

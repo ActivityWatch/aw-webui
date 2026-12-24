@@ -388,6 +388,12 @@ export default {
     exportFailed: 'برآمد ناکام ہو گئی: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'واچر رک گیا:',
+      lastReported: '{name} نے آخری بار {ago} رپورٹ کیا۔',
+      hint: 'ٹرے آئیکن چیک کریں یا {link}۔',
+      restart: 'واچر دوبارہ شروع کریں',
+    },
     title: 'سرگرمی',
     browserAllowlistMiss:
       'اس مدت کے لیے کوئی مطابقت رکھنے والی براؤزر ونڈو نہیں ملی۔ اگر آپ Chromium/Firefox کے کسی فورک میں براؤز کر رہے تھے تو ممکن ہے اس کا ایپ نام ابھی پہچانا نہ گیا ہو۔',
@@ -397,7 +403,7 @@ export default {
     allDevices: 'تمام ڈیوائسز',
     allDevicesCount: 'تمام ڈیوائسز ({count})',
     onlyThisDevice: 'صرف',
-    multideviceNote: 'براؤزر اور اسٹاپ واچ کا ڈیٹا صرف ایک ڈیوائس دیکھتے وقت دستیاب ہوتا ہے۔',
+    multideviceNote: 'اسٹاپ واچ کا ڈیٹا صرف ایک ڈیوائس دیکھتے وقت دستیاب ہوتا ہے۔',
     deviceBreakdownTooltip:
       'ہر ڈیوائس کا فعال وقت۔ جب ڈیوائسز کا وقت اوورلیپ ہو تو وقت صرف ایک بار، پہلے درج ڈیوائس کے لیے گنا جاتا ہے۔',
     overlapPriority: 'اوورلیپ کی ترجیح',
@@ -430,6 +436,7 @@ export default {
     rangeStart: 'آغاز کی تاریخ',
     rangeEnd: 'اختتام کی تاریخ',
     invalidRange: 'URL میں تاریخ کی حد غلط ہے، اس کی بجائے آج دکھایا جا رہا ہے۔',
+    invalidUrlPeriod: 'URL میں تاریخ یا مدت غلط ہے۔',
     periodExactInterval: 'درست اوقات',
     intervalStart: 'آغاز کا وقت',
     intervalEnd: 'اختتام کا وقت (شامل نہیں)',
@@ -459,6 +466,9 @@ export default {
     filterAudibleTooltip:
       'اگر فعال ونڈو آواز والا براؤزر ٹیب ہو تو اسے فعال شمار کریں۔ براؤزر واچر درکار ہے۔',
     showCategory: 'زمرہ دکھائیں',
+    hideCategories: 'زمرے چھپائیں',
+    hideCategoriesHelp:
+      'چھپے ہوئے زمرے اور ان کے ذیلی زمرے سرگرمی کے کُل اوقات اور ایپ و زمرہ فہرستوں سے خارج رہتے ہیں۔ Android پر براؤزر کی ڈومین اور URL فہرستیں فلٹر نہیں ہوتیں۔ یہ آپ کے ڈیفالٹ کے طور پر محفوظ ہوتا ہے۔',
     newViewTitle: 'نیا ویو',
     viewId: 'ID',
     viewName: 'نام',
@@ -467,6 +477,7 @@ export default {
     invalidForm: 'فارم کا ان پٹ غلط ہے: {errors}',
     errIdNotUnique: 'ID منفرد نہیں ہے',
     errMissingId: 'ID موجود نہیں',
+    errIdReserved: '"default" محفوظ ہے',
     errMissingName: 'نام موجود نہیں',
   },
   activityView: {
@@ -496,6 +507,10 @@ export default {
     periodThisWeek: 'اس ہفتے',
     periodThisMonth: 'اس مہینے',
     periodThisYear: 'اس سال',
+    periodSelectedDay: 'منتخب کردہ دن میں',
+    periodSelectedWeek: 'منتخب کردہ ہفتے میں',
+    periodSelectedMonth: 'منتخب کردہ مہینے میں',
+    periodSelectedYear: 'منتخب کردہ سال میں',
     periodLast7d: 'پچھلے 7 دنوں',
     periodLast30d: 'پچھلے 30 دنوں',
     periodCustomRange: 'منتخب کردہ حد میں',
@@ -537,6 +552,7 @@ export default {
     scrollHint:
       'زوم کے لیے اسکرول کریں، پین کے لیے سوائپ/افقی اسکرول کریں، نیویگیٹ کرنے کے لیے ایرو کیز استعمال کریں',
     loading: 'لوڈ ہو رہا ہے...',
+    categorizedRow: 'زمرہ بند',
   },
   stopwatch: {
     title: 'اسٹاپ واچ',
@@ -595,6 +611,19 @@ export default {
     bucketLabel: 'بکٹ:',
     eventsLabel: 'ایونٹس:',
   },
+  datepicker: {
+    noDateSelected: 'کوئی تاریخ منتخب نہیں',
+    resetButton: 'ری سیٹ کریں',
+    calendar: 'کیلنڈر',
+    nav: 'کیلنڈر نیویگیشن',
+    prevYear: 'پچھلا سال',
+    prevMonth: 'پچھلا مہینہ',
+    currentMonth: 'موجودہ مہینہ',
+    nextMonth: 'اگلا مہینہ',
+    nextYear: 'اگلا سال',
+    today: 'آج',
+    selected: 'منتخب تاریخ',
+  },
   ui: {
     activity: {
       missingView: 'یہ ویو ("{view}") اس ڈیش بورڈ پر موجود نہیں ہے۔',
@@ -616,7 +645,7 @@ export default {
     },
     categoryTree: { showPercent: 'فیصد دکھائیں' },
     selectCategories: {
-      chooseTag: 'ٹیگ منتخب کریں...',
+      chooseTag: 'زمرہ منتخب کریں...',
       customRegex: 'حسب ضرورت regex',
       useExisting: 'موجودہ زمرے استعمال کریں',
     },
@@ -687,6 +716,7 @@ export default {
       duration: 'دورانیہ',
       key: 'کلید',
       value: 'قدر',
+      endBeforeStart: 'اختتام آغاز سے پہلے ہے۔ محفوظ کرنے کے لیے اوقات درست کریں۔',
     },
     visualizations: { bundleIds: 'بنڈل IDs' },
     eventList: {
@@ -936,6 +966,8 @@ export default {
       productivityScore: 'نتیجہ خیزی کا اسکور',
       inheritScore: 'بالائی زمرے کا اسکور وراثت میں لیں',
       score: 'اسکور',
+      invalidScore:
+        'ایک محدود نمبر درج کریں یا بالائی زمرے کا اسکور وراثت میں لیں۔ 1,125 کے بجائے اعشاری عدد کے لیے 1.125 یا صحیح عدد کے لیے 1125 لکھیں۔',
       remove: 'زمرہ ہٹائیں',
       noRule: 'کوئی اصول نہیں',
       none: 'کوئی نہیں',

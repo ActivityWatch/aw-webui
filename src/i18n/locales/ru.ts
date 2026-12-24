@@ -381,6 +381,12 @@ export default {
     exportFailed: 'Не удалось экспортировать: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher остановлен:',
+      lastReported: 'Последний отчёт от {name}: {ago}.',
+      hint: 'Проверьте значок в трее или {link}.',
+      restart: 'перезапустите watcher',
+    },
     title: 'Активность',
     browserAllowlistMiss:
       'Для этого периода не найдено подходящее окно браузера. Если вы использовали форк Chromium/Firefox, имя его приложения может пока не распознаваться.',
@@ -390,8 +396,7 @@ export default {
     allDevices: 'Все устройства',
     allDevicesCount: 'Все устройства ({count})',
     onlyThisDevice: 'только',
-    multideviceNote:
-      'Данные браузера и секундомера доступны только при просмотре одного устройства.',
+    multideviceNote: 'Данные секундомера доступны только при просмотре одного устройства.',
     deviceBreakdownTooltip:
       'Активное время по устройствам. Если устройства пересекаются по времени, время учитывается один раз — для устройства, указанного первым.',
     overlapPriority: 'Приоритет при пересечении',
@@ -424,6 +429,7 @@ export default {
     rangeStart: 'Дата начала',
     rangeEnd: 'Дата окончания',
     invalidRange: 'Неверный диапазон дат в URL, показан сегодняшний день.',
+    invalidUrlPeriod: 'Неверная дата или период в URL.',
     periodExactInterval: 'точное время',
     intervalStart: 'Время начала',
     intervalEnd: 'Время окончания (не включая)',
@@ -453,6 +459,9 @@ export default {
     filterAudibleTooltip:
       'Если активное окно — вкладка браузера со звуком, считать активностью. Нужен browser watcher.',
     showCategory: 'Показать категорию',
+    hideCategories: 'Скрыть категории',
+    hideCategoriesHelp:
+      'Скрытые категории и их подкатегории исключаются из итогов активности и списков приложений и категорий. В Android списки доменов и URL браузера не фильтруются. Сохраняется как настройка по умолчанию.',
     newViewTitle: 'Новый просмотр',
     viewId: 'ID',
     viewName: 'Название',
@@ -461,6 +470,7 @@ export default {
     invalidForm: 'Некорректные данные формы: {errors}',
     errIdNotUnique: 'ID не уникален',
     errMissingId: 'Нет ID',
+    errIdReserved: 'ID "default" зарезервирован',
     errMissingName: 'Нет названия',
   },
   activityView: {
@@ -490,6 +500,10 @@ export default {
     periodThisWeek: 'эту неделю',
     periodThisMonth: 'этот месяц',
     periodThisYear: 'этот год',
+    periodSelectedDay: 'за выбранный день',
+    periodSelectedWeek: 'за выбранную неделю',
+    periodSelectedMonth: 'за выбранный месяц',
+    periodSelectedYear: 'за выбранный год',
     periodLast7d: 'последние 7 дней',
     periodLast30d: 'последние 30 дней',
     periodCustomRange: 'за выбранный период',
@@ -531,6 +545,7 @@ export default {
     scrollHint:
       'Колёсико — масштаб, свайп/горизонтальная прокрутка — панорама, стрелки — навигация',
     loading: 'Загрузка…',
+    categorizedRow: 'По категориям',
   },
   stopwatch: {
     title: 'Секундомер',
@@ -589,6 +604,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'Событий:',
   },
+  datepicker: {
+    noDateSelected: 'Дата не выбрана',
+    resetButton: 'Сбросить',
+    calendar: 'Календарь',
+    nav: 'Навигация по календарю',
+    prevYear: 'Предыдущий год',
+    prevMonth: 'Предыдущий месяц',
+    currentMonth: 'Текущий месяц',
+    nextMonth: 'Следующий месяц',
+    nextYear: 'Следующий год',
+    today: 'Сегодня',
+    selected: 'Выбранная дата',
+  },
   ui: {
     activity: {
       missingView: 'Вида «{view}» нет на этой панели.',
@@ -610,7 +638,7 @@ export default {
     },
     categoryTree: { showPercent: 'Показывать проценты' },
     selectCategories: {
-      chooseTag: 'Выберите тег…',
+      chooseTag: 'Выберите категорию…',
       customRegex: 'Своё регулярное выражение',
       useExisting: 'Использовать существующие категории',
     },
@@ -679,6 +707,7 @@ export default {
       duration: 'Длительность',
       key: 'Ключ',
       value: 'Значение',
+      endBeforeStart: 'Конец раньше начала. Исправьте время, чтобы сохранить.',
     },
     visualizations: { bundleIds: 'Идентификаторы bundle' },
     eventList: {
@@ -931,6 +960,8 @@ export default {
       productivityScore: 'Оценка продуктивности',
       inheritScore: 'Наследовать оценку родителя',
       score: 'Оценка',
+      invalidScore:
+        'Введите конечное число или выберите «Наследовать оценку родителя». Вместо 1,125 введите 1.125 для десятичного числа или 1125 для целого.',
       remove: 'Удалить категорию',
       noRule: 'Нет правила',
       none: 'Нет',

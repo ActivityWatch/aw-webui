@@ -389,6 +389,12 @@ export default {
     exportFailed: 'Exporten misslyckades: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Bevakaren har slutat rapportera:',
+      lastReported: '{name} rapporterade senast {ago}.',
+      hint: 'Kontrollera ikonen i systemfältet eller {link}.',
+      restart: 'starta om bevakaren',
+    },
     title: 'Aktivitet',
     browserAllowlistMiss:
       'Inget matchande webbläsarfönster för den här perioden. Om du surfade i en Chromium-/Firefox-fork kanske dess appnamn inte känns igen ännu.',
@@ -398,7 +404,7 @@ export default {
     allDevices: 'Alla enheter',
     allDevicesCount: 'Alla enheter ({count})',
     onlyThisDevice: 'endast',
-    multideviceNote: 'Webbläsar- och stoppursdata visas bara när en enskild enhet är vald.',
+    multideviceNote: 'Stoppursdata visas bara när en enskild enhet är vald.',
     deviceBreakdownTooltip:
       'Aktiv tid per enhet. När enheter överlappar räknas tiden en gång, för den enhet som listas först.',
     overlapPriority: 'Prioritet vid överlapp',
@@ -431,6 +437,7 @@ export default {
     rangeStart: 'Startdatum',
     rangeEnd: 'Slutdatum',
     invalidRange: 'Ogiltigt datumintervall i URL:en, visar idag istället.',
+    invalidUrlPeriod: 'Ogiltigt datum eller period i URL:en.',
     periodExactInterval: 'exakta tider',
     intervalStart: 'Starttid',
     intervalEnd: 'Sluttid (exklusiv)',
@@ -460,6 +467,10 @@ export default {
     filterAudibleTooltip:
       'Om det aktiva fönstret är en hörbar webbläsarflik räknas den som aktiv. Kräver en webbläsarbevakare.',
     showCategory: 'Visa kategori',
+    hideCategories: 'Dölj kategorier',
+    hideCategoriesHelp:
+      'Dolda kategorier och deras underkategorier utesluts från aktivitetstotalerna och listorna över ' +
+      'appar och kategorier. På Android filtreras inte webbläsarens domän- och URL-listor. Sparas som standard.',
     newViewTitle: 'Ny vy',
     viewId: 'ID',
     viewName: 'Namn',
@@ -468,6 +479,7 @@ export default {
     invalidForm: 'Ogiltig formulärinmatning: {errors}',
     errIdNotUnique: 'ID:t är inte unikt',
     errMissingId: 'ID saknas',
+    errIdReserved: '"default" är reserverat',
     errMissingName: 'Namn saknas',
   },
   activityView: {
@@ -497,6 +509,10 @@ export default {
     periodThisWeek: 'den här veckan',
     periodThisMonth: 'den här månaden',
     periodThisYear: 'det här året',
+    periodSelectedDay: 'på den valda dagen',
+    periodSelectedWeek: 'under den valda veckan',
+    periodSelectedMonth: 'under den valda månaden',
+    periodSelectedYear: 'under det valda året',
     periodLast7d: 'de senaste 7 dagarna',
     periodLast30d: 'de senaste 30 dagarna',
     periodCustomRange: 'i det valda intervallet',
@@ -538,6 +554,7 @@ export default {
     scrollHint:
       'Rulla för att zooma, svep/rulla horisontellt för att panorera, använd piltangenterna för att navigera',
     loading: 'Läser in...',
+    categorizedRow: 'Kategoriserat',
   },
   stopwatch: {
     title: 'Stoppur',
@@ -595,6 +612,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'Händelser:',
   },
+  datepicker: {
+    noDateSelected: 'Inget datum valt',
+    resetButton: 'Återställ',
+    calendar: 'Kalender',
+    nav: 'Kalendernavigering',
+    prevYear: 'Föregående år',
+    prevMonth: 'Föregående månad',
+    currentMonth: 'Aktuell månad',
+    nextMonth: 'Nästa månad',
+    nextYear: 'Nästa år',
+    today: 'Idag',
+    selected: 'Valt datum',
+  },
   ui: {
     activity: {
       missingView: 'Vyn "{view}" finns inte på den här instrumentpanelen.',
@@ -618,7 +648,7 @@ export default {
       showPercent: 'Visa procent',
     },
     selectCategories: {
-      chooseTag: 'Välj en tagg...',
+      chooseTag: 'Välj en kategori...',
       customRegex: 'Anpassat regex',
       useExisting: 'Använd befintliga kategorier',
     },
@@ -692,6 +722,7 @@ export default {
       duration: 'Varaktighet',
       key: 'Nyckel',
       value: 'Värde',
+      endBeforeStart: 'Slutet ligger före starten. Rätta tiderna för att spara.',
     },
     visualizations: {
       bundleIds: 'Bundle-ID:n',
@@ -948,6 +979,8 @@ export default {
       productivityScore: 'Produktivitetspoäng',
       inheritScore: 'Ärv överordnads poäng',
       score: 'Poäng',
+      invalidScore:
+        'Ange ett ändligt tal eller välj Ärv överordnads poäng. Skriv 1.125 för ett decimaltal eller 1125 för ett heltal i stället för 1,125.',
       remove: 'Ta bort kategori',
       noRule: 'Ingen regel',
       none: 'Ingen',

@@ -1,6 +1,13 @@
 <template lang="pug">
 div
-  h3 {{ $t('timeline.title') }}
+  h3
+    | {{ $t('timeline.title') }}
+    button#timeline-help.btn.btn-link.p-0.ml-2.text-muted(type="button" :aria-label="$t('common.moreInformation')")
+      icon(name="question-circle")
+  b-popover(target="timeline-help" triggers="hover focus click blur" placement="bottom")
+    | {{ $t('timeline.intro') }}
+    p.mb-0.mt-2
+      a(href="https://docs.activitywatch.net/en/latest/watchers.html" target="_blank" rel="noopener") {{ $t('home.documentation') }}
 
   input-timeinterval(v-model="daterange", :defaultDuration="timeintervalDefaultDuration", :maxDuration="maxDuration", :allowTime="true").mb-3
 
@@ -127,6 +134,7 @@ div
 </template>
 
 <script lang="ts">
+import 'vue-awesome/icons/question-circle';
 import 'vue-awesome/icons/filter';
 import 'vue-awesome/icons/ellipsis-v';
 import _ from 'lodash';
@@ -341,10 +349,11 @@ export default {
         categoryPromise = Promise.resolve({ events: [], error: false });
       }
 
-      if (this.filter_duration > 0) {
-        for (const bucket of buckets) {
-          bucket.events = _.filter(bucket.events, e => e.duration >= this.filter_duration);
-        }
+      // AFK filtering: use query engine to filter window events by AFK status.
+      // It replaces window events with a fresh query result, so it must run
+      // before the duration/category filters or it would undo them.
+      if (this.filter_afk) {
+        buckets = await this._applyAfkFilter(buckets);
       }
 
       if (this.filter_categories.length > 0) {
@@ -367,17 +376,22 @@ export default {
         }
       }
 
-      // AFK filtering: use query engine to filter window events by AFK status
-      if (this.filter_afk) {
-        buckets = await this._applyAfkFilter(buckets);
-      }
-
       // Merge adjacent events by app name for window buckets.
-      // Runs after AFK filtering so merges operate on already-filtered events.
+      // Runs after the AFK and category filters so merges operate on
+      // already-filtered events.
       // Reduces visual clutter from apps that produce many small events (e.g.
       // Adobe Illustrator's TAB key toggling UI panels). See: activitywatch#1165
       if (this.filter_merge_similar) {
         buckets = this._applyMergeSimilar(buckets);
+      }
+
+      // Duration filter last, on the events actually drawn, as the categorized
+      // row does (merge, then filter). Filtering before Merge similar dropped
+      // short events that merge into a long block (#1343 item 3).
+      if (this.filter_duration > 0) {
+        for (const bucket of buckets) {
+          bucket.events = _.filter(bucket.events, e => e.duration >= this.filter_duration);
+        }
       }
 
       if (seq !== this.fetchSeq) return;
@@ -421,6 +435,10 @@ export default {
             const nextEnd = nextStart + next.duration * 1000;
             current.duration =
               (Math.max(currentEnd, nextEnd) - new Date(current.timestamp).getTime()) / 1000;
+            // A merged bar spans several stored events, so it must not carry
+            // the first one's id: clicking it would open the editor for that
+            // event alone. Without an id the timeline skips the editor.
+            delete current.id;
           } else {
             merged.push(current);
             current = { ...next };
@@ -437,6 +455,15 @@ export default {
     _applyAfkFilter: async function (buckets) {
       const bucketsStore = useBucketsStore();
       const result = [];
+      // A host's window bucket carries the always-active rule into not_afk,
+      // so every row on that host is cut by the same active periods. Look it
+      // up before display filters: a browser-only view hides the window row.
+      const windowByHost = {};
+      for (const bucket of this.all_buckets) {
+        if (bucket.type === 'currentwindow' && bucket.hostname) {
+          windowByHost[bucket.hostname] = windowByHost[bucket.hostname] || bucket.id;
+        }
+      }
 
       for (const bucket of buckets) {
         // Hide AFK status buckets when AFK filtering is active
@@ -444,14 +471,30 @@ export default {
           continue;
         }
 
-        // For window buckets, replace events with AFK-filtered query results
-        if (bucket.type === 'currentwindow' && bucket.hostname) {
+        // Window rows and every other watcher row on a host with an AFK bucket
+        // (browser, editor, ...) are cut to not-afk time. Stopwatch rows are
+        // deliberate user entries, so they stay as recorded.
+        if (bucket.hostname && bucket.type !== 'general.stopwatch') {
           const afkBucketIds = bucketsStore.bucketsAFK(bucket.hostname);
           if (afkBucketIds.length > 0) {
             try {
-              const filteredEvents = await this._queryAfkFilteredEvents(bucket.id, afkBucketIds[0]);
-              // Create a copy with filtered events to avoid mutating frozen all_buckets
-              result.push({ ...bucket, events: filteredEvents });
+              const filteredEvents =
+                bucket.type === 'currentwindow'
+                  ? await this._queryAfkFilteredEvents(bucket.id, afkBucketIds[0])
+                  : await this._queryAfkFilteredBucket(
+                      bucket.id,
+                      afkBucketIds[0],
+                      windowByHost[bucket.hostname]
+                    );
+              // Intersected bars may be clipped or split copies of stored events.
+              // Strip ids so the editor cannot save a fragment over the original.
+              // Copy events to avoid mutating frozen query results/all_buckets.
+              const displayEvents = filteredEvents.map(event => {
+                const copy = { ...event };
+                delete copy.id;
+                return copy;
+              });
+              result.push({ ...bucket, events: displayEvents });
               continue;
             } catch (e) {
               console.warn('AFK filter query failed, falling back to raw events:', e);
@@ -464,6 +507,32 @@ export default {
       }
 
       return result;
+    },
+
+    // Events of a non-window bucket, cut to the host's not-afk periods. With a
+    // window bucket the periods come from canonicalEvents, so always_active
+    // apps count as active here too; without one, from the AFK bucket alone.
+    _queryAfkFilteredBucket: async function (bucketId, afkBucketId, windowBucketId) {
+      const notAfk = windowBucketId
+        ? canonicalEvents({
+            bid_window: windowBucketId,
+            bid_afk: afkBucketId,
+            filter_afk: true,
+            always_active_pattern: this.always_active_pattern || undefined,
+            categories: [],
+            filter_categories: null,
+          })
+        : `not_afk = filter_keyvals(flood(query_bucket(${JSON.stringify(
+            afkBucketId
+          )})), "status", ["not-afk"]);`;
+      const queryCode =
+        notAfk +
+        `\nRETURN = filter_period_intersect(query_bucket(${JSON.stringify(bucketId)}), not_afk);`;
+
+      const start = this.daterange[0].format();
+      const end = this.daterange[1].format();
+      const data = await getClient().query([`${start}/${end}`], querystr_to_array(queryCode));
+      return data[0] || [];
     },
 
     // Runs a canonicalEvents query to get window events filtered by AFK status,

@@ -92,8 +92,10 @@ import { markRaw } from 'vue';
 import Color from 'color';
 import { buildTooltip } from '../util/tooltip';
 import { seconds_to_duration } from '../util/time';
-import { getCategoryColorFromEvent, getColorFromCategory, getTitleAttr } from '../util/color';
+import { getCategoryColorFromEvent, getColorFromCategory } from '../util/color';
+import { getEventDisplayTitle } from '../util/eventDisplay';
 import { useCategoryStore } from '~/stores/categories';
+import { i18n, restoreMomentLocale } from '~/i18n';
 import { getSwimlane } from '../util/swimlane';
 import {
   indexTimelineEvents,
@@ -108,11 +110,14 @@ import {
   formatTimelineHostLabelHtml,
   shortenBucketLabel,
 } from '../util/timelineLabels';
-import { nestGroupsByHost } from '../util/timelineHostGroups';
+import { HOST_GROUP_PREFIX, nestGroupsByHost } from '../util/timelineHostGroups';
 
 import { Timeline } from 'vis-timeline/esnext';
 import 'vis-timeline/styles/vis-timeline-graph2d.css';
 import EventEditor from '~/components/EventEditor.vue';
+
+// Importing vis-timeline resets moment's global locale to the browser language.
+restoreMomentLocale();
 
 const PIXELS_PER_WHEEL_LINE = 40;
 // Group id of the derived category row; its events are not editable.
@@ -206,6 +211,14 @@ export default {
     },
   },
   watch: {
+    '$i18n.locale'() {
+      // Labels are stored in vis DataSets, outside Vue's render cycle. Rebuild
+      // their cached strings without changing the user's viewport.
+      this.preparedItems?.clear();
+      this.renderedViewport = null;
+      this.update(false);
+      this.timeline?.redraw();
+    },
     groupGranularity() {
       this.expandedGroups = [];
       this.update(false);
@@ -308,7 +321,7 @@ export default {
         const totals = new Map<string, number>();
         for (const member of item.members) {
           const label = String(
-            getTitleAttr(item.bucket, member.event) || JSON.stringify(member.event.data)
+            getEventDisplayTitle(item.bucket, member.event) || JSON.stringify(member.event.data)
           );
           totals.set(label, (totals.get(label) || 0) + member.event.duration);
         }
@@ -536,7 +549,10 @@ export default {
       });
 
       if (this.categorizedEvents?.length) {
-        groups.unshift({ id: CATEGORIZED_ROW, content: this.showRowLabels ? 'Categorized' : '' });
+        groups.unshift({
+          id: CATEGORIZED_ROW,
+          content: this.showRowLabels ? String(i18n.t('timeline.categorizedRow')) : '',
+        });
       }
 
       const visible = visibleTimelineEvents(index, start - buffer, end + buffer);
@@ -556,17 +572,20 @@ export default {
             )
           : getCategoryColorFromEvent(item.bucket, item.event);
         if (!colors.has(color)) colors.set(color, Color(color).darken(0.3).toString());
+        // vis-timeline renders content as HTML (after its xss filter, which
+        // keeps links), so category names and titles are escaped like tooltips.
+        const content = item.members
+          ? this.$t('ui.timeline.groupedEvents', {
+              count: item.members.length,
+              duration: this.formatGroupDuration(item.event.duration),
+            })
+          : categorized
+          ? categoryPathLabel(name)
+          : getEventDisplayTitle(item.bucket, item.event);
         return {
           id: item.id,
           group: item.bucket.id,
-          content: item.members
-            ? this.$t('ui.timeline.groupedEvents', {
-                count: item.members.length,
-                duration: this.formatGroupDuration(item.event.duration),
-              })
-            : categorized
-            ? categoryPathLabel(name)
-            : getTitleAttr(item.bucket, item.event),
+          content: _.escape(content),
           start: item.start,
           end: item.end,
           style: `background-color: ${color}; border-color: ${colors.get(color)}`,
@@ -591,18 +610,16 @@ export default {
           id => hostById.get(id),
           formatTimelineHostLabelHtml
         );
-        // The host parent row carries the hostname, so drop the "@ host" suffix.
-        isNested = nested !== groups;
-        groups =
-          nested === groups
-            ? groups
-            : nested.map(g =>
-                g.nestedGroups
-                  ? g
-                  : hostById.get(g.id)
-                  ? { ...g, content: formatTimelineBucketLabelHtml(g.id, { omitHost: true }) }
-                  : g
-              );
+        // nestGroupsByHost always returns explicit levels, so nesting is visible
+        // in the rows themselves rather than in array identity.
+        isNested = nested.some(g => g.id.startsWith(HOST_GROUP_PREFIX));
+        // A host parent row carries the hostname, so its children drop the
+        // "@ host" suffix. Flat rows have no parent row and keep it.
+        groups = nested.map(g =>
+          g.treeLevel === 1
+            ? { ...g, content: formatTimelineBucketLabelHtml(g.id, { omitHost: true }) }
+            : g
+        );
       }
       // vis-timeline hid the children of a collapsed host by writing visible:false
       // into the group data. Once the host rows are gone, show the buckets again.

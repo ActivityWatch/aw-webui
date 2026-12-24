@@ -252,7 +252,7 @@ export default {
       labelPlaceholder: 'مثال: العمل',
       category: 'الفئة',
       all: 'الكل',
-      categoryHelp: 'طابق اسم الفئة في قواعد التصنيف في AW، أو استخدم "الكل" للوقت الإجمالي.',
+      categoryHelp: 'طابق اسم الفئة في قواعد التصنيف في AW، أو استخدم "All" للوقت الإجمالي.',
       thresholds: 'الحدود',
       thresholdsPlaceholder: 'مثال: 60، 120، 240',
       thresholdsHelp: 'دقائق صحيحة موجبة مفصولة بفواصل. يُطلق إشعار عند تجاوز كل حد.',
@@ -380,6 +380,12 @@ export default {
     exportFailed: 'فشل التصدير: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'توقف watcher:',
+      lastReported: 'آخر تقرير من {name} كان {ago}.',
+      hint: 'تحقق من أيقونة شريط المهام أو {link}.',
+      restart: 'أعد تشغيل watcher',
+    },
     title: 'النشاط',
     browserAllowlistMiss:
       'لا توجد نافذة متصفح مطابقة لهذه الفترة. إذا كنت تتصفح باستخدام نسخة مشتقة من Chromium/Firefox، فقد لا يكون اسم تطبيقها معروفًا بعد.',
@@ -389,7 +395,7 @@ export default {
     allDevices: 'جميع الأجهزة',
     allDevicesCount: 'جميع الأجهزة ({count})',
     onlyThisDevice: 'فقط',
-    multideviceNote: 'بيانات المتصفح وساعة الإيقاف متاحة فقط عند عرض جهاز واحد.',
+    multideviceNote: 'بيانات ساعة الإيقاف متاحة فقط عند عرض جهاز واحد.',
     deviceBreakdownTooltip:
       'الوقت النشط لكل جهاز. عند تداخل الأجهزة، يُحتسب الوقت مرة واحدة للجهاز المدرج أولاً.',
     overlapPriority: 'أولوية التداخل',
@@ -422,6 +428,7 @@ export default {
     rangeStart: 'تاريخ البدء',
     rangeEnd: 'تاريخ الانتهاء',
     invalidRange: 'نطاق التاريخ في الرابط غير صالح، يتم عرض اليوم بدلًا منه.',
+    invalidUrlPeriod: 'التاريخ أو الفترة في الرابط غير صالحة.',
     periodExactInterval: 'أوقات دقيقة',
     intervalStart: 'وقت البدء',
     intervalEnd: 'وقت الانتهاء (غير مشمول)',
@@ -451,6 +458,9 @@ export default {
     filterAudibleTooltip:
       'إذا كانت النافذة النشطة علامة تبويب متصفح تُشغّل صوتًا، فسيتم احتسابها كنشطة. يتطلب watcher للمتصفح.',
     showCategory: 'عرض الفئة',
+    hideCategories: 'إخفاء الفئات',
+    hideCategoriesHelp:
+      'تُستبعد الفئات المخفية وفئاتها الفرعية من إجماليات النشاط وقوائم التطبيقات والفئات. في Android لا تُصفّى قوائم نطاقات المتصفح وعناوين URL. يُحفظ هذا الاختيار كإعداد افتراضي.',
     newViewTitle: 'عرض جديد',
     viewId: 'المعرّف',
     viewName: 'الاسم',
@@ -459,6 +469,7 @@ export default {
     invalidForm: 'إدخال النموذج غير صالح: {errors}',
     errIdNotUnique: 'المعرّف غير فريد',
     errMissingId: 'المعرّف مفقود',
+    errIdReserved: '"default" محجوز',
     errMissingName: 'الاسم مفقود',
   },
   activityView: {
@@ -488,6 +499,10 @@ export default {
     periodThisWeek: 'هذا الأسبوع',
     periodThisMonth: 'هذا الشهر',
     periodThisYear: 'هذه السنة',
+    periodSelectedDay: 'في اليوم المحدد',
+    periodSelectedWeek: 'في الأسبوع المحدد',
+    periodSelectedMonth: 'في الشهر المحدد',
+    periodSelectedYear: 'في السنة المحددة',
     periodLast7d: 'آخر 7 أيام',
     periodLast30d: 'آخر 30 يومًا',
     periodCustomRange: 'في النطاق المحدد',
@@ -528,6 +543,7 @@ export default {
     noEvents: 'لا توجد أحداث تطابق المعايير المحددة. لم يتم تحديث المخطط الزمني.',
     scrollHint: 'مرّر للتكبير والتصغير، واسحب أو مرّر أفقيًا للتحريك، واستخدم مفاتيح الأسهم للتنقل',
     loading: 'جارٍ التحميل...',
+    categorizedRow: 'مصنّف',
   },
   stopwatch: {
     title: 'ساعة الإيقاف',
@@ -585,6 +601,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'الأحداث:',
   },
+  datepicker: {
+    noDateSelected: 'لم يتم تحديد تاريخ',
+    resetButton: 'إعادة تعيين',
+    calendar: 'التقويم',
+    nav: 'التنقل في التقويم',
+    prevYear: 'السنة السابقة',
+    prevMonth: 'الشهر السابق',
+    currentMonth: 'الشهر الحالي',
+    nextMonth: 'الشهر التالي',
+    nextYear: 'السنة التالية',
+    today: 'اليوم',
+    selected: 'التاريخ المحدد',
+  },
   ui: {
     activity: {
       missingView: 'هذا العرض ("{view}") غير موجود في لوحة المعلومات هذه.',
@@ -606,7 +635,7 @@ export default {
     },
     categoryTree: { showPercent: 'عرض النسبة المئوية' },
     selectCategories: {
-      chooseTag: 'اختر وسمًا...',
+      chooseTag: 'اختر فئة...',
       customRegex: 'regex مخصص',
       useExisting: 'استخدام الفئات الحالية',
     },
@@ -676,6 +705,7 @@ export default {
       duration: 'المدة',
       key: 'المفتاح',
       value: 'القيمة',
+      endBeforeStart: 'النهاية قبل البداية. صحّح الأوقات للحفظ.',
     },
     visualizations: { bundleIds: 'معرّفات الحزم' },
     eventList: {
@@ -923,6 +953,8 @@ export default {
       productivityScore: 'درجة الإنتاجية',
       inheritScore: 'وراثة درجة الأصل',
       score: 'الدرجة',
+      invalidScore:
+        'أدخل عددًا محدودًا أو اختر «وراثة درجة الأصل». بدلًا من 1,125، اكتب 1.125 للعدد العشري أو 1125 للعدد الصحيح.',
       remove: 'إزالة الفئة',
       noRule: 'بدون قاعدة',
       none: 'بلا',

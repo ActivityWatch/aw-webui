@@ -140,6 +140,21 @@ describe('selectPeriodsToQuery', () => {
     ).toEqual([today]);
   });
 
+  test('refetches a closed period that was cached while it was still open (#1398)', () => {
+    const cached = { [past]: [], [yesterday]: [], [today]: [] };
+    const fetched_at = {
+      [past]: new Date('2026-09-09T00:00:00+00:00').getTime(), // fetched after it closed
+      [yesterday]: new Date('2026-09-09T12:00:00+00:00').getTime(), // half-way through the day
+    };
+    expect(selectPeriodsToQuery([past, yesterday], cached, now, fetched_at)).toEqual([yesterday]);
+  });
+
+  test('trusts a cached period with no recorded fetch time as complete', () => {
+    expect(
+      selectPeriodsToQuery([past, yesterday], { [past]: [], [yesterday]: [] }, now, {})
+    ).toEqual([]);
+  });
+
   test('a cached empty result counts as cached', () => {
     // Nothing happened that day; that answer does not change.
     expect(selectPeriodsToQuery([past], { [past]: [] }, now)).toEqual([]);

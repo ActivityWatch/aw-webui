@@ -408,6 +408,12 @@ export default {
     exportFailed: 'Export fehlgeschlagen: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher gestoppt:',
+      lastReported: '{name} hat sich zuletzt {ago} gemeldet.',
+      hint: 'Prüfen Sie das Tray-Symbol oder {link}.',
+      restart: 'starten Sie den Watcher neu',
+    },
     title: 'Aktivität',
     browserAllowlistMiss:
       'Für diesen Zeitraum wurde kein passendes Browserfenster gefunden. Falls Sie in einem Chromium-/Firefox-Derivat gesurft haben, wird dessen App-Name möglicherweise noch nicht erkannt.',
@@ -417,8 +423,7 @@ export default {
     allDevices: 'Alle Geräte',
     allDevicesCount: 'Alle Geräte ({count})',
     onlyThisDevice: 'nur',
-    multideviceNote:
-      'Browser- und Stoppuhrdaten sind nur bei Auswahl eines einzelnen Geräts verfügbar.',
+    multideviceNote: 'Stoppuhrdaten sind nur bei Auswahl eines einzelnen Geräts verfügbar.',
     deviceBreakdownTooltip:
       'Aktive Zeit pro Gerät. Überschneiden sich Geräte, wird die Zeit nur einmal gezählt, für das zuerst aufgeführte Gerät.',
     overlapPriority: 'Überschneidungspriorität',
@@ -451,6 +456,7 @@ export default {
     rangeStart: 'Startdatum',
     rangeEnd: 'Enddatum',
     invalidRange: 'Ungültiger Zeitraum in der URL, stattdessen wird heute angezeigt.',
+    invalidUrlPeriod: 'Ungültiges Datum oder ungültige Periode in der URL.',
     periodExactInterval: 'genaue Uhrzeiten',
     intervalStart: 'Startzeit',
     intervalEnd: 'Endzeit (exklusiv)',
@@ -481,6 +487,10 @@ export default {
     filterAudibleTooltip:
       'Aktives Fenster mit hörbarem Browser-Tab als aktiv zählen. Erfordert Browser-Watcher.',
     showCategory: 'Kategorie anzeigen',
+    hideCategories: 'Kategorien ausblenden',
+    hideCategoriesHelp:
+      'Ausgeblendete Kategorien und ihre Unterkategorien werden aus den Aktivitätssummen und den ' +
+      'App- und Kategorielisten entfernt. Unter Android werden die Domänen- und URL-Listen des Browsers nicht gefiltert. Wird als Standard gespeichert.',
     newViewTitle: 'Neue Ansicht',
     viewId: 'ID',
     viewName: 'Name',
@@ -489,6 +499,7 @@ export default {
     invalidForm: 'Ungültige Eingabe: {errors}',
     errIdNotUnique: 'ID ist nicht eindeutig',
     errMissingId: 'ID fehlt',
+    errIdReserved: '"default" ist reserviert',
     errMissingName: 'Name fehlt',
   },
   activityView: {
@@ -518,6 +529,10 @@ export default {
     periodThisWeek: 'diese Woche',
     periodThisMonth: 'diesen Monat',
     periodThisYear: 'dieses Jahr',
+    periodSelectedDay: 'am gewählten Tag',
+    periodSelectedWeek: 'in der gewählten Woche',
+    periodSelectedMonth: 'im gewählten Monat',
+    periodSelectedYear: 'im gewählten Jahr',
     periodLast7d: 'die letzten 7 Tage',
     periodLast30d: 'die letzten 30 Tage',
     periodCustomRange: 'im gewählten Zeitraum',
@@ -558,6 +573,7 @@ export default {
     noEvents: 'Keine Ereignisse entsprechen den Kriterien. Zeitleiste nicht aktualisiert.',
     scrollHint: 'Scrollen zum Zoomen, Wischen zum Schwenken, Pfeiltasten zur Navigation',
     loading: 'Laden…',
+    categorizedRow: 'Kategorisiert',
   },
   stopwatch: {
     title: 'Stoppuhr',
@@ -612,6 +628,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'Ereignisse:',
   },
+  datepicker: {
+    noDateSelected: 'Kein Datum ausgewählt',
+    resetButton: 'Zurücksetzen',
+    calendar: 'Kalender',
+    nav: 'Kalendernavigation',
+    prevYear: 'Vorheriges Jahr',
+    prevMonth: 'Vorheriger Monat',
+    currentMonth: 'Aktueller Monat',
+    nextMonth: 'Nächster Monat',
+    nextYear: 'Nächstes Jahr',
+    today: 'Heute',
+    selected: 'Ausgewähltes Datum',
+  },
   ui: {
     activity: {
       missingView: 'Diese Ansicht („{view}“) existiert in diesem Dashboard nicht.',
@@ -633,7 +662,7 @@ export default {
     },
     categoryTree: { showPercent: 'Prozent anzeigen' },
     selectCategories: {
-      chooseTag: 'Tag auswählen...',
+      chooseTag: 'Kategorie auswählen...',
       customRegex: 'Eigener Regex',
       useExisting: 'Vorhandene Kategorien verwenden',
     },
@@ -705,6 +734,7 @@ export default {
       duration: 'Dauer',
       key: 'Schlüssel',
       value: 'Wert',
+      endBeforeStart: 'Das Ende liegt vor dem Beginn. Korrigieren Sie die Zeiten, um zu speichern.',
     },
     visualizations: { bundleIds: 'Bundle-IDs' },
     eventList: {
@@ -959,6 +989,8 @@ export default {
       productivityScore: 'Produktivitäts-Score',
       inheritScore: 'Score der übergeordneten Kategorie erben',
       score: 'Score',
+      invalidScore:
+        'Gib eine endliche Zahl ein oder wähle „Score der übergeordneten Kategorie erben“. Verwende statt 1,125 die Schreibweise 1.125 für eine Dezimalzahl oder 1125 für eine ganze Zahl.',
       remove: 'Kategorie entfernen',
       noRule: 'Keine Regel',
       none: 'Keine',

@@ -254,7 +254,7 @@ export default {
       category: 'カテゴリ',
       all: 'すべて',
       categoryHelp:
-        'AW のカテゴリ分けルールにあるカテゴリ名を指定するか、合計時間には「すべて」を使用します。',
+        'AW のカテゴリ分けルールにあるカテゴリ名を指定するか、合計時間には「All」を使用します。',
       thresholds: 'しきい値',
       thresholdsPlaceholder: '例: 60, 120, 240',
       thresholdsHelp:
@@ -387,6 +387,12 @@ export default {
     exportFailed: 'エクスポートに失敗しました：{error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'ウォッチャーが停止しました:',
+      lastReported: '{name} の最終報告は{ago}です。',
+      hint: 'トレイアイコンを確認するか、{link}。',
+      restart: 'ウォッチャーを再起動してください',
+    },
     title: 'アクティビティ',
     browserAllowlistMiss:
       'この期間に該当するブラウザウィンドウがありません。Chromium や Firefox の派生ブラウザを使用していた場合、そのアプリ名がまだ認識されていない可能性があります。',
@@ -397,7 +403,7 @@ export default {
     allDevicesCount: 'すべてのデバイス（{count}）',
     onlyThisDevice: 'のみ',
     multideviceNote:
-      'ブラウザとストップウォッチのデータは、単一のデバイスを表示している場合のみ利用できます。',
+      'ストップウォッチのデータは、単一のデバイスを表示している場合のみ利用できます。',
     deviceBreakdownTooltip:
       'デバイスごとのアクティブ時間。デバイスの時間が重なる場合は、先に表示されているデバイスに一度だけ計上されます。',
     overlapPriority: '重複時の優先度',
@@ -430,6 +436,7 @@ export default {
     rangeStart: '開始日',
     rangeEnd: '終了日',
     invalidRange: 'URL の日付範囲が無効なため、代わりに今日を表示しています。',
+    invalidUrlPeriod: 'URL の日付または期間が無効です。',
     periodExactInterval: '正確な時刻',
     intervalStart: '開始時刻',
     intervalEnd: '終了時刻（含まない）',
@@ -460,6 +467,9 @@ export default {
     filterAudibleTooltip:
       'アクティブなウィンドウが音声の出ているブラウザタブの場合、アクティブとして扱います。ブラウザウォッチャーが必要です。',
     showCategory: 'カテゴリを表示',
+    hideCategories: 'カテゴリを非表示',
+    hideCategoriesHelp:
+      '非表示にしたカテゴリとそのサブカテゴリは、アクティビティの合計とアプリ・カテゴリの一覧から除外されます。Android ではブラウザのドメインと URL の一覧は絞り込まれません。既定の設定として保存されます。',
     newViewTitle: '新しいビュー',
     viewId: 'ID',
     viewName: '名前',
@@ -468,6 +478,7 @@ export default {
     invalidForm: 'フォームの入力が無効です：{errors}',
     errIdNotUnique: 'ID が重複しています',
     errMissingId: 'ID がありません',
+    errIdReserved: '"default" は予約されています',
     errMissingName: '名前がありません',
   },
   activityView: {
@@ -497,6 +508,10 @@ export default {
     periodThisWeek: '今週',
     periodThisMonth: '今月',
     periodThisYear: '今年',
+    periodSelectedDay: '選択した日',
+    periodSelectedWeek: '選択した週',
+    periodSelectedMonth: '選択した月',
+    periodSelectedYear: '選択した年',
     periodLast7d: '過去7日間',
     periodLast30d: '過去30日間',
     periodCustomRange: '選択した期間',
@@ -537,6 +552,7 @@ export default {
     noEvents: '選択した条件に一致するイベントがありません。タイムラインは更新されません。',
     scrollHint: 'スクロールでズーム、スワイプまたは横スクロールでパン、矢印キーで移動',
     loading: '読み込み中...',
+    categorizedRow: '分類済み',
   },
   stopwatch: {
     title: 'ストップウォッチ',
@@ -595,6 +611,19 @@ export default {
     bucketLabel: 'バケット：',
     eventsLabel: 'イベント：',
   },
+  datepicker: {
+    noDateSelected: '日付が選択されていません',
+    resetButton: 'リセット',
+    calendar: 'カレンダー',
+    nav: 'カレンダーのナビゲーション',
+    prevYear: '前年',
+    prevMonth: '前月',
+    currentMonth: '今月',
+    nextMonth: '翌月',
+    nextYear: '翌年',
+    today: '今日',
+    selected: '選択した日付',
+  },
   ui: {
     activity: {
       missingView: 'このビュー（「{view}」）はこのダッシュボードに存在しません。',
@@ -616,7 +645,7 @@ export default {
     },
     categoryTree: { showPercent: '割合を表示' },
     selectCategories: {
-      chooseTag: 'タグを選択...',
+      chooseTag: 'カテゴリを選択...',
       customRegex: 'カスタム正規表現',
       useExisting: '既存のカテゴリを使用',
     },
@@ -687,6 +716,7 @@ export default {
       duration: '期間',
       key: 'キー',
       value: '値',
+      endBeforeStart: '終了が開始より前です。保存するには時刻を修正してください。',
     },
     visualizations: { bundleIds: 'バンドル ID' },
     eventList: {
@@ -938,6 +968,10 @@ export default {
       productivityScore: '生産性スコア',
       inheritScore: '親のスコアを継承',
       score: 'スコア',
+      invalidScore:
+        '有限の数値を入力するか、「親のスコアを継承」を選んでください。 1,125 の代わりに、小数なら 1.125、整数なら 1125 と入力してください。',
+      descendantTaken:
+        'サブカテゴリの移動先 {path} は既に存在します。先にそのカテゴリの名前を変更するか移動してください。',
       remove: 'カテゴリを削除',
       noRule: 'ルールなし',
       none: 'なし',

@@ -260,7 +260,7 @@ export default {
       category: 'Categoria',
       all: 'Todas',
       categoryHelp:
-        'Use o nome da categoria nas suas regras de categorização do AW ou escolha Todas para o tempo total.',
+        'Use o nome da categoria nas suas regras de categorização do AW ou use "All" para o tempo total.',
       thresholds: 'Limites',
       thresholdsPlaceholder: 'ex.: 60, 120, 240',
       thresholdsHelp:
@@ -393,6 +393,12 @@ export default {
     exportFailed: 'Falha na exportação: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher parado:',
+      lastReported: '{name} enviou o último relatório {ago}.',
+      hint: 'Verifique o ícone na bandeja do sistema ou {link}.',
+      restart: 'reinicie o watcher',
+    },
     title: 'Atividade',
     browserAllowlistMiss:
       'Nenhuma janela de navegador correspondente neste período. Se você estava navegando em um fork do Chromium/Firefox, o nome do aplicativo pode ainda não ser reconhecido.',
@@ -403,7 +409,7 @@ export default {
     allDevicesCount: 'Todos os dispositivos ({count})',
     onlyThisDevice: 'somente',
     multideviceNote:
-      'Os dados do navegador e do cronômetro só estão disponíveis ao visualizar um único dispositivo.',
+      'Os dados do cronômetro só estão disponíveis ao visualizar um único dispositivo.',
     deviceBreakdownTooltip:
       'Tempo ativo por dispositivo. Quando dispositivos se sobrepõem, o tempo é contado uma vez, para o dispositivo listado primeiro.',
     overlapPriority: 'Prioridade de sobreposição',
@@ -436,6 +442,7 @@ export default {
     rangeStart: 'Data de início',
     rangeEnd: 'Data de término',
     invalidRange: 'Intervalo de datas inválido na URL; exibindo hoje no lugar.',
+    invalidUrlPeriod: 'Data ou período inválido na URL.',
     periodExactInterval: 'horários exatos',
     intervalStart: 'Horário de início',
     intervalEnd: 'Horário de término (exclusivo)',
@@ -465,6 +472,9 @@ export default {
     filterAudibleTooltip:
       'Se a janela ativa for uma aba do navegador com áudio, considera como ativa. Requer um watcher de navegador.',
     showCategory: 'Mostrar categoria',
+    hideCategories: 'Ocultar categorias',
+    hideCategoriesHelp:
+      'Categorias ocultas e suas subcategorias ficam de fora dos totais de atividade e das listas de aplicativos e categorias. No Android, as listas de domínios e URLs do navegador não são filtradas. Salvo como padrão.',
     newViewTitle: 'Nova visualização',
     viewId: 'ID',
     viewName: 'Nome',
@@ -473,6 +483,7 @@ export default {
     invalidForm: 'Dados do formulário inválidos: {errors}',
     errIdNotUnique: 'O ID não é único',
     errMissingId: 'ID ausente',
+    errIdReserved: '"default" é reservado',
     errMissingName: 'Nome ausente',
   },
   activityView: {
@@ -502,6 +513,10 @@ export default {
     periodThisWeek: 'esta semana',
     periodThisMonth: 'este mês',
     periodThisYear: 'este ano',
+    periodSelectedDay: 'no dia selecionado',
+    periodSelectedWeek: 'na semana selecionada',
+    periodSelectedMonth: 'no mês selecionado',
+    periodSelectedYear: 'no ano selecionado',
     periodLast7d: 'nos últimos 7 dias',
     periodLast30d: 'nos últimos 30 dias',
     periodCustomRange: 'no intervalo selecionado',
@@ -544,6 +559,7 @@ export default {
     scrollHint:
       'Role para dar zoom, deslize/role na horizontal para mover, use as setas para navegar',
     loading: 'Carregando...',
+    categorizedRow: 'Categorizado',
   },
   stopwatch: {
     title: 'Cronômetro',
@@ -602,6 +618,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'Eventos:',
   },
+  datepicker: {
+    noDateSelected: 'Nenhuma data selecionada',
+    resetButton: 'Redefinir',
+    calendar: 'Calendário',
+    nav: 'Navegação do calendário',
+    prevYear: 'Ano anterior',
+    prevMonth: 'Mês anterior',
+    currentMonth: 'Mês atual',
+    nextMonth: 'Próximo mês',
+    nextYear: 'Próximo ano',
+    today: 'Hoje',
+    selected: 'Data selecionada',
+  },
   ui: {
     activity: {
       missingView: 'Esta visualização ("{view}") não existe neste painel.',
@@ -623,7 +652,7 @@ export default {
     },
     categoryTree: { showPercent: 'Mostrar porcentagem' },
     selectCategories: {
-      chooseTag: 'Escolha uma tag...',
+      chooseTag: 'Escolha uma categoria...',
       customRegex: 'Regex personalizada',
       useExisting: 'Usar categorias existentes',
     },
@@ -694,6 +723,7 @@ export default {
       duration: 'Duração',
       key: 'Chave',
       value: 'Valor',
+      endBeforeStart: 'O fim está antes do início. Corrija os horários para salvar.',
     },
     visualizations: { bundleIds: 'IDs de pacote' },
     eventList: {
@@ -948,6 +978,10 @@ export default {
       productivityScore: 'Pontuação de produtividade',
       inheritScore: 'Herdar pontuação da categoria pai',
       score: 'Pontuação',
+      invalidScore:
+        'Insira um número finito ou escolha “Herdar pontuação da categoria pai”. Em vez de 1,125, use 1.125 para um decimal ou 1125 para um número inteiro.',
+      descendantTaken:
+        'Uma subcategoria seria movida para {path}, que já existe. Renomeie ou mova essa categoria primeiro.',
       remove: 'Remover categoria',
       noRule: 'Sem regra',
       none: 'Nenhum',

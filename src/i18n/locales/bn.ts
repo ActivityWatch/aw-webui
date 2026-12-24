@@ -384,6 +384,12 @@ export default {
     exportFailed: 'এক্সপোর্ট ব্যর্থ হয়েছে: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'ওয়াচার বন্ধ হয়ে গেছে:',
+      lastReported: '{name} শেষবার রিপোর্ট করেছে {ago}।',
+      hint: 'ট্রে আইকন পরীক্ষা করুন অথবা {link}।',
+      restart: 'ওয়াচার পুনরায় চালু করুন',
+    },
     title: 'কার্যকলাপ',
     browserAllowlistMiss:
       'এই সময়কালের জন্য কোনো মিলে যাওয়া ব্রাউজার উইন্ডো পাওয়া যায়নি। আপনি যদি Chromium/Firefox এর কোনো ফর্কে ব্রাউজ করে থাকেন, তবে এর অ্যাপের নাম হয়তো এখনও চেনা যায়নি।',
@@ -393,7 +399,7 @@ export default {
     allDevices: 'সব ডিভাইস',
     allDevicesCount: 'সব ডিভাইস ({count})',
     onlyThisDevice: 'শুধু এটি',
-    multideviceNote: 'ব্রাউজার ও স্টপওয়াচ ডেটা শুধুমাত্র একটি ডিভাইস দেখার সময় পাওয়া যায়।',
+    multideviceNote: 'স্টপওয়াচ ডেটা শুধুমাত্র একটি ডিভাইস দেখার সময় পাওয়া যায়।',
     deviceBreakdownTooltip:
       'প্রতিটি ডিভাইসের সক্রিয় সময়। ডিভাইসগুলোর সময় ওভারল্যাপ করলে, তালিকার প্রথম ডিভাইসের জন্য সময় একবারই গণনা করা হয়।',
     overlapPriority: 'ওভারল্যাপের অগ্রাধিকার',
@@ -426,6 +432,7 @@ export default {
     rangeStart: 'শুরুর তারিখ',
     rangeEnd: 'শেষের তারিখ',
     invalidRange: 'URL এ তারিখের সময়সীমা অবৈধ, তাই আজকের তারিখ দেখানো হচ্ছে।',
+    invalidUrlPeriod: 'URL এ তারিখ বা সময়কাল অবৈধ।',
     periodExactInterval: 'সঠিক সময়',
     intervalStart: 'শুরুর সময়',
     intervalEnd: 'শেষের সময় (অন্তর্ভুক্ত নয়)',
@@ -455,6 +462,9 @@ export default {
     filterAudibleTooltip:
       'সক্রিয় উইন্ডো যদি শব্দ হচ্ছে এমন ব্রাউজার ট্যাব হয়, তবে সক্রিয় হিসেবে গণ্য করুন। ব্রাউজার ওয়াচার প্রয়োজন।',
     showCategory: 'বিভাগ দেখান',
+    hideCategories: 'বিভাগ লুকান',
+    hideCategoriesHelp:
+      'লুকানো বিভাগ এবং তাদের উপবিভাগ কার্যকলাপের মোট সময় এবং অ্যাপ ও বিভাগের তালিকা থেকে বাদ যায়। Android-এ ব্রাউজারের ডোমেইন ও URL তালিকা ফিল্টার করা হয় না। এটি আপনার ডিফল্ট হিসেবে সংরক্ষিত হয়।',
     newViewTitle: 'নতুন ভিউ',
     viewId: 'ID',
     viewName: 'নাম',
@@ -463,6 +473,7 @@ export default {
     invalidForm: 'ফর্মের ইনপুট অবৈধ: {errors}',
     errIdNotUnique: 'ID অনন্য নয়',
     errMissingId: 'ID নেই',
+    errIdReserved: '"default" সংরক্ষিত',
     errMissingName: 'নাম নেই',
   },
   activityView: {
@@ -492,6 +503,10 @@ export default {
     periodThisWeek: 'এই সপ্তাহের',
     periodThisMonth: 'এই মাসের',
     periodThisYear: 'এই বছরের',
+    periodSelectedDay: 'নির্বাচিত দিনের',
+    periodSelectedWeek: 'নির্বাচিত সপ্তাহের',
+    periodSelectedMonth: 'নির্বাচিত মাসের',
+    periodSelectedYear: 'নির্বাচিত বছরের',
     periodLast7d: 'গত 7 দিনের',
     periodLast30d: 'গত 30 দিনের',
     periodCustomRange: 'নির্বাচিত সময়সীমার',
@@ -533,6 +548,7 @@ export default {
     scrollHint:
       'জুম করতে স্ক্রল করুন, প্যান করতে সোয়াইপ/অনুভূমিক স্ক্রল করুন, নেভিগেট করতে অ্যারো কী ব্যবহার করুন',
     loading: 'লোড হচ্ছে...',
+    categorizedRow: 'বিভাগযুক্ত',
   },
   stopwatch: {
     title: 'স্টপওয়াচ',
@@ -590,6 +606,19 @@ export default {
     bucketLabel: 'বাকেট:',
     eventsLabel: 'ইভেন্ট:',
   },
+  datepicker: {
+    noDateSelected: 'কোনো তারিখ নির্বাচিত হয়নি',
+    resetButton: 'রিসেট',
+    calendar: 'ক্যালেন্ডার',
+    nav: 'ক্যালেন্ডার নেভিগেশন',
+    prevYear: 'আগের বছর',
+    prevMonth: 'আগের মাস',
+    currentMonth: 'বর্তমান মাস',
+    nextMonth: 'পরের মাস',
+    nextYear: 'পরের বছর',
+    today: 'আজ',
+    selected: 'নির্বাচিত তারিখ',
+  },
   ui: {
     activity: {
       missingView: 'এই ড্যাশবোর্ডে এই ভিউ ("{view}") নেই।',
@@ -611,7 +640,7 @@ export default {
     },
     categoryTree: { showPercent: 'শতাংশ দেখান' },
     selectCategories: {
-      chooseTag: 'একটি ট্যাগ বেছে নিন...',
+      chooseTag: 'একটি বিভাগ বেছে নিন...',
       customRegex: 'কাস্টম রেজেক্স',
       useExisting: 'বিদ্যমান বিভাগ ব্যবহার করুন',
     },
@@ -682,6 +711,7 @@ export default {
       duration: 'সময়কাল',
       key: 'কী',
       value: 'মান',
+      endBeforeStart: 'শেষের সময় শুরুর আগে। সংরক্ষণ করতে সময় ঠিক করুন।',
     },
     visualizations: { bundleIds: 'বান্ডল ID' },
     eventList: {
@@ -931,6 +961,8 @@ export default {
       productivityScore: 'উৎপাদনশীলতার স্কোর',
       inheritScore: 'অভিভাবকের স্কোর উত্তরাধিকার করুন',
       score: 'স্কোর',
+      invalidScore:
+        'একটি সসীম সংখ্যা লিখুন অথবা “অভিভাবকের স্কোর উত্তরাধিকার করুন” বেছে নিন। 1,125 এর পরিবর্তে দশমিক সংখ্যার জন্য 1.125 অথবা পূর্ণসংখ্যার জন্য 1125 লিখুন।',
       remove: 'বিভাগ সরান',
       noRule: 'কোনো নিয়ম নেই',
       none: 'কিছুই নয়',
