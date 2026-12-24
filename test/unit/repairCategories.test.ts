@@ -147,6 +147,21 @@ describe('categories saved with null in the name or without a rule type (activit
     expect(settings.classes.map(c => c.name)).toEqual([['Programming'], ['Media']]);
   });
 
+  test('get the same name when only one of the two lists was saved', async () => {
+    const broken = [{ name: [null, 'Work'], rule: regex('code') }];
+    const fixed = [{ name: ['Work'], rule: regex('code') }];
+    for (const [classes, categories] of [
+      [fixed, broken],
+      [broken, fixed],
+    ]) {
+      const category_sets = [{ id: 'default', categories }];
+      expect(await queried({ classes, category_sets, active_set_ids: ['default'] })).toEqual([
+        [['Work'], regex('code')],
+      ]);
+      expect(useSettingsStore().classes.map(c => c.name)).toEqual([['Work']]);
+    }
+  });
+
   test('get a rule type when they have none, which aw-server-rust requires', async () => {
     const classes = [
       { name: [null, 'Games'], rule: {} },

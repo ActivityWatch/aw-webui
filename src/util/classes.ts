@@ -378,8 +378,9 @@ function repairedNames(categories: Category[], hidden: string[]): Map<string, st
  * such category empties Activity, Timeline and Trends.
  *
  * A category without any name is dropped, unless it has a pattern to keep.
- * `classes` and all sets are repaired together, so that they agree on the new
- * names, and a category that was deleted from the merged view stays deleted.
+ * All sets are repaired together, so that they agree on the new names, and a
+ * category that was deleted from the merged view stays deleted. `classes` is a
+ * copy of that view, saved separately, so its names are not taken for the sets.
  * Settings that are not there stay absent.
  */
 export function repairCategorySettings<T extends Record<string, any>>(settings: T): T {
@@ -389,17 +390,9 @@ export function repairCategorySettings<T extends Record<string, any>>(settings: 
   const sets: CategorySet[] | undefined = Array.isArray(settings.category_sets)
     ? settings.category_sets
     : undefined;
-  const renames = repairedNames(
-    [
-      ...(classes || []),
-      ...[...(sets || []), ...getPresetCategorySets()].flatMap(set =>
-        Array.isArray(set.categories) ? set.categories : []
-      ),
-    ],
-    (sets || []).flatMap(set => set.tombstones || [])
-  );
+  const presets = getPresetCategorySets().flatMap(set => set.categories);
 
-  const repair = (categories: Category[]) =>
+  const repair = (categories: Category[], renames: Map<string, string[]>) =>
     categories.flatMap(c => {
       if (c?.rule && c.rule.type === undefined) {
         c = { ...c, rule: { ...c.rule, type: c.rule.regex ? 'regex' : 'none' } };
@@ -409,11 +402,15 @@ export function repairCategorySettings<T extends Record<string, any>>(settings: 
     });
 
   const repaired: Record<string, any> = { ...settings };
-  if (classes) repaired.classes = repair(classes);
+  if (classes) repaired.classes = repair(classes, repairedNames([...classes, ...presets], []));
   if (sets) {
+    const renames = repairedNames(
+      [...sets.flatMap(set => (Array.isArray(set.categories) ? set.categories : [])), ...presets],
+      sets.flatMap(set => set.tombstones || [])
+    );
     repaired.category_sets = sets.map(set => {
       if (!Array.isArray(set.categories)) return set;
-      const fixed = { ...set, categories: repair(set.categories) };
+      const fixed = { ...set, categories: repair(set.categories, renames) };
       if (set.tombstones) {
         fixed.tombstones = set.tombstones.map(key =>
           renames.has(key) ? JSON.stringify(renames.get(key)) : key
