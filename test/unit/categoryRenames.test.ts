@@ -182,6 +182,17 @@ describe('with two category sets', () => {
     expect(movedUpdates()).toEqual([]);
   });
 
+  test('a rename that no longer applies does not take the others with it', async () => {
+    store.load([category('Work'), category('Media')]);
+    mockServer = { alerts: [goal('Work'), goal('Media')] };
+    rename(['Work'], ['Job']);
+    rename(['Media'], ['Film']);
+    store.removeClass(store.get_category(['Film']).id);
+    store.setActiveSets(['a', 'b']);
+    await store.save();
+    expect(movedUpdates()).toEqual([{ alerts: [goal('Job'), goal('Media')] }]);
+  });
+
   test('adding a second set keeps the move', async () => {
     store.setActiveSets(['a', 'b']);
     await store.save();

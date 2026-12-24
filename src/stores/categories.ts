@@ -213,7 +213,7 @@ function dropOrphanedRenames(state: State) {
     const target = movePath(r.to, renames.slice(i + 1));
     return state.classes.some(c => _.isEqual(c.name, target));
   };
-  if (!renames.every(reachesCategory)) pendingRenames.delete(state);
+  pendingRenames.set(state, renames.filter(reachesCategory));
 }
 
 function saveSnapshot(state: State) {
