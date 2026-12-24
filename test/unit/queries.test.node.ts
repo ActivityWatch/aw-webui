@@ -413,6 +413,39 @@ describe('Zen matching in generated query', () => {
   });
 });
 
+describe('several buckets for one browser in generated query', () => {
+  const query = (...bid_browsers: string[]) =>
+    fullDesktopQuery({
+      bid_window: 'aw-watcher-window_testhost',
+      bid_afk: 'aw-watcher-afk_testhost',
+      filter_afk: true,
+      include_audible: false,
+      categories: [],
+      filter_categories: [],
+      bid_browsers,
+    }).join('\n');
+
+  test('every profile bucket is queried and overlapping time is counted once', () => {
+    const q = query(
+      'aw-watcher-web-chrome_testhost',
+      'aw-watcher-web-chrome_testhost_Work',
+      'aw-watcher-web-firefox_testhost',
+      'aw-watcher-web-chrome_testhost_Client A'
+    );
+    expect(q).toContain('events_chrome = flood(query_bucket("aw-watcher-web-chrome_testhost"));');
+    for (const profile of ['Work', 'Client A']) {
+      expect(q).toContain(
+        `events_chrome = union_no_overlap(events_chrome, flood(query_bucket("aw-watcher-web-chrome_testhost_${profile}")));`
+      );
+    }
+    expect(q.match(/browser_events = concat\(browser_events, events_chrome\);/g)).toHaveLength(1);
+  });
+
+  test('a single bucket needs no union', () => {
+    expect(query('aw-watcher-web-chrome_testhost')).not.toContain('union_no_overlap');
+  });
+});
+
 describe('chrome fork matching in generated query', () => {
   const params = {
     bid_window: 'aw-watcher-window_testhost',
