@@ -4,6 +4,7 @@ import moment from 'moment';
 import NewReleaseNotification from '~/components/NewReleaseNotification.vue';
 import UserSatisfactionPoll from '~/components/UserSatisfactionPoll.vue';
 import { useSettingsStore } from '~/stores/settings';
+import { useNoticesStore } from '~/stores/notices';
 
 const mockGetSettings = jest.fn();
 const mockPost = jest.fn();
@@ -203,6 +204,10 @@ describe('notification settings persistence', () => {
       finishLoad();
       await flush();
       expect(wrapper.vm.isPollVisible).toBe(true);
+      // Offered behind the bell, not yet displayed: nothing is counted.
+      expect(mockPost).not.toHaveBeenCalled();
+      useNoticesStore().open();
+      await flush();
       expect(server.userSatisfactionPollData).toMatchObject({
         timesPollIsShown: count + 1,
         isEnabled: count < 2,
@@ -214,6 +219,39 @@ describe('notification settings persistence', () => {
       expect(remounted.vm.isPollVisible).toBe(false);
     }
   );
+
+  test.each([false, true])(
+    'a failed display save withdraws the poll and preserves another notice (%s)',
+    async otherNotice => {
+      server.userSatisfactionPollData = pollData();
+      const wrapper = mountNotification(UserSatisfactionPoll);
+      await flush();
+      const notices = useNoticesStore();
+      if (otherNotice) notices.publish('release');
+      mockPost.mockRejectedValueOnce(new Error('read-only settings'));
+      notices.open();
+      await flush();
+      expect(wrapper.vm.isPollVisible).toBe(false);
+      expect(notices.ids).toEqual(otherNotice ? ['release'] : []);
+      expect(notices.isOpen).toBe(otherNotice);
+      expect(server.userSatisfactionPollData).toEqual(pollData());
+      expect(useSettingsStore().userSatisfactionPollData.timesPollIsShown).toBe(0);
+    }
+  );
+
+  test('a poll offered but never displayed does not use up a show', async () => {
+    server.userSatisfactionPollData = pollData({ timesPollIsShown: 2 });
+    const left = mountNotification(UserSatisfactionPoll);
+    await flush();
+    expect(left.vm.isPollVisible).toBe(true);
+    left.destroy(); // page left before the dwell time, bell never opened
+    newSession();
+    const back = mountNotification(UserSatisfactionPoll);
+    await flush();
+    expect(back.vm.isPollVisible).toBe(true);
+    expect(mockPost).not.toHaveBeenCalled();
+    expect(server.userSatisfactionPollData).toMatchObject({ isEnabled: true, timesPollIsShown: 2 });
+  });
 
   test.each([
     [NewReleaseNotification, 'newReleaseCheckData', 'isVisible'],
@@ -237,7 +275,7 @@ describe('notification settings persistence', () => {
   test.each([
     [NewReleaseNotification, 'newReleaseCheckData', 'disableCheck', 'isVisible'],
     [UserSatisfactionPoll, 'userSatisfactionPollData', 'dontShowAgain', 'isPollVisible'],
-    [UserSatisfactionPoll, 'userSatisfactionPollData', 'submit', 'isPollVisible'],
+    [UserSatisfactionPoll, 'userSatisfactionPollData', 'choose', 'isPollVisible'],
   ])(
     'failed disable retains visible state and can retry (%s, %s, %s)',
     async (component, key, action, visible) => {
@@ -245,8 +283,9 @@ describe('notification settings persistence', () => {
       await useSettingsStore().load();
       const wrapper = mountNotification(component);
       await flush();
-      wrapper.vm.rating = '8';
       expect(wrapper.vm[visible]).toBe(true);
+      useNoticesStore().open();
+      await flush();
       mockPost.mockRejectedValueOnce(new Error('offline'));
       // Components may report the failure locally or propagate it to their caller.
       await Promise.resolve()
@@ -264,6 +303,7 @@ describe('notification settings persistence', () => {
       await wrapper.vm[action]();
       expect(server[key].isEnabled).toBe(false);
       expect(wrapper.vm[visible]).toBe(false);
+      if (action === 'choose') expect(wrapper.vm.isNegFollowUpVisible).toBe(true);
     }
   );
 });
