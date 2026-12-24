@@ -561,6 +561,8 @@ export default {
     noEvents: '沒有符合所選條件的事件，時間軸未更新。',
     scrollHint: '捲動縮放、滑動／水平捲動平移、方向鍵瀏覽',
     loading: '載入中…',
+    loadError: '無法載入此時間範圍的事件。',
+    retry: '重試',
   },
   stopwatch: {
     title: '碼錶',

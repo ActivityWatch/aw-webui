@@ -557,6 +557,8 @@ export default {
       'Desplácese para hacer zoom, deslice o desplácese horizontalmente para moverse, use las flechas para navegar',
     loading: 'Cargando...',
     categorizedRow: 'Categorizado',
+    loadError: 'No se pudieron cargar los eventos de este rango.',
+    retry: 'Reintentar',
   },
   stopwatch: {
     title: 'Cronómetro',
