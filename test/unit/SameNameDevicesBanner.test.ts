@@ -57,16 +57,23 @@ describe('same-name devices', () => {
       expect(mount(['desktop', 'laptop']).vm.collisions).toEqual([]);
     });
 
-    test('stays dismissed when the same hosts arrive as a new array', async () => {
+    test('stays closed for the same collisions, and comes back for a new one', async () => {
       store.buckets = [
         bucket('aw-watcher-window_fedora'),
         bucket('aw-watcher-window_fedora-synced-from-fedora'),
+        bucket('aw-watcher-window_laptop-synced-from-laptop', 'currentwindow', 'laptop'),
       ];
-      const wrapper = mount(['fedora']);
-      await wrapper.setData({ dismissed: true });
-      await wrapper.setProps({ hosts: ['fedora'] });
-      expect(wrapper.vm.dismissed).toBe(true);
+      const wrapper = mount(['fedora', 'laptop']);
+      wrapper.vm.dismissedFor = wrapper.vm.collisionKey;
       await wrapper.setProps({ hosts: ['fedora', 'laptop'] });
+      expect(wrapper.vm.dismissed).toBe(true);
+      // A reload adds a local bucket on laptop: same hosts, a new collision.
+      store.buckets = [
+        ...store.buckets,
+        bucket('aw-watcher-window_laptop', 'currentwindow', 'laptop'),
+      ];
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.collisions).toEqual(['fedora', 'laptop']);
       expect(wrapper.vm.dismissed).toBe(false);
     });
   });

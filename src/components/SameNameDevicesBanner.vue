@@ -6,7 +6,7 @@ b-alert.my-2(
   dismissible
   data-testid="same-name-devices-banner"
   :dismiss-label="$t('ui.notices.close')"
-  @dismissed="dismissed = true"
+  @dismissed="dismissedFor = collisionKey"
 )
   b {{ $t('activity.sameNameDevices.title') }} {{ collisions.join(', ') }}.
   |  {{ $t('activity.sameNameDevices.body') }}{{ ' ' }}
@@ -28,19 +28,20 @@ export default Vue.extend({
     },
   },
   data() {
-    return { dismissed: false };
+    // The collisions the user closed the warning for: it comes back when they
+    // change, whether through another selection or a bucket reload.
+    return { dismissedFor: null as string | null };
   },
   computed: {
     ...mapStores(useBucketsStore),
     collisions(): string[] {
       return hostsWithSameNameDevices(this.hosts, host => this.bucketsStore.bucketsWindow(host));
     },
-  },
-  watch: {
-    // A different selection can have a different problem: show it again.
-    // The parent recomputes the array when buckets reload, so compare contents.
-    hosts(newHosts: string[], oldHosts: string[]) {
-      if (newHosts.join('\n') !== oldHosts.join('\n')) this.dismissed = false;
+    collisionKey(): string {
+      return this.collisions.join('\n');
+    },
+    dismissed(): boolean {
+      return this.dismissedFor === this.collisionKey;
     },
   },
 });
