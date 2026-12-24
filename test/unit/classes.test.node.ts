@@ -243,6 +243,26 @@ test.each<[string, string, string[] | null]>([
   expect(classified.data.$category).toEqual(expected ?? ['Uncategorized']);
 });
 
+// `vim` and `aw-` must not match inside longer words. Titles contain such words
+// ('law-abiding'), and web addresses do all the time.
+test.each<[string, string, string[] | null]>([
+  ['Firefox', 'A guide for law-abiding drone pilots', null],
+  ['Firefox', 'https://www.joelonsoftware.com/2002/11/11/the-law-of-leaky-abstractions/', null],
+  ['Firefox', 'https://vimeo.com/12345', null],
+  ['Firefox', 'aw-server-rust/README.md', ['Work', 'Programming', 'ActivityWatch']],
+  ['aw-qt', 'Settings', ['Work', 'Programming', 'ActivityWatch']],
+  ['Firefox', 'https://github.com/x/aw-webui', ['Work', 'Programming', 'ActivityWatch']],
+  ['nvim', 'main.c', ['Work', 'Programming']],
+  ['Alacritty', '~/.vimrc', ['Work', 'Programming']],
+  ['Alacritty', 'vimdiff a.c b.c', ['Work', 'Programming']],
+  ['Gvimdiff', 'a.c', ['Work', 'Programming']],
+  ['Alacritty', 'vimtutor', ['Work', 'Programming']],
+])('default vim and aw- rules for app=%s title=%s', (app, title, expected) => {
+  const event: IEvent = { timestamp: '', duration: 1, data: { app, title } };
+  const [classified] = classes.classifyEvents([event], classes.defaultCategories);
+  expect(classified.data.$category).toEqual(expected ?? ['Uncategorized']);
+});
+
 test('reuses regex objects while respecting in-place rule edits', () => {
   const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex: '^vim$' } }];
   const construct = jest.spyOn(global, 'RegExp');
