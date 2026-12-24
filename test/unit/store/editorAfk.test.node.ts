@@ -56,12 +56,19 @@ describe('editorActivityQuery', () => {
     const q = text([
       { bid_afk: 'afk_a', ...shared },
       { bid_afk: 'afk_b', ...shared },
-      shared, // e.g. a phone, which has no AFK bucket
+      { bid_android: 'phone', ...shared },
     ]);
     expect(q.match(/query_bucket\("vscode_unknown"\)/g)).toHaveLength(1);
     expect(q).toContain('period_union(bucket_active, not_afk_0)');
     expect(q).toContain('period_union(bucket_active, not_afk_1)');
     expect(q.match(/filter_period_intersect/g)).toHaveLength(1);
+  });
+
+  test('does not filter a shared bucket if one computer has no AFK bucket', () => {
+    const shared = { bid_editors: ['vim_unknown'] };
+    expect(text([{ bid_afk: 'afk_a', ...shared }, shared])).not.toContain(
+      'filter_period_intersect'
+    );
   });
 });
 

@@ -1022,11 +1022,12 @@ export function editorActivityQuery(
   for (const bucket of _.uniq(_.flatMap(sources, s => s.bid_editors))) {
     code += `bucket_events = flood(query_bucket("${escape_doublequote(bucket)}"));`;
     // Devices without an editor bucket of their own share the one of the
-    // 'unknown' host: keep its events when the user was at any of them.
+    // 'unknown' host: keep its events when the user was at any of them, and all
+    // of them if one cannot tell. Phones don't run these editors, so they don't count.
     const owners = _.range(sources.length).filter(
-      i => sources[i].bid_afk && sources[i].bid_editors.includes(bucket)
+      i => !sources[i].bid_android && sources[i].bid_editors.includes(bucket)
     );
-    if (filterAfk && owners.length > 0) {
+    if (filterAfk && owners.length > 0 && owners.every(i => sources[i].bid_afk)) {
       code += 'bucket_active = [];';
       for (const i of owners) {
         code += `bucket_active = period_union(bucket_active, not_afk_${i});`;
