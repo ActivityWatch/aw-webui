@@ -126,7 +126,7 @@ export const defaultCategories: Category[] = [
     rule: {
       type: 'regex',
       regex:
-        'GIMP|Inkscape|^Figma(\\.exe)?$|– Figma$|^(Adobe )?(Photoshop|Illustrator)( \\d+|\\.exe)?$',
+        'GIMP|Inkscape|^Figma(\\.exe)?$|– Figma|^(Adobe )?(Photoshop|Illustrator)( \\d+|\\.exe)?$',
     },
   },
   { name: ['Work', 'Video'], rule: { type: 'regex', regex: 'Kdenlive' } },

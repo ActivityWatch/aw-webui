@@ -273,6 +273,14 @@ test.each<[string, string, string[] | null]>([
   ['Photoshop.exe', 'banner.psd', ['Work', 'Image']],
   ['Figma.exe', 'Landing Page', ['Work', 'Image']],
   ['Firefox', 'Landing Page – Figma', ['Work', 'Image']],
+  // Windows and Linux browsers add their own name after the page title
+  ['chrome.exe', 'Landing Page – Figma - Google Chrome', ['Work', 'Image']],
+  ['firefox', 'Landing Page – Figma — Mozilla Firefox', ['Work', 'Image']],
+  [
+    'msedge.exe',
+    'Landing Page – Figma and 3 more pages - Personal - Microsoft Edge',
+    ['Work', 'Image'],
+  ],
   ['Firefox', 'Photoshop tutorial for beginners - YouTube', ['Media', 'Video']],
   ['Firefox', 'Figma tips : r/design - reddit', ['Media', 'Social Media']],
   ['Firefox', 'Illustrator - Wikipedia', null],
