@@ -89,7 +89,12 @@ export default {
         // Up to a month, ending no later than today: more is slow to load and
         // doesn't bring up other words. `stop` is exclusive.
         const tomorrow = moment(this.clockNow).startOf('day').add(1, 'day');
-        const stop = moment.min(moment(timeperiodEnd(this.timeperiod)), tomorrow);
+        const end = moment(timeperiodEnd(this.timeperiod));
+        // An exact interval can end in the middle of a day: include that day.
+        if (this.periodLength === 'interval' && end.isAfter(end.clone().startOf('day'))) {
+          end.startOf('day').add(1, 'day');
+        }
+        const stop = moment.min(end, tomorrow);
         const start = moment.max(moment(this.timeperiod.start), stop.clone().subtract(31, 'days'));
         if (start.isBefore(stop, 'day')) {
           query.start = start.format('YYYY-MM-DD');

@@ -69,6 +69,22 @@ describe('UncategorizedNotification period wording', () => {
     });
   });
 
+  test.each([
+    ['10:00', '2026-12-07T12:00:00', '2026-12-08'],
+    ['10:00', '2026-12-09T12:00:00', '2026-12-10'],
+    ['10:00', '2026-12-08T00:00:00', '2026-12-08'],
+  ])('includes the last day of an exact interval (%s to %s)', (from, to, stop) => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-12-24T12:00:00').toDate());
+    const start = moment(`2026-12-07T${from}:00`);
+    const wrapper = mount({
+      periodLength: 'interval',
+      timeperiod: { start: start.format(), length: [moment(to).diff(start), 'milliseconds'] },
+    });
+    expect((wrapper.vm as any).builderQuery).toMatchObject({ start: '2026-12-07', stop });
+    wrapper.destroy();
+  });
+
   test('moves the builder link on at midnight while the week is still open', () => {
     jest.useFakeTimers();
     jest.setSystemTime(moment('2026-12-22T23:59:00').toDate());
