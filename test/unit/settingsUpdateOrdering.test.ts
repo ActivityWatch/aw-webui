@@ -47,6 +47,19 @@ describe('overlapping settings update() on one key (#1408)', () => {
     expect(store.startOfWeek).toBe('Monday');
   });
 
+  test('turning a never-stored default-true setting off is persisted (#1451)', async () => {
+    const store = useSettingsStore(createPinia());
+    await store.load();
+    expect(store.timelineShowCategorized).toBe(true);
+    expect(server.timelineShowCategorized).toBeUndefined();
+    await store.update({ timelineShowCategorized: false });
+    expect(server.timelineShowCategorized).toBe(false);
+    // A reload (new store, same server) must keep the row hidden.
+    const reloaded = useSettingsStore(createPinia());
+    await reloaded.load();
+    expect(reloaded.timelineShowCategorized).toBe(false);
+  });
+
   test('partial nested updates preserve the other configured fields', async () => {
     server.uncategorizedNotificationData = {
       isEnabled: true,
