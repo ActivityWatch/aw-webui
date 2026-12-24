@@ -330,19 +330,20 @@ describe('loadCategories with presets', () => {
     'pre-Kate-fix defaults preserve preset activation unless customized (edited=%s)',
     edited => {
       setPresetGlobal([presetSet]);
-      const legacy = defaultCategories.map(c =>
-        c.name.join('>') === 'Work>Programming'
-          ? {
-              ...c,
-              rule: {
-                ...c.rule,
-                regex:
-                  'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code' +
-                  (edited ? '|Overleaf' : ''),
-              },
-            }
-          : c
-      );
+      const prevRules: Record<string, string> = {
+        Work: 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian',
+        'Work>Programming':
+          'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code' +
+          (edited ? '|Overleaf' : ''),
+        'Work>Image': 'GIMP|Inkscape',
+        'Media>Video': 'YouTube|Plex|VLC',
+        'Comms>IM':
+          'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
+      };
+      const legacy = defaultCategories.map(c => {
+        const regex = prevRules[c.name.join('>')];
+        return regex !== undefined ? { ...c, rule: { ...c.rule, regex } } : c;
+      });
       const expected = JSON.parse(JSON.stringify(legacy));
       const settingsStore = useSettingsStore();
       settingsStore.$patch({
@@ -877,6 +878,8 @@ describe('default palette change (#1058)', () => {
 const preCommonAppRules = new Map<string, string>([
   ['Work', 'Google Docs|libreoffice|ReText'],
   ['Work>Programming', 'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite'],
+  ['Work>Image', 'GIMP|Inkscape'],
+  ['Media>Video', 'YouTube|Plex|VLC'],
   ['Media>Social Media', 'reddit|Facebook|Twitter|Instagram|devRant'],
   ['Media>Music', 'Spotify|Deezer'],
   [

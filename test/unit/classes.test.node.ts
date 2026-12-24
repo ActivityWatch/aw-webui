@@ -243,6 +243,50 @@ test.each<[string, string, string[] | null]>([
   expect(classified.data.$category).toEqual(expected ?? ['Uncategorized']);
 });
 
+// Common office, design, terminal, and meeting apps match, while anchored
+// ordinary words (Terminal, kitty, Notion, Zoom) do not false-positive in prose.
+test.each<[string, string, string[] | null]>([
+  ['Microsoft Word', 'Report.docx', ['Work']],
+  ['EXCEL.EXE', 'budget.xlsx', ['Work']],
+  ['Notion', 'Q4 Notes', ['Work']],
+  ['Firefox', 'A strange notion about calendars', null],
+  ['Terminal', 'zsh', ['Work', 'Programming']],
+  ['kitty', 'fish', ['Work', 'Programming']],
+  ['Firefox', 'Airport terminal map', null],
+  ['Firefox', 'Cute kitty photos', null],
+  ['PyCharm', 'app.py', ['Work', 'Programming']],
+  ['Figma', 'Landing Page', ['Work', 'Image']],
+  ['Adobe Photoshop', 'banner.psd', ['Work', 'Image']],
+  ['Firefox', 'Netflix - Watch TV Shows', ['Media', 'Video']],
+  ['Zoom', 'Weekly Standup', ['Comms', 'IM']],
+  ['Microsoft Teams', 'Design Sync', ['Comms', 'IM']],
+  ['Firefox', 'How to zoom in on a photo', null],
+])('default common-app rule for app=%s title=%s', (app, title, expected) => {
+  const event: IEvent = { timestamp: '', duration: 1, data: { app, title } };
+  const cat = classes.matchString(`${app}\n${title}`, classes.defaultCategories, event);
+  expect(cat?.name ?? null).toEqual(expected);
+
+  const [classified] = classes.classifyEvents([event], classes.defaultCategories);
+  expect(classified.data.$category).toEqual(expected ?? ['Uncategorized']);
+});
+
+test('classesLookUnconfigured still recognizes previous defaults before office/design apps', () => {
+  const prevDefaults = classes.defaultCategories.map(cat => {
+    const key = cat.name.join('>');
+    const prevRegex: Record<string, string> = {
+      Work: 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian',
+      'Work>Programming':
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+      'Work>Image': 'GIMP|Inkscape',
+      'Media>Video': 'YouTube|Plex|VLC',
+      'Comms>IM':
+        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
+    };
+    return prevRegex[key] ? { ...cat, rule: { ...cat.rule, regex: prevRegex[key] } } : cat;
+  });
+  expect(classes.classesLookUnconfigured(prevDefaults)).toBe(true);
+});
+
 test('reuses regex objects while respecting in-place rule edits', () => {
   const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex: '^vim$' } }];
   const construct = jest.spyOn(global, 'RegExp');
