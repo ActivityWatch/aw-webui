@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
 import { saveCategories } from '~/util/classes';
+import { clearPresetCategorySetsCache, PRESET_GLOBAL_NAME } from '~/util/presetCategories';
 
 const mockGetSettings = jest.fn();
 const mockPost = jest.fn();
@@ -88,6 +89,42 @@ describe('categories saved with null in the name or without a rule type (activit
     expect(await queried({ category_sets, active_set_ids: ['default', 'other'] })).toEqual([
       [['Work (2)'], regex('old')],
       [['Work'], regex('new')],
+    ]);
+  });
+
+  test('do not hide a category of a preset set', async () => {
+    const preset = { id: 'preset', categories: [{ name: ['Work'], rule: regex('new') }] };
+    (globalThis as Record<string, unknown>)[PRESET_GLOBAL_NAME] = [preset];
+    clearPresetCategorySetsCache();
+    jest.spyOn(console, 'info').mockImplementation(jest.fn());
+    try {
+      const category_sets = [
+        { id: 'default', categories: [{ name: [null, 'Work'], rule: regex('old') }] },
+      ];
+      expect(await queried({ category_sets, active_set_ids: ['default', 'preset'] })).toEqual([
+        [['Work (2)'], regex('old')],
+        [['Work'], regex('new')],
+      ]);
+    } finally {
+      delete (globalThis as Record<string, unknown>)[PRESET_GLOBAL_NAME];
+      clearPresetCategorySetsCache();
+    }
+  });
+
+  test('stay deleted when they were deleted, and only those', async () => {
+    const category_sets = [
+      { id: 'default', categories: [], tombstones: ['[null,"Work"]', '["Games"]'] },
+      {
+        id: 'other',
+        categories: [
+          { name: [null, 'Work'], rule: regex('deleted') },
+          { name: ['Games'], rule: regex('deleted') },
+          { name: [null, 'Games'], rule: regex('kept') },
+        ],
+      },
+    ];
+    expect(await queried({ category_sets, active_set_ids: ['default', 'other'] })).toEqual([
+      [['Games (2)'], regex('kept')],
     ]);
   });
 

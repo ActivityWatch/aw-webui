@@ -332,8 +332,11 @@ const isDamaged = (c: Category) => Array.isArray(c?.name) && c.name.some(s => s 
 const isEmpty = (c: Category) => c.name.every(s => s == null) && !c.rule?.regex;
 
 // The new name for each damaged one, keyed by the old one
-function repairedNames(categories: Category[]): Map<string, string[]> {
-  const taken = new Set(categories.filter(c => !isDamaged(c)).map(c => JSON.stringify(c?.name)));
+function repairedNames(categories: Category[], hidden: string[]): Map<string, string[]> {
+  const taken = new Set([
+    ...categories.filter(c => !isDamaged(c)).map(c => JSON.stringify(c?.name)),
+    ...hidden,
+  ]);
   const renames = new Map<string, string[]>();
   // Parents first, so that their subcategories can follow them
   const damaged = categories
@@ -376,7 +379,8 @@ function repairedNames(categories: Category[]): Map<string, string[]> {
  *
  * A category without any name is dropped, unless it has a pattern to keep.
  * `classes` and all sets are repaired together, so that they agree on the new
- * names. Settings that are not there stay absent.
+ * names, and a category that was deleted from the merged view stays deleted.
+ * Settings that are not there stay absent.
  */
 export function repairCategorySettings<T extends Record<string, any>>(settings: T): T {
   const classes: Category[] | undefined = Array.isArray(settings.classes)
@@ -385,10 +389,15 @@ export function repairCategorySettings<T extends Record<string, any>>(settings: 
   const sets: CategorySet[] | undefined = Array.isArray(settings.category_sets)
     ? settings.category_sets
     : undefined;
-  const renames = repairedNames([
-    ...(classes || []),
-    ...(sets || []).flatMap(set => (Array.isArray(set.categories) ? set.categories : [])),
-  ]);
+  const renames = repairedNames(
+    [
+      ...(classes || []),
+      ...[...(sets || []), ...getPresetCategorySets()].flatMap(set =>
+        Array.isArray(set.categories) ? set.categories : []
+      ),
+    ],
+    (sets || []).flatMap(set => set.tombstones || [])
+  );
 
   const repair = (categories: Category[]) =>
     categories.flatMap(c => {
@@ -402,9 +411,16 @@ export function repairCategorySettings<T extends Record<string, any>>(settings: 
   const repaired: Record<string, any> = { ...settings };
   if (classes) repaired.classes = repair(classes);
   if (sets) {
-    repaired.category_sets = sets.map(set =>
-      Array.isArray(set.categories) ? { ...set, categories: repair(set.categories) } : set
-    );
+    repaired.category_sets = sets.map(set => {
+      if (!Array.isArray(set.categories)) return set;
+      const fixed = { ...set, categories: repair(set.categories) };
+      if (set.tombstones) {
+        fixed.tombstones = set.tombstones.map(key =>
+          renames.has(key) ? JSON.stringify(renames.get(key)) : key
+        );
+      }
+      return fixed;
+    });
   }
   return repaired as T;
 }
