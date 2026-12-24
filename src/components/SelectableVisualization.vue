@@ -89,7 +89,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     div(v-if="type == 'category_tree'")
       aw-categorytree(:events="activityStore.category.top")
     div(v-if="type == 'category_sunburst'")
-      aw-sunburst-categories(:data="top_categories_hierarchy", style="height: 20em")
+      aw-sunburst-categories(:data="top_categories_hierarchy", :style="{ height: sunburstHeight }")
     div(v-if="type == 'timeline_barchart'")
       aw-timeline-barchart(:datasets="datasets", :timeperiod_start="activityStore.query_options.timeperiod.start", :timeperiod_length="activityStore.query_options.timeperiod.length", :timeperiod_offset="activityStore.query_options.timeperiod.offset", :clamp_hourly="true", style="height: 100")
     div(v-if="type == 'sunburst_clock' && isSingleDay")
@@ -220,6 +220,12 @@ export default {
     // default, so the menu must highlight Automatic for it too.
     activeWidth() {
       return [1, 2, 3].includes(this.width) ? this.width : null;
+    },
+    // The sunburst draws at the smaller of its width and height, so a wider card
+    // only helps if it also gets taller. Capped by the viewport for phones,
+    // where every card is full width.
+    sunburstHeight() {
+      return { 1: 'min(36em, 85vw)', 2: 'min(28em, 85vw)' }[this.activeWidth] || '20em';
     },
     widths() {
       return [

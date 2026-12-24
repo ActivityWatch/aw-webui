@@ -24,3 +24,19 @@ describe('day-only clock mounting', () => {
     wrapper.destroy();
   });
 });
+
+describe('sunburst height', () => {
+  test.each([
+    [null, '20em'],
+    [1, 'min(36em, 85vw)'],
+    [2, 'min(28em, 85vw)'],
+    [3, '20em'],
+  ])('chosen width %p draws it %s high', (width, expected) => {
+    const wrapper: any = shallowMount(SelectableVisualization, {
+      propsData: { type: 'category_sunburst', editable: false, width },
+      stubs: ['b-alert', 'icon'],
+    });
+    expect(wrapper.vm.sunburstHeight).toBe(expected);
+    wrapper.destroy();
+  });
+});
