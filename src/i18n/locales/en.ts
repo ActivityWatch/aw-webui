@@ -1006,7 +1006,7 @@ export default {
       invalidScore:
         'Enter a finite number or choose Inherit parent score. Use 1.125 for a decimal or 1125 for a whole number instead of 1,125.',
       scoreHint:
-        'Scores add up in the {score} visualization. To show it on the {activity} page, click {editView}, then {addVisualization}, and choose {score} from the new panel’s settings menu.',
+        'Scores add up in the {score} visualization. To show it on the {activity} page, click {editView}, then {addVisualization}, and choose {score} from the new panel’s settings menu. Click {save} to keep it.',
       nameTaken: 'Another category already has this name under this parent.',
       descendantTaken:
         'A subcategory would move to {path}, which already exists. Rename or move that category first.',

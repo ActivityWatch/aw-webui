@@ -210,6 +210,7 @@ export default {
         activity: this.$t('nav.activity'),
         editView: this.$t('activityView.editView'),
         addVisualization: this.$t('activityView.addVisualization'),
+        save: this.$t('activityView.save'),
       });
     },
     validScore: function () {
