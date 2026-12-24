@@ -363,10 +363,9 @@ export default {
     importing: 'Inaingiza...',
     importSuccess: 'Uingizaji umefanikiwa!',
     importFailedGeneric: 'Uingizaji umeshindwa, angalia kumbukumbu za aw-server kwa maelezo zaidi',
-    importHelpNew:
-      'Toa faili la JSON lililosafirishwa kutoka bucket moja au buckets nyingi. Uingizaji unashindwa ikiwa bucket yenye kitambulisho sawa tayari ipo.',
+    importHelpNew: 'Toa faili la JSON lililosafirishwa kutoka bucket moja au buckets nyingi.',
     exportHelp:
-      'Pakua kila bucket kwenye seva hii kama faili moja la JSON. Tumia hii kwa nakala rudufu.',
+      'Pakua kila bucket kwenye seva hii kama faili moja la JSON. Tumia hii kwa nakala rudufu. Kategoria na mipangilio hazijumuishwi. Safirisha kategoria zako kwenye Mipangilio > Upangaji wa Kategoria.',
     currentDevice: '(kifaa cha sasa)',
     lastUpdated: 'Imesasishwa mara ya mwisho:',
     firstSeen: 'Ilionekana kwanza:',

@@ -366,10 +366,9 @@ export default {
     importing: 'Importando...',
     importSuccess: 'Importação concluída com sucesso!',
     importFailedGeneric: 'Falha na importação. Veja os logs do aw-server para mais informações',
-    importHelpNew:
-      'Selecione um arquivo JSON exportado de um único bucket ou de vários buckets. A importação falha se já existir um bucket com o mesmo ID.',
+    importHelpNew: 'Selecione um arquivo JSON exportado de um único bucket ou de vários buckets.',
     exportHelp:
-      'Baixe todos os buckets deste servidor em um único arquivo JSON. Use para fazer backups.',
+      'Baixe todos os buckets deste servidor em um único arquivo JSON. Use para fazer backups. Categorias e configurações não são incluídas. Exporte suas categorias em Configurações > Categorização.',
     currentDevice: '(o dispositivo atual)',
     lastUpdated: 'Última atualização:',
     firstSeen: 'Visto pela primeira vez:',

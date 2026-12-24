@@ -363,9 +363,9 @@ export default {
     importSuccess: 'Importen slutfördes!',
     importFailedGeneric: 'Importen misslyckades, se aw-server-loggen för mer information',
     importHelpNew:
-      'Ange en JSON-fil som exporterats från en enskild bucket eller från flera buckets. Importen misslyckas om en bucket med samma ID redan finns.',
+      'Ange en JSON-fil som exporterats från en enskild bucket eller från flera buckets.',
     exportHelp:
-      'Hämta alla buckets på den här servern som en enda JSON-fil. Använd detta för säkerhetskopior.',
+      'Hämta alla buckets på den här servern som en enda JSON-fil. Använd detta för säkerhetskopior. Kategorier och inställningar ingår inte. Exportera dina kategorier under Inställningar > Kategorisering.',
     currentDevice: '(den aktuella enheten)',
     lastUpdated: 'Senast uppdaterad:',
     firstSeen: 'Först sedd:',
