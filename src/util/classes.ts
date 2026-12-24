@@ -327,6 +327,46 @@ export function cleanCategory(cat: Category): Category {
   return cat;
 }
 
+const isDamaged = (c: Category) => Array.isArray(c?.name) && c.name.some(s => s == null);
+// Neither a name nor a pattern: nothing to keep
+const isEmpty = (c: Category) => c.name.every(s => s == null) && !c.rule?.regex;
+
+// The new name for each damaged one, keyed by the old one
+function repairedNames(categories: Category[]): Map<string, string[]> {
+  const taken = new Set(categories.filter(c => !isDamaged(c)).map(c => JSON.stringify(c?.name)));
+  const renames = new Map<string, string[]>();
+  // Parents first, so that their subcategories can follow them
+  const damaged = categories
+    .filter(c => isDamaged(c) && !isEmpty(c))
+    .sort((a, b) => a.name.length - b.name.length);
+
+  for (const { name } of damaged) {
+    const key = JSON.stringify(name);
+    if (renames.has(key)) continue;
+    const rest = name.filter(s => s != null);
+    let path = rest.length > 0 ? rest : ['Unnamed'];
+    for (let n = name.length - 1; n > 0; n--) {
+      const parent = name.slice(0, n);
+      const renamed = renames.get(JSON.stringify(parent));
+      // A parent that had no name at all was not really a parent
+      if (renamed && parent.some(s => s != null)) {
+        path = [...renamed, ...name.slice(n).filter(s => s != null)];
+        break;
+      }
+    }
+    // Sets are merged by name and the first one wins, so a repaired name must
+    // not hide a category that the user has created again in the meantime.
+    const leaf = path[path.length - 1];
+    let unique = path;
+    for (let i = 2; taken.has(JSON.stringify(unique)); i++) {
+      unique = [...path.slice(0, -1), `${leaf} (${i})`];
+    }
+    taken.add(JSON.stringify(unique));
+    renames.set(key, unique);
+  }
+  return renames;
+}
+
 /**
  * Repair what an earlier category editor saved (activitywatch#1355): names with
  * `null` in them, such as `[null, "Programming"]`, and rules without a type.
@@ -335,29 +375,38 @@ export function cleanCategory(cat: Category): Category {
  * such category empties Activity, Timeline and Trends.
  *
  * A category without any name is dropped, unless it has a pattern to keep.
- * Intact categories are returned as they are.
+ * `classes` and all sets are repaired together, so that they agree on the new
+ * names. Settings that are not there stay absent.
  */
-export function repairCategories(categories: Category[]): Category[] {
-  if (!Array.isArray(categories)) return categories;
-  const isDamaged = (c: Category) => Array.isArray(c?.name) && c.name.some(s => s == null);
-  const taken = new Set(categories.filter(c => !isDamaged(c)).map(c => JSON.stringify(c?.name)));
+export function repairCategorySettings<T extends Record<string, any>>(settings: T): T {
+  const classes: Category[] | undefined = Array.isArray(settings.classes)
+    ? settings.classes
+    : undefined;
+  const sets: CategorySet[] | undefined = Array.isArray(settings.category_sets)
+    ? settings.category_sets
+    : undefined;
+  const renames = repairedNames([
+    ...(classes || []),
+    ...(sets || []).flatMap(set => (Array.isArray(set.categories) ? set.categories : [])),
+  ]);
 
-  return categories.flatMap(c => {
-    if (c?.rule && c.rule.type === undefined) {
-      c = { ...c, rule: { ...c.rule, type: c.rule.regex ? 'regex' : 'none' } };
-    }
-    if (!isDamaged(c)) return [c];
-    const rest = c.name.filter(s => s != null);
-    if (rest.length === 0 && !c.rule?.regex) return [];
-    // Sets are merged by name and the first one wins, so a repaired name must
-    // not hide a category that the user has created again in the meantime.
-    const parent = rest.slice(0, -1);
-    const leaf = rest.length > 0 ? rest[rest.length - 1] : 'Unnamed';
-    let name = [...parent, leaf];
-    for (let i = 2; taken.has(JSON.stringify(name)); i++) name = [...parent, `${leaf} (${i})`];
-    taken.add(JSON.stringify(name));
-    return [{ ...c, name }];
-  });
+  const repair = (categories: Category[]) =>
+    categories.flatMap(c => {
+      if (c?.rule && c.rule.type === undefined) {
+        c = { ...c, rule: { ...c.rule, type: c.rule.regex ? 'regex' : 'none' } };
+      }
+      if (!isDamaged(c)) return [c];
+      return isEmpty(c) ? [] : [{ ...c, name: renames.get(JSON.stringify(c.name)) }];
+    });
+
+  const repaired: Record<string, any> = { ...settings };
+  if (classes) repaired.classes = repair(classes);
+  if (sets) {
+    repaired.category_sets = sets.map(set =>
+      Array.isArray(set.categories) ? { ...set, categories: repair(set.categories) } : set
+    );
+  }
+  return repaired as T;
 }
 
 export function loadClasses(): Category[] {
@@ -407,7 +456,7 @@ export async function saveCategories(sets: CategorySet[], activeIds: string[]) {
     const keys = ['category_sets', 'active_set_ids', 'classes'] as const;
     for (const key of keys) settingsStore[key] = confirmed[key];
     try {
-      const server = await getClient().get_settings();
+      const server = repairCategorySettings(await getClient().get_settings());
       for (const key of keys) {
         if (server[key] === undefined) continue;
         settingsStore[key] = server[key];

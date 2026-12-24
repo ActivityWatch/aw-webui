@@ -6,7 +6,7 @@ import {
   CategorySet,
   getDefaultClasses,
   cleanCategory,
-  repairCategories,
+  repairCategorySettings,
 } from '~/util/classes';
 import { SavedQuery } from '~/util/savedQueries';
 import { AlertGoal, cleanAlertGoals } from '~/util/alerts';
@@ -350,21 +350,11 @@ export const useSettingsStore = defineStore('settings', {
           console.error('failed to parse', key, raw, e);
         }
       }
-      if (storage.classes) {
-        storage.classes = repairCategories(storage.classes as Category[]);
-      }
-      if (Array.isArray(storage.category_sets)) {
-        storage.category_sets = (storage.category_sets as CategorySet[]).map(set => ({
-          ...set,
-          categories: repairCategories(set.categories),
-        }));
-      }
-
       // Missing supporter storage means the default, including when reconciling
       // an optimistic first-ever choice after a rejected POST.
       this.$patch({
         supporter: false,
-        ...storage,
+        ...repairCategorySettings(storage),
         ...pendingValues.get(this),
         _loaded: true,
         _storedKeys: Object.keys(storage),

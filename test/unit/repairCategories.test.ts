@@ -1,10 +1,15 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
+import { saveCategories } from '~/util/classes';
 
 const mockGetSettings = jest.fn();
+const mockPost = jest.fn();
 jest.mock('~/util/awclient', () => ({
-  getClient: () => ({ get_settings: mockGetSettings, req: { post: jest.fn(), defaults: {} } }),
+  getClient: () => ({
+    get_settings: mockGetSettings,
+    req: { post: mockPost, defaults: { timeout: 0 } },
+  }),
 }));
 
 const regex = (pattern: string) => ({ type: 'regex', regex: pattern });
@@ -60,6 +65,49 @@ describe('categories saved with null in the name or without a rule type (activit
       [['Work'], regex('new')],
       [['Unnamed'], regex('nameless')],
     ]);
+  });
+
+  test('keep subcategories under their renamed parent', async () => {
+    const classes = [
+      { name: [null, 'Work', 'Programming'], rule: regex('code') },
+      { name: [null, 'Work'], rule: regex('old') },
+      { name: ['Work'], rule: regex('new') },
+    ];
+    expect(await queried({ classes })).toEqual([
+      [['Work (2)', 'Programming'], regex('code')],
+      [['Work (2)'], regex('old')],
+      [['Work'], regex('new')],
+    ]);
+  });
+
+  test('do not hide a category of another active set', async () => {
+    const category_sets = [
+      { id: 'default', categories: [{ name: [null, 'Work'], rule: regex('old') }] },
+      { id: 'other', categories: [{ name: ['Work'], rule: regex('new') }] },
+    ];
+    expect(await queried({ category_sets, active_set_ids: ['default', 'other'] })).toEqual([
+      [['Work (2)'], regex('old')],
+      [['Work'], regex('new')],
+    ]);
+  });
+
+  test('stay repaired after a rejected save', async () => {
+    mockGetSettings.mockImplementation(async () => ({
+      classes: JSON.parse(JSON.stringify(damaged)),
+    }));
+    mockPost.mockRejectedValue(new Error('offline'));
+    setActivePinia(createPinia());
+    const settings = useSettingsStore();
+    await settings.load();
+    // saveCategories skips persistence under NODE_ENV=test.
+    const env = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'development';
+    try {
+      await expect(saveCategories([], [])).rejects.toThrow('offline');
+    } finally {
+      process.env.NODE_ENV = env;
+    }
+    expect(settings.classes.map(c => c.name)).toEqual([['Programming'], ['Media']]);
   });
 
   test('get a rule type when they have none, which aw-server-rust requires', async () => {
