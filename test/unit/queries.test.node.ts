@@ -84,6 +84,10 @@ import {
 } from '~/queries';
 import type { DesktopQueryParams, MultiQueryParams } from '~/queries';
 import type { Rule } from '~/util/classes';
+import {
+  MERGE_SUBWATCHER_FIELDS_PROBE_QUERY,
+  setSupportsMergeSubwatcherFields,
+} from '~/util/serverCapabilities';
 
 // Convert ActivityWatch (?i) patterns to JS RegExp with i flag for testing.
 // AW server uses Python-style (?i) inline flag; JS uses RegExp 'i' flag instead.
@@ -1365,5 +1369,228 @@ describe('exclude_categories', () => {
   test('appQuery passes the list to the Android path', () => {
     const q = appQuery('aw-watcher-android-test', categories, [], false, 100, [['Work']]);
     expect(q.join('\n')).toContain('exclude_keyvals(events, "$category", [["Work"]])');
+  });
+});
+
+describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
+  const baseParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    include_audible: false,
+    categories: [],
+    filter_categories: [],
+  };
+
+  beforeEach(() => setSupportsMergeSubwatcherFields(true));
+  afterEach(() => setSupportsMergeSubwatcherFields(false));
+
+  test('emits merge_subwatcher_fields when browser buckets are present', () => {
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+    });
+    expect(query).toContain(
+      'events = merge_subwatcher_fields(events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");'
+    );
+  });
+
+  test('merge call runs BEFORE the stopwatch union and before categorize', () => {
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+      bid_stopwatch: 'aw-stopwatch_testhost',
+      categories: [[['Work'], { type: 'regex', regex: 'github' }]],
+    });
+    const stopwatchIdx = query.indexOf('events = union_no_overlap(stopwatch_events, events);');
+    const mergeIdx = query.indexOf('events = merge_subwatcher_fields(');
+    const categorizeIdx = query.indexOf('events = categorize(');
+    const splitIdx = query.indexOf('events = split_url_events(events);');
+    expect(splitIdx).toBeGreaterThan(mergeIdx);
+    expect(splitIdx).toBeLessThan(stopwatchIdx);
+    expect(stopwatchIdx).toBeGreaterThan(0);
+    // merge must happen BEFORE the stopwatch union to avoid splitting user-tracked stopwatch time
+    expect(mergeIdx).toBeGreaterThan(0);
+    expect(mergeIdx).toBeLessThan(stopwatchIdx);
+    expect(categorizeIdx).toBeGreaterThan(mergeIdx);
+  });
+
+  test('enriches before hiding categories without cutting window time under hidden stopwatch sessions', () => {
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+      bid_stopwatch: 'aw-stopwatch_testhost',
+      categories: [[['Work'], { type: 'regex', regex: 'github', select_keys: ['url'] }]],
+      exclude_categories: [['Uncategorized']],
+    });
+    const mergeIdx = query.indexOf('events = merge_subwatcher_fields(');
+    const splitIdx = query.indexOf('events = split_url_events(events);');
+    const categorizeIdx = query.indexOf('events = categorize(');
+    const hideIdx = query.indexOf('events = exclude_keyvals(events, "$category",');
+    const clipIdx = query.indexOf(
+      'browser_events = filter_period_intersect(browser_events, events);'
+    );
+    const stopwatchHideIdx = query.indexOf('stopwatch_shown = exclude_keyvals(');
+    const unionIdx = query.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    expect(mergeIdx).toBeGreaterThan(-1);
+    expect(splitIdx).toBeGreaterThan(mergeIdx);
+    expect(categorizeIdx).toBeGreaterThan(splitIdx);
+    expect(hideIdx).toBeGreaterThan(categorizeIdx);
+    expect(clipIdx).toBeGreaterThan(hideIdx);
+    expect(stopwatchHideIdx).toBeGreaterThan(clipIdx);
+    expect(unionIdx).toBeGreaterThan(stopwatchHideIdx);
+    expect(query).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+  });
+
+  test('omits browser enrichment when categorization is disabled', () => {
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+      categories: null,
+    });
+    expect(query).not.toContain('merge_subwatcher_fields');
+    expect(query).not.toContain('events = categorize(');
+  });
+
+  test('omits merge_subwatcher_fields when the server lacks the function', () => {
+    setSupportsMergeSubwatcherFields(false);
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+    });
+    expect(query).not.toContain('merge_subwatcher_fields');
+  });
+
+  test('omits merge_subwatcher_fields when no browser buckets configured', () => {
+    const query = canonicalEvents(baseParams);
+    expect(query).not.toContain('merge_subwatcher_fields');
+  });
+
+  describe('Android', () => {
+    const android = {
+      bid_android: 'aw-watcher-android_device',
+      bid_browsers: ['aw-watcher-android-web_device'],
+      categories: [[['Video'], { type: 'regex', regex: 'youtube' }]] as [string[], Rule][],
+      filter_categories: [] as string[][],
+    };
+    const PRE_MERGE = 'events = merge_events_by_keys(events, ["app"]);';
+    const POST_MERGE = 'events = merge_events_by_keys(events, ["app", "$category"]);';
+
+    // Browsers that only aw-watcher-android-web knows, and one with its own bucket type
+    test.each(['org.mozilla.fennec_fdroid', 'com.sec.android.app.sbrowser', 'com.android.chrome'])(
+      'copies the url of pages shown by %s onto its app events only, before categorizing',
+      name => {
+        const query = canonicalEvents(android);
+        const app = `package_events = filter_keyvals(browser_app_events, "package", ["${name}"]);`;
+        const pages = `package_pages = filter_keyvals(page_events, "browser", ["${name}"]);`;
+        expect(query).toContain(app);
+        expect(query).toContain(pages);
+        expect(query.indexOf(pages)).toBeGreaterThan(query.indexOf(app));
+        expect(query.indexOf(pages)).toBeLessThan(query.indexOf('events = categorize('));
+      }
+    );
+
+    test('never copies an incognito url', () => {
+      const query = canonicalEvents(android);
+      for (const name of ['page_events', 'extension_events']) {
+        expect(query).toMatch(
+          new RegExp(`${name} = exclude_keyvals\\(\\w+, "incognito", \\[true\\]\\);`)
+        );
+      }
+    });
+
+    test('merges by app only after categorizing, and per category', () => {
+      const query = canonicalEvents(android);
+      // Merged first, every app is one event at its first timestamp and the
+      // urls would be matched against the wrong time.
+      expect(query).not.toContain(PRE_MERGE);
+      expect(query.indexOf(POST_MERGE)).toBeGreaterThan(query.indexOf('events = categorize('));
+    });
+
+    test('keeps the raw timeline when it is combined with other devices', () => {
+      const query = canonicalEvents({ ...android, keep_event_timestamps: true });
+      expect(query).toContain('merge_subwatcher_fields');
+      expect(query).not.toContain(PRE_MERGE);
+      expect(query).not.toContain(POST_MERGE);
+    });
+
+    test.each([
+      ['without browser buckets', { bid_browsers: [] as string[] }],
+      ['without categorization', { categories: null }],
+    ])('leaves the query as it was %s', (_name, override) => {
+      const query = canonicalEvents({ ...android, ...override });
+      expect(query).not.toContain('merge_subwatcher_fields');
+      expect(query).toContain(PRE_MERGE);
+      expect(query).not.toContain(POST_MERGE);
+    });
+
+    test('leaves the query as it was when the server lacks the function', () => {
+      setSupportsMergeSubwatcherFields(false);
+      const query = canonicalEvents(android);
+      expect(query).not.toContain('merge_subwatcher_fields');
+      expect(query).toContain(PRE_MERGE);
+    });
+
+    test('skips ScreenTime imports, which have no browser foreground timeline', () => {
+      const query = canonicalEvents({
+        ...android,
+        bid_android: 'aw-import-screentime_device',
+        isIos: true,
+      });
+      expect(query).not.toContain('merge_subwatcher_fields');
+      expect(query).toContain('events = merge_events_by_keys(events, ["app", "title"]);');
+    });
+
+    test('appQuery uses the browser buckets only when they can be merged', () => {
+      const build = () =>
+        appQuery(
+          'aw-watcher-android_device',
+          android.categories,
+          [],
+          false,
+          100,
+          [],
+          ['aw-watcher-android-web_device']
+        ).join('\n');
+      expect(build()).toContain('query_bucket("aw-watcher-android-web_device")');
+      expect(build()).toContain('merge_subwatcher_fields');
+      setSupportsMergeSubwatcherFields(false);
+      expect(build()).not.toContain('aw-watcher-android-web_device');
+    });
+
+    test('multidevice totals and category history use the same categories', () => {
+      const params: MultiQueryParams = {
+        hosts: ['laptop', 'phone'],
+        host_params: {
+          laptop: {
+            bid_window: 'aw-watcher-window_laptop',
+            bid_afk: 'aw-watcher-afk_laptop',
+            bid_browsers: ['aw-watcher-web-firefox_laptop'],
+          },
+          phone: {
+            bid_android: 'aw-watcher-android_device',
+            bid_browsers: ['aw-watcher-android-web_device'],
+          },
+        },
+        filter_afk: true,
+        always_active_pattern: '',
+        categories: android.categories,
+        filter_categories: [],
+      };
+      for (const query of [multideviceQuery(params), categoryQuery(params)]) {
+        expect(query.join('\n').match(/= merge_subwatcher_fields\(/g)).toHaveLength(2);
+      }
+      setSupportsMergeSubwatcherFields(false);
+      expect(categoryQuery(params).join('\n')).not.toContain('aw-watcher-android-web_device');
+    });
+  });
+
+  // aw-server answers any program without a `RETURN` statement with
+  // `EmptyQuery` (HTTP 400), whether or not the called function exists. A probe
+  // missing the RETURN therefore reports "unsupported" on every server and
+  // silently disables the enrichment this PR adds.
+  test('capability probe query returns a value', () => {
+    expect(MERGE_SUBWATCHER_FIELDS_PROBE_QUERY).toMatch(/RETURN\s*=/);
+    expect(MERGE_SUBWATCHER_FIELDS_PROBE_QUERY).toContain('merge_subwatcher_fields');
   });
 });

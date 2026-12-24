@@ -1,5 +1,7 @@
 import _ from 'lodash';
 
+import { supportsMergeSubwatcherFields } from '~/util/serverCapabilities';
+
 // TODO: Sanitize string input of buckets
 
 // Substitute `marker` everywhere except inside double-quoted string literals.
@@ -216,6 +218,19 @@ function isMultiParams(object: any): object is MultiQueryParams {
   return 'hosts' in object;
 }
 
+// Whether the url of browser events is copied onto the Android app events before
+// categorizing. ScreenTime (iOS) imports have no browser foreground timeline to
+// match the urls against.
+function enrichesAndroidEvents(params: AndroidQueryParams): boolean {
+  return Boolean(
+    !params.isIos &&
+      params.categories &&
+      params.bid_browsers &&
+      params.bid_browsers.length > 0 &&
+      supportsMergeSubwatcherFields()
+  );
+}
+
 // Use query_bucket directly when we have a full bucket ID (contains hostname after the prefix).
 // Fall back to find_bucket only when the ID is partial (ends with '_', meaning hostname is unknown).
 // This avoids find_bucket matching wrong buckets when similar names exist (e.g. host vs host.local).
@@ -264,6 +279,7 @@ export function canonicalEvents(
     (isDesktopParams(params) && params.bid_browsers) ||
       (isAndroidParams(params) && params.bid_browsers && params.bid_browsers.length > 0)
   );
+  const enrichAndroid = isAndroidParams(params) && enrichesAndroidEvents(params);
 
   return [
     // Fetch window/app events
@@ -275,8 +291,9 @@ export function canonicalEvents(
     // (regression introduced in bf0fc84 to support iOS ScreenTime, which DOES
     // carry "title").  Only add "title" when the bucket is an iOS ScreenTime import.
     // Skipped when the events are combined with other devices' timelines
-    // (see AndroidQueryParams.keep_event_timestamps).
-    isAndroidParams(params) && !params.keep_event_timestamps
+    // (see AndroidQueryParams.keep_event_timestamps), and when browser URLs are
+    // matched against them by time (merged again after categorizing, below).
+    isAndroidParams(params) && !params.keep_event_timestamps && !enrichAndroid
       ? params.isIos
         ? 'events = merge_events_by_keys(events, ["app", "title"]);'
         : 'events = merge_events_by_keys(events, ["app"]);'
@@ -330,6 +347,31 @@ export function canonicalEvents(
     isDesktopParams(params) && params.filter_afk && params.bid_browsers
       ? 'browser_events = filter_period_intersect(browser_events, not_afk);'
       : '',
+    // Enrich window events with browser url/$domain so URL-based category rules
+    // fire on the main events stream. `merge_subwatcher_fields` was added in
+    // aw-server-rust#824, which is newer than the server floor this webui
+    // supports, so only emit it when the startup capability probe found it
+    // (see util/serverCapabilities). Otherwise the query fails server-side with
+    // VariableNotDefined and the whole Activity view breaks.
+    // Must run BEFORE the stopwatch union: stopwatch events explicitly recorded
+    // by the user should not be split and given browser url/$domain.
+    // Incognito events are excluded — those URLs already appear in the Browser
+    // section and should not reach the category engine via this path.
+    // base_wins preserves the url already present in window events on macOS
+    // (aw-watcher-window writes url natively for supported browsers). Copy only
+    // url, then derive its fields so a preserved native URL cannot acquire a
+    // different browser page's $domain.
+    isDesktopParams(params) &&
+    params.categories &&
+    params.bid_browsers &&
+    params.bid_browsers.length > 0 &&
+    supportsMergeSubwatcherFields()
+      ? `events = merge_subwatcher_fields(events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");
+         events = split_url_events(events);`
+      : '',
+    // Same for Android, where it matters more: app events carry no title, so
+    // without the url all time in a browser gets one and the same category.
+    enrichAndroid ? androidUrlEnrichment() : '',
     params.bid_stopwatch
       ? `stopwatch_events = query_bucket("${params.bid_stopwatch}");` +
         // With hidden categories, the union moves below: a stopwatch session
@@ -378,6 +420,11 @@ export function canonicalEvents(
     // empty allow-list would drop every event rather than skip the filter.
     params.filter_categories && params.filter_categories.length > 0
       ? `events = filter_keyvals(events, "$category", ${cat_filter_str});`
+      : '',
+    // The merge skipped at the top, now also by category: one browser can have
+    // time in several of them.
+    isAndroidParams(params) && enrichAndroid && !params.keep_event_timestamps
+      ? 'events = merge_events_by_keys(events, ["app", "$category"]);'
       : '',
     // "Return" events by setting variable named with return_variable if set
     params.return_variable_suffix
@@ -519,7 +566,8 @@ export function appQuery(
   filter_categories: string[][],
   isIos = false,
   limit = default_limit,
-  exclude_categories: string[][] = []
+  exclude_categories: string[][] = [],
+  bid_browsers: string[] = []
 ): string[] {
   appbucket = escape_doublequote(appbucket);
   const params: AndroidQueryParams = {
@@ -528,7 +576,11 @@ export function appQuery(
     filter_categories,
     exclude_categories,
     isIos,
+    bid_browsers: bid_browsers.map(escape_doublequote),
   };
+  // Browser events are only needed here to categorize by url; the Browser
+  // section has its own query (androidBrowserQuery).
+  if (!enrichesAndroidEvents(params)) params.bid_browsers = [];
 
   // aw-watcher-android events have no "title" key; only ScreenTime (iOS) does.
   // Merging on "title" when it is absent drops every event (see canonicalEvents).
@@ -607,6 +659,44 @@ export const browser_appnames: Record<string, string[]> = {
   floorp: ['one.ablaze.floorp'],
   helium: ['net.imput.helium'],
 };
+
+// Android packages whose app events can get a url from the browser buckets: the
+// names above, plus the browsers aw-watcher-android-web supports that have no
+// aw-watcher-web bucket of their own (KNOWN_BROWSER_PACKAGES in aw-android).
+function androidBrowserPackages(): string[] {
+  return _.uniq([
+    ..._.flatten(Object.values(browser_appnames)),
+    'app.vanadium.browser',
+    'com.sec.android.app.sbrowser',
+    'org.ironfoxoss.ironfox',
+    'org.mozilla.fennec_fdroid',
+  ]);
+}
+
+// Copies page urls onto the Android app events in `events` (expects the result
+// of androidBrowserEvents). Only the browser that showed a page gets its url:
+// aw-watcher-android-web can report a page for slightly longer than its browser
+// was in the foreground, so by time alone the url would also end up on the app
+// or the other browser opened next. That watcher names the browser's package in
+// "browser"; extension events are already clipped to their own browser.
+function androidUrlEnrichment(): string {
+  const packages = androidBrowserPackages();
+  const packages_str = JSON.stringify(packages);
+  const per_package = packages.map(
+    name => `
+         package_events = filter_keyvals(browser_app_events, "package", ["${name}"]);
+         package_pages = filter_keyvals(page_events, "browser", ["${name}"]);
+         url_app_events = concat(url_app_events, merge_subwatcher_fields(package_events, package_pages, ["url"], "base_wins"));`
+  );
+  return `page_events = exclude_keyvals(browser_events, "incognito", [true]);
+         extension_events = exclude_keyvals(extension_events, "incognito", [true]);
+         browser_app_events = filter_keyvals(events, "package", ${packages_str});
+         browser_app_events = merge_subwatcher_fields(browser_app_events, extension_events, ["url"], "base_wins");
+         url_app_events = [];${per_package.join('')}
+         url_app_events = split_url_events(url_app_events);
+         events = exclude_keyvals(events, "package", ${packages_str});
+         events = sort_by_timestamp(concat(events, url_app_events));`;
+}
 
 // Returns a list of (browserName, bucketId) pairs for found browser buckets
 function browsersWithBuckets(browserbuckets: string[]): [string, string][] {
@@ -706,7 +796,8 @@ function browserEvents(params: DesktopQueryParams): string {
   // counts (#927). A settings-override Arc bucket can coexist with the default
   // chrome bucket, and then the same Arc activity would be counted by both
   // streams. The chrome stream strips only the forks that actually have a
-  // dedicated bucket.
+  // dedicated bucket. Both servers provide exclude_keyvals for exact values,
+  // but these app-name patterns also need case/variant-aware regex matching.
   // Dia stays on the chrome stream: it has no dedicated bucket today.
   const dedicatedChromeForks = browsers
     .map(([browserName]) => browserName)
@@ -1093,8 +1184,14 @@ export function analysisContextQuery(params: DesktopQueryParams): string[] {
 export function categoryQuery(
   params: MultiQueryParams | DesktopQueryParams | AndroidQueryParams
 ): string[] {
+  // With url enrichment, browser buckets change the categories, so the history
+  // needs them to agree with the totals of multideviceQuery.
   const q = `
-  ${isMultiParams(params) ? canonicalMultideviceEvents(params) : canonicalEvents(params)}
+  ${
+    isMultiParams(params)
+      ? canonicalMultideviceEvents(params, false, supportsMergeSubwatcherFields())
+      : canonicalEvents(params)
+  }
   cat_events   = sort_by_duration(merge_events_by_keys(events, ["$category"]));
   RETURN = { "cat_events": cat_events };
 `;
@@ -1195,6 +1292,10 @@ function androidBrowserEvents(escaped_browsers: string[], isIos = false): string
       browser_events = concat(browser_events, events_${browserName});
       browser_events = sort_by_timestamp(browser_events);`;
   });
+
+  // The events clipped to their own browser so far, for androidUrlEnrichment
+  browser_code += `
+      extension_events = browser_events;`;
 
   // A custom extension name (or aw-watcher-android-web) has no known package mapping.
   // Preserve the previous browser-only behavior for those buckets instead of dropping them.
