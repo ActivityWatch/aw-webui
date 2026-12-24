@@ -430,6 +430,12 @@ export default {
       restart: 'restart the watcher',
     },
     title: 'Activity',
+    colorPeriodCategories: 'Color bars by category',
+    periodCategoryHint:
+      'Bar heights remain device active time. Gray shows unclassified or unavailable coverage. Category totals above active time are scaled to fit.',
+    periodCategoryNormalized: 'Category shares scaled to fit device active time',
+    periodCategoryError:
+      'Could not load category colors. Turn the option off and on again to retry.',
     browserAllowlistMiss:
       'No matching browser window for this period. If you were browsing in a Chromium/Firefox fork, its app name may not be recognized yet.',
     for: 'for',

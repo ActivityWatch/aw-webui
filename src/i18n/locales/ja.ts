@@ -424,6 +424,12 @@ export default {
     includeStopwatch: '手動で記録したイベント（ストップウォッチ）を含める',
     newView: '新しいビュー',
     loadDemo: 'デモデータを読み込む',
+    colorPeriodCategories: 'バーをカテゴリごとに色分け',
+    periodCategoryHint:
+      'バーの高さはデバイスのアクティブ時間のままです。灰色は未分類または利用できない部分を示します。アクティブ時間を超えるカテゴリの合計は収まるよう縮小されます。',
+    periodCategoryNormalized: 'カテゴリの割合をデバイスのアクティブ時間に合わせて縮小しました',
+    periodCategoryError:
+      'カテゴリの色を読み込めませんでした。オプションを一度オフにしてからオンにすると再試行します。',
     periodDay: '日',
     periodWeek: '週',
     periodMonth: '月',

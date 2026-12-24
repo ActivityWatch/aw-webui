@@ -26,19 +26,34 @@ export default {
       type: Array,
       default: () => [],
     },
+    category_history: { type: Object, default: () => ({}) },
+    show_categories: { type: Boolean, default: false },
   },
   watch: {
-    periodusage_arr: function () {
-      periodusage.update(this.$el, this.periodusage_arr, this.onPeriodClicked, this.chartLabels());
-    },
+    periodusage_arr: 'redraw',
+    category_history: 'redraw',
+    show_categories: 'redraw',
   },
   mounted: function () {
     periodusage.create(this.$el);
-    periodusage.update(this.$el, this.periodusage_arr, this.onPeriodClicked, this.chartLabels());
+    this.redraw();
   },
   methods: {
+    redraw() {
+      periodusage.update(
+        this.$el,
+        this.periodusage_arr,
+        this.onPeriodClicked,
+        this.chartLabels(),
+        this.show_categories ? this.category_history : {}
+      );
+    },
     chartLabels() {
-      return { noData: this.$t('visualizations.noData'), today: this.$t('common.today') };
+      return {
+        noData: this.$t('visualizations.noData'),
+        today: this.$t('common.today'),
+        normalized: this.$t('activity.periodCategoryNormalized'),
+      };
     },
     onPeriodClicked: function (period) {
       this.$emit('update', period);

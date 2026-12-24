@@ -434,6 +434,11 @@ export default {
     includeStopwatch: '包含手動記錄的事件（碼錶）',
     newView: '新增檢視',
     loadDemo: '載入示範資料',
+    colorPeriodCategories: '依類別為長條著色',
+    periodCategoryHint:
+      '長條高度仍是裝置的活躍時間。灰色表示未分類或無法取得的部分。超過活躍時間的類別總計會按比例縮小。',
+    periodCategoryNormalized: '類別占比已縮小以符合裝置活躍時間',
+    periodCategoryError: '無法載入類別顏色。關閉此選項後再開啟即可重試。',
     periodDay: '日',
     periodWeek: '週',
     periodMonth: '月',

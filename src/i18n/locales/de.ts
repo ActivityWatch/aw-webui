@@ -444,6 +444,12 @@ export default {
     includeStopwatch: 'Manuell erfasste Ereignisse (Stoppuhr) einbeziehen',
     newView: 'Neue Ansicht',
     loadDemo: 'Demo-Daten laden',
+    colorPeriodCategories: 'Balken nach Kategorie einfärben',
+    periodCategoryHint:
+      'Die Balkenhöhe bleibt die aktive Zeit des Geräts. Grau steht für nicht kategorisierte oder nicht verfügbare Anteile. Kategoriesummen über der aktiven Zeit werden angepasst.',
+    periodCategoryNormalized: 'Kategorieanteile an die aktive Gerätezeit angepasst',
+    periodCategoryError:
+      'Kategoriefarben konnten nicht geladen werden. Zum erneuten Versuch die Option aus- und wieder einschalten.',
     periodDay: 'Tag',
     periodWeek: 'Woche',
     periodMonth: 'Monat',

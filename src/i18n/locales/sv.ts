@@ -425,6 +425,12 @@ export default {
     includeStopwatch: 'Inkludera manuellt loggade händelser (stoppur)',
     newView: 'Ny vy',
     loadDemo: 'Läs in demodata',
+    colorPeriodCategories: 'Färglägg staplarna efter kategori',
+    periodCategoryHint:
+      'Stapelhöjden är fortfarande enhetens aktiva tid. Grått visar oklassificerad eller otillgänglig del. Kategorisummor över den aktiva tiden skalas ned så att de ryms.',
+    periodCategoryNormalized: 'Kategoriandelarna har skalats ned till enhetens aktiva tid',
+    periodCategoryError:
+      'Det gick inte att läsa in kategorifärgerna. Stäng av och slå på alternativet igen för att försöka på nytt.',
     periodDay: 'dag',
     periodWeek: 'vecka',
     periodMonth: 'månad',

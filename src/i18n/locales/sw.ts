@@ -426,6 +426,12 @@ export default {
     includeStopwatch: 'Jumuisha matukio yaliyorekodiwa kwa mkono (saa ya kuhesabu)',
     newView: 'Mwonekano mpya',
     loadDemo: 'Pakia data ya mfano',
+    colorPeriodCategories: 'Paka rangi pau kulingana na aina',
+    periodCategoryHint:
+      'Urefu wa pau unabaki kuwa muda amilifu wa kifaa. Kijivu kinaonyesha sehemu isiyoainishwa au isiyopatikana. Jumla za aina zinazozidi muda amilifu hupunguzwa ili ziingie.',
+    periodCategoryNormalized: 'Sehemu za aina zimepunguzwa ili zilingane na muda amilifu wa kifaa',
+    periodCategoryError:
+      'Imeshindwa kupakia rangi za aina. Zima kisha uwashe chaguo tena ili ujaribu upya.',
     periodDay: 'siku',
     periodWeek: 'wiki',
     periodMonth: 'mwezi',

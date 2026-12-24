@@ -279,6 +279,11 @@ div
         icon#includeAudibleHelp(name="question-circle" style="opacity: 0.4")
         b-tooltip(target="includeAudibleHelp" v-b-tooltip.hover :title="$t('activity.filterAudibleTooltip')")
 
+      b-form-checkbox(v-model="showPeriodCategories" :disabled="!periodCategoriesAvailable" size="sm")
+        | {{ $t('activity.colorPeriodCategories') }}
+        icon#periodCategoriesHelp(name="question-circle" style="opacity: 0.4")
+        b-tooltip(target="periodCategoriesHelp" v-b-tooltip.hover :title="$t('activity.periodCategoryHint')")
+
       b-form-checkbox(v-if="devmode" v-model="include_stopwatch" size="sm")
         // WIP: https://github.com/ActivityWatch/aw-webui/pull/368
         | {{ $t('activity.includeStopwatch') }}
@@ -313,7 +318,10 @@ div
     span(:title="$t('activity.allTimeSlowHint')") 🐌 {{ $t('activity.allTimeSlowHint') }}
   // Neighbouring periods of a custom range aren't meaningful, and 31 of
   // them can span decades of AFK data for long ranges.
-  aw-periodusage(v-else-if="periodLength !== 'range' && periodLength !== 'interval'", :periodusage_arr="periodusage", @update="setUsagePeriod")
+  div(v-else-if="periodLength !== 'range' && periodLength !== 'interval'")
+    aw-periodusage(:periodusage_arr="periodusage", :category_history="activityStore.periodCategoryHistory", :show_categories="showPeriodCategories && periodCategoriesAvailable", @update="setUsagePeriod")
+    span.small.text-danger(v-if="periodCategoriesAvailable && periodCategoryError", role="status")
+      | {{ $t('activity.periodCategoryError') }}
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
   aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
@@ -601,6 +609,12 @@ import {
   activityDiagnostic as diagnoseActivity,
 } from '~/util/activityDiagnostics';
 
+// Category colors query every neighbouring bar in daily chunks: 31 bars x 7
+// days is ~217 requests on Week, but ~930 on Month and ~11k on Year, which
+// never finishes in practice. Offer them only where the request count stays
+// bounded.
+const PERIOD_CATEGORY_LENGTHS = ['day', 'week', 'last7d'];
+
 export default {
   name: 'Activity',
   components: {
@@ -649,6 +663,7 @@ export default {
       deferredRolloverForce: false,
       navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
+      periodCategoryError: false,
       multideviceNoteDismissed: isMultideviceNoteDismissed(),
       showDeviceBreakdown: false,
       // First day with data for the host, used by All time
@@ -676,6 +691,11 @@ export default {
     };
   },
   computed: {
+    periodCategoriesAvailable(): boolean {
+      return (
+        PERIOD_CATEGORY_LENGTHS.includes(this.periodLength) && this.activityStore.category.available
+      );
+    },
     hostPriorityKey(): string {
       // Settings reloads replace the array even when its contents are identical.
       return JSON.stringify(this.settingsStore.multideviceHostOrder);
@@ -719,6 +739,18 @@ export default {
 
     // Categories hidden by default, persisted in settings (not the URL) so
     // that e.g. Uncategorized stays hidden across sessions.
+    // Remembered in the settings, like the hidden categories below.
+    showPeriodCategories: {
+      get(): boolean {
+        return this.settingsStore.activityPeriodCategories === true;
+      },
+      set(value: boolean) {
+        this.settingsStore
+          .update({ activityPeriodCategories: value })
+          .catch(e => console.error('Failed to save the category colors choice', e));
+      },
+    },
+
     hidden_categories: {
       get(): string[][] {
         return this.settingsStore.activityHiddenCategories || [];
@@ -1092,6 +1124,10 @@ export default {
       // client's in-flight settings request, losing persistence on reload.
       if (this.isMultidevice && !this.prioritySaving) this.refresh();
     },
+    // Fires for the toggle and when the remembered choice arrives with the settings.
+    showPeriodCategories() {
+      this.loadPeriodCategories();
+    },
     async needsCategoryHistory(needed) {
       // Switched to a view with the timeline barchart after a load that skipped it
       if (needed && !this.refreshing) {
@@ -1115,6 +1151,13 @@ export default {
       this.refresh();
     },
     periodLength: function () {
+      if (['range', 'interval', 'all'].includes(this.periodLength)) {
+        // All time has no timeperiod until the earliest date arrives, so
+        // refresh() can return before its finally block cancels category work.
+        // Leave the shared client alone: it may be saving settings or looking up that date.
+        this.activityStore.periodCategoryGeneration++;
+        this.periodCategoryError = false;
+      }
       this.loadEarliestDate();
     },
     viewSavePending(isPending) {
@@ -1180,6 +1223,30 @@ export default {
     updateNavigationClock: function () {
       this.navigationNow = Date.now();
       this.syncDayClock();
+    },
+    async loadPeriodCategories() {
+      this.periodCategoryError = false;
+      if (
+        this.priorityDisposed ||
+        !this.showPeriodCategories ||
+        !PERIOD_CATEGORY_LENGTHS.includes(this.periodLength)
+      ) {
+        this.activityStore.periodCategoryGeneration++;
+        return;
+      }
+      if (!this.timeperiod || this.refreshing) return;
+      const loading = this.activityStore.ensure_period_category_history(this.timeperiod);
+      const generation = this.activityStore.periodCategoryGeneration;
+      try {
+        await loading;
+      } catch (e) {
+        if (
+          e.message !== 'canceled' &&
+          this.showPeriodCategories &&
+          generation === this.activityStore.periodCategoryGeneration
+        )
+          this.periodCategoryError = true;
+      }
     },
     secondsToDuration(seconds: number): string {
       return seconds_to_duration(seconds);
@@ -1536,7 +1603,10 @@ export default {
       } catch (e) {
         if (e.message !== 'canceled') throw e;
       } finally {
-        if (generation === this.refreshGeneration) this.refreshing = false;
+        if (generation === this.refreshGeneration) {
+          this.refreshing = false;
+          if (this.showPeriodCategories) await this.loadPeriodCategories();
+        }
       }
     },
 
