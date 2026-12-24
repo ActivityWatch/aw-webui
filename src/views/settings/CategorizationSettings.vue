@@ -67,6 +67,11 @@ div
           | {{ $t('common.save') }}
         b-btn.ml-2(@click="resetClasses", variant="warning" size="sm")
           | {{ $t('settings.categorization.discard') }}
+    b-alert(v-for="c in classesMatchingAll" :key="'matches-all-' + c.id" variant="warning" show)
+      b-btn.float-right.ml-2(@click="editingId = c.id" variant="warning" size="sm")
+        | {{ $t('ui.categoryEditor.editTitle') }}
+      | {{ $t('settings.categorization.matchesAll', { category: c.name.join(' > ') }) }}
+      |  #[code {{ c.patterns.join(', ') }}]
     div(v-for="_class in classes_hierarchy")
       CategoryEditTree(:_class="_class")
     div(v-if="editingId !== null")
@@ -140,6 +145,7 @@ import 'vue-awesome/icons/angle-double-up';
 import { useCategoryStore } from '~/stores/categories';
 
 import { downloadFile } from '~/util/export';
+import { blankAlternatives } from '~/util/classes';
 import { parseCategoryImport, shouldAttemptJsonImport } from '~/util/importFile';
 
 export default {
@@ -164,6 +170,11 @@ export default {
   computed: {
     ...mapState(useCategoryStore, ['classes_unsaved_changes']),
     ...mapGetters(useCategoryStore, ['classes_hierarchy']),
+    classesMatchingAll: function () {
+      return this.categoryStore.classes
+        .map(c => ({ id: c.id, name: c.name, patterns: blankAlternatives(c.rule) }))
+        .filter(c => c.patterns.length > 0);
+    },
     otherSets: function () {
       return this.categoryStore.category_sets.filter(s => s.id !== this.activeSetId);
     },

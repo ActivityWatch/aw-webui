@@ -212,6 +212,7 @@ export default {
       importSetPrompt: '您要如何套用匯入的分類集「{id}」？',
       importReplace: '取代我目前的分類集',
       importAddOnTop: '疊加至目前分類集',
+      matchesAll: '「{category}」會符合所有內容，並占用其他分類的時間。請從其模式中刪除多餘的 |：',
       unsavedChanges: '您有尚未儲存的變更！',
       discard: '捨棄',
       addCategory: '新增分類',
@@ -993,6 +994,7 @@ export default {
       zeroFound: '發現以下 {count} 筆零時長事件：',
     },
     categoryEditor: {
+      blankAlternative: '符合所有內容：請刪除空的模式或多餘的 |',
       editTitle: '編輯分類',
       name: '名稱',
       parent: '上層分類',

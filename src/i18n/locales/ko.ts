@@ -216,6 +216,8 @@ export default {
       importSetPrompt: '가져온 세트 "{id}"를 어떻게 적용할까요?',
       importReplace: '내 세트 대신 사용',
       importAddOnTop: '내 세트 위에 추가',
+      matchesAll:
+        '"{category}" 카테고리가 모든 항목과 일치하여 다른 카테고리의 시간을 가져갑니다. 패턴에서 불필요한 |를 제거하세요:',
       unsavedChanges: '저장하지 않은 변경 사항이 있습니다!',
       discard: '변경 취소',
       addCategory: '카테고리 추가',
@@ -1015,6 +1017,7 @@ export default {
       zeroFound: '지속 시간이 0인 이벤트 {count}개를 찾았습니다:',
     },
     categoryEditor: {
+      blankAlternative: '모든 항목과 일치합니다: 빈 패턴이나 불필요한 |를 제거하세요',
       editTitle: '카테고리 편집',
       name: '이름',
       parent: '부모 카테고리',

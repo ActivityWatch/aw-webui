@@ -193,6 +193,8 @@ export default {
       importSetPrompt: 'كيف تريد تطبيق المجموعة المستوردة "{id}"؟',
       importReplace: 'استخدامها بدلًا من مجموعتي',
       importAddOnTop: 'إضافتها فوق مجموعتي',
+      matchesAll:
+        '"{category}" تطابق كل شيء وتأخذ وقت الفئات الأخرى. احذف علامة | الزائدة من نمطها:',
       unsavedChanges: 'لديك تغييرات غير محفوظة!',
       discard: 'تجاهل',
       addCategory: 'إضافة فئة',
@@ -970,6 +972,7 @@ export default {
       zeroFound: 'عُثر على الأحداث التالية ذات المدة الصفرية وعددها {count}:',
     },
     categoryEditor: {
+      blankAlternative: 'يطابق كل شيء: احذف النمط الفارغ أو علامة | الزائدة',
       editTitle: 'تعديل الفئة',
       name: 'الاسم',
       parent: 'الأصل',

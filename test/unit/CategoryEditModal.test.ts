@@ -1462,3 +1462,28 @@ describe('CategoryEditModal implicit / missing categoryId guard (#1486)', () => 
     }
   });
 });
+
+describe('CategoryEditModal pattern that matches everything', () => {
+  const blankAlternative = editing =>
+    CategoryEditModal.computed.blankAlternative.call({
+      editing: { rule: { type: 'regex' }, rulePatterns: [], savedEmptyRows: [], ...editing },
+    });
+
+  test('is called out for a saved empty row and for an extra | while it is typed', () => {
+    const saved = { rulePatterns: ['VLC', 'mpv', ''], savedEmptyRows: [false, false, true] };
+    expect(blankAlternative(saved)).toBe(true);
+    expect(blankAlternative({ ...saved, rule: { type: 'none' } })).toBe(false);
+    expect(blankAlternative({ rulePatterns: ['VLC|mpv|'], savedEmptyRows: [false] })).toBe(true);
+  });
+
+  test('is not called out for a new row that is still empty', () => {
+    const added = { rulePatterns: ['VLC', ''], savedEmptyRows: [false, false] };
+    expect(blankAlternative(added)).toBe(false);
+  });
+
+  test('is called out with a pattern for each field', () => {
+    const fields = field_patterns => blankAlternative({ by_field: true, field_patterns });
+    expect(fields({ app: 'VLC|', title: '' })).toBe(true);
+    expect(fields({ app: 'VLC|', title: 'film' })).toBe(false);
+  });
+});

@@ -193,6 +193,8 @@ export default {
       importSetPrompt: 'आप इंपोर्ट किया गया सेट "{id}" कैसे लागू करना चाहेंगे?',
       importReplace: 'मेरे वाले की जगह उपयोग करें',
       importAddOnTop: 'मेरे वाले के ऊपर जोड़ें',
+      matchesAll:
+        '"{category}" हर चीज़ से मेल खाती है और दूसरी श्रेणियों का समय ले लेती है। इसके पैटर्न से अतिरिक्त | हटाएँ:',
       unsavedChanges: 'आपके पास बिना सहेजे बदलाव हैं!',
       discard: 'छोड़ दें',
       addCategory: 'श्रेणी जोड़ें',
@@ -983,6 +985,7 @@ export default {
       zeroFound: 'शून्य अवधि वाले निम्नलिखित {count} इवेंट मिले:',
     },
     categoryEditor: {
+      blankAlternative: 'हर चीज़ से मेल खाता है: खाली पैटर्न या अतिरिक्त | हटाएँ',
       editTitle: 'श्रेणी संपादित करें',
       name: 'नाम',
       parent: 'मूल श्रेणी',

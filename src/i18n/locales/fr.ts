@@ -198,6 +198,8 @@ export default {
       importSetPrompt: 'Comment souhaitez-vous appliquer le jeu importé « {id} » ?',
       importReplace: 'Utiliser à la place du mien',
       importAddOnTop: 'Ajouter au-dessus du mien',
+      matchesAll:
+        '« {category} » correspond à tout et prend le temps des autres catégories. Supprimez le | en trop de son motif :',
       unsavedChanges: 'Vous avez des modifications non enregistrées !',
       discard: 'Abandonner',
       addCategory: 'Ajouter une catégorie',
@@ -1004,6 +1006,7 @@ export default {
       zeroFound: 'Les {count} événements de durée nulle suivants ont été trouvés :',
     },
     categoryEditor: {
+      blankAlternative: 'Correspond à tout : supprimez le motif vide ou le | en trop',
       editTitle: 'Modifier la catégorie',
       name: 'Nom',
       parent: 'Parent',

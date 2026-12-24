@@ -210,6 +210,7 @@ export default {
       importSetPrompt: '要如何应用导入的分类集“{id}”？',
       importReplace: '替换当前分类集',
       importAddOnTop: '叠加到当前分类集',
+      matchesAll: '“{category}”会匹配所有内容，并占用其他分类的时间。请从其模式中删除多余的 |：',
       unsavedChanges: '你有未保存的更改！',
       discard: '放弃',
       addCategory: '添加分类',
@@ -996,6 +997,7 @@ export default {
       zeroFound: '发现以下 {count} 个零时长事件：',
     },
     categoryEditor: {
+      blankAlternative: '匹配所有内容：请删除空模式或多余的 |',
       editTitle: '编辑分类',
       name: '名称',
       parent: '父分类',

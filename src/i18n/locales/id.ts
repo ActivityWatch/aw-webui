@@ -194,6 +194,8 @@ export default {
       importSetPrompt: 'Bagaimana Anda ingin menerapkan set "{id}" yang diimpor?',
       importReplace: 'Gunakan menggantikan milik saya',
       importAddOnTop: 'Tambahkan di atas milik saya',
+      matchesAll:
+        '"{category}" cocok dengan semuanya dan mengambil waktu kategori lain. Hapus | yang berlebih dari polanya:',
       unsavedChanges: 'Anda memiliki perubahan yang belum disimpan!',
       discard: 'Buang',
       addCategory: 'Tambah kategori',
@@ -985,6 +987,7 @@ export default {
       zeroFound: '{count} event berdurasi nol berikut ditemukan:',
     },
     categoryEditor: {
+      blankAlternative: 'Cocok dengan semuanya: hapus pola kosong atau | yang berlebih',
       editTitle: 'Ubah kategori',
       name: 'Nama',
       parent: 'Induk',
