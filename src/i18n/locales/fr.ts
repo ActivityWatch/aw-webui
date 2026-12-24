@@ -793,6 +793,7 @@ export default {
       noEvents: 'Aucun événement trouvé pour ce watcher et cette plage de temps.',
       loadingEvents: 'Chargement des événements...',
       pickField: 'Choisissez un champ pour afficher les résultats.',
+      fieldMissing: "Aucun événement de ce bucket sur cette période n'a le champ « {field} ».",
       customField: 'Champ personnalisé…',
       loadError: 'Échec du chargement des événements du watcher sélectionné.',
     },

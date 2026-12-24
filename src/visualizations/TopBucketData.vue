@@ -31,20 +31,22 @@ div
     | {{ $t('ui.topBucket.selectWatcher') }}
   b-alert.mt-2(v-else-if="!loading && aggregated.length === 0" show variant="warning")
     | {{ $t('ui.topBucket.noEvents') }}
+  b-alert.mt-2(v-else-if="!loading && fieldMissing" show variant="warning")
+    | {{ $t('ui.topBucket.fieldMissing', { field: selectedFieldValue }) }}
 
   div.mt-2
     div.text-center.py-4(v-if="loading")
       b-spinner(small type="grow" :label="$t('common.loading')")
       span.ml-2 {{ $t('ui.topBucket.loadingEvents') }}
     aw-summary(
-      v-else-if="aggregated.length",
+      v-else-if="aggregated.length && !fieldMissing",
       :fields="aggregated",
       :namefunc="namefunc",
       :hoverfunc="hoverfunc",
       :colorfunc="colorfunc",
       with_limit
     )
-    div.text-muted.text-center.py-4(v-else)
+    div.text-muted.text-center.py-4(v-else-if="!fieldMissing")
       | {{ $t('ui.topBucket.pickField') }}
 </template>
 
@@ -104,6 +106,9 @@ export default {
       loading: false,
       error: '',
       loadGeneration: 0,
+      // Set when the bucket is changed here: the next load replaces a field
+      // the new bucket doesn't have. A saved view keeps its field and says so.
+      refitField: false,
     };
   },
   computed: {
@@ -135,12 +140,23 @@ export default {
     },
     fieldSelectOptions(): { value: string; text: string }[] {
       const options = this.fieldOptions.map(f => ({ value: f, text: f }));
+      // A saved field this bucket doesn't have stays visible in the box.
+      const field = this.selectedField;
+      if (field && field !== '__custom' && !this.fieldOptions.includes(field)) {
+        options.unshift({ value: field, text: field });
+      }
       options.push({ value: '__custom', text: this.$t('ui.topBucket.customField') });
       return options;
     },
     selectedFieldValue(): string {
       if (this.selectedField === '__custom') return this.customField;
       return this.selectedField;
+    },
+    // No loaded event has the chosen field, so every event would be one bar
+    // called "Unknown".
+    fieldMissing(): boolean {
+      const field = (this.selectedFieldValue || '').trim();
+      return !!field && this.events.length > 0 && !this.hasField(field);
     },
     timeRange(): { start: string; end: string } | null {
       const opts = this.activityStore.query_options;
@@ -166,6 +182,7 @@ export default {
       if (!value) this.emitSelection();
     },
     selectedBucketId: function () {
+      this.refitField = true;
       this.emitSelection();
       // Drop the cached earliest for the newly selected buckets: they may have
       // gained older events since they were last viewed (an import while the
@@ -267,6 +284,16 @@ export default {
         if (generation !== this.loadGeneration || results.includes(null)) return;
         this.events = [].concat(...results);
         this.fieldOptions = this.extractFields(this.events);
+        if (this.refitField && this.events.length > 0) {
+          this.refitField = false;
+          if (
+            this.selectedField &&
+            this.selectedField !== '__custom' &&
+            !this.hasField(this.selectedField)
+          ) {
+            this.selectedField = '';
+          }
+        }
         if (!this.selectedField && this.fieldOptions.length > 0) {
           this.selectedField = this.fieldOptions[0];
         } else if (!this.selectedField && this.fieldOptions.length === 0) {
@@ -292,6 +319,10 @@ export default {
         Object.keys(e.data || {}).forEach(k => keys.add(k));
       });
       return Array.from(keys).sort();
+    },
+    hasField(field: string): boolean {
+      const path = field.startsWith('data.') ? field : `data.${field}`;
+      return this.events.some(e => _.has(e, path));
     },
     aggregate() {
       const fieldValue = (this.selectedFieldValue || '').trim();

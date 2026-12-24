@@ -786,6 +786,7 @@ export default {
       noEvents: 'Inga händelser hittades för den här bevakaren och tidsperioden.',
       loadingEvents: 'Läser in händelser...',
       pickField: 'Välj ett fält för att se resultat.',
+      fieldMissing: 'Ingen händelse i den här bucketen under perioden har fältet "{field}".',
       customField: 'Anpassat fält…',
       loadError: 'Det gick inte att läsa in händelser för den valda bevakaren.',
     },

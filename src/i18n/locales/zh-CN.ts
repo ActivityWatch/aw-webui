@@ -784,6 +784,7 @@ export default {
       noEvents: '此 watcher 和时间范围内没有事件。',
       loadingEvents: '正在加载事件...',
       pickField: '选择字段以查看结果。',
+      fieldMissing: '此时间段内该存储桶的事件都没有“{field}”字段。',
       customField: '自定义字段…',
       loadError: '加载所选 watcher 的事件失败。',
     },

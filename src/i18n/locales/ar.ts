@@ -766,6 +766,7 @@ export default {
       noEvents: 'لم يتم العثور على أحداث لهذا الـ watcher وهذا النطاق الزمني.',
       loadingEvents: 'جارٍ تحميل الأحداث...',
       pickField: 'اختر حقلًا لعرض النتائج.',
+      fieldMissing: 'لا يحتوي أي حدث من هذه الحاوية في هذه الفترة على الحقل "{field}".',
       customField: 'حقل مخصص…',
       loadError: 'تعذّر تحميل أحداث الـ watcher المحدد.',
     },
