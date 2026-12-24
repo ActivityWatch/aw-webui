@@ -30,6 +30,31 @@ div
         small.text-muted.ml-2 {{ $t('extraViews.notifications.enabledHelp') }}
 
     template(v-if="enabled")
+      b-form-group(:label="$t('settings.notifications.desktopOptions')")
+        small.d-block.text-muted.mb-2 {{ $t('settings.notifications.desktopOptionsHelp') }}
+        b-form-checkbox(
+          v-for="option in notificationOptions"
+          :key="option.key"
+          v-model="notificationSwitches[option.key]"
+          :data-testid="option.key"
+          switch
+        ) {{ $t(option.label) }}
+      b-form-group(
+        :label="$t('settings.notifications.httpPort')"
+        label-for="aw-notify-http-port"
+        :description="$t('settings.notifications.httpPortHelp')"
+      )
+        b-form-input#aw-notify-http-port(
+          v-model="httpPort"
+          data-testid="http_port"
+          type="text"
+          inputmode="numeric"
+          :state="validHttpPort ? null : false"
+          :aria-invalid="!validHttpPort"
+          class="w-auto"
+        )
+        b-form-invalid-feedback {{ $t('settings.notifications.httpPortInvalid') }}
+      p.text-muted.small.mb-3 {{ $t('settings.notifications.restartHelp') }}
       p.text-muted.small.mb-3
         | {{ $t('settings.notifications.alertsHelp') }}
 
@@ -123,6 +148,14 @@ export default {
       enabled: false,
       alerts: [] as AlertRow[],
       config: {} as AwNotifyConfig,
+      notificationSwitches: {} as AwNotifyConfig,
+      httpPort: '0',
+      notificationOptions: [
+        { key: 'hourly_checkins', label: 'settings.notifications.hourly_checkins' },
+        { key: 'new_day_greetings', label: 'settings.notifications.new_day_greetings' },
+        { key: 'server_monitoring', label: 'settings.notifications.server_monitoring' },
+        { key: 'productivity_score', label: 'settings.notifications.productivity_score' },
+      ],
       loading: false,
       // Set when the saved config could not be read: the form then holds empty
       // defaults, and saving it would overwrite the stored alerts.
@@ -135,6 +168,11 @@ export default {
         { text: this.$t('settings.notifications.goalReached'), value: true },
       ],
     };
+  },
+  computed: {
+    validHttpPort(): boolean {
+      return /^\d+$/.test(this.httpPort) && Number(this.httpPort) <= 65535;
+    },
   },
   async mounted() {
     await this.load();
@@ -158,6 +196,8 @@ export default {
           throw new Error('The saved aw-notify setting has an unsupported format.');
         }
         this.config = config;
+        this.notificationSwitches = this.withNotificationDefaults(config);
+        this.httpPort = String(config.http_port ?? 0);
         this.enabled = config.enabled ?? false;
         this.alerts = config.alerts?.map(dtoToRow) ?? this.defaultAlerts();
       } catch (e: any) {
@@ -171,8 +211,21 @@ export default {
         this.loading = false;
       }
     },
+    // NotificationConfig::default() in aw-notify-rs/src/main.rs. These desktop
+    // options are enabled unless explicitly disabled; port 0 disables HTTP.
+    withNotificationDefaults(config: AwNotifyConfig): AwNotifyConfig {
+      return {
+        hourly_checkins: true,
+        new_day_greetings: true,
+        server_monitoring: true,
+        productivity_score: true,
+        ...config,
+      };
+    },
     useDefaults() {
       this.config = {};
+      this.notificationSwitches = this.withNotificationDefaults({});
+      this.httpPort = '0';
       this.enabled = false;
       this.alerts = this.defaultAlerts();
     },
@@ -183,12 +236,20 @@ export default {
       }
       this.error = '';
       this.success = false;
-      // Spread config first to preserve unknown keys (e.g. http_port, future fields).
+      // Spread config first to preserve unknown future fields.
       const payload: AwNotifyConfig = { ...this.config, enabled: this.enabled };
       // When disabling, skip form validation and leave the last-saved alerts as they
       // are, so a pending invalid edit in a hidden field cannot block the toggle. If
       // none were saved, none are written and aw-notify keeps its built-in alerts.
       if (this.enabled) {
+        if (!this.validHttpPort) {
+          this.error = this.$t('settings.notifications.httpPortInvalid');
+          return;
+        }
+        for (const option of this.notificationOptions) {
+          payload[option.key] = this.notificationSwitches[option.key];
+        }
+        payload.http_port = Number(this.httpPort);
         if (this.alerts.some(row => parseThresholds(row.thresholdStr) === null)) {
           this.error = 'Thresholds must be comma-separated positive whole minutes.';
           return;
