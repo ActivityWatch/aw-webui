@@ -645,6 +645,10 @@ export default {
       // Bumped only when the reporting day really changes (see syncDayClock), so
       // computeds that read it are invalidated at the day boundary and nowhere else.
       dayClock: 0,
+      // The notice above the tabs as of the last finished query, and the device
+      // and period it was for. A refresh of the same period keeps it on screen
+      // until the new result is in, so the tabs don't move while loading.
+      settledDiagnostic: null as { key: string; value: ActivityDiagnostic | null } | null,
       // Force flag handed from a refresh() that deferred to the timeperiod watcher.
       deferredRolloverForce: false,
       navigationTimer: null as ReturnType<typeof setInterval> | null,
@@ -826,15 +830,28 @@ export default {
       if (['range', 'interval', 'all'].includes(this.periodLength) || !this.date) return false;
       return !moment(this.date, 'YYYY-MM-DD', true).isValid();
     },
-    activityDiagnostic: function (): ActivityDiagnostic | null {
+    activityQueryComplete: function (): boolean {
+      return this.activityStore.loaded && this.activityStore.window.top_apps !== null;
+    },
+    activityDiagnosticKey: function (): string {
+      return JSON.stringify([this.host, this.timeperiod]);
+    },
+    currentActivityDiagnostic: function (): ActivityDiagnostic | null {
       return diagnoseActivity({
         host: this.host,
         buckets: this.bucketsStore.buckets,
         isMultidevice: this.isMultidevice,
         isMobile: this.isMobileHost(this.host),
-        queryComplete: this.activityStore.loaded && this.activityStore.window.top_apps !== null,
+        queryComplete: this.activityQueryComplete,
         rawWindowDuration: this.activityStore.window.raw_duration,
       });
+    },
+    activityDiagnostic: function (): ActivityDiagnostic | null {
+      const settled = this.settledDiagnostic;
+      if (!this.activityQueryComplete && settled && settled.key === this.activityDiagnosticKey) {
+        return settled.value;
+      }
+      return this.currentActivityDiagnostic;
     },
     activityDiagnosticMessage: function (): string {
       if (!this.activityDiagnostic) return '';
@@ -1087,6 +1104,8 @@ export default {
     },
   },
   watch: {
+    currentActivityDiagnostic: 'settleActivityDiagnostic',
+    activityQueryComplete: 'settleActivityDiagnostic',
     hostPriorityKey() {
       // moveHost refreshes after save: an early refresh aborts the shared
       // client's in-flight settings request, losing persistence on reload.
@@ -1170,6 +1189,13 @@ export default {
   },
 
   methods: {
+    settleActivityDiagnostic: function () {
+      if (!this.activityQueryComplete) return;
+      this.settledDiagnostic = {
+        key: this.activityDiagnosticKey,
+        value: this.currentActivityDiagnostic,
+      };
+    },
     // Compares against the cached todayDate, which tracks startOfDay reactively,
     // so a settings change never counts as a day change. Returns true on a change.
     syncDayClock: function (): boolean {
