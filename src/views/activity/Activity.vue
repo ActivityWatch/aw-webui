@@ -1191,6 +1191,15 @@ export default {
   methods: {
     settleActivityDiagnostic: function () {
       if (!this.activityQueryComplete) return;
+      // After a host or period switch this watcher runs before the new load
+      // starts, while the store still holds the previous query's result. Saving
+      // that under the new key would show the old device's notice on the new one.
+      const loaded = this.activityStore.query_options;
+      if (
+        !loaded ||
+        JSON.stringify([loaded.host, loaded.timeperiod]) !== this.activityDiagnosticKey
+      )
+        return;
       this.settledDiagnostic = {
         key: this.activityDiagnosticKey,
         value: this.currentActivityDiagnostic,
