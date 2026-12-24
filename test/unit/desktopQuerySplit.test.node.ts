@@ -211,11 +211,11 @@ describe('fullDesktopMerger', () => {
     });
     const merger = fullDesktopMerger();
     [chunk('a', 0.1), chunk('b', 0.2), {}, chunk('a', 0.3)].forEach(c => merger.add(c));
-    const { window, browser, stopwatch } = merger.result();
+    const { window: win, browser, stopwatch } = merger.result();
     const totals = (events: IEvent[] | undefined, key: string) =>
       events?.map(e => [e.data[key], e.duration]);
 
-    expect(totals(window?.app_events, 'app')).toEqual([
+    expect(totals(win?.app_events, 'app')).toEqual([
       ['shared', 3],
       ['a', 0.4],
       ['b', 0.2],
@@ -228,12 +228,12 @@ describe('fullDesktopMerger', () => {
       ['a', 0.4],
       ['b', 0.2],
     ]);
-    expect(totals(window?.active_events, 'app')).toEqual([
+    expect(totals(win?.active_events, 'app')).toEqual([
       ['a', 0.1],
       ['b', 0.2],
       ['a', 0.3],
     ]);
-    expect(window?.duration).toBeCloseTo(0.6);
+    expect(win?.duration).toBeCloseTo(0.6);
     expect(browser?.duration).toBeCloseTo(0.6);
   });
 });
