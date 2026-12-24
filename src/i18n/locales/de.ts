@@ -240,6 +240,7 @@ export default {
       help1: 'Apps oder Titel, die diesem Regex entsprechen, werden nie als AFK gezählt.',
       help2:
         'Nützlich für Meetings oder Controller-Spiele ohne Tastatur/Maus-Eingabe. Leerer String deaktiviert die Regel.',
+      caseSensitive: 'Groß- und Kleinschreibung müssen übereinstimmen: zoom passt nicht auf Zoom.',
       example: 'Beispielausdruck:',
       invalid: 'Ungültiges Muster',
       tooBroad: 'Muster zu allgemein',

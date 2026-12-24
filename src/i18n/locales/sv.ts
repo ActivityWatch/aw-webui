@@ -161,6 +161,7 @@ export default {
       help1: 'Appar eller titlar som matchar detta reguljära uttryck räknas aldrig som AFK.',
       help2:
         'Kan användas för att räkna tid som aktiv trots avsaknad av inmatning (t.ex. möten eller spel med handkontroll). En tom sträng inaktiverar funktionen.',
+      caseSensitive: 'Stora och små bokstäver måste stämma: zoom matchar inte Zoom.',
       example: 'Exempel på uttryck:',
       invalid: 'Ogiltigt mönster',
       tooBroad: 'Mönstret är för brett',

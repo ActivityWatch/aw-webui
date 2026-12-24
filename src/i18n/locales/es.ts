@@ -164,6 +164,7 @@ export default {
         'Las aplicaciones o títulos que coincidan con esta expresión regular nunca se contarán como AFK.',
       help2:
         'Sirve para contar tiempo como activo aunque no haya entrada (como reuniones o juegos con mando). Una cadena vacía lo desactiva.',
+      caseSensitive: 'Las mayúsculas y minúsculas deben coincidir: zoom no coincide con Zoom.',
       example: 'Expresión de ejemplo:',
       invalid: 'Patrón no válido',
       tooBroad: 'Patrón demasiado amplio',

@@ -164,6 +164,7 @@ export default {
         'Programu au majina yanayolingana na usemi huu wa kawaida hayatahesabiwa kamwe kama AFK.',
       help2:
         'Inaweza kutumika kuhesabu muda kama unaofanya kazi, licha ya kutokuwa na ingizo (kama mikutano, au michezo yenye vidhibiti). Mfuatano tupu unaizima.',
+      caseSensitive: 'Herufi kubwa na ndogo lazima zilingane: zoom hailingani na Zoom.',
       example: 'Mfano wa usemi:',
       invalid: 'Mfumo batili',
       tooBroad: 'Mfumo pana sana',
