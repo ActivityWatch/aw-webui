@@ -178,8 +178,9 @@ export const defaultCategories: Category[] = [
   { name: ['Uncategorized'], rule: { type: null }, data: { color: COLOR_UNCAT } },
 ];
 
-// The defaults as shipped before `vim` and `aw-` got word boundaries. Like the
-// older signatures below, only used to recognize untouched saved defaults.
+// The defaults as shipped before `vim` and `aw-` got word boundaries. Used to
+// recognize untouched saved defaults, and to repair saved copies of these two
+// rules (see migrateLegacyDefaults).
 const PRE_WORD_BOUNDARY_RULES = new Map<string, string>([
   [
     'Work>Programming',
@@ -345,7 +346,7 @@ export function cleanCategory(cat: Category): Category {
 export function loadClasses(): Category[] {
   const settingsStore = useSettingsStore();
   const classes = settingsStore.classes;
-  return classes ? migrateLegacyDefaultColors(classes) : classes;
+  return classes ? migrateLegacyDefaults(classes) : classes;
 }
 
 /**
@@ -444,6 +445,36 @@ export function migrateLegacyDefaultColors(classes: Category[]): Category[] {
     const ref = defaultCategories.find(d => categoryNameKey(d) === categoryNameKey(c));
     const color = ref && categoryColor(ref);
     return color ? { ...c, data: { ...c.data, color } } : c;
+  });
+}
+
+// The programming rule as shipped before Kate became a whole-field match, and
+// before iTerm and Visual Studio Code were added.
+const OLDER_PROGRAMMING_RULES = [
+  'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code',
+  'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite',
+];
+// Stored regex -> the same regex with whole-word `vim` and `aw-`.
+const WORD_BOUNDARY_REPAIRS = new Map<string, string>(
+  [...PRE_WORD_BOUNDARY_RULES.values(), ...OLDER_PROGRAMMING_RULES].map(regex => [
+    regex,
+    regex.replace('|vim|', '|vim(rc|diff|tutor)?\\b|').replace('|aw-', '|\\baw-'),
+  ])
+);
+
+/**
+ * Bring stored copies of old install defaults up to date when they are loaded:
+ * the colors (see migrateLegacyDefaultColors), and the `vim` and `aw-` rules,
+ * which also matched inside other words (vimeo.com, "law-abiding").
+ *
+ * Saving any category stores all of them, so most people with categories of
+ * their own have these two rules stored without ever having touched them. Only
+ * an exact copy is replaced; a rule the user edited is kept as it is.
+ */
+export function migrateLegacyDefaults(classes: Category[]): Category[] {
+  return migrateLegacyDefaultColors(classes).map(c => {
+    const regex = c.rule?.type === 'regex' && WORD_BOUNDARY_REPAIRS.get(c.rule.regex);
+    return regex ? { ...c, rule: { ...c.rule, regex } } : c;
   });
 }
 
@@ -552,7 +583,7 @@ export function loadCategories(): { sets: CategorySet[]; activeIds: string[] } {
     !classesLookUnconfigured(settingsStore.classes);
 
   if (storedOwnSets) {
-    sets = storedSets.map(s => ({ ...s, categories: migrateLegacyDefaultColors(s.categories) }));
+    sets = storedSets.map(s => ({ ...s, categories: migrateLegacyDefaults(s.categories) }));
     activeIds =
       storedActiveIds && storedActiveIds.length > 0 ? [...storedActiveIds] : [storedSets[0].id];
   } else if (presets.length > 0 && !storedCustomClasses) {
@@ -571,7 +602,7 @@ export function loadCategories(): { sets: CategorySet[]; activeIds: string[] } {
   } else {
     // Migration path: no sets defined yet — wrap the existing flat classes into a "default" set
     const legacyClasses = settingsStore.classes || defaultCategories;
-    sets = [{ id: DEFAULT_SET_ID, categories: migrateLegacyDefaultColors(legacyClasses) }];
+    sets = [{ id: DEFAULT_SET_ID, categories: migrateLegacyDefaults(legacyClasses) }];
     activeIds = [DEFAULT_SET_ID];
   }
 

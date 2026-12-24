@@ -8,6 +8,8 @@ import {
 } from '~/util/presetCategories';
 import {
   loadCategories,
+  loadClasses,
+  matchString,
   mergeCategorySets,
   getDefaultClasses,
   classifyEvents,
@@ -357,7 +359,13 @@ describe('loadCategories with presets', () => {
 
       const { sets, activeIds } = loadCategories();
       expect(activeIds).toEqual(edited ? ['default'] : ['study']);
-      if (edited) expect(sets.find(s => s.id === 'default').categories).toEqual(expected);
+      if (edited) {
+        // The edited rule is kept; the untouched `aw-` rule beside it is repaired.
+        const cats = sets.find(s => s.id === 'default').categories;
+        const loaded = Object.fromEntries(cats.map(c => [c.name.join('>'), c.rule.regex]));
+        expect(loaded['Work>Programming']).toBe(programming + '|Overleaf');
+        expect(loaded['Work>Programming>ActivityWatch']).toBe('ActivityWatch|\\baw-');
+      }
       // Detection must not rewrite persisted rules, even when activating a preset.
       expect(settingsStore.classes).toEqual(expected);
     }
@@ -875,6 +883,74 @@ describe('default palette change (#1058)', () => {
   });
 });
 
+// Saving any category stores all of them, so the old `vim` and `aw-` rules live
+// on in the settings of people who never touched them.
+describe('stored copies of the old vim and aw- rules', () => {
+  const PROGRAMMING = [
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite',
+  ];
+  const rule = (name: string[], regex: string, extra = {}): Category => ({
+    name,
+    rule: { type: 'regex', regex, ...extra },
+  });
+  const load = (categories: Category[], asSet: boolean) => {
+    useSettingsStore().$patch(
+      asSet
+        ? {
+            category_sets: [{ id: 'default', categories }],
+            active_set_ids: ['default'],
+            _storedKeys: ['category_sets', 'active_set_ids'],
+          }
+        : { classes: categories, _storedKeys: ['classes'] }
+    );
+    return loadCategories().sets.find(s => s.id === 'default').categories;
+  };
+  const nameOf = (title: string, cats: Category[]) => matchString(title, cats)?.name ?? null;
+
+  test.each(PROGRAMMING.flatMap(r => [true, false].map((s): [string, boolean] => [r, s])))(
+    'match whole words once loaded: %s (as a set: %s)',
+    (programming, asSet) => {
+      const reddit = rule(['Reddit'], 'reddit\\.com');
+      const aw = rule(['Work', 'Programming', 'ActivityWatch'], 'ActivityWatch|aw-', {
+        ignore_case: true,
+      });
+      const cats = load([rule(['Work', 'Programming'], programming), aw, reddit], asSet);
+
+      expect(nameOf('https://vimeo.com/123', cats)).toBeNull();
+      expect(nameOf('https://example.com/the-law-of-x', cats)).toBeNull();
+      expect(nameOf('nvim', cats)).toEqual(['Work', 'Programming']);
+      expect(nameOf('~/.vimrc', cats)).toEqual(['Work', 'Programming']);
+      expect(nameOf('AW-server', cats)).toEqual(['Work', 'Programming', 'ActivityWatch']);
+      expect(cats[2]).toEqual(reddit);
+      // Only `vim` changes; the rest of the stored rule stays.
+      expect(cats[0].rule.regex.replace('vim(rc|diff|tutor)?\\b', 'vim')).toBe(programming);
+    }
+  );
+
+  test('a renamed category and its other rule settings are kept', () => {
+    const stored = rule(['Coding'], PROGRAMMING[0], { priority: 5, select_keys: ['title'] });
+    const [cat] = load([stored], true);
+    expect(cat).toEqual({ ...stored, rule: { ...stored.rule, regex: cat.rule.regex } });
+    expect(nameOf('vimeo.com', [cat])).toBeNull();
+  });
+
+  test('rules the user edited are left alone', () => {
+    const mine = [
+      rule(['Work', 'Programming'], PROGRAMMING[0] + '|PyCharm'),
+      rule(['Editors'], 'vim'),
+      rule(['ActivityWatch'], 'aw-'),
+    ];
+    expect(load(mine, true)).toEqual(mine);
+  });
+
+  test('colors in other views use the repaired rules too', () => {
+    useSettingsStore().$patch({ classes: [rule(['Work', 'Programming'], PROGRAMMING[0])] });
+    expect(nameOf('vimeo.com', loadClasses())).toBeNull();
+  });
+});
+
 // Frozen pre-#495 regexes: comparing a fixture copied from the current defaults
 // would miss upgrade regressions whenever an install default changes.
 const preCommonAppRules = new Map<string, string>([
@@ -925,7 +1001,14 @@ describe('persisted defaults from before the common-app expansion', () => {
 
       const loaded = loadCategories();
       expect(loaded.activeIds).toEqual(['default']);
-      expect(loaded.sets.find(set => set.id === 'default').categories).toEqual(stored);
+      // The edit is kept. Only the untouched `vim` and `aw-` rules get their word boundaries.
+      const expected = JSON.parse(JSON.stringify(stored));
+      const byName = (name: string) => expected.find(cat => cat.name.join('>') === name);
+      byName('Work>Programming').rule.regex =
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc|diff|tutor)?\\b|Spyder|kate|Ghidra|Scite';
+      byName('Work>Programming>ActivityWatch').rule.regex = 'ActivityWatch|\\baw-';
+      expect(loaded.sets.find(set => set.id === 'default').categories).toEqual(expected);
+      expect(settingsStore.classes).toEqual(stored);
     }
   );
 });
