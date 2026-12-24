@@ -41,6 +41,14 @@ export default {
     reddit: 'Reddit',
     donate: '捐赠',
   },
+  apiToken: {
+    title: '需要 API 密钥',
+    help: '此 ActivityWatch 服务器需要 API 密钥。请输入服务器配置文件中 [auth] 部分的 api_key。',
+    label: 'API 密钥',
+    rejected: '服务器拒绝了此密钥，请检查后重试。',
+    storageNote: '密钥仅保存在当前浏览器标签页中。',
+    connect: '连接',
+  },
   common: {
     loading: '加载中...',
     save: '保存',

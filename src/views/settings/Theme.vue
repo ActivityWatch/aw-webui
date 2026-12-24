@@ -18,6 +18,7 @@ div
         .aw-loading {{ $t('common.loading') }}
   small.text-muted
     | {{ $t('settings.theme.help') }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 
 <script lang="ts">
@@ -37,6 +38,8 @@ export default {
         { value: 'light', icon: 'sun' },
         { value: 'dark', icon: 'moon' },
       ],
+      saveError: '',
+      saveSeq: 0,
     };
   },
   computed: {
@@ -49,9 +52,11 @@ export default {
       set(value) {
         console.log('Set theme to ' + value);
         const settingsStore = useSettingsStore();
-        settingsStore.update({
-          theme: value,
-        });
+        this.reportSave(
+          settingsStore.update({
+            theme: value,
+          })
+        );
 
         // Determine the actual theme to apply
         const detectedTheme = value === 'auto' ? detectPreferredTheme() : value;
@@ -70,6 +75,20 @@ export default {
           document.querySelector('head').appendChild(themeLink);
         }
       },
+    },
+  },
+  methods: {
+    reportSave(saving: Promise<unknown>) {
+      this.saveError = '';
+      // Saves can overlap (two quick clicks); only the latest one may report, so
+      // a slow failure of an older save cannot override a newer success.
+      const seq = ++this.saveSeq;
+      Promise.resolve(saving).catch(error => {
+        if (seq !== this.saveSeq) return;
+        // update() keeps a rejected value so a later save can retry it; say it
+        // was not saved instead of letting the control look saved (#1415).
+        this.saveError = error instanceof Error ? error.message : String(error);
+      });
     },
   },
 };

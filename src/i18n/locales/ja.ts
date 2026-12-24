@@ -254,7 +254,7 @@ export default {
       category: 'カテゴリ',
       all: 'すべて',
       categoryHelp:
-        'AW のカテゴリ分けルールにあるカテゴリ名を指定するか、合計時間には「すべて」を使用します。',
+        'AW のカテゴリ分けルールにあるカテゴリ名を指定するか、合計時間には「All」を使用します。',
       thresholds: 'しきい値',
       thresholdsPlaceholder: '例: 60, 120, 240',
       thresholdsHelp:
