@@ -128,6 +128,33 @@ describe('buildActivityContext — aggregation', () => {
     }
   });
 
+  test('describes one day in local time, not as the two dates it touches', () => {
+    const text = formatActivityContext(
+      build([event('Editor', 600, { timestamp: '2026-12-24T00:30:00Z' })], {
+        start: new Date('2026-12-23T03:00:00Z'),
+        end: new Date('2026-12-24T03:00:00Z'),
+        timezone: 'Europe/Stockholm',
+        day: '2026-12-23',
+      })
+    );
+    expect(text).toContain(
+      'one day, 2026-12-23 (from 2026-12-23 04:00 to 2026-12-24 04:00, Europe/Stockholm)'
+    );
+    expect(text).not.toContain('Active time per day');
+  });
+
+  test('names the first and last day of a longer range in local time, like the daily list', () => {
+    const text = formatActivityContext(
+      build([event('Editor', 120, { timestamp: '2026-12-24T23:01:00Z' })], {
+        start: new Date('2026-12-17T23:07:00Z'),
+        end: new Date('2026-12-24T23:07:00Z'),
+        timezone: 'Europe/Stockholm',
+      })
+    );
+    expect(text).toContain('2026-12-18 to 2026-12-25 (');
+    expect(text).toContain('  2026-12-25: 2m');
+  });
+
   test('day grouping honours a non-UTC timezone', () => {
     const ctx = build([event('vim', 100, { timestamp: '2026-08-01T23:30:00+00:00' })], {
       timezone: 'Europe/Stockholm',

@@ -68,6 +68,7 @@ export default {
     durationSeconds: 'سیک',
     selectHost: 'براہ کرم کم از کم ایک ہوسٹ منتخب کریں۔',
     today: 'آج',
+    yesterday: 'گزشتہ کل',
     requestFailed: 'درخواست ناکام ہو گئی۔',
     all: 'سب',
     uncategorized: 'بلا زمرہ',

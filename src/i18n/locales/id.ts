@@ -68,6 +68,7 @@ export default {
     durationSeconds: 'dtk',
     selectHost: 'Pilih setidaknya satu host.',
     today: 'Hari ini',
+    yesterday: 'Kemarin',
     requestFailed: 'Permintaan gagal.',
     all: 'Semua',
     uncategorized: 'Tanpa kategori',

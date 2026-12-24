@@ -63,6 +63,8 @@ export interface BuildContextInput {
   trackedSeconds: number;
   start: Date;
   end: Date;
+  /** The range is this one day (YYYY-MM-DD), which need not start at midnight. */
+  day?: string;
   hosts: string[];
   timezone: string;
   privacy: PrivacyOptions;
@@ -142,6 +144,7 @@ export interface ActivityContext {
     end: string;
     days: number;
     timezone: string;
+    day?: string;
   };
   hosts: string[];
   coverage: {
@@ -454,6 +457,7 @@ export function buildActivityContext(input: BuildContextInput): ActivityContext 
       end: input.end.toISOString(),
       days,
       timezone: input.timezone,
+      day: input.day,
     },
     hosts: input.hosts,
     coverage: {
@@ -493,14 +497,39 @@ function formatShare(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
+/** Local date and time, e.g. "2026-12-24 04:00". */
+function localDateTimeStr(iso: string, timezone: string): string {
+  const options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  };
+  try {
+    options.timeZone = timezone;
+    return new Date(iso).toLocaleString('sv-SE', options);
+  } catch {
+    // Unknown timezone name: use the browser's own.
+    delete options.timeZone;
+    return new Date(iso).toLocaleString('sv-SE', options);
+  }
+}
+
+function formatRange(range: ActivityContext['range']): string {
+  const [start, end] = [range.start, range.end].map(t => localDateTimeStr(t, range.timezone));
+  if (range.day) {
+    return `one day, ${range.day} (from ${start} to ${end}, ${range.timezone})`;
+  }
+  return `${start.slice(0, 10)} to ${end.slice(0, 10)} (${range.days} day(s), ${range.timezone})`;
+}
+
 /** Render the context as the compact text actually sent to the provider. */
 export function formatActivityContext(ctx: ActivityContext): string {
   const lines: string[] = [];
 
-  lines.push(
-    `Activity context — ${ctx.range.start.slice(0, 10)} to ${ctx.range.end.slice(0, 10)} ` +
-      `(${ctx.range.days} day(s), ${ctx.range.timezone})`
-  );
+  lines.push(`Activity context — ${formatRange(ctx.range)}`);
   lines.push(`Host(s): ${ctx.hosts.join(', ') || 'unknown'}`);
   const activeShare =
     ctx.coverage.activeShare === null ? 'n/a' : formatShare(ctx.coverage.activeShare);
@@ -570,7 +599,8 @@ export function formatActivityContext(ctx: ActivityContext): string {
     }
   }
 
-  if (ctx.daily.length) {
+  // `daily` splits at midnight, which would show a day from 04:00 as two days.
+  if (ctx.daily.length && !ctx.range.day) {
     lines.push('');
     lines.push('Active time per day:');
     for (const d of ctx.daily) {

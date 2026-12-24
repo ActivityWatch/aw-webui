@@ -92,15 +92,25 @@ import {
   privateCategoriesFrom,
   type CategoryName,
 } from '~/util/activityContext';
+import { useSettingsStore } from '~/stores/settings';
+import {
+  get_day_end_with_offset,
+  get_day_start_with_offset,
+  get_prev_day,
+  get_today_with_offset,
+} from '~/util/time';
 import 'vue-awesome/icons/copy';
 
 const DEFAULT_PROMPT =
   'Based on the following activity data, provide a concise summary of how I spent my time. ' +
   'Highlight the main activities, identify focus areas, and suggest any observations about productivity patterns.';
 
+type DateRange = 'today' | 'yesterday' | 'last7d' | 'last30d' | 'last90d';
+
 interface SummaryInvocation {
   host: string;
-  days: number;
+  dateRange: DateRange;
+  startOfDay: string;
   provider: LLMProvider;
   apiKey: string;
   model: string;
@@ -115,6 +125,25 @@ interface SummaryInvocation {
   browserFallbackUsed: boolean;
 }
 
+/** The time to summarise. `day` is set when that is one day, by the user's start of day. */
+function periodOf(
+  dateRange: DateRange,
+  startOfDay: string
+): { start: Date; end: Date; day?: string } {
+  const now = new Date();
+  if (dateRange === 'today' || dateRange === 'yesterday') {
+    const today = get_today_with_offset(startOfDay);
+    const day = dateRange === 'today' ? today : get_prev_day(today).format('YYYY-MM-DD');
+    return {
+      start: new Date(get_day_start_with_offset(day, startOfDay)),
+      end: dateRange === 'today' ? now : new Date(get_day_end_with_offset(day, startOfDay)),
+      day,
+    };
+  }
+  const days = { last7d: 7, last30d: 30, last90d: 90 }[dateRange];
+  return { start: new Date(now.getTime() - days * 24 * 60 * 60 * 1000), end: now };
+}
+
 export default {
   name: 'AISummaryView',
   data() {
@@ -122,9 +151,10 @@ export default {
     return {
       bucketsStore: useBucketsStore(),
       categoryStore: useCategoryStore(),
+      settingsStore: useSettingsStore(),
 
       selectedHost: '',
-      dateRange: 'last7d',
+      dateRange: 'last7d' as DateRange,
       provider: (saved.provider || 'openai') as LLMProvider,
       apiKey: saved.apiKey || '',
       model: saved.model || '',
@@ -158,6 +188,8 @@ export default {
     },
     dateRangeOptions() {
       return [
+        { value: 'today', text: this.$t('common.today') },
+        { value: 'yesterday', text: this.$t('common.yesterday') },
         { value: 'last7d', text: this.$t('common.last7d') },
         { value: 'last30d', text: this.$t('common.last30d') },
         { value: 'last90d', text: this.$t('common.last90d') },
@@ -168,9 +200,6 @@ export default {
         { value: 'openai', text: 'OpenAI' },
         { value: 'anthropic', text: 'Anthropic' },
       ];
-    },
-    periodDays(): number {
-      return this.dateRange === 'last7d' ? 7 : this.dateRange === 'last30d' ? 30 : 90;
     },
     privateCategories(): CategoryName[] {
       return privateCategoriesFrom(this.categoryStore.classes || []);
@@ -187,7 +216,8 @@ export default {
       const browserBuckets = this.bucketsStore.bucketsBrowser(host);
       return {
         host,
-        days: this.periodDays,
+        dateRange: this.dateRange,
+        startOfDay: this.settingsStore.startOfDay,
         provider: this.provider,
         apiKey: this.apiKey,
         model: this.model,
@@ -326,8 +356,7 @@ export default {
       // Fallback attribution is captured with the bucket IDs, before the query.
       const browserFallbackUsed = invocation.browserFallbackUsed;
 
-      const end = new Date();
-      const start = new Date(end.getTime() - invocation.days * 24 * 60 * 60 * 1000);
+      const { start, end, day } = periodOf(invocation.dateRange, invocation.startOfDay);
 
       // Query-side AFK filtering and categorization: only derived statistics
       // (never raw titles or URLs) are exported from the result below.
@@ -347,6 +376,7 @@ export default {
         trackedSeconds: result.tracked_duration || 0,
         start,
         end,
+        day,
         hosts: [invocation.host],
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         privacy: {

@@ -68,6 +68,7 @@ export default {
     durationSeconds: '秒',
     selectHost: '少なくとも 1 つのホストを選択してください。',
     today: '今日',
+    yesterday: '昨日',
     requestFailed: 'リクエストに失敗しました。',
     all: 'すべて',
     uncategorized: '未分類',

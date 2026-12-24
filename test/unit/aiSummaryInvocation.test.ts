@@ -5,6 +5,7 @@ import { createPinia, defineStore, PiniaVuePlugin, setActivePinia } from 'pinia'
 import AISummaryView from '~/views/AISummaryView.vue';
 import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
+import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { callLLM, loadLLMConfig } from '~/util/aiSummary';
 
@@ -426,6 +427,58 @@ describe('AI Summary mounted invocation ownership', () => {
     expect(vm().loading).toBe(false);
     expect(vm().error).toBe('');
   });
+
+  // Local times. At 02:00 a day that starts at 04:00 is still the previous date.
+  test.each([
+    ['today', '04:00', '2026-12-24T17:30', '2026-12-24T04:00', '2026-12-24T17:30', '2026-12-24'],
+    ['today', '04:00', '2026-12-24T02:00', '2026-12-23T04:00', '2026-12-24T02:00', '2026-12-23'],
+    ['today', '00:00', '2026-12-24T02:00', '2026-12-24T00:00', '2026-12-24T02:00', '2026-12-24'],
+    [
+      'yesterday',
+      '04:00',
+      '2026-12-24T17:30',
+      '2026-12-23T04:00',
+      '2026-12-24T04:00',
+      '2026-12-23',
+    ],
+    [
+      'yesterday',
+      '04:00',
+      '2026-12-24T02:00',
+      '2026-12-22T04:00',
+      '2026-12-23T04:00',
+      '2026-12-22',
+    ],
+    [
+      'yesterday',
+      '00:00',
+      '2026-12-24T17:30',
+      '2026-12-23T00:00',
+      '2026-12-24T00:00',
+      '2026-12-23',
+    ],
+  ])(
+    '%s with a day from %s, asked at %s, covers %s to %s',
+    async (range, startOfDay, now, start, end, day) => {
+      jest.useFakeTimers({ now: new Date(now), doNotFake: ['nextTick', 'queueMicrotask'] });
+      try {
+        useSettingsStore().startOfDay = startOfDay;
+        await mountView();
+        await wrapper.findAll('select').at(1).setValue(range);
+        await startQuery();
+        expect(query.mock.calls[0][0]).toEqual([{ start: new Date(start), end: new Date(end) }]);
+        pendingQuery.resolve(queryResult());
+        await flush();
+        const sentPrompt = llm.mock.calls[0][1];
+        expect(sentPrompt).toContain(
+          `one day, ${day} (from ${start.replace('T', ' ')} to ${end.replace('T', ' ')}, `
+        );
+        expect(sentPrompt).not.toContain('Active time per day');
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+  );
 
   test('legacy browser fallback is selected and disclosed only without an exact-host browser bucket', async () => {
     buckets.buckets = buckets.buckets.filter(b => b.id !== 'aw-watcher-web-chrome_alpha');
