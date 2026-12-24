@@ -70,8 +70,8 @@ describe('activity store', () => {
   test('keeps active history aligned with its period across chunks', async () => {
     activityStore.active.history = {};
     activityStore.buckets.afk = ['aw-watcher-afk_test'];
-    const durationFor = (period: string) =>
-      Number(period.split('/')[0].slice(5, 7)) * 100 + Number(period.split('/')[0].slice(8, 10));
+    // Unique per period (epoch seconds of its start), so a chunk offset shows up as a mismatch.
+    const durationFor = (period: string) => new Date(period.split('/')[0]).getTime() / 1000;
     const querySpy = jest
       .spyOn(getClient(), 'query')
       .mockImplementation(async periods => periods.map(p => durationFor(p as string)));
