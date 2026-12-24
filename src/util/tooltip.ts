@@ -1,9 +1,9 @@
 import moment from 'moment';
+import { pathBasename } from './paths';
 import { seconds_to_duration } from './time';
 import DOMPurify from 'dompurify';
 import _ from 'lodash';
 import { IEvent } from './interfaces';
-import { pathBasename } from './paths';
 
 const escapeText = (value: unknown): string => _.escape(value == null ? '' : String(value));
 
