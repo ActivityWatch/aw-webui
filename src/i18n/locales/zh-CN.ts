@@ -1011,7 +1011,7 @@ export default {
     userPoll: {
       dontShowAgain: '不再显示',
       positiveIntro: '很高兴你喜欢 ActivityWatch，不过我们还可以做得更好！',
-      support: '支持我们：',
+      supportLink: '支持 ActivityWatch',
       tellFriends: '告诉你的朋友和同事！',
       social: '在社交媒体上分享我们：',
       rate: '给我们评分：',

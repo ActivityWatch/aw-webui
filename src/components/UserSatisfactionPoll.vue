@@ -17,7 +17,7 @@
         | {{ $t('ui.userPoll.positiveIntro') }}
       ul.small
         li
-          | {{ $t('ui.userPoll.support') }} #[a(:href="goUrl('inapp-poll')" target="_blank" data-testid="poll-support") {{ $t('ui.userPoll.supportLink') }}]
+          | #[a(:href="goUrl('inapp-poll')" target="_blank" data-testid="poll-support") {{ $t('ui.userPoll.supportLink') }}]
         li
           | {{ $t('ui.userPoll.tellFriends') }}
         li

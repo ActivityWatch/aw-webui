@@ -1046,7 +1046,7 @@ export default {
     userPoll: {
       dontShowAgain: '今後表示しない',
       positiveIntro: 'ActivityWatch をお楽しみいただけてうれしく思います。さらに良くしていきます！',
-      support: '支援する:',
+      supportLink: 'ActivityWatch を支援する',
       tellFriends: '友人や同僚に伝える',
       social: 'SNSで紹介する。公式アカウントはこちら:',
       rate: '評価する:',

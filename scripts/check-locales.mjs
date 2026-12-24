@@ -56,7 +56,6 @@ const ENGLISH_FALLBACK_KEYS = new Set([
   'ui.userPoll.askQuestion',
   'ui.userPoll.workingWell',
   'ui.userPoll.couldBeBetter',
-  'ui.userPoll.supportLink',
   'ui.userPoll.forum',
 ]);
 const SRC_DIR = path.join(__dirname, '../src');

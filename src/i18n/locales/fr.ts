@@ -1063,7 +1063,7 @@ export default {
       dontShowAgain: 'Ne plus afficher',
       positiveIntro:
         'Nous sommes ravis que vous aimiez utiliser ActivityWatch, mais nous pouvons faire mieux !',
-      support: 'Soutenez-nous sur',
+      supportLink: 'Soutenir ActivityWatch',
       tellFriends: 'Parlez-en à vos amis et collègues !',
       social: 'Parlez-en sur les réseaux sociaux ; nous sommes sur',
       rate: 'Évaluez-nous sur',

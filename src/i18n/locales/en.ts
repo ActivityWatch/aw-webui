@@ -1082,7 +1082,7 @@ export default {
     userPoll: {
       dontShowAgain: "Don't ask again",
       positiveIntro: 'We are happy to hear you enjoy using ActivityWatch, but we can do better!',
-      support: 'Support us on',
+      supportLink: 'Support ActivityWatch',
       tellFriends: 'Tell your friends and colleagues!',
       social: 'Post about it on social media; we are on',
       rate: 'Rate us on',
@@ -1096,7 +1096,6 @@ export default {
       askQuestion: 'How is ActivityWatch working for you?',
       workingWell: 'Working well',
       couldBeBetter: 'Could be better',
-      supportLink: 'our support page',
       forum: 'forum',
     },
   },

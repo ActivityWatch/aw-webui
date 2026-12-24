@@ -1034,7 +1034,7 @@ export default {
     userPoll: {
       dontShowAgain: 'Більше не показувати',
       positiveIntro: 'Ми раді чути, що вам подобається ActivityWatch, але ми можемо краще!',
-      support: 'Підтримайте нас на',
+      supportLink: 'Підтримати ActivityWatch',
       tellFriends: 'Розкажіть друзям і колегам!',
       social: 'Напишіть про нас у соцмережах; ми на',
       rate: 'Оцініть нас на',

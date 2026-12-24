@@ -1050,7 +1050,7 @@ export default {
       dontShowAgain: 'Usionyeshe tena',
       positiveIntro:
         'Tunafurahi kusikia unafurahia kutumia ActivityWatch, lakini tunaweza kufanya vizuri zaidi!',
-      support: 'Tututie mkono kwenye',
+      supportLink: 'Unga mkono ActivityWatch',
       tellFriends: 'Mwambie marafiki na wenzako!',
       social: 'Chapisha kuhusu hilo kwenye mitandao ya kijamii; tuko kwenye',
       rate: 'Tukadirie kwenye',

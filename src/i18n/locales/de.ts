@@ -1068,7 +1068,7 @@ export default {
       dontShowAgain: 'Nicht mehr anzeigen',
       positiveIntro:
         'Wir freuen uns, dass Ihnen ActivityWatch gefällt, aber wir können es noch besser machen!',
-      support: 'Unterstützen Sie uns auf',
+      supportLink: 'ActivityWatch unterstützen',
       tellFriends: 'Erzählen Sie Freunden und Kollegen davon!',
       social: 'Schreiben Sie in sozialen Medien darüber; Sie finden uns auf',
       rate: 'Bewerten Sie uns auf',

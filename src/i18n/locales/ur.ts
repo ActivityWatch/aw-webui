@@ -1043,7 +1043,7 @@ export default {
       dontShowAgain: 'دوبارہ نہ دکھائیں',
       positiveIntro:
         'یہ سن کر خوشی ہوئی کہ آپ کو ActivityWatch استعمال کرنا پسند ہے، لیکن ہم اس سے بہتر کر سکتے ہیں!',
-      support: 'ہماری مدد کریں:',
+      supportLink: 'ActivityWatch کی حمایت کریں',
       tellFriends: 'اپنے دوستوں اور ساتھیوں کو بتائیں!',
       social: 'سوشل میڈیا پر اس کے بارے میں لکھیں؛ ہم یہاں ہیں:',
       rate: 'ہمیں ریٹنگ دیں:',

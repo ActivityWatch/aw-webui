@@ -1044,7 +1044,7 @@ export default {
     userPoll: {
       dontShowAgain: 'Jangan tampilkan lagi',
       positiveIntro: 'Kami senang Anda menikmati ActivityWatch, tetapi kami bisa lebih baik lagi!',
-      support: 'Dukung kami di',
+      supportLink: 'Dukung ActivityWatch',
       tellFriends: 'Ceritakan kepada teman dan kolega Anda!',
       social: 'Bagikan di media sosial; kami ada di',
       rate: 'Beri kami nilai di',

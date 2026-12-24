@@ -1059,7 +1059,7 @@ export default {
     userPoll: {
       dontShowAgain: 'Visa inte igen',
       positiveIntro: 'Vad kul att höra att du gillar ActivityWatch, men vi kan bli bättre!',
-      support: 'Stöd oss på',
+      supportLink: 'Stöd ActivityWatch',
       tellFriends: 'Berätta för dina vänner och kollegor!',
       social: 'Skriv om det i sociala medier, vi finns på',
       rate: 'Betygsätt oss på',

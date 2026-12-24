@@ -1029,7 +1029,7 @@ export default {
     userPoll: {
       dontShowAgain: 'عدم الإظهار مجددًا',
       positiveIntro: 'يسعدنا أن ActivityWatch يعجبك، لكن يمكننا أن نقدم الأفضل!',
-      support: 'ادعمنا على',
+      supportLink: 'ادعم ActivityWatch',
       tellFriends: 'أخبر أصدقاءك وزملاءك!',
       social: 'انشر عنه على وسائل التواصل الاجتماعي؛ نحن على',
       rate: 'قيّمنا على',
