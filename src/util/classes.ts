@@ -620,19 +620,97 @@ export function hasMatchableRegex(c: Category): boolean {
  * left for the server to judge. Other differences (e.g. Rust rejecting
  * lookahead that JS accepts) are not detected.
  */
+function rewriteRegexForJs(pattern: string): string | null {
+  let out = '';
+  let inCharClass = false;
+  let classStart = -1;
+  let i = 0;
+
+  while (i < pattern.length) {
+    const ch = pattern[i];
+    if (ch === '\\') {
+      // Preserve escape pairs verbatim so escaped `(` or quantifiers are not
+      // mistaken for server-only group openers or possessive quantifiers.
+      out += pattern.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+
+    if (inCharClass) {
+      out += ch;
+      if (ch === ']' && i > classStart) {
+        inCharClass = false;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (ch === '[') {
+      inCharClass = true;
+      classStart = pattern[i + 1] === '^' ? i + 2 : i + 1;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '(' && pattern[i + 1] === '?') {
+      const rest = pattern.slice(i);
+      // Verbose mode (`x`) and conditional groups have no JS equivalent: let the server decide.
+      if (/^\(\?[a-wyzA-Z]*x[a-zA-Z-]*[:)]/.test(rest) || rest.startsWith('(?(')) {
+        return null;
+      }
+      const comment = rest.match(/^\(\?#[^)]*\)/);
+      if (comment) {
+        i += comment[0].length;
+        continue;
+      }
+      const standaloneFlags = rest.match(/^\(\?(?:[a-zA-Z]+(?:-[a-zA-Z]+)?|-[a-zA-Z]+)\)/);
+      if (standaloneFlags) {
+        i += standaloneFlags[0].length;
+        continue;
+      }
+      const scopedFlags = rest.match(/^\(\?[a-zA-Z]*(?:-[a-zA-Z]+)?:/);
+      if (scopedFlags) {
+        out += '(?:';
+        i += scopedFlags[0].length;
+        continue;
+      }
+      const pyNamedGroup = rest.match(/^\(\?P<([A-Za-z_]\w*)>/);
+      if (pyNamedGroup) {
+        out += `(?<${pyNamedGroup[1]}>`;
+        i += pyNamedGroup[0].length;
+        continue;
+      }
+      const pyBackref = rest.match(/^\(\?P=([A-Za-z_]\w*)\)/);
+      if (pyBackref) {
+        out += `\\k<${pyBackref[1]}>`;
+        i += pyBackref[0].length;
+        continue;
+      }
+      if (rest.startsWith('(?>')) {
+        out += '(?:';
+        i += 3;
+        continue;
+      }
+    }
+
+    if ((ch === '*' || ch === '+' || ch === '?' || ch === '}') && pattern[i + 1] === '+') {
+      out += ch;
+      i += 2;
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
 export function hasCompilableRegex(c: Category): boolean {
   if (c.rule.type != 'regex' || !c.rule.regex) return true;
-  if (/\(\?[a-wyzA-Z]*x[a-zA-Z-]*[:)]/.test(c.rule.regex)) return true;
-  // Conditional groups, (?(1)a|b) or (?(name)x|y), have no JS equivalent: let the server decide.
-  if (c.rule.regex.includes('(?(')) return true;
-  const jsPattern = c.rule.regex
-    .replace(/\(\?#[^)]*\)/g, '')
-    .replace(/\(\?(?:[a-zA-Z]+(?:-[a-zA-Z]+)?|-[a-zA-Z]+)\)/g, '')
-    .replace(/\(\?[a-zA-Z]*(?:-[a-zA-Z]+)?:/g, '(?:')
-    .replace(/\(\?P<([A-Za-z_]\w*)>/g, '(?<$1>')
-    .replace(/\(\?P=([A-Za-z_]\w*)\)/g, '\\k<$1>')
-    .replace(/\(\?>/g, '(?:')
-    .replace(/([*+?}])\+/g, '$1');
+  const jsPattern = rewriteRegexForJs(c.rule.regex);
+  if (jsPattern === null) return true;
   try {
     new RegExp(jsPattern);
     return true;

@@ -67,4 +67,18 @@ describe('classes_for_query with uncompilable regexes (#1482)', () => {
     const q = sent([{ name: 'ci', regex: '(?i)github' }]);
     expect(q.ci).toEqual({ type: 'regex', regex: '(?i)github' });
   });
+
+  it('tracks backslash escaping when rewriting server-side regex constructs', () => {
+    const q = sent([
+      // Escaped literal `(` followed by `?#` is NOT a comment group.
+      { name: 'escaped_comment', regex: '\\(?#([0-9]+)\\)?' },
+      // Escaped backslash before real comment group IS a comment group.
+      { name: 'double_backslash_comment', regex: '\\\\(?#comment)foo' },
+      // Escaped literal `(` followed by `?i)` leaves an unmatched `)` — invalid on both servers.
+      { name: 'escaped_flag_unmatched', regex: 'a\\(?i)b' },
+    ]);
+    expect(q.escaped_comment).toEqual({ type: 'regex', regex: '\\(?#([0-9]+)\\)?' });
+    expect(q.double_backslash_comment).toEqual({ type: 'regex', regex: '\\\\(?#comment)foo' });
+    expect(q.escaped_flag_unmatched).toEqual({ type: 'none' });
+  });
 });
