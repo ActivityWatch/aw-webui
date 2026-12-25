@@ -928,24 +928,6 @@ export function screentimeNamesQuery(bucketIds: string[]): string[] {
   return q;
 }
 
-export function editorActivityQuery(editorbuckets: string[], limit = default_limit): string[] {
-  let q = ['events = [];'];
-  for (const editorbucket of editorbuckets) {
-    q.push(`events = concat(events, flood(query_bucket("${escape_doublequote(editorbucket)}")));`);
-  }
-  q = q.concat([
-    'files = sort_by_duration(merge_events_by_keys(events, ["file", "language"]));',
-    `files = limit_events(files, ${limit});`,
-    'languages = sort_by_duration(merge_events_by_keys(events, ["language"]));',
-    `languages = limit_events(languages, ${limit});`,
-    'projects = sort_by_duration(merge_events_by_keys(events, ["project"]));',
-    `projects = limit_events(projects, ${limit});`,
-    'duration = sum_durations(events);',
-    'RETURN = {"files": files, "languages": languages, "projects": projects, "duration": duration};',
-  ]);
-  return q;
-}
-
 // Returns a query that yields a single event with the duration set to
 // the sum of all non-afk time in the queried period
 // AFK-only fallback for hosts without window/browser activity.
@@ -973,6 +955,96 @@ export interface ActivityQueryOptions {
   filter_afk?: boolean;
   include_audible?: boolean;
   always_active_pattern?: string;
+}
+
+export interface EditorQuerySource extends ActivityQuerySource {
+  bid_editors: string[];
+}
+
+// Whether telling when the user was there takes the window bucket too: audible
+// tabs and always-active apps count as being there.
+export function editorQueryReadsWindows(
+  source: EditorQuerySource,
+  options: ActivityQueryOptions
+): boolean {
+  const audible = options.include_audible && source.bid_browsers?.length > 0;
+  return Boolean(
+    options.filter_afk !== false &&
+      source.bid_afk &&
+      source.bid_window &&
+      source.bid_editors.length > 0 &&
+      (audible || options.always_active_pattern)
+  );
+}
+
+// Sets `not_afk` to when the user was at this device, by the same rules as the
+// window query.
+function editorNotAfk(source: EditorQuerySource, options: ActivityQueryOptions): string {
+  const bid_afk = escape_doublequote(source.bid_afk);
+  const audible = options.include_audible && source.bid_browsers?.length > 0;
+  if (editorQueryReadsWindows(source, options)) {
+    return canonicalEvents({
+      filter_afk: true,
+      include_audible: audible,
+      bid_window: escape_doublequote(source.bid_window),
+      bid_afk,
+      bid_browsers: audible ? source.bid_browsers.map(escape_doublequote) : undefined,
+      always_active_pattern: options.always_active_pattern
+        ? escape_doublequote(options.always_active_pattern)
+        : undefined,
+      categories: null,
+      filter_categories: null,
+    });
+  }
+  return `not_afk = flood(${queryBucket(bid_afk)});
+    not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);`;
+}
+
+// Editor watchers also report changes nobody typed: the VS Code one sends a
+// heartbeat when a program (e.g. a coding agent) edits the open file. So unless
+// filter_afk is off, leave out the time away, as the window query does.
+// Devices without an AFK bucket (e.g. Vim on a server) are not filtered.
+export function editorActivityQuery(
+  sources: EditorQuerySource[],
+  options: ActivityQueryOptions = {},
+  limit = default_limit
+): string[] {
+  const filterAfk = options.filter_afk !== false;
+  let code = 'editor_events = [];';
+  if (filterAfk) {
+    sources.forEach((source, i) => {
+      if (source.bid_afk && source.bid_editors.length > 0) {
+        code += `${editorNotAfk(source, options)}
+          not_afk_${i} = not_afk;`;
+      }
+    });
+  }
+  for (const bucket of _.uniq(_.flatMap(sources, s => s.bid_editors))) {
+    code += `bucket_events = flood(query_bucket("${escape_doublequote(bucket)}"));`;
+    // Devices without an editor bucket of their own share the one of the
+    // 'unknown' host: keep its events when the user was at any of them, and all
+    // of them if one cannot tell. Phones don't run these editors, so they don't count.
+    const owners = _.range(sources.length).filter(
+      i => !sources[i].bid_android && sources[i].bid_editors.includes(bucket)
+    );
+    if (filterAfk && owners.length > 0 && owners.every(i => sources[i].bid_afk)) {
+      code += 'bucket_active = [];';
+      for (const i of owners) {
+        code += `bucket_active = period_union(bucket_active, not_afk_${i});`;
+      }
+      code += 'bucket_events = filter_period_intersect(bucket_events, bucket_active);';
+    }
+    code += 'editor_events = concat(editor_events, bucket_events);';
+  }
+  return querystr_to_array(`${code}
+    files = sort_by_duration(merge_events_by_keys(editor_events, ["file", "language"]));
+    files = limit_events(files, ${limit});
+    languages = sort_by_duration(merge_events_by_keys(editor_events, ["language"]));
+    languages = limit_events(languages, ${limit});
+    projects = sort_by_duration(merge_events_by_keys(editor_events, ["project"]));
+    projects = limit_events(projects, ${limit});
+    duration = sum_durations(editor_events);
+    RETURN = {"files": files, "languages": languages, "projects": projects, "duration": duration};`);
 }
 
 // History measures active evidence, independent of category filters. With AFK
@@ -1284,5 +1356,6 @@ export default {
   screentimeNamesQuery,
   categoryQuery,
   editorActivityQuery,
+  editorQueryReadsWindows,
   browserOnlyQuery,
 };

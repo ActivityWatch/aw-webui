@@ -625,7 +625,11 @@ describe('generated AQL contains no JavaScript comments', () => {
     ['categoryQuery (desktop)', () => categoryQuery(desktop)],
     ['categoryQuery (multidevice)', () => categoryQuery(multi)],
     ['appQuery', () => appQuery('aw-watcher-android-test', categories, [])],
-    ['editorActivityQuery', () => editorActivityQuery(['aw-watcher-vim_testhost'])],
+    [
+      'editorActivityQuery',
+      () =>
+        editorActivityQuery([{ ...desktop, bid_editors: ['aw-watcher-vim_testhost'] }], desktop),
+    ],
     ['activityQuery', () => activityQuery(['aw-watcher-afk_testhost'])],
   ])('%s', (_name, build) => {
     const query = build().join('\n');
