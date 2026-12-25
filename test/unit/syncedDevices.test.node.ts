@@ -40,6 +40,17 @@ describe('computers with the same host name', () => {
     setActivePinia(createPinia());
   });
 
+  test('local buckets without a window bucket are not grouped with a synced computer', () => {
+    const synced = (source: string) =>
+      computer('fedora', source).filter(b => b.type !== 'web.tab.current');
+    const localAfk = computer('fedora').filter(b => b.type === 'afkstatus');
+    const { store } = load(synced('id-a'), synced('id-b'), localAfk);
+    const byId = Object.fromEntries(store.buckets.map(b => [b.id, b.hostname]));
+    expect(byId['aw-watcher-afk_fedora']).toBe('fedora');
+    expect(byId['aw-watcher-window_fedora-synced-from-id-a']).toBe('fedora (synced from id-a)');
+    expect(byId['aw-watcher-window_fedora-synced-from-id-b']).toBe('fedora (synced from id-b)');
+  });
+
   test('are two devices, each with its own buckets', () => {
     const { store, hosts } = load(computer('fedora'), computer('fedora', 'fedora'));
     const other = 'fedora (synced from fedora)';
