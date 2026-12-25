@@ -182,6 +182,23 @@ describe('with two category sets', () => {
     expect(movedUpdates()).toEqual([]);
   });
 
+  test.each([
+    ['back to the renamed set', ['b', 'a'], [{ alerts: [goal('Job')] }]],
+    ['back and forth again', ['b', 'a', 'b'], []],
+  ])('switching to the other set and %s', async (_name, sets: string[], moved) => {
+    for (const id of sets) store.switchToSet(id);
+    await store.save();
+    expect(movedUpdates()).toEqual(moved);
+  });
+
+  test('a rename in each set follows the set that is active at the save', async () => {
+    store.switchToSet('b');
+    rename(['Work'], ['Office']);
+    store.switchToSet('a');
+    await store.save();
+    expect(movedUpdates()).toEqual([{ alerts: [goal('Job')] }]);
+  });
+
   test('a rename that no longer applies does not take the others with it', async () => {
     store.load([category('Work'), category('Media')]);
     mockServer = { alerts: [goal('Work'), goal('Media')] };

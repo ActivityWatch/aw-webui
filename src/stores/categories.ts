@@ -520,6 +520,7 @@ export const useCategoryStore = defineStore('categories', {
       if (!this.active_set_ids.includes(id)) this.active_set_ids.push(id);
       // Do not call setActiveSets: it would sync the stale pre-import view again.
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
+      checkPendingRenames(this);
       this.classes_unsaved_changes = true;
     },
 

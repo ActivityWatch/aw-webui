@@ -548,6 +548,18 @@ describe('Alerts goal on a deleted category', () => {
     expect(cards.map(text => text.includes('no longer exists'))).toEqual([false, true, false]);
     expect(cards.map(text => text.includes('Current'))).toEqual([true, false, true]);
 
+    // A category kept in an inactive set comes back with that set: don't ask to delete it.
+    useCategoryStore().category_sets = [
+      { id: 'other', categories: [{ name: ['Work', 'Deleted'], rule: { type: 'none' } }] },
+    ];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    useCategoryStore().category_sets = [];
+
     // An empty list is loaded too: then every goal on a category is orphaned.
     useCategoryStore().load([]);
     await wrapper.vm.$nextTick();

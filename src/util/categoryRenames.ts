@@ -22,14 +22,28 @@ export type RenameStep = CategoryRename | CategoryCheck;
 
 /**
  * Follow a category path, or a path below a renamed category, through the steps in order.
- * At a check, a moved path that leads to no category goes back to its original name.
+ * At a check, a moved path that leads to no category goes back to where it was the last
+ * time that view was active, or else to its original name.
  */
 export function movePath(path: string[], steps: RenameStep[]): string[] {
-  return steps.reduce((p, step) => {
-    if ('categories' in step) return step.categories.some(c => _.isEqual(c, p)) ? p : path;
-    const { from, to } = step;
-    return _.isEqual(p.slice(0, from.length), from) ? to.concat(p.slice(from.length)) : p;
-  }, path);
+  const rename = (p: string[], { from, to }: CategoryRename) =>
+    _.isEqual(p.slice(0, from.length), from) ? to.concat(p.slice(from.length)) : p;
+  let p = path;
+  // Where a check sent the path away from, most recent first: switching back takes it there.
+  let left: string[][] = [];
+  for (const step of steps) {
+    if ('categories' in step) {
+      const exists = (q: string[]) => step.categories.some(c => _.isEqual(c, q));
+      if (exists(p)) continue;
+      const next = left.find(exists) ?? path;
+      left = [p, ...left.filter(q => !_.isEqual(q, next))];
+      p = next;
+    } else {
+      p = rename(p, step);
+      left = left.map(q => rename(q, step));
+    }
+  }
+  return p;
 }
 
 /**
