@@ -12,6 +12,7 @@ import {
   Category,
   CategorySet,
   Rule,
+  hasCompilableRegex,
   hasMatchableRegex,
 } from '~/util/classes';
 import { categoryPathLabel } from '~/util/categoryLabels';
@@ -239,9 +240,13 @@ export const useCategoryStore = defineStore('categories', {
         .filter(c => c.rule.type !== null)
         .map(c => {
           // Blank regexes never match (see hasMatchableRegex). Send them as
-          // 'none' so every server treats them the same way.
+          // 'none' so every server treats them the same way. A pattern that
+          // cannot compile is sent the same way: the server would otherwise
+          // reject the whole query (#1482). The rule stays editable in Settings.
           const rule: Rule =
-            c.rule.type === 'regex' && !hasMatchableRegex(c) ? { type: 'none' } : c.rule;
+            c.rule.type === 'regex' && (!hasMatchableRegex(c) || !hasCompilableRegex(c))
+              ? { type: 'none' }
+              : c.rule;
           return [c.name, rule];
         });
     },
