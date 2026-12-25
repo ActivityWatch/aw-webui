@@ -120,6 +120,14 @@ describe('query_editor', () => {
     expect(query).toHaveBeenCalledTimes(366);
   });
 
+  test('shows no total when a day of a split range returns nothing', async () => {
+    query.mockResolvedValue([]);
+    query.mockResolvedValueOnce([{ files: [], languages: [], projects: [], duration: 99 }]);
+    await store.query_editor({ ...options, include_audible: true });
+    // One day's 99 seconds must not stand for the whole year
+    expect(store.editor.duration).toBe(0);
+  });
+
   test('filters each selected device by its own AFK bucket', async () => {
     const hosts = ['laptop', 'desk'];
     store.query_hosts = hosts;

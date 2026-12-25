@@ -1124,7 +1124,12 @@ export const useActivityStore = defineStore('activity', {
           verbose: true,
         });
         this.progress_tick();
-        if (data && data[0]) chunks.push(data[0]);
+        if (!(data && data[0])) {
+          // Don't show some days' totals as if they covered the whole period
+          this.query_editor_completed();
+          return;
+        }
+        chunks.push(data[0]);
       }
       this.query_editor_completed(chunks.length === 1 ? chunks[0] : mergeEditorResults(chunks));
     },
