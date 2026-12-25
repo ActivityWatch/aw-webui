@@ -17,7 +17,8 @@ export function bucketOrigin(bucketId: string): string {
  * Give each computer behind a shared host name a host name of its own.
  *
  * Only host names whose buckets come from more than one computer are changed. A
- * synced computer counts if it has a window bucket; this one counts with any
+ * synced computer counts if it has a window or AFK bucket (an AFK bucket alone
+ * would be matched to another computer's windows); this one counts with any
  * bucket, or its AFK data would be matched to the other one's windows.
  * This computer keeps the plain name, also when it has buckets of that host name
  * but no window bucket. If all of them are synced, the first one by
@@ -26,10 +27,16 @@ export function bucketOrigin(bucketId: string): string {
  */
 export function separateSameNameDevices(buckets: IBucket[]): IBucket[] {
   const origins = new Map<string, Set<string>>();
+  const named = (b: IBucket) => !!b.hostname && b.hostname !== 'unknown';
   buckets.forEach(b => {
-    if (b.type !== 'currentwindow' || !b.hostname || b.hostname === 'unknown') return;
+    if (b.type !== 'currentwindow' || !named(b)) return;
     if (!origins.has(b.hostname)) origins.set(b.hostname, new Set());
     origins.get(b.hostname).add(bucketOrigin(b.id));
+  });
+  // A synced computer with only an AFK bucket would still be paired with
+  // another computer's windows, so it counts too (on host names with windows).
+  buckets.forEach(b => {
+    if (b.type === 'afkstatus' && named(b)) origins.get(b.hostname)?.add(bucketOrigin(b.id));
   });
   // Buckets recorded here (afk, browser, ...) belong to this computer even
   // without a window bucket, so it keeps the plain name ahead of a synced one.

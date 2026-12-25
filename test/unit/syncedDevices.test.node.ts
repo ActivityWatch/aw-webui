@@ -62,6 +62,16 @@ describe('computers with the same host name', () => {
     expect(store.bucketsAFK(other)).toEqual(['aw-watcher-afk_fedora-synced-from-id-a']);
   });
 
+  test('AFK data of one synced computer is not matched to the windows of another', () => {
+    const afkOnly = computer('fedora', 'id-a').filter(b => b.type === 'afkstatus');
+    const { store, hosts } = load(afkOnly, computer('fedora', 'id-b'));
+    const other = 'fedora (synced from id-b)';
+    expect([...hosts].sort()).toEqual([other]);
+    expect(store.bucketsAFK('fedora')).toEqual(['aw-watcher-afk_fedora-synced-from-id-a']);
+    expect(store.bucketsAFK(other)).toEqual(['aw-watcher-afk_fedora-synced-from-id-b']);
+    expect(store.bucketsWindow(other)).toEqual(['aw-watcher-window_fedora-synced-from-id-b']);
+  });
+
   test('are two devices, each with its own buckets', () => {
     const { store, hosts } = load(computer('fedora'), computer('fedora', 'fedora'));
     const other = 'fedora (synced from fedora)';
