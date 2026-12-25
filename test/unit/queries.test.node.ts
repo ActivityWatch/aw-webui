@@ -65,6 +65,7 @@
  */
 
 import {
+  browserSearchQuery,
   analysisContextQuery,
   appQuery,
   browser_appname_regex,
@@ -1365,5 +1366,36 @@ describe('exclude_categories', () => {
   test('appQuery passes the list to the Android path', () => {
     const q = appQuery('aw-watcher-android-test', categories, [], false, 100, [['Work']]);
     expect(q.join('\n')).toContain('exclude_keyvals(events, "$category", [["Work"]])');
+  });
+});
+
+describe('regexes ending in a backslash', () => {
+  // Both servers read `\"` as an escaped quote, so a literal ending in `\\"` never closes.
+  const regex = 'C:\\\\';
+  const literal = '"C:\\\\(?:)"';
+  const params: DesktopQueryParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    always_active_pattern: regex,
+    categories: [
+      [['Work'], { type: 'regex', regex }],
+      [['Code'], { type: 'regex', regex: '\\bvim\\b' }],
+      [['Empty'], { type: 'none' }],
+    ],
+    filter_categories: [],
+  };
+
+  test('category rules close their literal, and other rules are unchanged', () => {
+    expect(canonicalEvents(params)).toContain(
+      `[[["Work"],{"type":"regex","regex":${literal}}],` +
+        '[["Code"],{"type":"regex","regex":"\\bvim\\b"}],[["Empty"],{"type":"none"}]]'
+    );
+    expect(params.categories[0][1].regex).toBe(regex);
+  });
+
+  test('the always-active pattern and browser search close their literal', () => {
+    expect(canonicalEvents(params)).toContain(`filter_keyvals_regex(events, "app", ${literal})`);
+    expect(browserSearchQuery(['web'], regex).join('\n')).toContain('"(?i)C:\\\\(?:)"');
   });
 });

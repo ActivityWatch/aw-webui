@@ -77,6 +77,13 @@ function escape_doublequote(s: string) {
   return s.replace(/"/g, '\\"');
 }
 
+// Both servers read a backslash before a quote as an escaped quote, so a regex
+// ending in a backslash (`C:\\`) would never close its string literal and the
+// whole query would fail to parse. An empty group matches the same text.
+function closeTrailingBackslash(regex: string): string {
+  return regex.endsWith('\\') ? regex + '(?:)' : regex;
+}
+
 // Hostname safe for using as a variable name
 export function safeHostname(hostname: string): string {
   return hostname.replace(/[^a-zA-Z0-9_]/g, '');
@@ -240,10 +247,15 @@ export function canonicalEvents(
 ): string {
   // Needs escaping for regex patterns like '\w' to work (JSON.stringify adds extra unnecessary escaping)
   const categories_str = params.categories
-    ? JSON.stringify(params.categories).replace(/\\\\/g, '\\')
+    ? JSON.stringify(
+        params.categories.map(([name, rule]) => [
+          name,
+          rule?.regex ? { ...rule, regex: closeTrailingBackslash(rule.regex) } : rule,
+        ])
+      ).replace(/\\\\/g, '\\')
     : '';
   const always_active_pattern_str = isDesktopParams(params)
-    ? params.always_active_pattern
+    ? closeTrailingBackslash(params.always_active_pattern ?? '')
     : undefined;
   const cat_filter_str = JSON.stringify(params.filter_categories);
   const hide_str =
@@ -768,7 +780,10 @@ export function browserSearchQuery(browserBuckets: string[], pattern: string): s
   // needs a single backslash, so patterns like '\d' must be un-escaped to match
   // (same treatment as `categories_str` in canonicalEvents).
   // Match window search's ignore_case rule for both URL and title matches.
-  const escapedPattern = JSON.stringify('(?i)' + pattern).replace(/\\\\/g, '\\');
+  const escapedPattern = JSON.stringify('(?i)' + closeTrailingBackslash(pattern)).replace(
+    /\\\\/g,
+    '\\'
+  );
   let code = 'browser_results = [];';
   // Use numeric indices as variable-name suffixes so every bucket is queried
   // regardless of whether its name matches a known browser — this also handles
