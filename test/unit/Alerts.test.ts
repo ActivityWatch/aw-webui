@@ -269,6 +269,8 @@ describe('Alerts goal progress', () => {
       [{ duration: seconds, data: { $category: ['Work', 'Code'] } }],
       stored
     );
+    useCategoryStore().load([{ name: ['Work', 'Code'], rule: { type: 'none' } }]);
+    await wrapper.vm.$nextTick();
 
     expect(wrapper.find('.text-success').exists()).toBe(complete);
     expect(wrapper.find('.text-muted[name="times"]').exists()).toBe(!complete);
@@ -521,5 +523,58 @@ describe('Alerts auto-refresh', () => {
     await flush();
     expect(query).toHaveBeenCalledTimes(callsWhileMounted);
     expect(wrapper.vm.running_interval).toBeNull();
+  });
+});
+
+describe('Alerts goal on a deleted category', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  test('says the category is gone instead of showing no time', async () => {
+    const { wrapper } = mountAlerts({
+      full: true,
+      storedAlerts: [
+        { name: 'kept', category: ['Work'], goal: 10 },
+        { name: 'gone', category: ['Work', 'Deleted'], goal: 10 },
+        { name: 'rest', category: ['Uncategorized'], goal: 10 },
+      ],
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    useCategoryStore().load([{ name: ['Work', 'Code'], rule: { type: 'none' } }]);
+    await wrapper.vm.$nextTick();
+
+    const cards = wrapper.findAll('.card').wrappers.map(card => card.text());
+    expect(cards.map(text => text.includes('no longer exists'))).toEqual([false, true, false]);
+    expect(cards.map(text => text.includes('Current'))).toEqual([true, false, true]);
+
+    // A category kept in an inactive set comes back with that set: don't ask to delete it.
+    useCategoryStore().category_sets = [
+      { id: 'other', categories: [{ name: ['Work', 'Deleted'], rule: { type: 'none' } }] },
+    ];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    // Not when that set is active: a category deleted there is hidden by a tombstone.
+    useCategoryStore().active_set_ids = ['default', 'other'];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    useCategoryStore().category_sets = [];
+
+    // An empty list is loaded too: then every goal on a category is orphaned.
+    useCategoryStore().load([]);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+      true,
+      true,
+      false,
+    ]);
   });
 });
