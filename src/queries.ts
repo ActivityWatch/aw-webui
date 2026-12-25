@@ -674,7 +674,8 @@ export function chromeAppnameRegex(excludeForks: Iterable<string> = []): string 
   return `(?i)^(${alts.join('|')})`;
 }
 
-const ZEN_APPNAME_PATTERN = '^zen([- ]browser)?(\\.exe)?$';
+// The Nix package starts Zen as zen-beta or zen-twilight.
+const ZEN_APPNAME_PATTERN = '^zen([- ](browser|beta|twilight))?(\\.exe)?$';
 
 // Zen can use the Firefox extension build, including before switching bucket names.
 function firefoxAppnameRegex(): string {
