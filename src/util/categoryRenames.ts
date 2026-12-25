@@ -103,7 +103,15 @@ export async function saveRenamedPaths(renames: RenameStep[]): Promise<void> {
           headers: { 'Content-Type': 'application/json' },
         });
       } else {
-        await useSettingsStore().update(moved);
+        const store = useSettingsStore();
+        const previous = _.cloneDeep({ [key]: store[key] });
+        try {
+          await store.update(moved);
+        } catch (error) {
+          // update() patches the store before persisting: undo that, as persistAlerts does.
+          store.$patch(previous);
+          throw error;
+        }
       }
     }
     for (const r of todo) applied.set(r, (applied.get(r) ?? new Set()).add(key));

@@ -6,8 +6,9 @@ import { moveSettingsPaths } from '~/util/categoryRenames';
 let mockServer: Record<string, any>;
 const mockUpdate = jest.fn();
 const mockPost = jest.fn();
+const mockPatch = jest.fn();
 jest.mock('~/stores/settings', () => ({
-  useSettingsStore: () => ({ update: mockUpdate }),
+  useSettingsStore: () => ({ update: mockUpdate, $patch: mockPatch, alerts: ['stored'] }),
 }));
 jest.mock('~/util/awclient', () => ({
   getClient: () => ({ get_settings: async () => mockServer, req: { post: mockPost } }),
@@ -41,6 +42,7 @@ const rename = (from: string[], to: string[]) =>
 beforeEach(() => {
   mockServer = {};
   mockUpdate.mockReset().mockResolvedValue(undefined);
+  mockPatch.mockReset();
   mockPost.mockReset().mockResolvedValue(undefined);
   setActivePinia(createPinia());
   store = useCategoryStore();
@@ -107,6 +109,8 @@ test('a failed update is reported and retried by the next save', async () => {
   rename(['Work'], ['Job']);
   await expect(store.save()).rejects.toThrow('offline');
   expect(store.classes_unsaved_changes).toBe(true);
+  // The store goes back to what the server still holds.
+  expect(mockPatch).toHaveBeenCalledWith({ alerts: ['stored'] });
 
   await store.save();
   expect(movedUpdates()).toEqual(Array(2).fill({ alerts: [goal('Job')] }));
