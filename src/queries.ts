@@ -645,6 +645,9 @@ function browsersWithBuckets(browserbuckets: string[]): [string, string][] {
 // the same way (#898). It's listed here rather than in browser_appname_regex.helium
 // so it gets the same dedicated-bucket exclusion as Arc/Dia below.
 //
+// Roar is a Chromium browser that runs the Chrome Web Store extension build, so its
+// events land in the chrome bucket too.
+//
 // Ungoogled Chromium runs the Chrome Web Store extension build the same way as the
 // other forks, so its events land in the chrome bucket too. Its process name
 // ("ungoogled-chromium", "ungoogled_chromium", "Ungoogled Chromium") does not start
@@ -661,6 +664,7 @@ const CHROME_FORK_ALTS: Record<string, string> = {
   arc: 'arc(\\.exe)?$',
   dia: 'dia(\\.exe)?$',
   helium: 'helium(\\.exe)?$',
+  roar: 'roar(\\.exe)?$',
 };
 
 export function chromeAppnameRegex(excludeForks: Iterable<string> = []): string {

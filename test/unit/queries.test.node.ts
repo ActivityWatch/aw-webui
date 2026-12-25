@@ -19,6 +19,8 @@
  *             (macOS bundle ID retained as exact: 'company.thebrowser.dia')
  *             Helium running the Chrome Web Store extension build (#898):
  *             'Helium', 'helium.exe'
+ *             Roar running the Chrome Web Store extension build:
+ *             'Roar', 'Roar.exe'
  *             Ungoogled Chromium, which also runs the Chrome Web Store extension
  *             build but whose process name does not start with 'chromium':
  *             'ungoogled-chromium', 'ungoogled_chromium', 'Ungoogled Chromium',
@@ -120,6 +122,9 @@ describe('browser_appname_regex', () => {
       // Helium running the Chrome Web Store extension build (#898)
       'Helium',
       'helium.exe',
+      // Roar running the Chrome Web Store extension build
+      'Roar',
+      'Roar.exe',
       // Ungoogled Chromium via the Chrome Web Store extension build; its process
       // name does not start with 'chromium' so the base alternatives miss it.
       'ungoogled-chromium',
@@ -144,6 +149,7 @@ describe('browser_appname_regex', () => {
     expect(re.test('arcade')).toBe(false);
     expect(re.test('Dialog')).toBe(false);
     expect(re.test('Heliumburger')).toBe(false);
+    expect(re.test('Roaring')).toBe(false);
   });
 
   test('chrome exact list includes the Dia macOS bundle id', () => {
