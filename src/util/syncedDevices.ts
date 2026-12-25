@@ -16,7 +16,9 @@ export function bucketOrigin(bucketId: string): string {
 /**
  * Give each computer behind a shared host name a host name of its own.
  *
- * Only host names with window buckets from more than one origin are changed.
+ * Only host names whose buckets come from more than one computer are changed. A
+ * synced computer counts if it has a window bucket; this one counts with any
+ * bucket, or its AFK data would be matched to the other one's windows.
  * This computer keeps the plain name, also when it has buckets of that host name
  * but no window bucket. If all of them are synced, the first one by
  * bucket id does: the one whose data the plain name stood for before they were
@@ -31,12 +33,14 @@ export function separateSameNameDevices(buckets: IBucket[]): IBucket[] {
   });
   // Buckets recorded here (afk, browser, ...) belong to this computer even
   // without a window bucket, so it keeps the plain name ahead of a synced one.
-  const local = new Set(buckets.filter(b => !bucketOrigin(b.id)).map(b => b.hostname));
+  buckets.forEach(b => {
+    if (!bucketOrigin(b.id)) origins.get(b.hostname)?.add('');
+  });
   return buckets.map(b => {
     const shared = origins.get(b.hostname);
     if (!shared || shared.size < 2) return b;
     const source = bucketOrigin(b.id);
-    const keeper = shared.has('') || local.has(b.hostname) ? '' : [...shared].sort()[0];
+    const keeper = shared.has('') ? '' : [...shared].sort()[0];
     if (source === keeper) return b;
     return { ...b, hostname: `${b.hostname} (synced from ${source})` };
   });

@@ -51,6 +51,17 @@ describe('computers with the same host name', () => {
     expect(byId['aw-watcher-window_fedora-synced-from-id-b']).toBe('fedora (synced from id-b)');
   });
 
+  test('AFK data recorded here is not matched to the windows of one synced computer', () => {
+    // E.g. GNOME on Wayland, where the window watcher does not run.
+    const localAfk = computer('fedora').filter(b => b.type === 'afkstatus');
+    const { store, hosts } = load(localAfk, computer('fedora', 'id-a'));
+    const other = 'fedora (synced from id-a)';
+    expect(hosts).toEqual([other]);
+    expect(store.bucketsAFK('fedora')).toEqual(['aw-watcher-afk_fedora']);
+    expect(store.bucketsWindow(other)).toEqual(['aw-watcher-window_fedora-synced-from-id-a']);
+    expect(store.bucketsAFK(other)).toEqual(['aw-watcher-afk_fedora-synced-from-id-a']);
+  });
+
   test('are two devices, each with its own buckets', () => {
     const { store, hosts } = load(computer('fedora'), computer('fedora', 'fedora'));
     const other = 'fedora (synced from fedora)';
