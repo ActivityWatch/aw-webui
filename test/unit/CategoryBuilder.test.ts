@@ -613,6 +613,18 @@ describe('CategoryBuilder embedded in the category editor', () => {
     expect(categories.classes_unsaved_changes).toBe(dirty);
   });
 
+  test('New rule → Cancel keeps existing subcategories of the draft name', async () => {
+    // 'Games' exists only as the parent of 'Games>Chess'; cancelling a draft named
+    // 'Games' must drop only the draft, not the subtree (removeClass cascades).
+    // With an entry of its own, the subtree would stay in any case.
+    categories.addClass({ name: ['Games', 'Chess'], rule: { type: 'regex', regex: 'chess' } });
+    expect(names()).not.toContain('Games');
+    wrapper.vm.createRule('Games');
+    await wrapper.vm.createRuleCancel();
+    expect(names()).toContain('Games>Chess');
+    expect(names()).not.toContain('Games');
+  });
+
   test('New rule opens the modal by putting the placeholder in the store', async () => {
     // CategoryEditModal renders only for a non-null id, so holding the draft
     // out of the store made New rule do nothing at all.

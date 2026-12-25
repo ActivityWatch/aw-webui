@@ -4,6 +4,7 @@ import BootstrapVue, { BModal } from 'bootstrap-vue';
 import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
 import CategoryEditModalComponent from '~/components/CategoryEditModal.vue';
 import { useCategoryStore } from '~/stores/categories';
+import { splitRegexPipe } from '~/util/validate';
 
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
 const CategoryEditModal: any = CategoryEditModalComponent;
@@ -136,6 +137,7 @@ describe('CategoryEditModal field-scoped rules', () => {
       $nextTick: callback => callback(),
       $refs: { edit: { hide: jest.fn() } },
       priorityFromInput: CategoryEditModal.methods.priorityFromInput,
+      storedRegex: CategoryEditModal.methods.storedRegex,
     };
     return {
       vm,
@@ -203,6 +205,7 @@ describe('CategoryEditModal rule priority', () => {
       $refs: { edit: { hide: jest.fn() } },
       priorityFromInput: CategoryEditModal.methods.priorityFromInput,
       priorityFromRule: CategoryEditModal.methods.priorityFromRule,
+      storedRegex: CategoryEditModal.methods.storedRegex,
       categoryId: null as number | null,
     };
     return { vm, updateClass };
@@ -280,6 +283,103 @@ describe('CategoryEditModal rule priority', () => {
     };
 
     expect(CategoryEditModal.computed.validPriority.call(vm)).toBe(false);
+  });
+});
+
+describe('CategoryEditModal removeClass', () => {
+  // Mimic vue-i18n's two-form choice ("singular | plural") with the real en message.
+  const $tc = (key: string, count: number, params: Record<string, unknown>) => {
+    expect(key).toBe('ui.categoryEditor.removeWithSubcategories');
+    const forms = en.ui.categoryEditor.removeWithSubcategories.split(' | ');
+    return forms[count === 1 ? 0 : 1].replace(/\{(\w+)\}/g, (_m, k) =>
+      String({ count, ...params }[k])
+    );
+  };
+  const $t = (key: string) => key;
+
+  function setup() {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: ['Media'], rule: { type: 'none' } },
+    ]);
+    return store;
+  }
+
+  function vmFor(store, categoryId, answer?: boolean) {
+    return {
+      categoryStore: store,
+      categoryId,
+      $tc,
+      $t,
+      $bvModal: { msgBoxConfirm: jest.fn(async () => answer) },
+      $refs: { edit: { hide: jest.fn() } },
+      removeClass: CategoryEditModal.methods.removeClass,
+    };
+  }
+
+  test('asks before removing a parent and keeps the tree if cancelled', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Work']).id, false);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(false);
+    expect(vm.$bvModal.msgBoxConfirm).toHaveBeenCalledWith(
+      'Remove "Work" and its subcategory?',
+      expect.objectContaining({ okVariant: 'danger' })
+    );
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
+  });
+
+  test('a dismissed question (null) also keeps the tree', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Work']).id, null);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(false);
+    expect(store.classes).toHaveLength(3);
+  });
+
+  test('removes the subtree after a yes', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Work']).id, true);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(store.classes.map(c => c.name)).toEqual([['Media']]);
+  });
+
+  test('closes the editor only after a yes', async () => {
+    const store = setup();
+    const no = vmFor(store, store.get_category(['Work']).id, false);
+    await CategoryEditModal.methods.removeAndClose.call(no);
+    expect(no.$refs.edit.hide).not.toHaveBeenCalled();
+
+    const yes = vmFor(store, store.get_category(['Work']).id, true);
+    await CategoryEditModal.methods.removeAndClose.call(yes);
+    expect(yes.$refs.edit.hide).toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Media']]);
+  });
+
+  test('is fine when removing the category destroyed the editor', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Media']).id);
+    vm.$refs = {} as any;
+    await CategoryEditModal.methods.removeAndClose.call(vm);
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming']]);
+  });
+
+  test('does not warn about subcategories while a same-named entry remains', async () => {
+    const store = setup();
+    const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
+    const vm = vmFor(store, draftId);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
+  });
+
+  test('removes a leaf without a question', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Work', 'Programming']).id);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Media']]);
   });
 });
 
@@ -399,6 +499,58 @@ describe('CategoryEditModal invalid legacy scores', () => {
   });
 });
 
+describe('CategoryEditModal regex round trip', () => {
+  const handleSubmit = vm => CategoryEditModal.methods.handleSubmit.call(vm);
+
+  function ctx(regex: string, rulePatterns?: string[]) {
+    const updateClass = jest.fn();
+    const vm: any = {
+      editing: {
+        id: 1,
+        name: 'Browser',
+        parent: ['Work'],
+        rule: { type: 'regex', regex },
+        rulePatterns: rulePatterns ?? splitRegexPipe(regex),
+        savedEmptyRows: splitRegexPipe(regex).map(pattern => pattern === ''),
+        originalRegex: regex,
+        match_fields: [],
+        inherit_color: true,
+        color: null,
+        inherit_score: true,
+        score: null,
+        priority: null,
+      },
+      storedRegex: CategoryEditModal.methods.storedRegex,
+      checkFormValidity: () => true,
+      categoryStore: { updateClass },
+      $nextTick: callback => callback(),
+      $refs: { edit: { hide: jest.fn() } },
+      priorityFromInput: CategoryEditModal.methods.priorityFromInput,
+    };
+    return { vm, updateClass };
+  }
+
+  test('unedited save writes the original regex, including empty alternatives', () => {
+    const original = 'a||b';
+    const { vm, updateClass } = ctx(original);
+    handleSubmit(vm);
+    expect(updateClass.mock.calls[0][0].rule.regex).toBe(original);
+  });
+
+  test('unedited save keeps surrounding spaces in alternatives', () => {
+    const original = 'Google Chrome| - YouTube';
+    const { vm, updateClass } = ctx(original);
+    handleSubmit(vm);
+    expect(updateClass.mock.calls[0][0].rule.regex).toBe(original);
+  });
+
+  test('edited patterns are joined without trimming', () => {
+    const { vm, updateClass } = ctx('foo|bar', ['Google Chrome', ' - YouTube']);
+    handleSubmit(vm);
+    expect(updateClass.mock.calls[0][0].rule.regex).toBe('Google Chrome| - YouTube');
+  });
+});
+
 describe('CategoryEditModal mounted score round trip', () => {
   test.each([
     [0, 0, false],
@@ -483,6 +635,106 @@ describe('CategoryEditModal mounted score round trip', () => {
   });
 });
 
+// The score only shows up in the Score visualization, which is not part of the
+// default views, so the editor says where to find it.
+// See https://github.com/ActivityWatch/aw-webui/issues/1364
+describe('CategoryEditModal score hint', () => {
+  // Resolves keys against a locale and fills {named} placeholders, like vue-i18n.
+  function translator(messages) {
+    return (key: string, params: Record<string, string> = {}) => {
+      const message = key.split('.').reduce((node, part) => node && node[part], messages);
+      if (typeof message !== 'string') return key;
+      return message.replace(/\{(\w+)\}/g, (match, name) => params[name] ?? match);
+    };
+  }
+
+  async function openModal({ score = undefined as any, messages = en as any } = {}) {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([{ name: ['Work'], rule: { type: 'none' }, data: { score } }]);
+    const categoryId = store.get_category(['Work']).id;
+    const wrapper = mount(CategoryEditModal, {
+      localVue,
+      pinia,
+      propsData: { categoryId },
+      mocks: { $t: translator(messages) },
+      stubs: {
+        'color-picker': true,
+        icon: true,
+        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      },
+    });
+    await localVue.nextTick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return { wrapper, categoryId };
+  }
+
+  const hintOf = (wrapper, categoryId) => wrapper.find(`#category-score-hint-${categoryId}`);
+
+  test('names the Score visualization and the buttons that add it', async () => {
+    const { wrapper, categoryId } = await openModal();
+    try {
+      expect(hintOf(wrapper, categoryId).text()).toBe(
+        'Scores add up in the Score visualization. To show it on the Activity page, ' +
+          'click Edit view, then Add visualization, and choose Score from the new ' +
+          'panel’s settings menu. Click Save to keep it.'
+      );
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('is shown while the score is inherited, when there is no score input', async () => {
+    const { wrapper, categoryId } = await openModal();
+    try {
+      expect((wrapper.vm as any).editing.inherit_score).toBe(true);
+      expect(hintOf(wrapper, categoryId).exists()).toBe(true);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('describes the score input, next to the error when the score is invalid', async () => {
+    const { wrapper, categoryId } = await openModal({ score: 3 });
+    try {
+      const input = () => wrapper.find('input[aria-describedby]');
+      expect(input().attributes('aria-describedby')).toBe(`category-score-hint-${categoryId}`);
+
+      await input().setValue('abc');
+      expect(input().attributes('aria-describedby')).toBe(
+        `category-score-error-${categoryId} category-score-hint-${categoryId}`
+      );
+      expect(wrapper.find(`#category-score-error-${categoryId}`).exists()).toBe(true);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('uses the translated button labels of the current locale', async () => {
+    const de = (await import('~/i18n/locales/de')).default as any;
+    const { wrapper, categoryId } = await openModal({ messages: de });
+    try {
+      const hint = hintOf(wrapper, categoryId).text();
+      for (const label of [
+        de.visualizations.score,
+        de.nav.activity,
+        de.activityView.editView,
+        de.activityView.addVisualization,
+        de.activityView.save,
+      ]) {
+        expect(hint).toContain(`„${label}“`);
+      }
+      expect(hint).not.toMatch(/\{\w+\}/);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+});
+
 describe('CategoryEditModal parent picker', () => {
   const parentChoices = (editing: string[]) => {
     setActivePinia(createPinia());
@@ -520,6 +772,289 @@ describe('CategoryEditModal parent picker', () => {
       [],
       ['Media'],
     ]);
+  });
+});
+
+describe('CategoryEditModal mounted regex rows', () => {
+  async function openModal(regex: any) {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([{ name: ['Browser'], rule: { type: 'regex', regex } }]);
+    const wrapper = mount(CategoryEditModal, {
+      localVue,
+      pinia,
+      propsData: { categoryId: store.get_category(['Browser']).id },
+      stubs: {
+        'color-picker': true,
+        icon: true,
+        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      },
+    });
+    await localVue.nextTick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const rows = () => wrapper.findAll('input[aria-label^="Pattern "]');
+    const save = async () => {
+      wrapper.findComponent(BModal).vm.$emit('ok', { preventDefault: jest.fn() });
+      await localVue.nextTick();
+      return store.get_category(['Browser']).rule.regex;
+    };
+    return { wrapper, rows, save };
+  }
+
+  test('editing another row and adding an unused row keep existing empty alternatives', async () => {
+    const { wrapper, rows, save } = await openModal('Slack||Discord|');
+    try {
+      expect(rows().length).toBe(4);
+      await rows().at(2).setValue('Discord Canary');
+      await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
+      expect(rows().length).toBe(5);
+      expect(await save()).toBe('Slack||Discord Canary|');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('add, type, remove an earlier row, and save use the rendered controls', async () => {
+    const { wrapper, rows, save } = await openModal('Slack||Discord');
+    try {
+      await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
+      await rows().at(3).setValue(' - YouTube');
+      await wrapper.find('button[aria-label="Remove pattern 1"]').trigger('click');
+      expect(rows().length).toBe(3);
+      expect(await save()).toBe('|Discord| - YouTube');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test.each(['', 'Chrome|Firefox'])(
+    'clearing a non-empty row does not create an empty alternative: %s',
+    async regex => {
+      const { wrapper, rows, save } = await openModal(regex);
+      try {
+        if (!regex) {
+          await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
+          await rows().at(1).setValue('Firefox');
+        } else {
+          await rows().at(0).setValue('');
+        }
+        expect(await save()).toBe('Firefox');
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
+
+  test('removing a saved empty alternative then adding a placeholder does not resurrect it', async () => {
+    const { wrapper, save } = await openModal('Firefox|');
+    try {
+      await wrapper.find('button[aria-label="Remove pattern 2"]').trigger('click');
+      await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
+      expect(await save()).toBe('Firefox');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test.each([
+    ['Chrome\\', 'Firefox'],
+    ['(Chrome', 'Firefox)'],
+    ['[Chrome', 'Firefox]'],
+  ])('rejects incomplete rows %j and %j even when their join compiles', async (first, second) => {
+    const { wrapper, rows, save } = await openModal('Chrome|Firefox');
+    try {
+      await rows().at(0).setValue(first);
+      await rows().at(1).setValue(second);
+      expect((wrapper.vm as any).validPattern).toBe(false);
+      expect((wrapper.vm as any).canSubmit).toBe(false);
+      expect(await save()).toBe('Chrome|Firefox');
+      await rows().at(0).setValue('Chromium');
+      await rows().at(1).setValue('Firefox');
+      expect((wrapper.vm as any).canSubmit).toBe(true);
+      expect(await save()).toBe('Chromium|Firefox');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('allows pasting top-level alternatives into a row', async () => {
+    const { wrapper, rows, save } = await openModal('Chrome');
+    try {
+      await rows().at(0).setValue('Chrome|Firefox');
+      expect((wrapper.vm as any).canSubmit).toBe(true);
+      expect(await save()).toBe('Chrome|Firefox');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test.each([42, true, {}, ['Chrome'], null, undefined])(
+    'opens a non-string saved regex %j as an invalid blank row that can be repaired',
+    async regex => {
+      const { wrapper, rows, save } = await openModal(regex);
+      try {
+        expect(rows().length).toBe(1);
+        expect((rows().at(0).element as HTMLInputElement).value).toBe('');
+        expect((wrapper.vm as any).canSubmit).toBe(false);
+        await save();
+        expect(wrapper.emitted('ok')).toBeUndefined();
+        await rows().at(0).setValue('Firefox');
+        expect((wrapper.vm as any).canSubmit).toBe(true);
+        expect(await save()).toBe('Firefox');
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
+
+  test.each(['Chrome\\|Firefox', '(Chrome|Firefox)', '[]|a]|Firefox', 'Chrome||Firefox|'])(
+    'preserves untouched saved regex %s byte-for-byte',
+    async regex => {
+      const { wrapper, save } = await openModal(regex);
+      try {
+        expect((wrapper.vm as any).canSubmit).toBe(true);
+        expect(await save()).toBe(regex);
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
+
+  test('cannot remove the last row', async () => {
+    const { wrapper, rows } = await openModal('Firefox');
+    try {
+      const remove = wrapper.find('button[aria-label="Remove pattern 1"]');
+      expect(remove.attributes('disabled')).toBeDefined();
+      await remove.trigger('click');
+      expect(rows().length).toBe(1);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+});
+
+// One pattern per field, all of which have to match (ActivityWatch/aw-webui 939).
+describe('CategoryEditModal a pattern for each field', () => {
+  async function openModal(rule: any) {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([{ name: ['Remote'], rule }]);
+    const wrapper = mount(CategoryEditModal, {
+      localVue,
+      pinia,
+      propsData: { categoryId: store.get_category(['Remote']).id },
+      stubs: {
+        'color-picker': true,
+        icon: true,
+        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      },
+    });
+    await localVue.nextTick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const toggle = () =>
+      wrapper
+        .findAll('.custom-switch')
+        .filter(w => w.text() === en.ui.categoryEditor.byField)
+        .at(0)
+        .find('input');
+    const field = (name: string) => wrapper.find(`input[aria-label="Pattern ${name}"]`);
+    const canSubmit = () => (wrapper.vm as any).canSubmit;
+    const save = async () => {
+      wrapper.findComponent(BModal).vm.$emit('ok', { preventDefault: jest.fn() });
+      await localVue.nextTick();
+      return store.get_category(['Remote']).rule;
+    };
+    return { wrapper, toggle, field, canSubmit, save };
+  }
+
+  test('turns a pattern into one for each field, and leaves out blank fields', async () => {
+    const { wrapper, toggle, field, canSubmit, save } = await openModal({
+      type: 'regex',
+      regex: 'office',
+      select_keys: ['title'],
+      ignore_case: true,
+      priority: 7,
+    });
+    try {
+      expect(field('app').exists()).toBe(false);
+      await toggle().setChecked(true);
+      expect(field('1').exists()).toBe(false);
+      expect(canSubmit()).toBe(false); // nothing filled in yet
+      await field('app').setValue('(');
+      expect(canSubmit()).toBe(false);
+      await field('app').setValue('mstsc\\.exe');
+      expect(canSubmit()).toBe(true);
+      expect(await save()).toEqual({
+        type: 'regex',
+        regex: '', // for servers that don't know `fields`
+        fields: { app: 'mstsc\\.exe' },
+        ignore_case: true,
+        priority: 7,
+      });
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('switching there and back keeps the pattern that was typed', async () => {
+    const rule = { type: 'regex', regex: 'office|home', select_keys: ['title'] };
+    const { wrapper, toggle, save } = await openModal(rule);
+    try {
+      await toggle().setChecked(true);
+      await toggle().setChecked(false);
+      expect(await save()).toEqual(rule);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('a saved rule opens with its fields, also ones the editor does not offer', async () => {
+    const rule = { type: 'regex', regex: '', fields: { app: 'firefox', url: 'example' } };
+    const { wrapper, toggle, field, save } = await openModal(rule);
+    try {
+      expect((toggle().element as HTMLInputElement).checked).toBe(true);
+      expect((field('url').element as HTMLInputElement).value).toBe('example');
+      expect(await save()).toEqual(rule);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('switching a saved rule back to one pattern drops the fields', async () => {
+    const { wrapper, toggle, field, canSubmit, save } = await openModal({
+      type: 'regex',
+      fields: { app: 'mstsc', title: 'office' },
+    });
+    try {
+      await toggle().setChecked(false);
+      expect(canSubmit()).toBe(false);
+      await field('1').setValue('office');
+      expect(await save()).toEqual({ type: 'regex', regex: 'office' });
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('warns about a broad rule only when every field is broad', async () => {
+    const { wrapper, field } = await openModal({
+      type: 'regex',
+      fields: { app: '.*', title: 'office' },
+    });
+    try {
+      expect((wrapper.vm as any).broad_pattern).toBe(false);
+      await field('title').setValue('.*');
+      expect((wrapper.vm as any).broad_pattern).toBe(true);
+    } finally {
+      wrapper.destroy();
+    }
   });
 });
 
@@ -752,5 +1287,70 @@ describe('CategoryEditModal collision feedback', () => {
 
   test('the descendant message names the conflicting path', () => {
     expect(en.ui.categoryEditor.descendantTaken).toContain('{path}');
+  });
+});
+
+describe('CategoryEditModal default priority placeholder', () => {
+  const placeholder = parent =>
+    CategoryEditModal.computed.priorityPlaceholder.call({
+      editing: { parent },
+      $t: key => (key === 'settings.categorization.priorityDefault' ? 'Default' : key),
+    });
+
+  test.each([
+    [[], 'Default (10)'],
+    [['Work'], 'Default (20)'],
+    [['Work', 'Programming'], 'Default (30)'],
+    [[null], 'Default (10)'],
+    [null, 'Default (10)'],
+  ])('with parent %j shows %s', (parent, expected) => {
+    expect(placeholder(parent)).toBe(expected);
+  });
+
+  test('follows the parent picker in the mounted modal', async () => {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'vim' } },
+    ]);
+    const categoryId = store.get_category(['Work', 'Programming']).id;
+    const wrapper = mount(CategoryEditModal, {
+      localVue,
+      pinia,
+      propsData: { categoryId },
+      mocks: {
+        $t: key =>
+          key === 'settings.categorization.priorityDefault'
+            ? en.settings.categorization.priorityDefault
+            : key,
+      },
+      stubs: {
+        'color-picker': true,
+        icon: true,
+        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      },
+    });
+    try {
+      await localVue.nextTick();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const priorityInput = () =>
+        wrapper
+          .findAllComponents({ name: 'BInputGroup' })
+          .wrappers.find(group => group.text().includes('settings.categorization.priority'))
+          .find('input').element as HTMLInputElement;
+      expect(priorityInput().placeholder).toBe('Default (20)');
+      expect(priorityInput().value).toBe('');
+
+      (wrapper.vm as any).editing.parent = [];
+      await localVue.nextTick();
+      expect(priorityInput().placeholder).toBe('Default (10)');
+    } finally {
+      wrapper.destroy();
+    }
   });
 });

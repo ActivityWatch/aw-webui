@@ -208,6 +208,24 @@ function saveSnapshot(state: State) {
   });
 }
 
+// Entries that removeClass(id) would also drop: the descendants of `id`.
+// Empty when another entry with the same name remains, because that entry
+// keeps the subtree's parent alive (no id-less implicit parent appears).
+function removalDescendants(classes: Category[], id: number): Category[] {
+  const removed = classes.find((c: Category) => c.id === id);
+  if (!removed) {
+    return [];
+  }
+  const depth = removed.name.length;
+  if (classes.some((c: Category) => c.id !== id && _.isEqual(c.name, removed.name))) {
+    return [];
+  }
+  return classes.filter(
+    (c: Category) =>
+      c.id !== id && c.name.length > depth && _.isEqual(removed.name, c.name.slice(0, depth))
+  );
+}
+
 export const useCategoryStore = defineStore('categories', {
   state: (): State => ({
     classes: [],
@@ -240,9 +258,11 @@ export const useCategoryStore = defineStore('categories', {
         .map(c => {
           // Blank regexes never match (see hasMatchableRegex). Send them as
           // 'none' so every server treats them the same way.
-          const rule: Rule =
-            c.rule.type === 'regex' && !hasMatchableRegex(c) ? { type: 'none' } : c.rule;
-          return [c.name, rule];
+          if (c.rule.type === 'regex' && !hasMatchableRegex(c)) return [c.name, { type: 'none' }];
+          // An older aw-server-rust fails the whole query for a rule without
+          // `regex`; with an empty one it only matches nothing.
+          if (c.rule.fields) return [c.name, { ...c.rule, regex: c.rule.regex ?? '' }];
+          return [c.name, c.rule];
         });
     },
     all_categories(): string[][] {
@@ -283,9 +303,22 @@ export const useCategoryStore = defineStore('categories', {
         return annotate(_.cloneDeep(match));
       };
     },
+    // See removalDescendants().
+    removal_descendants(this: State) {
+      return (id: number): Category[] => removalDescendants(this.classes, id);
+    },
     get_category_by_id(this: State) {
       return (id: number) => {
-        return annotate(_.cloneDeep(this.classes.find((c: Category) => c.id == id)));
+        // Missing id: an implicit hierarchy node, or a category just removed.
+        // annotate(_.cloneDeep(undefined)) throws (ActivityWatch/aw-webui#1483).
+        const match =
+          id === undefined || id === null
+            ? undefined
+            : this.classes.find((c: Category) => c.id == id);
+        if (!match) {
+          return annotate({ name: ['Uncategorized'], rule: { type: 'none' } });
+        }
+        return annotate(_.cloneDeep(match));
       };
     },
     get_category_color() {
@@ -588,12 +621,26 @@ export const useCategoryStore = defineStore('categories', {
       this.classes_unsaved_changes = true;
       return new_class.id;
     },
-    removeClass(this: State, classId: number) {
-      this.classes = this.classes.filter((c: Category) => c.id !== classId);
+    removeClass(this: State, classId: number, cascade = true) {
+      const removed = this.classes.find((c: Category) => c.id === classId);
+      if (!removed) {
+        return;
+      }
+      // Drop descendants too. Leaving them recreates an id-less parent in the
+      // tree, and editing that node throws (ActivityWatch/aw-webui#1483).
+      // Pass cascade=false to drop only this entry (e.g. a draft rule whose name
+      // is also the parent of existing categories).
+      const dropped = new Set<number>(
+        cascade ? removalDescendants(this.classes, classId).map((c: Category) => c.id) : []
+      );
+      dropped.add(classId);
+      this.classes = this.classes.filter((c: Category) => !dropped.has(c.id));
       this.classes_unsaved_changes = true;
     },
     appendClassRule(this: State, classId: number, pattern: string) {
       const cat = this.classes.find((c: Category) => c.id === classId);
+      // "This or that word" can't be added to a rule whose fields all have to match.
+      if (cat.rule.fields) return;
       if (cat.rule.type === 'none' || cat.rule.type === null) {
         cat.rule.type = 'regex';
         cat.rule.regex = pattern;
