@@ -72,6 +72,15 @@ describe('computers with the same host name', () => {
     expect(store.bucketsWindow(other)).toEqual(['aw-watcher-window_fedora-synced-from-id-b']);
   });
 
+  test('a synced computer with only browser buckets is not split off by two others', () => {
+    const browserOnly = computer('fedora', 'id-c').filter(b => b.type === 'web.tab.current');
+    const { store } = load(computer('fedora'), computer('fedora', 'id-a'), browserOnly);
+    expect([...store.hosts].sort()).toEqual(['fedora', 'fedora (synced from id-a)']);
+    expect(store.bucketsBrowser('fedora')).toContain(
+      'aw-watcher-web-firefox_fedora-synced-from-id-c'
+    );
+  });
+
   test('are two devices, each with its own buckets', () => {
     const { store, hosts } = load(computer('fedora'), computer('fedora', 'fedora'));
     const other = 'fedora (synced from fedora)';

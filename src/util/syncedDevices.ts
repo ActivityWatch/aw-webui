@@ -48,7 +48,8 @@ export function separateSameNameDevices(buckets: IBucket[]): IBucket[] {
     if (!shared || shared.size < 2) return b;
     const source = bucketOrigin(b.id);
     const keeper = shared.has('') ? '' : [...shared].sort()[0];
-    if (source === keeper) return b;
+    // A computer that is not counted (e.g. browser buckets only) is left as it is.
+    if (source === keeper || !shared.has(source)) return b;
     return { ...b, hostname: `${b.hostname} (synced from ${source})` };
   });
 }
