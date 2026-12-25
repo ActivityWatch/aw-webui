@@ -199,7 +199,8 @@ function get_params(
       }
       const value = overrides[key];
       if (typeof value === 'string' && value.length > 0) {
-        target[key] = escape_doublequote(value);
+        // canonicalEvents escapes always_active_pattern itself.
+        target[key] = key === 'always_active_pattern' ? value : escape_doublequote(value);
       } else if (Array.isArray(value) && value.length > 0) {
         target[key] = value.map(item =>
           typeof item === 'string' ? escape_doublequote(item) : item

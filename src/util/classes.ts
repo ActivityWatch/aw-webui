@@ -623,6 +623,8 @@ export function hasMatchableRegex(c: Category): boolean {
 export function hasCompilableRegex(c: Category): boolean {
   if (c.rule.type != 'regex' || !c.rule.regex) return true;
   if (/\(\?[a-wyzA-Z]*x[a-zA-Z-]*[:)]/.test(c.rule.regex)) return true;
+  // Conditional groups, (?(1)a|b) or (?(name)x|y), have no JS equivalent: let the server decide.
+  if (c.rule.regex.includes('(?(')) return true;
   const jsPattern = c.rule.regex
     .replace(/\(\?#[^)]*\)/g, '')
     .replace(/\(\?(?:[a-zA-Z]+(?:-[a-zA-Z]+)?|-[a-zA-Z]+)\)/g, '')

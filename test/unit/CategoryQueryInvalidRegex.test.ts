@@ -45,6 +45,8 @@ describe('classes_for_query with uncompilable regexes (#1482)', () => {
       '(?#browser)Firefox',
       '(?x)github # (',
       '(?ix: a # [ \n )',
+      '(a)?(?(1)b|c)',
+      '(?P<q>x)?y(?(q)z)',
     ];
     const q = sent(patterns.map((regex, i) => ({ name: `r${i}`, regex })));
     patterns.forEach((regex, i) => expect(q[`r${i}`]).toEqual({ type: 'regex', regex }));

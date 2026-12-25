@@ -611,6 +611,24 @@ describe('user patterns stay inside their string literals', () => {
     expect(rule.regex).toBe(regex);
   });
 
+  test('a quote in a host override of the always-active pattern is escaped once', () => {
+    const q = multideviceQuery({
+      hosts: ['laptop'],
+      host_params: {
+        laptop: {
+          bid_window: 'aw-watcher-window_laptop',
+          bid_afk: 'aw-watcher-afk_laptop',
+          always_active_pattern: 'Meeting "Daily"',
+        },
+      },
+      filter_afk: true,
+      always_active_pattern: '',
+      categories: [],
+      filter_categories: [],
+    }).join('\n');
+    expect(q).toContain(String.raw`filter_keyvals_regex(events, "title", "Meeting \"Daily\"")`);
+  });
+
   test('a quote in the always-active pattern is escaped', () => {
     const q = canonicalEvents({ ...desktop, always_active_pattern: 'Meeting "Daily"' });
     expect(q).toContain(String.raw`filter_keyvals_regex(events, "title", "Meeting \"Daily\"")`);
