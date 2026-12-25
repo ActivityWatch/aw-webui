@@ -558,6 +558,14 @@ describe('Alerts goal on a deleted category', () => {
       false,
       false,
     ]);
+    // Not when that set is active: a category deleted there is hidden by a tombstone.
+    useCategoryStore().active_set_ids = ['default', 'other'];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
     useCategoryStore().category_sets = [];
 
     // An empty list is loaded too: then every goal on a category is orphaned.

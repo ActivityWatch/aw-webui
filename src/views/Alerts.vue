@@ -118,8 +118,11 @@ export default {
         !_.isEqual(cat, ['Uncategorized']) &&
         !this.categoryStore.all_categories.some(c => _.isEqual(c, cat)) &&
         // A category in an inactive set comes back when that set is active again.
-        !this.categoryStore.category_sets.some(s =>
-          s.categories.some(c => _.isEqual(c.name.slice(0, cat.length), cat))
+        // Active sets are in all_categories, without the names their tombstones hide.
+        !this.categoryStore.category_sets.some(
+          s =>
+            !this.categoryStore.active_set_ids.includes(s.id) &&
+            s.categories.some(c => _.isEqual(c.name.slice(0, cat.length), cat))
         );
     },
     alertTime: function () {
