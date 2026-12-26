@@ -1089,13 +1089,9 @@ export default {
       id: 'ID',
     },
     userPoll: {
-      question:
-        '안녕하세요! ActivityWatch를 한동안 사용하셨네요. 친구나 동료에게 추천할 가능성을 1–10점으로 평가해 주시겠어요? (10점이 가장 높음)',
       dontShowAgain: '다시 표시 안 함',
-      submit: '제출',
       positiveIntro: 'ActivityWatch를 즐겁게 사용하고 계시다니 기쁩니다. 하지만 더 잘할 수 있어요!',
-      positiveHelp: '저희를 도와주실 수 있는 방법은 다음과 같습니다:',
-      support: '후원하기:',
+      supportLink: 'ActivityWatch 후원하기',
       tellFriends: '친구와 동료에게 알려 주세요!',
       social: '소셜 미디어에 소개해 주세요. 저희 계정:',
       rate: '평가하기:',
@@ -1105,7 +1101,6 @@ export default {
         'ActivityWatch가 마음에 들지 않으셨다니 아쉽습니다. 더 나아지고 싶습니다! 다음 방법으로 도와주시면 정말 감사하겠습니다:',
       feedback: '다음을 작성해 주세요:',
       vote: '새 기능에 투표하기:',
-      feedbackPrefix: '다음을 작성해 주세요:',
       feedbackForm: '피드백 양식',
     },
   },
