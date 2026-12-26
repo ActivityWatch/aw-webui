@@ -427,6 +427,12 @@ export default {
       restart: '워처를 다시 시작하세요',
     },
     title: '활동',
+    colorPeriodCategories: '카테고리별로 막대 색상 표시',
+    periodCategoryHint:
+      '막대 높이는 기기 활성 시간 그대로입니다. 회색은 분류되지 않았거나 확인할 수 없는 부분입니다. 카테고리 합계가 활성 시간보다 크면 막대에 맞게 줄입니다.',
+    periodCategoryNormalized: '카테고리 비율을 기기 활성 시간에 맞게 줄였습니다',
+    periodCategoryError:
+      '카테고리 색상을 불러오지 못했습니다. 옵션을 껐다가 다시 켜면 다시 시도합니다.',
     browserAllowlistMiss:
       '이 기간에 일치하는 브라우저 창이 없습니다. Chromium/Firefox 파생 브라우저를 사용했다면 해당 앱 이름을 아직 인식하지 못할 수 있습니다.',
     for: '·',

@@ -143,6 +143,8 @@ interface State {
   // Categories the Activity view hides by default (e.g. Uncategorized).
   // Each entry is a category path; its subcategories are hidden too.
   activityHiddenCategories: string[][];
+  // Color the small per-period bars above the Activity view by category.
+  activityPeriodCategories: boolean;
 
   // Honor-system "I already support ActivityWatch" flag. Stored in the server's
   // settings store (not localStorage) so every browser and the desktop clients
@@ -216,6 +218,7 @@ export const useSettingsStore = defineStore('settings', {
     hideUnsupportedVisualizations: false,
     multideviceHostOrder: [],
     activityHiddenCategories: [],
+    activityPeriodCategories: false,
 
     supporter: false,
 
