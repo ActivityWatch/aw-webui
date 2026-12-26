@@ -575,6 +575,11 @@ export default {
     score: '점수',
     topStopwatches: '상위 스톱워치 이벤트',
     topBucketData: '상위 버킷 데이터',
+    width: '너비',
+    widthAuto: '자동',
+    widthFull: '전체 너비',
+    widthHalf: '절반 너비',
+    widthThird: '1/3 너비',
   },
   timeline: {
     title: '타임라인',
