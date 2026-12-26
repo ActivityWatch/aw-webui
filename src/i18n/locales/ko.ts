@@ -389,9 +389,9 @@ export default {
     importing: '가져오는 중...',
     importSuccess: '가져오기를 완료했습니다!',
     importFailedGeneric: '가져오기에 실패했습니다. 자세한 내용은 aw-server 로그를 확인하세요',
-    importHelpNew:
-      '버킷 하나 또는 여러 개를 내보낸 JSON 파일을 선택하세요. 같은 ID의 버킷이 이미 있으면 가져오기에 실패합니다.',
-    exportHelp: '이 서버의 모든 버킷을 JSON 파일 하나로 내려받습니다. 백업용으로 사용하세요.',
+    importHelpNew: '버킷 하나 또는 여러 개를 내보낸 JSON 파일을 선택하세요.',
+    exportHelp:
+      '이 서버의 모든 버킷을 JSON 파일 하나로 내려받습니다. 백업용으로 사용하세요. 카테고리와 설정은 포함되지 않습니다. 카테고리는 설정 > 분류에서 내보내세요.',
     currentDevice: '(현재 기기)',
     lastUpdated: '마지막 업데이트:',
     firstSeen: '처음 기록:',
