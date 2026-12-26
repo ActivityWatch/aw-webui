@@ -89,6 +89,7 @@ interface Rule {
   regex?: string;
   ignore_case?: boolean;
   select_keys?: string[];
+  fields?: Record<string, string>;
 }
 
 type Category = [string[], Rule];

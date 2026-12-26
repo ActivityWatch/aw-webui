@@ -105,7 +105,7 @@ div
                    :state="validCategory"
                    required)
         b-form-select#append-category(v-model="append.category")
-          b-form-select-option(v-for="cat in allCategoriesSelect" :value="cat.value" :key="cat.id") {{ cat.text }}
+          b-form-select-option(v-for="cat in appendableCategories" :value="cat.value" :key="cat.id") {{ cat.text }}
       b-form-group(:label="$t('ui.categoryBuilder.word')")
         b-form-input(v-model="append.word")
         small
@@ -229,6 +229,12 @@ export default {
   },
   computed: {
     ...mapState(useCategoryStore, ['allCategoriesSelect', 'classes_unsaved_changes']),
+    // A word can't be appended to a rule whose fields all have to match.
+    appendableCategories() {
+      return this.allCategoriesSelect.filter(
+        cat => !this.categoryStore.get_category(cat.value)?.rule?.fields
+      );
+    },
     // Compare query contents, not array identity: saves may rebuild an equivalent
     // class list. Every effective rule change (including imports/set switches)
     // must invalidate suggestions, regardless of which editor action made it.
