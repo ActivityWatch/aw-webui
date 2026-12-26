@@ -123,6 +123,8 @@ const PIXELS_PER_WHEEL_LINE = 40;
 // Group id of the derived category row; its events are not editable.
 const CATEGORIZED_ROW = '__categorized__';
 const PIXELS_PER_WHEEL_PAGE = 800;
+// Above this many new items in view, add them with the window moved off them.
+const MAX_ITEMS_ADDED_IN_VIEW = 100;
 
 export default {
   components: {
@@ -441,9 +443,7 @@ export default {
       if (!this.timeline) return;
 
       const index = this.eventIndex;
-      // The window to show, applied after the data is synced below: vis-timeline
-      // lays out items one by one (forcing a reflow each) when they are added
-      // inside the visible window, but in batches when the window moves onto them.
+      // The window to show, applied after the data is synced below.
       let nextWindow: [number, number] | null = null;
       let bounds: [number, number] | null = null;
       if (resetWindow) {
@@ -637,6 +637,25 @@ export default {
         });
       }
       syncTimelineData(this.groupData, groups);
+      // vis-timeline lays out items one by one (forcing a reflow each) when they
+      // are added inside the visible window, but in one batch when the window
+      // moves onto them. Its default window spans the days around now, so it
+      // usually overlaps the first data. Move it past the data for large syncs.
+      const viewStart = timelineWindow.start.valueOf();
+      const viewEnd = timelineWindow.end.valueOf();
+      const addedInView = items.filter(
+        item => item.start <= viewEnd && item.end >= viewStart && !this.itemData.get(item.id)
+      );
+      const restoreMax = this.options.max;
+      const parkWindow = addedInView.length > MAX_ITEMS_ADDED_IN_VIEW;
+      if (parkWindow) {
+        nextWindow = nextWindow ?? [viewStart, viewEnd];
+        const width = viewEnd - viewStart;
+        const past = items.reduce((max, item) => Math.max(max, item.end), viewEnd) + width;
+        // An upper bound would clamp the window back onto the data.
+        if (restoreMax !== undefined) this.timeline.setOptions({ max: past + width });
+        this.timeline.setWindow(past, past + width, { animation: false });
+      }
       syncTimelineData(this.itemData, items);
       this.renderedViewport = {
         index,
@@ -647,6 +666,8 @@ export default {
       if (bounds) {
         this.options.min = bounds[0];
         this.options.max = bounds[1];
+      }
+      if (bounds || (parkWindow && restoreMax !== undefined)) {
         this.timeline.setOptions(this.options);
       }
       if (nextWindow) {
