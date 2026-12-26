@@ -1,3 +1,4 @@
+import Vue from 'vue';
 import { createLocalVue, mount } from '@vue/test-utils';
 import BootstrapVue from 'bootstrap-vue';
 import { createPinia, setActivePinia } from 'pinia';
@@ -44,6 +45,22 @@ describe('notices store', () => {
     notices.publish('release');
     notices.withdraw('release');
     expect(notices.count).toBe(0);
+    expect(notices.hasUnseen).toBe(false);
+  });
+
+  test('a notice already seen in this page load does not light the dot again', () => {
+    const notices = useNoticesStore();
+    notices.publish('uncategorized');
+    notices.withdraw('uncategorized'); // went away before anyone looked
+    notices.publish('uncategorized');
+    expect(notices.hasUnseen).toBe(true);
+
+    notices.open();
+    notices.markAllSeen(); // the host does this when it shows
+    notices.close();
+    notices.withdraw('uncategorized'); // the next day has little uncategorized time
+    notices.publish('uncategorized'); // the day after has a lot again
+    expect(notices.ids).toEqual(['uncategorized']);
     expect(notices.hasUnseen).toBe(false);
   });
 
@@ -108,6 +125,25 @@ describe('NoticeHost', () => {
     await new Promise(resolve => setTimeout(resolve, 400));
     expect(notices.hasUnseen).toBe(false);
     expect(notices.count).toBe(1);
+    wrapper.destroy();
+  });
+
+  test('closes when the user goes to another page, not when only the query changes', async () => {
+    const $route = Vue.observable({ path: '/activity/laptop/day', query: {} });
+    const wrapper = mount(NoticeHost, {
+      localVue,
+      mocks: { ...i18n.mocks, $route },
+      stubs: i18n.stubs,
+    });
+    const notices = useNoticesStore();
+    notices.open();
+    $route.query = { category: 'Work' };
+    await wrapper.vm.$nextTick();
+    expect(notices.isOpen).toBe(true);
+
+    $route.path = '/settings/general';
+    await wrapper.vm.$nextTick();
+    expect(notices.isOpen).toBe(false);
     wrapper.destroy();
   });
 
