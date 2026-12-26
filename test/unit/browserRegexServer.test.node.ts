@@ -127,21 +127,16 @@ describeWithServer('browser regex matching through the server', () => {
         timeperiods,
         query: fullDesktopQuery(params),
       });
-      const categoryOf = Object.fromEntries(
-        all.window.title_events.map((e: any) => [e.data.title, e.data.$category])
+      const seconds = Object.fromEntries(
+        all.window.cat_events.map((e: any) => [e.data.$category.join(' > '), e.duration])
       );
-      expect(categoryOf).toEqual({
-        'C:\\Users': ['C'],
-        'D:\\Games': ['D'],
-        '"Draft"': ['Draft'],
-        Other: ['Uncategorized'],
-      });
+      expect(seconds).toEqual({ C: 10, D: 10, Draft: 10, Uncategorized: 10 });
 
       const [active] = await request('/query/', 'POST', {
         timeperiods,
         query: fullDesktopQuery({ ...params, filter_afk: true, always_active_pattern: 'C:\\\\' }),
       });
-      expect(active.window.title_events.map((e: any) => e.data.title)).toEqual(['C:\\Users']);
+      expect(active.window.duration).toBe(10);
 
       const [found] = await request('/query/', 'POST', {
         timeperiods,
