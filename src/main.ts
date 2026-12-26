@@ -84,14 +84,16 @@ Vue.prototype.$isAndroid = process.env.VUE_APP_ON_ANDROID;
 // Create an instance of AWClient as this.$aw
 // NOTE: needs to be created before the Vue app is created,
 //       since stores rely on it having been run.
-import { createClient, getClient, configureClient } from './util/awclient';
+import { createClient, getClient, configureClient, redeemOneTimeCode } from './util/awclient';
 createClient();
+// A launcher may open `/#code=...`; swap it for the API key before the first request.
+const oneTimeCodeRedeemed = redeemOneTimeCode(getClient());
 
 // Setup Vue app
 import App from './App.vue';
 import ApiTokenPrompt from './components/ApiTokenPrompt.vue';
 // Mount once the initial locale's messages are loaded, so the first render is translated.
-initialLocaleReady.then(() => {
+Promise.all([initialLocaleReady, oneTimeCodeRedeemed]).then(() => {
   new Vue({
     el: '#app',
     router: router,
