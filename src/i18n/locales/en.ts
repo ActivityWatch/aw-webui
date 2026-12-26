@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Sync settings',
     apiAuthentication: 'API authentication',
     openInBrowser: 'Open in browser',
+    pauseLogging: 'Pause web and media logging',
+    resumeLogging: 'Resume web and media logging',
     app: 'App',
   },
   footer: {

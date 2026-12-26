@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Configuración de sincronización',
     apiAuthentication: 'Autenticación de API',
     openInBrowser: 'Abrir en el navegador',
+    pauseLogging: 'Pausar el registro de web y multimedia',
+    resumeLogging: 'Reanudar el registro de web y multimedia',
     app: 'Aplicación',
   },
   footer: {
