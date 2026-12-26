@@ -123,6 +123,8 @@ import {
   indexTimelineEvents,
   visibleTimelineEvents,
   syncTimelineData,
+  fitWindow,
+  sharesMostEvents,
 } from '../util/timelineIndex';
 import { DataSet } from 'vis-data';
 import { IEvent } from '../util/interfaces';
@@ -292,6 +294,7 @@ export default {
     this.preparedItems = new Map();
     this.hasInitialRange = false;
     this.lastDataRange = null;
+    this.lastEntries = [];
     this.viewportFrame = null;
     this.renderedViewport = null;
   },
@@ -527,6 +530,7 @@ export default {
       const index = this.eventIndex;
       // The window to show, applied after the data is synced below.
       let nextWindow: [number, number] | null = null;
+      const { zoomMin, zoomMax } = this.options;
       let bounds: [number, number] | null = null;
       if (resetWindow) {
         const start = this.queriedInterval?.[0]?.valueOf() ?? index.entries[0]?.start;
@@ -554,12 +558,16 @@ export default {
             const [prevStart, prevEnd] = this.lastDataRange;
             const overlap = Math.min(prevEnd, end) - Math.max(prevStart, start);
             const union = Math.max(prevEnd, end) - Math.min(prevStart, start);
-            rangeChanged = union > 0 ? overlap / union < 0.5 : prevStart !== start;
+            // One far-off first or last event coming or going moves the range as
+            // much as a new dataset does, so also require that the events changed.
+            rangeChanged =
+              (union > 0 ? overlap / union < 0.5 : prevStart !== start) &&
+              !sharesMostEvents(this.lastEntries, index.entries);
             // A dataset that still overlaps the old one by half or more can
             // still leave the user's zoom pointing at empty space (e.g. 10:00-13:00
             // replaced by 11:00-14:00 while zoomed into 10:00-10:10), so also
             // refit when the visible window no longer touches the new data.
-            // An auto-fitted window (still equal to lastDataRange) also refits
+            // An auto-fitted window (still the fit of lastDataRange) also refits
             // when the span grows in place (10:00-13:00 → 10:00-15:00, Jaccard
             // 0.6) so the extra hours are not left offscreen. A pan past the
             // last event must survive a same-dataset growth: that window is
@@ -572,8 +580,9 @@ export default {
               // sub-ms precision (start + duration * 1000), so exact equality
               // misses an untouched auto-fit. 1 ms matches timelineIndex's
               // adjacency tolerance for the same truncation.
+              const [fitStart, fitEnd] = fitWindow(prevStart, prevEnd, zoomMin, zoomMax);
               const windowIsAutoFit =
-                Math.abs(winStart - prevStart) < 1 && Math.abs(winEnd - prevEnd) < 1;
+                Math.abs(winStart - fitStart) < 1 && Math.abs(winEnd - fitEnd) < 1;
               const touchedPrevious = winEnd >= prevStart && winStart <= prevEnd;
               rangeChanged =
                 windowIsAutoFit || (touchedPrevious && (winEnd < start || winStart > end));
@@ -581,10 +590,11 @@ export default {
           }
           if (this.updateTimelineWindow || boundsChanged || rangeChanged || !this.hasInitialRange) {
             this.hasInitialRange = true;
-            nextWindow = [start, end];
+            nextWindow = fitWindow(start, end, zoomMin, zoomMax);
           }
           if (!this.queriedInterval) {
             this.lastDataRange = [start, end];
+            this.lastEntries = index.entries;
           }
         }
       }

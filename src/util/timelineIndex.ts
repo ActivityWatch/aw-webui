@@ -138,6 +138,35 @@ export function visibleTimelineEvents(
   return result;
 }
 
+// The window vis-timeline can show for a range: centred on it, within the zoom
+// limits. Clamp before calling setWindow, because at the largest zoom
+// vis-timeline ignores a wider range around the current window instead of
+// moving to its centre.
+export function fitWindow(
+  start: number,
+  end: number,
+  zoomMin: number,
+  zoomMax: number
+): [number, number] {
+  const width = Math.min(Math.max(end - start, zoomMin), zoomMax);
+  if (width === end - start) return [start, end];
+  const center = (start + end) / 2;
+  return [center - width / 2, center + width / 2];
+}
+
+// Whether two datasets have at least half of their combined events in common.
+// Events count as the same by bucket and start: query results have no event ID,
+// and the ID built for them changes when an earlier event is removed.
+export function sharesMostEvents(previous: IndexedEvent[], next: IndexedEvent[]): boolean {
+  const key = (item: IndexedEvent) => JSON.stringify([item.bucket.id, item.start]);
+  const before = new Set(previous.map(key));
+  const after = new Set(next.map(key));
+  let shared = 0;
+  for (const item of after) if (before.has(item)) shared++;
+  const total = before.size + after.size - shared;
+  return total > 0 && shared / total >= 0.5;
+}
+
 function sameValue(a: any, b: any): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((value, i) => value === b[i]);

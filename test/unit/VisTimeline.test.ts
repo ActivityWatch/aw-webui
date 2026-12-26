@@ -1380,4 +1380,86 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
     expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:40:00.000Z');
     expect(moment(last[1]).toISOString()).toBe('2026-09-24T12:40:00.000Z');
   });
+
+  describe('with the real vis-timeline range (#1468)', () => {
+    const DAY = 86400000;
+    const ranged = () => {
+      // vis-timeline's own range, whose clamping includes a branch
+      // that ignores a wider range while already at the largest zoom.
+      const vm: any = {
+        ...VisTimeline.data(),
+        ...VisTimeline.methods,
+        showRowLabels: false,
+        queriedInterval: undefined,
+        updateTimelineWindow: undefined,
+      };
+      VisTimeline.created.call(vm);
+      const { Range: VisRange } = jest.requireActual(
+        'vis-timeline/standalone/umd/vis-timeline-graph2d.min.js'
+      ).timeline;
+      const range = Object.create(VisRange.prototype);
+      Object.assign(range, {
+        start: 0,
+        end: DAY,
+        options: { min: null, max: null, zoomMin: vm.options.zoomMin, zoomMax: vm.options.zoomMax },
+        body: { emitter: { emit: jest.fn() } },
+      });
+      vm.timeline = {
+        setOptions: jest.fn(),
+        setWindow: jest.fn((from, to) => range._applyRange(from, to)),
+        getWindow: () => ({ start: new Date(range.start), end: new Date(range.end) }),
+      };
+      const show = (events: any[]) => {
+        vm.bucketsFromEither = [{ id: 'aw-watcher-afk_host', type: 'afkstatus', events }];
+        vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+        vm.update();
+        return [range.start, range.end];
+      };
+      return { vm, show };
+    };
+    const center = ([start, end]: number[]) => (start + end) / 2;
+
+    test('an untouched fit of more than three months follows a growing range', () => {
+      const { show } = ranged();
+      const start = Date.parse('2026-01-01T00:00:00Z');
+      const span = (days: number) => [ev2(1, '2026-01-01T00:00:00Z', (days * DAY) / 1000)];
+      expect(center(show(span(120)))).toBe(start + 60 * DAY);
+      const shown = show(span(180));
+      expect(center(shown)).toBe(start + 90 * DAY);
+      expect(shown[1] - shown[0]).toBe(93 * DAY);
+    });
+
+    test('an untouched fit of less than a minute follows a growing range', () => {
+      const { show } = ranged();
+      const start = Date.parse('2026-01-01T00:00:00Z');
+      show([ev2(1, '2026-01-01T00:00:00Z', 40)]);
+      expect(show([ev2(1, '2026-01-01T00:00:00Z', 75)])).toEqual([start, start + 75000]);
+    });
+
+    test.each([
+      ['with event IDs', (id: number) => id],
+      ['without event IDs', () => undefined],
+    ])('a lone first event going away or coming back keeps the zoom, %s', (_name, id) => {
+      const { vm, show } = ranged();
+      const lone = ev2(id(1) as number, '2026-09-24T10:00:00Z', 300);
+      const rest = ev2(id(2) as number, '2026-09-24T14:00:00Z', 3600);
+      show([lone, rest]);
+      const zoom = [Date.parse('2026-09-24T14:15:00Z'), Date.parse('2026-09-24T14:45:00Z')];
+      vm.timeline.setWindow(...zoom);
+      expect(show([rest])).toEqual(zoom);
+      expect(show([lone, rest])).toEqual(zoom);
+    });
+
+    test('a zoomed view still refits when many new events come with a longer range', () => {
+      const { vm, show } = ranged();
+      const hours = (n: number) =>
+        Array.from({ length: n }, (_, i) =>
+          ev2(i + 1, new Date(Date.parse('2026-09-24T00:00:00Z') + i * 3600000).toISOString(), 3600)
+        );
+      const start = Date.parse('2026-09-24T00:00:00Z');
+      show(hours(4));
+      vm.timeline.setWindow(start, start + 600000);
+      expect(show(hours(48))).toEqual([start, start + 2 * DAY]);
+    });
+  });
 });
