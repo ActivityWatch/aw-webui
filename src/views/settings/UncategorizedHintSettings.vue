@@ -17,13 +17,16 @@ div
                      :description="$t('settings.uncategorizedHint.minimumShareHelp')")
       b-input-group(size="sm" append="%")
         b-input(type="number" min="0" max="100" v-model.number="minRatioPct")
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 
 <script lang="ts">
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 
 export default {
   name: 'UncategorizedHintSettings',
+  mixins: [settingsSave],
   computed: {
     config(): { isEnabled: boolean; minTotalSeconds: number; minRatio: number } {
       return useSettingsStore().uncategorizedNotificationData;
@@ -57,10 +60,7 @@ export default {
   },
   methods: {
     update(patch: Record<string, unknown>) {
-      const settingsStore = useSettingsStore();
-      settingsStore.update({
-        uncategorizedNotificationData: { ...this.config, ...patch },
-      });
+      this.saveSetting('uncategorizedNotificationData', { ...this.config, ...patch });
     },
   },
 };

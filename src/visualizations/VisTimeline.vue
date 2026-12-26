@@ -91,10 +91,17 @@ import _ from 'lodash';
 import { markRaw } from 'vue';
 import Color from 'color';
 import { buildTooltip } from '../util/tooltip';
+import { timelineAxisOptions } from '../util/timelineTimeFormat';
 import { seconds_to_duration } from '../util/time';
-import { getCategoryColorFromEvent, getColorFromCategory } from '../util/color';
+import {
+  getCategoryColorFromEvent,
+  getColorFromCategory,
+  getReadableTextColor,
+} from '../util/color';
 import { getEventDisplayTitle } from '../util/eventDisplay';
 import { useCategoryStore } from '~/stores/categories';
+import { useSettingsStore } from '~/stores/settings';
+import { i18n, restoreMomentLocale } from '~/i18n';
 import { getSwimlane } from '../util/swimlane';
 import {
   indexTimelineEvents,
@@ -115,10 +122,17 @@ import { Timeline } from 'vis-timeline/esnext';
 import 'vis-timeline/styles/vis-timeline-graph2d.css';
 import EventEditor from '~/components/EventEditor.vue';
 
+// Importing vis-timeline resets moment's global locale to the browser language.
+restoreMomentLocale();
+
 const PIXELS_PER_WHEEL_LINE = 40;
 // Group id of the derived category row; its events are not editable.
 const CATEGORIZED_ROW = '__categorized__';
+// vis-timeline's own item text color, kept wherever it is the readable choice.
+const VIS_TEXT_COLOR = '#1A1A1A';
 const PIXELS_PER_WHEEL_PAGE = 800;
+// Above this many new items in view, add them with the window moved off them.
+const MAX_ITEMS_ADDED_IN_VIEW = 100;
 
 export default {
   components: {
@@ -169,6 +183,9 @@ export default {
     };
   },
   computed: {
+    timeFormat() {
+      return useSettingsStore().timelineTimeFormat;
+    },
     bucketsFromEither() {
       if (this.buckets) {
         return this.buckets;
@@ -207,10 +224,18 @@ export default {
     },
   },
   watch: {
+    // Tooltips are built on hover, so only the axis needs to be told.
+    timeFormat(timeFormat) {
+      Object.assign(this.options, timelineAxisOptions(timeFormat));
+      if (this.timeline) this.timeline.setOptions(this.options);
+    },
     '$i18n.locale'() {
+      // Labels are stored in vis DataSets, outside Vue's render cycle. Rebuild
+      // their cached strings without changing the user's viewport.
       this.preparedItems?.clear();
       this.renderedViewport = null;
       this.update(false);
+      this.timeline?.redraw();
     },
     groupGranularity() {
       this.expandedGroups = [];
@@ -246,6 +271,7 @@ export default {
     this.itemEvents = new Map();
     this.preparedItems = new Map();
     this.hasInitialRange = false;
+    this.lastDataRange = null;
     this.viewportFrame = null;
     this.renderedViewport = null;
   },
@@ -258,6 +284,7 @@ export default {
         passive: false,
       });
       this.options.tooltip.template = item => item.title || this.tooltipForItem(item.id);
+      Object.assign(this.options, timelineAxisOptions(this.timeFormat));
       this.timeline = markRaw(new Timeline(el, this.itemData, this.groupData, this.options));
       this.timeline.on('rangechange', this.scheduleViewportUpdate);
       this.timeline.on('select', properties => {
@@ -306,7 +333,8 @@ export default {
             timestamp: this.queriedInterval[0],
             duration: this.queriedInterval[1].diff(this.queriedInterval[0], 'seconds'),
             data: { title: 'query' },
-          }
+          },
+          this.timeFormat
         );
       }
       const item = this.itemEvents.get(id);
@@ -331,7 +359,13 @@ export default {
           this.$t('ui.timeline.groupBreakdown')
         )}</caption>${rows}</table>`;
       }
-      return item ? buildTooltip({ ...item.bucket, type: item.bucket.type || '' }, item.event) : '';
+      return item
+        ? buildTooltip(
+            { ...item.bucket, type: item.bucket.type || '' },
+            item.event,
+            this.timeFormat
+          )
+        : '';
     },
     onHorizontalWheel: function (event: WheelEvent) {
       if (!this.timeline || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) {
@@ -434,9 +468,7 @@ export default {
       if (!this.timeline) return;
 
       const index = this.eventIndex;
-      // The window to show, applied after the data is synced below: vis-timeline
-      // lays out items one by one (forcing a reflow each) when they are added
-      // inside the visible window, but in batches when the window moves onto them.
+      // The window to show, applied after the data is synced below.
       let nextWindow: [number, number] | null = null;
       let bounds: [number, number] | null = null;
       if (resetWindow) {
@@ -455,11 +487,47 @@ export default {
             boundsChanged = this.options.min !== start || this.options.max !== end;
             bounds = [start, end];
           }
-          // Only items near the window are rendered, so the first render
-          // needs one even when there are no bounds to apply.
-          if (this.updateTimelineWindow || boundsChanged || !this.hasInitialRange) {
+          // Only items near the window are rendered, so callers without bounds
+          // still need the window to follow when a new dataset range loads.
+          // An edit or refresh of the same dataset nudges its first/last
+          // timestamp, so only treat the range as new when it barely overlaps
+          // the previous one (Jaccard overlap below 0.5).
+          let rangeChanged = false;
+          if (!this.queriedInterval && this.lastDataRange !== null) {
+            const [prevStart, prevEnd] = this.lastDataRange;
+            const overlap = Math.min(prevEnd, end) - Math.max(prevStart, start);
+            const union = Math.max(prevEnd, end) - Math.min(prevStart, start);
+            rangeChanged = union > 0 ? overlap / union < 0.5 : prevStart !== start;
+            // A dataset that still overlaps the old one by half or more can
+            // still leave the user's zoom pointing at empty space (e.g. 10:00-13:00
+            // replaced by 11:00-14:00 while zoomed into 10:00-10:10), so also
+            // refit when the visible window no longer touches the new data.
+            // An auto-fitted window (still equal to lastDataRange) also refits
+            // when the span grows in place (10:00-13:00 → 10:00-15:00, Jaccard
+            // 0.6) so the extra hours are not left offscreen. A pan past the
+            // last event must survive a same-dataset growth: that window is
+            // not the auto-fit and did not touch the previous span.
+            if (!rangeChanged && (prevStart !== start || prevEnd !== end)) {
+              const win = this.timeline.getWindow();
+              const winStart = win.start.valueOf();
+              const winEnd = win.end.valueOf();
+              // Date/getWindow are whole milliseconds; event duration keeps
+              // sub-ms precision (start + duration * 1000), so exact equality
+              // misses an untouched auto-fit. 1 ms matches timelineIndex's
+              // adjacency tolerance for the same truncation.
+              const windowIsAutoFit =
+                Math.abs(winStart - prevStart) < 1 && Math.abs(winEnd - prevEnd) < 1;
+              const touchedPrevious = winEnd >= prevStart && winStart <= prevEnd;
+              rangeChanged =
+                windowIsAutoFit || (touchedPrevious && (winEnd < start || winStart > end));
+            }
+          }
+          if (this.updateTimelineWindow || boundsChanged || rangeChanged || !this.hasInitialRange) {
             this.hasInitialRange = true;
             nextWindow = [start, end];
+          }
+          if (!this.queriedInterval) {
+            this.lastDataRange = [start, end];
           }
         }
       }
@@ -542,12 +610,15 @@ export default {
       });
 
       if (this.categorizedEvents?.length) {
-        groups.unshift({ id: CATEGORIZED_ROW, content: this.showRowLabels ? 'Categorized' : '' });
+        groups.unshift({
+          id: CATEGORIZED_ROW,
+          content: this.showRowLabels ? String(i18n.t('timeline.categorizedRow')) : '',
+        });
       }
 
       const visible = visibleTimelineEvents(index, start - buffer, end + buffer);
       this.itemEvents = new Map(visible.map(item => [item.id, item]));
-      const colors = new Map();
+      const styles = new Map<string, string>();
       const allCats = this.categorizedEvents?.length ? useCategoryStore().classes : [];
       const items = visible.map(item => {
         if (!resetWindow && this.preparedItems.has(item.id)) return this.preparedItems.get(item.id);
@@ -561,7 +632,11 @@ export default {
               allCats
             )
           : getCategoryColorFromEvent(item.bucket, item.event);
-        if (!colors.has(color)) colors.set(color, Color(color).darken(0.3).toString());
+        if (!styles.has(color)) {
+          const border = Color(color).darken(0.3).toString();
+          const text = getReadableTextColor(color, VIS_TEXT_COLOR);
+          styles.set(color, `background-color: ${color}; border-color: ${border}; color: ${text}`);
+        }
         // vis-timeline renders content as HTML (after its xss filter, which
         // keeps links), so category names and titles are escaped like tooltips.
         const content = item.members
@@ -578,7 +653,7 @@ export default {
           content: _.escape(content),
           start: item.start,
           end: item.end,
-          style: `background-color: ${color}; border-color: ${colors.get(color)}`,
+          style: styles.get(color),
           className: item.members ? 'timeline-composite' : '',
           // Only with swimlanes: vis-timeline re-measures a subgroup on every
           // item removed from it, which makes large removals quadratic.
@@ -627,6 +702,25 @@ export default {
         });
       }
       syncTimelineData(this.groupData, groups);
+      // vis-timeline lays out items one by one (forcing a reflow each) when they
+      // are added inside the visible window, but in one batch when the window
+      // moves onto them. Its default window spans the days around now, so it
+      // usually overlaps the first data. Move it past the data for large syncs.
+      const viewStart = timelineWindow.start.valueOf();
+      const viewEnd = timelineWindow.end.valueOf();
+      const addedInView = items.filter(
+        item => item.start <= viewEnd && item.end >= viewStart && !this.itemData.get(item.id)
+      );
+      const restoreMax = this.options.max;
+      const parkWindow = addedInView.length > MAX_ITEMS_ADDED_IN_VIEW;
+      if (parkWindow) {
+        nextWindow = nextWindow ?? [viewStart, viewEnd];
+        const width = viewEnd - viewStart;
+        const past = items.reduce((max, item) => Math.max(max, item.end), viewEnd) + width;
+        // An upper bound would clamp the window back onto the data.
+        if (restoreMax !== undefined) this.timeline.setOptions({ max: past + width });
+        this.timeline.setWindow(past, past + width, { animation: false });
+      }
       syncTimelineData(this.itemData, items);
       this.renderedViewport = {
         index,
@@ -637,6 +731,8 @@ export default {
       if (bounds) {
         this.options.min = bounds[0];
         this.options.max = bounds[1];
+      }
+      if (bounds || (parkWindow && restoreMax !== undefined)) {
         this.timeline.setOptions(this.options);
       }
       if (nextWindow) {

@@ -106,7 +106,11 @@ export function get_day_end_with_offset(date: Moment | string, offset?: string):
   if (!offset) {
     offset = getStartOfDayOffset();
   }
-  return moment(get_day_start_with_offset(date, offset)).add(1, 'days').format();
+  // Re-apply the offset on the next civil date. Adding a day to the resolved
+  // start keeps its wall clock, so a start moved out of a DST gap (02:00 -> 03:00)
+  // would end the day an hour past the next day's start.
+  const nextDate = moment(date).add(1, 'days').format('YYYY-MM-DD');
+  return get_day_start_with_offset(nextDate, offset);
 }
 
 export function get_day_period(date: Moment | string, offset?: string): string {

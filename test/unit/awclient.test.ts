@@ -6,6 +6,9 @@ jest.mock('aw-client', () => ({
           common: {},
         },
       },
+      interceptors: {
+        response: { use: jest.fn() },
+      },
     },
   })),
 }));
@@ -59,5 +62,6 @@ describe('awclient auth bootstrap', () => {
     );
     expect(client.req.defaults.headers.common.Authorization).toBe('Bearer secret');
     expect(window.location.search).toBe('');
+    expect(client.req.interceptors.response.use).toHaveBeenCalledTimes(1);
   });
 });

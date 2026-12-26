@@ -112,6 +112,10 @@ export default {
       groupGranularity: 'تجميع الأحداث القصيرة (بالثواني)',
       groupGranularityHelp:
         'يجمع الأحداث القصيرة المتتالية في مجموعات بهذه المدة. اضبط القيمة على 0 لإيقاف التجميع. يظل مرشّح المدة في الخط الزمني مستقلاً ويزيل الأحداث قبل التجميع.',
+      timeFormat: 'تنسيق الوقت',
+      timeFormat24h: '24 ساعة (13:00)',
+      timeFormat12h: '12 ساعة (1:00 PM)',
+      timeFormatHelp: 'طريقة عرض الأوقات على محور المخطط الزمني وفي تلميحات الأحداث.',
     },
     landingPage: {
       title: 'صفحة البداية',
@@ -158,6 +162,7 @@ export default {
         'لن تُحتسب التطبيقات أو العناوين المطابقة لهذا التعبير النمطي على أنها في حالة خمول (AFK) أبدًا.',
       help2:
         'يمكن استخدامه لاحتساب الوقت كنشاط رغم عدم وجود إدخال (مثل الاجتماعات أو الألعاب بأذرع التحكم). تؤدي القيمة الفارغة إلى تعطيله.',
+      caseSensitive: 'يجب أن تتطابق الأحرف الكبيرة والصغيرة: zoom لا يطابق Zoom.',
       example: 'مثال على تعبير نمطي:',
       invalid: 'نمط غير صالح',
       tooBroad: 'النمط واسع جدًا',
@@ -252,7 +257,7 @@ export default {
       labelPlaceholder: 'مثال: العمل',
       category: 'الفئة',
       all: 'الكل',
-      categoryHelp: 'طابق اسم الفئة في قواعد التصنيف في AW، أو استخدم "الكل" للوقت الإجمالي.',
+      categoryHelp: 'طابق اسم الفئة في قواعد التصنيف في AW، أو استخدم "All" للوقت الإجمالي.',
       thresholds: 'الحدود',
       thresholdsPlaceholder: 'مثال: 60، 120، 240',
       thresholdsHelp: 'دقائق صحيحة موجبة مفصولة بفواصل. يُطلق إشعار عند تجاوز كل حد.',
@@ -388,6 +393,12 @@ export default {
     exportFailed: 'فشل التصدير: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'توقف watcher:',
+      lastReported: 'آخر تقرير من {name} كان {ago}.',
+      hint: 'تحقق من أيقونة شريط المهام أو {link}.',
+      restart: 'أعد تشغيل watcher',
+    },
     title: 'النشاط',
     browserAllowlistMiss:
       'لا توجد نافذة متصفح مطابقة لهذه الفترة. إذا كنت تتصفح باستخدام نسخة مشتقة من Chromium/Firefox، فقد لا يكون اسم تطبيقها معروفًا بعد.',
@@ -460,6 +471,9 @@ export default {
     filterAudibleTooltip:
       'إذا كانت النافذة النشطة علامة تبويب متصفح تُشغّل صوتًا، فسيتم احتسابها كنشطة. يتطلب watcher للمتصفح.',
     showCategory: 'عرض الفئة',
+    hideCategories: 'إخفاء الفئات',
+    hideCategoriesHelp:
+      'تُستبعد الفئات المخفية وفئاتها الفرعية من إجماليات النشاط وقوائم التطبيقات والفئات. في Android لا تُصفّى قوائم نطاقات المتصفح وعناوين URL. يُحفظ هذا الاختيار كإعداد افتراضي.',
     newViewTitle: 'عرض جديد',
     viewId: 'المعرّف',
     viewName: 'الاسم',
@@ -468,6 +482,7 @@ export default {
     invalidForm: 'إدخال النموذج غير صالح: {errors}',
     errIdNotUnique: 'المعرّف غير فريد',
     errMissingId: 'المعرّف مفقود',
+    errIdReserved: '"default" محجوز',
     errMissingName: 'الاسم مفقود',
   },
   activityView: {
@@ -497,6 +512,10 @@ export default {
     periodThisWeek: 'هذا الأسبوع',
     periodThisMonth: 'هذا الشهر',
     periodThisYear: 'هذه السنة',
+    periodSelectedDay: 'في اليوم المحدد',
+    periodSelectedWeek: 'في الأسبوع المحدد',
+    periodSelectedMonth: 'في الشهر المحدد',
+    periodSelectedYear: 'في السنة المحددة',
     periodLast7d: 'آخر 7 أيام',
     periodLast30d: 'آخر 30 يومًا',
     periodCustomRange: 'في النطاق المحدد',
@@ -537,6 +556,9 @@ export default {
     noEvents: 'لا توجد أحداث تطابق المعايير المحددة. لم يتم تحديث المخطط الزمني.',
     scrollHint: 'مرّر للتكبير والتصغير، واسحب أو مرّر أفقيًا للتحريك، واستخدم مفاتيح الأسهم للتنقل',
     loading: 'جارٍ التحميل...',
+    categorizedRow: 'مصنّف',
+    loadError: 'تعذر تحميل الأحداث لهذا النطاق.',
+    retry: 'إعادة المحاولة',
   },
   stopwatch: {
     title: 'ساعة الإيقاف',
@@ -605,6 +627,7 @@ export default {
     nextMonth: 'الشهر التالي',
     nextYear: 'السنة التالية',
     today: 'اليوم',
+    selected: 'التاريخ المحدد',
   },
   ui: {
     activity: {
@@ -627,7 +650,7 @@ export default {
     },
     categoryTree: { showPercent: 'عرض النسبة المئوية' },
     selectCategories: {
-      chooseTag: 'اختر وسمًا...',
+      chooseTag: 'اختر فئة...',
       customRegex: 'regex مخصص',
       useExisting: 'استخدام الفئات الحالية',
     },
@@ -697,6 +720,7 @@ export default {
       duration: 'المدة',
       key: 'المفتاح',
       value: 'القيمة',
+      endBeforeStart: 'النهاية قبل البداية. صحّح الأوقات للحفظ.',
     },
     visualizations: { bundleIds: 'معرّفات الحزم' },
     eventList: {
@@ -936,6 +960,8 @@ export default {
       rule: 'القاعدة',
       type: 'النوع',
       pattern: 'النمط',
+      addPattern: 'إضافة نمط',
+      removePattern: 'إزالة النمط {number}',
       caseInsensitive: 'غير حساس لحالة الأحرف',
       matchFields: 'حقول المطابقة',
       matchFieldsHelp: 'اتركه فارغًا لمطابقة كل حقول النصوص (الافتراضي).',
@@ -946,6 +972,8 @@ export default {
       score: 'الدرجة',
       invalidScore:
         'أدخل عددًا محدودًا أو اختر «وراثة درجة الأصل». بدلًا من 1,125، اكتب 1.125 للعدد العشري أو 1125 للعدد الصحيح.',
+      scoreHint:
+        'تُجمع الدرجات في عرض «{score}». لإظهاره في صفحة «{activity}»، انقر على «{editView}» ثم «{addVisualization}»، واختر «{score}» من قائمة إعدادات اللوحة الجديدة. انقر على «{save}» للاحتفاظ به.',
       remove: 'إزالة الفئة',
       noRule: 'بدون قاعدة',
       none: 'بلا',
@@ -1005,6 +1033,7 @@ export default {
       none: 'بلا',
       groupByCategory: 'التجميع حسب الفئة',
       groupByBucketType: 'التجميع حسب نوع الـ bucket',
+      showCategorizedRow: 'إظهار صف «مصنّف»',
       groupedEvents: '{count} أحداث · {duration}',
       collapseGroups: 'طي المجموعات',
       groupBreakdown: 'تفصيل الأنشطة',
@@ -1018,13 +1047,9 @@ export default {
     },
     buckets: { id: 'المعرّف' },
     userPoll: {
-      question:
-        'مرحبًا! أنت تستخدم ActivityWatch منذ فترة. ما مدى احتمال أن توصي به صديقًا أو زميلًا على مقياس من 1 إلى 10؟ (10 هو الأكثر احتمالًا)',
       dontShowAgain: 'عدم الإظهار مجددًا',
-      submit: 'إرسال',
       positiveIntro: 'يسعدنا أن ActivityWatch يعجبك، لكن يمكننا أن نقدم الأفضل!',
-      positiveHelp: 'لمساعدتنا على مساعدتك، إليك بعض ما يمكنك فعله:',
-      support: 'ادعمنا على',
+      supportLink: 'ادعم ActivityWatch',
       tellFriends: 'أخبر أصدقاءك وزملاءك!',
       social: 'انشر عنه على وسائل التواصل الاجتماعي؛ نحن على',
       rate: 'قيّمنا على',
@@ -1034,7 +1059,6 @@ export default {
         'نأسف لأن ActivityWatch لم يعجبك، لكننا نريد أن نتحسن! سنكون ممتنين جدًا لو ساعدتنا عن طريق:',
       feedback: 'املأ',
       vote: 'صوّت على الميزات الجديدة في',
-      feedbackPrefix: 'املأ',
       feedbackForm: 'نموذج الملاحظات',
     },
   },

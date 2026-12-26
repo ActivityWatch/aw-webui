@@ -113,6 +113,10 @@ export default {
       groupGranularity: 'مختصر ایونٹس کو گروپ کریں (سیکنڈ)',
       groupGranularityHelp:
         'مسلسل مختصر ایونٹس کو اس دورانیے کے گروپس میں یکجا کرتا ہے۔ گروپ بندی بند کرنے کے لیے 0 مقرر کریں۔ ٹائم لائن کا دورانیہ فلٹر آزاد رہتا ہے اور گروپ بندی سے پہلے ایونٹس ہٹا دیتا ہے۔',
+      timeFormat: 'وقت کا فارمیٹ',
+      timeFormat24h: '24 گھنٹے (13:00)',
+      timeFormat12h: '12 گھنٹے (1:00 PM)',
+      timeFormatHelp: 'ٹائم لائن کے محور اور ایونٹ ٹول ٹپس میں وقت کیسے دکھایا جائے۔',
     },
     landingPage: {
       title: 'ابتدائی صفحہ',
@@ -159,6 +163,7 @@ export default {
         'اس ریگولر ایکسپریشن سے مطابقت رکھنے والی ایپس یا عنوانات کو کبھی AFK شمار نہیں کیا جائے گا۔',
       help2:
         'اس سے وقت کو فعال شمار کیا جا سکتا ہے، چاہے کوئی ان پٹ نہ ہو (جیسے میٹنگز، یا کنٹرولر والے گیمز)۔ خالی اسٹرنگ اسے بند کر دیتی ہے۔',
+      caseSensitive: 'بڑے اور چھوٹے حروف کا یکساں ہونا ضروری ہے: zoom، Zoom سے مطابقت نہیں رکھتا۔',
       example: 'مثالی ایکسپریشن:',
       invalid: 'غلط پیٹرن',
       tooBroad: 'پیٹرن بہت وسیع ہے',
@@ -396,6 +401,12 @@ export default {
     exportFailed: 'برآمد ناکام ہو گئی: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'واچر رک گیا:',
+      lastReported: '{name} نے آخری بار {ago} رپورٹ کیا۔',
+      hint: 'ٹرے آئیکن چیک کریں یا {link}۔',
+      restart: 'واچر دوبارہ شروع کریں',
+    },
     title: 'سرگرمی',
     browserAllowlistMiss:
       'اس مدت کے لیے کوئی مطابقت رکھنے والی براؤزر ونڈو نہیں ملی۔ اگر آپ Chromium/Firefox کے کسی فورک میں براؤز کر رہے تھے تو ممکن ہے اس کا ایپ نام ابھی پہچانا نہ گیا ہو۔',
@@ -468,6 +479,9 @@ export default {
     filterAudibleTooltip:
       'اگر فعال ونڈو آواز والا براؤزر ٹیب ہو تو اسے فعال شمار کریں۔ براؤزر واچر درکار ہے۔',
     showCategory: 'زمرہ دکھائیں',
+    hideCategories: 'زمرے چھپائیں',
+    hideCategoriesHelp:
+      'چھپے ہوئے زمرے اور ان کے ذیلی زمرے سرگرمی کے کُل اوقات اور ایپ و زمرہ فہرستوں سے خارج رہتے ہیں۔ Android پر براؤزر کی ڈومین اور URL فہرستیں فلٹر نہیں ہوتیں۔ یہ آپ کے ڈیفالٹ کے طور پر محفوظ ہوتا ہے۔',
     newViewTitle: 'نیا ویو',
     viewId: 'ID',
     viewName: 'نام',
@@ -476,6 +490,7 @@ export default {
     invalidForm: 'فارم کا ان پٹ غلط ہے: {errors}',
     errIdNotUnique: 'ID منفرد نہیں ہے',
     errMissingId: 'ID موجود نہیں',
+    errIdReserved: '"default" محفوظ ہے',
     errMissingName: 'نام موجود نہیں',
   },
   activityView: {
@@ -505,6 +520,10 @@ export default {
     periodThisWeek: 'اس ہفتے',
     periodThisMonth: 'اس مہینے',
     periodThisYear: 'اس سال',
+    periodSelectedDay: 'منتخب کردہ دن میں',
+    periodSelectedWeek: 'منتخب کردہ ہفتے میں',
+    periodSelectedMonth: 'منتخب کردہ مہینے میں',
+    periodSelectedYear: 'منتخب کردہ سال میں',
     periodLast7d: 'پچھلے 7 دنوں',
     periodLast30d: 'پچھلے 30 دنوں',
     periodCustomRange: 'منتخب کردہ حد میں',
@@ -546,6 +565,9 @@ export default {
     scrollHint:
       'زوم کے لیے اسکرول کریں، پین کے لیے سوائپ/افقی اسکرول کریں، نیویگیٹ کرنے کے لیے ایرو کیز استعمال کریں',
     loading: 'لوڈ ہو رہا ہے...',
+    categorizedRow: 'زمرہ بند',
+    loadError: 'اس حد کے لیے ایونٹس لوڈ نہیں ہو سکے۔',
+    retry: 'دوبارہ کوشش کریں',
   },
   stopwatch: {
     title: 'اسٹاپ واچ',
@@ -615,6 +637,7 @@ export default {
     nextMonth: 'اگلا مہینہ',
     nextYear: 'اگلا سال',
     today: 'آج',
+    selected: 'منتخب تاریخ',
   },
   ui: {
     activity: {
@@ -637,7 +660,7 @@ export default {
     },
     categoryTree: { showPercent: 'فیصد دکھائیں' },
     selectCategories: {
-      chooseTag: 'ٹیگ منتخب کریں...',
+      chooseTag: 'زمرہ منتخب کریں...',
       customRegex: 'حسب ضرورت regex',
       useExisting: 'موجودہ زمرے استعمال کریں',
     },
@@ -708,6 +731,7 @@ export default {
       duration: 'دورانیہ',
       key: 'کلید',
       value: 'قدر',
+      endBeforeStart: 'اختتام آغاز سے پہلے ہے۔ محفوظ کرنے کے لیے اوقات درست کریں۔',
     },
     visualizations: { bundleIds: 'بنڈل IDs' },
     eventList: {
@@ -949,6 +973,8 @@ export default {
       rule: 'اصول',
       type: 'قسم',
       pattern: 'پیٹرن',
+      addPattern: 'پیٹرن شامل کریں',
+      removePattern: 'پیٹرن {number} ہٹائیں',
       caseInsensitive: 'حروف کی بڑائی چھوٹائی نظر انداز کریں',
       matchFields: 'مطابقت کی فیلڈز',
       matchFieldsHelp: 'تمام اسٹرنگ فیلڈز سے مطابقت کے لیے خالی چھوڑیں (ڈیفالٹ)۔',
@@ -959,6 +985,8 @@ export default {
       score: 'اسکور',
       invalidScore:
         'ایک محدود نمبر درج کریں یا بالائی زمرے کا اسکور وراثت میں لیں۔ 1,125 کے بجائے اعشاری عدد کے لیے 1.125 یا صحیح عدد کے لیے 1125 لکھیں۔',
+      scoreHint:
+        'اسکور {score} ویژولائزیشن میں جمع ہوتے ہیں۔ اسے {activity} والے صفحے پر دکھانے کے لیے {editView} پر، پھر {addVisualization} پر کلک کریں، اور نئے پینل کے سیٹنگز مینو سے {score} منتخب کریں۔ اسے برقرار رکھنے کے لیے {save} پر کلک کریں۔',
       remove: 'زمرہ ہٹائیں',
       noRule: 'کوئی اصول نہیں',
       none: 'کوئی نہیں',
@@ -1018,6 +1046,7 @@ export default {
       none: 'کوئی نہیں',
       groupByCategory: 'زمرے کے مطابق گروپ کریں',
       groupByBucketType: 'بکٹ کی قسم کے مطابق گروپ کریں',
+      showCategorizedRow: '"زمرہ بند" قطار دکھائیں',
       groupedEvents: '{count} ایونٹس · {duration}',
       collapseGroups: 'گروپس سمیٹیں',
       groupBreakdown: 'سرگرمی کی تفصیل',
@@ -1031,14 +1060,10 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'آداب! آپ کافی عرصے سے ActivityWatch استعمال کر رہے ہیں۔ 1 سے 10 کے پیمانے پر (10 سب سے زیادہ امکان) آپ کتنا امکان رکھتے ہیں کہ اسے کسی دوست/ساتھی کو تجویز کریں؟',
       dontShowAgain: 'دوبارہ نہ دکھائیں',
-      submit: 'جمع کرائیں',
       positiveIntro:
         'یہ سن کر خوشی ہوئی کہ آپ کو ActivityWatch استعمال کرنا پسند ہے، لیکن ہم اس سے بہتر کر سکتے ہیں!',
-      positiveHelp: 'ہماری مدد کے لیے آپ یہ کچھ کر سکتے ہیں:',
-      support: 'ہماری مدد کریں:',
+      supportLink: 'ActivityWatch کی حمایت کریں',
       tellFriends: 'اپنے دوستوں اور ساتھیوں کو بتائیں!',
       social: 'سوشل میڈیا پر اس کے بارے میں لکھیں؛ ہم یہاں ہیں:',
       rate: 'ہمیں ریٹنگ دیں:',
@@ -1048,7 +1073,6 @@ export default {
         'یہ سن کر افسوس ہوا کہ آپ کو ActivityWatch پسند نہیں آیا، لیکن ہم بہتری چاہتے ہیں! اگر آپ درج ذیل طریقوں سے ہماری مدد کریں تو ہم بہت شکر گزار ہوں گے:',
       feedback: 'یہ فارم پُر کریں:',
       vote: 'نئے فیچرز کے لیے ووٹ دیں:',
-      feedbackPrefix: 'یہ فارم پُر کریں:',
       feedbackForm: 'فیڈ بیک فارم',
     },
   },

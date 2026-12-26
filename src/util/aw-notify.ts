@@ -7,7 +7,9 @@ export interface AwNotifyAlert {
 
 export interface AwNotifyConfig {
   enabled?: boolean;
-  alerts: AwNotifyAlert[];
+  // Absent when only the tray toggle has written the setting; aw-notify then
+  // uses its built-in alerts.
+  alerts?: AwNotifyAlert[];
   hourly_checkins?: boolean;
   new_day_greetings?: boolean;
   server_monitoring?: boolean;
@@ -71,11 +73,11 @@ function isLegacyAlert(value: unknown): value is LegacyAwNotifyAlert {
 }
 
 export function parseAwNotifyConfig(value: unknown): AwNotifyConfig | null {
-  if (typeof value === 'object' && value !== null) {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     const config = value as Record<string, unknown>;
     if (
-      Array.isArray(config.alerts) &&
-      config.alerts.every(isAwNotifyAlert) &&
+      (config.alerts === undefined ||
+        (Array.isArray(config.alerts) && config.alerts.every(isAwNotifyAlert))) &&
       hasOptionalBoolean(config, 'enabled') &&
       hasOptionalBoolean(config, 'hourly_checkins') &&
       hasOptionalBoolean(config, 'new_day_greetings') &&

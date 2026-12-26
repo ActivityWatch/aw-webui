@@ -15,14 +15,17 @@ div
       b-form-select(:text="startOfWeekLabel" size="sm" v-model="startOfWeek" variant="outline-dark" :options="weekOptions")
   small.text-muted
     | {{ $t('settings.daystart.startOfWeekHelp') }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 <script lang="ts">
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 
 const VALID_TIME = /^\d{2}:\d{2}(:\d{2})?$/;
 
 export default {
   name: 'DaystartSettings',
+  mixins: [settingsSave],
   data() {
     return {
       settingsStore: useSettingsStore(),
@@ -42,7 +45,7 @@ export default {
         // that get_hour_offset() parses as NaN ("NaN" hour labels).
         if (!VALID_TIME.test(value)) return;
         console.log('Set start of day to ' + value);
-        this.settingsStore.update({ startOfDay: value });
+        this.saveSetting('startOfDay', value);
       },
     },
     startOfWeek: {
@@ -51,7 +54,7 @@ export default {
       },
       set: function (value) {
         console.log('Set start of week to ' + value);
-        this.settingsStore.update({ startOfWeek: value });
+        this.saveSetting('startOfWeek', value);
       },
     },
     weekOptions() {

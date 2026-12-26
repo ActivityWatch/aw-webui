@@ -1,6 +1,7 @@
 import { isEqual } from 'lodash';
 import { setActivePinia, createPinia } from 'pinia';
 
+import { i18n } from '~/i18n';
 import { useCategoryStore } from '~/stores/categories';
 import {
   createMissingParents,
@@ -15,6 +16,9 @@ describe('categories store', () => {
   const categoryStore = useCategoryStore();
 
   beforeEach(() => {
+    // Node's navigator.language follows the OS, so a supported OS language
+    // (e.g. ko-KR) would otherwise translate the default category names.
+    i18n.locale = 'en';
     categoryStore.clearAll();
   });
 
@@ -40,6 +44,25 @@ describe('categories store', () => {
       'Media > Games',
       'Work',
     ]);
+  });
+
+  test('category_select lists Uncategorized once and translates default names', () => {
+    categoryStore.restoreDefaultClasses();
+    const isUncategorized = o => isEqual(o.value, ['Uncategorized']);
+    expect(categoryStore.category_select(true).filter(isUncategorized)).toHaveLength(1);
+    // Without the meta entries it is an ordinary category and stays listed.
+    expect(categoryStore.category_select(false).filter(isUncategorized)).toHaveLength(1);
+
+    i18n.setLocaleMessage('sv', { categoryNames: { work: 'Arbete' } });
+    i18n.locale = 'sv';
+    try {
+      expect(categoryStore.category_select(true)).toContainEqual({
+        text: 'Arbete',
+        value: ['Work'],
+      });
+    } finally {
+      i18n.locale = 'en';
+    }
   });
 
   test('loads default categories', async () => {
@@ -234,6 +257,38 @@ describe('categories store', () => {
     expect(encoded).toEqual(42);
   });
 
+  test('score and color lookups keep a stored name that contains a literal %XX', () => {
+    // The stored name is already decoded; decoding it again would miss it.
+    categoryStore.load([
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales' },
+        data: { color: '#654321', score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_color(['Sales%20Q4'])).toEqual('#654321');
+  });
+
+  test('an exact stored name wins over its decoded form', () => {
+    categoryStore.load([
+      {
+        name: ['Sales Q4'],
+        rule: { type: 'regex', regex: 'sales q4' },
+        data: { score: 1 },
+      } as Category,
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales%20q4' },
+        data: { score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_score(['Sales Q4'])).toEqual(1);
+  });
+
   test('addClass after clearAll assigns id 0, not NaN/null', () => {
     // Regression test for #427: _.max([]) returns undefined, so
     // `_.max(_.map(this.classes, 'id')) + 1` evaluated to NaN for an empty
@@ -304,6 +359,73 @@ describe('categories store', () => {
     categoryStore.switchToSet('setA');
 
     expect(categoryStore.classes_unsaved_changes).toBe(false);
+  });
+
+  test('removing a parent also removes its descendants (#1483)', () => {
+    categoryStore.load([
+      { name: ['Work'], rule: { type: 'regex', regex: 'work' } },
+      { name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+      { name: ['Work', 'Code', 'Python'], rule: { type: 'regex', regex: 'python' } },
+      { name: ['Workshop'], rule: { type: 'regex', regex: 'workshop' } },
+      { name: ['Media'], rule: { type: 'regex', regex: 'media' } },
+    ]);
+    const workId = categoryStore.get_category(['Work']).id;
+    categoryStore.removeClass(workId);
+
+    expect(categoryStore.classes.map(c => c.name)).toEqual([['Workshop'], ['Media']]);
+    const work = categoryStore.classes_hierarchy.find(c => isEqual(c.name, ['Work']));
+    expect(work).toBeUndefined();
+  });
+
+  test('removing a leaf does not remove its parent or siblings', () => {
+    categoryStore.load([
+      { name: ['Work'], rule: { type: 'regex', regex: 'work' } },
+      { name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+      { name: ['Work', 'Email'], rule: { type: 'regex', regex: 'mail' } },
+    ]);
+    categoryStore.removeClass(categoryStore.get_category(['Work', 'Code']).id);
+
+    expect(categoryStore.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Email']]);
+  });
+
+  test('removeClass with cascade=false keeps descendants (draft cleanup)', () => {
+    // 'Work' is only implied by 'Work > Code' (no explicit entry), like the
+    // CategoryBuilder's rule suggestions for a word that is already a parent.
+    categoryStore.classes = [
+      { id: 0, name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+    ];
+    const draftId = categoryStore.addClass({
+      name: ['Work'],
+      rule: { type: 'regex', regex: 'Work' },
+    });
+    categoryStore.removeClass(draftId, false);
+
+    expect(categoryStore.classes.map(c => c.name)).toEqual([['Work', 'Code']]);
+  });
+
+  test('removing one of two same-named entries keeps the subtree', () => {
+    // A draft named like an existing category, or an override next to its
+    // merged copy: the other 'Work' keeps the subtree's parent alive.
+    categoryStore.classes = [
+      { id: 0, name: ['Work'], rule: { type: 'regex', regex: 'work' } },
+      { id: 1, name: ['Work'], rule: { type: 'regex', regex: 'draft' } },
+      { id: 2, name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+    ];
+    expect(categoryStore.removal_descendants(1)).toEqual([]);
+    categoryStore.removeClass(1);
+
+    expect(categoryStore.classes.map(c => c.id)).toEqual([0, 2]);
+    // Now the only 'Work' goes, and the subtree with it.
+    expect(categoryStore.removal_descendants(0).map(c => c.id)).toEqual([2]);
+  });
+
+  test('get_category_by_id does not throw for a missing id (#1483)', () => {
+    categoryStore.load([{ name: ['Work'], rule: { type: 'none' } }]);
+    expect(() => categoryStore.get_category_by_id(undefined as unknown as number)).not.toThrow();
+    expect(categoryStore.get_category_by_id(undefined as unknown as number).name).toEqual([
+      'Uncategorized',
+    ]);
+    expect(categoryStore.get_category_by_id(999999).name).toEqual(['Uncategorized']);
   });
 });
 

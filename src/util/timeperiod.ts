@@ -19,7 +19,13 @@ const CALENDAR_UNIT_RE = /^(day|week|month|year)/;
 export function timeperiodStartDate(start: string, offset?: string): string {
   const local = moment(start);
   const date = moment.utc(local.format('YYYY-MM-DD'));
-  if (offset && local.format('HH:mm') < offset) date.subtract(1, 'day');
+  // Compare minutes of the day, not strings: the offset may carry seconds
+  // ('04:00:00'), and '04:00' < '04:00:00' would move a start that is exactly
+  // at the day start to the previous day.
+  if (offset) {
+    const [hours, minutes] = offset.split(':').map(Number);
+    if (local.hours() * 60 + local.minutes() < hours * 60 + minutes) date.subtract(1, 'day');
+  }
   return date.format('YYYY-MM-DD');
 }
 
@@ -52,6 +58,12 @@ export function timeperiodEnd(tp: TimePeriod): moment.Moment {
   return advanceTimeperiodStart(tp.start, tp.length[0], tp.length[1], tp.offset);
 }
 
+/** Whether `now` falls inside the period, i.e. it is the current day/week/month/year. */
+export function timeperiodContains(tp: TimePeriod, now: moment.MomentInput = undefined): boolean {
+  const t = moment(now);
+  return !t.isBefore(moment(tp.start)) && t.isBefore(timeperiodEnd(tp));
+}
+
 export function dateToTimeperiod(
   date: string,
   offset: string,
@@ -73,7 +85,7 @@ export function dateformat(periodLength: string) {
   if (periodLength === 'day') {
     return 'YYYY-MM-DD';
   } else if (periodLength === 'week') {
-    return 'YYYY[ W]WW';
+    return 'GGGG[ W]WW';
   } else if (periodLength === 'month') {
     return 'YYYY-MM';
   } else if (periodLength === 'year') {
@@ -83,27 +95,38 @@ export function dateformat(periodLength: string) {
   }
 }
 
+// Formats the unit starting at `start`. A week is labelled with the ISO week
+// (and ISO week year) of its middle, so a Monday-start week gets its real ISO
+// number and a Sunday- or Saturday-start week is named after the ISO week most
+// of its days fall in, rather than the previous one its first day belongs to.
+function formatUnitStart(start: moment.Moment, periodLength: string): string {
+  const unit = periodLength === 'week' ? start.clone().add(3, 'days') : start;
+  return unit.format(dateformat(periodLength));
+}
+
 export function periodReadable(timeperiod: TimePeriod) {
   if (timeperiod.length[1] === 'milliseconds') {
     return exactIntervalReadable(timeperiod);
   }
   if (timeperiod.length[0] === 1) {
-    return moment(timeperiod.start).format(dateformat(timeperiod.length[1]));
+    return formatUnitStart(moment(timeperiod.start), timeperiod.length[1]);
   } else {
     return (
-      moment(timeperiod.start).format(dateformat(timeperiod.length[1])) +
+      formatUnitStart(moment(timeperiod.start), timeperiod.length[1]) +
       ' to ' +
       // Name the last unit inside the period: the end is exclusive, so a 7-day
       // period starting on the 18th ends on the 24th, not the 25th.
       // Do calendar-date arithmetic in UTC so a skipped local day-start time
       // cannot normalize the last date into the following day.
-      moment
-        .utc(moment(timeperiod.start).format('YYYY-MM-DD'))
-        .add(
-          timeperiod.length[0] - 1,
-          timeperiod.length[1] as moment.unitOfTime.DurationConstructor
-        )
-        .format(dateformat(timeperiod.length[1]))
+      formatUnitStart(
+        moment
+          .utc(moment(timeperiod.start).format('YYYY-MM-DD'))
+          .add(
+            timeperiod.length[0] - 1,
+            timeperiod.length[1] as moment.unitOfTime.DurationConstructor
+          ),
+        timeperiod.length[1]
+      )
     );
   }
 }

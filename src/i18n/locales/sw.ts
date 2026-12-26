@@ -113,6 +113,11 @@ export default {
       groupGranularity: 'Panga matukio mafupi (sekunde)',
       groupGranularityHelp:
         'Huunganisha matukio mafupi yanayofuatana katika makundi ya muda huu. Weka 0 kuzima upangaji. Kichujio cha muda cha ratiba hubaki huru na huondoa matukio kabla ya kuyapanga.',
+      timeFormat: 'Muundo wa saa',
+      timeFormat24h: 'Saa 24 (13:00)',
+      timeFormat12h: 'Saa 12 (1:00 PM)',
+      timeFormatHelp:
+        'Jinsi nyakati zinavyoonyeshwa kwenye mhimili wa rekodi ya matukio na katika vidokezo vya matukio.',
     },
     landingPage: {
       title: 'Ukurasa wa kuingia',
@@ -159,6 +164,7 @@ export default {
         'Programu au majina yanayolingana na usemi huu wa kawaida hayatahesabiwa kamwe kama AFK.',
       help2:
         'Inaweza kutumika kuhesabu muda kama unaofanya kazi, licha ya kutokuwa na ingizo (kama mikutano, au michezo yenye vidhibiti). Mfuatano tupu unaizima.',
+      caseSensitive: 'Herufi kubwa na ndogo lazima zilingane: zoom hailingani na Zoom.',
       example: 'Mfano wa usemi:',
       invalid: 'Mfumo batili',
       tooBroad: 'Mfumo pana sana',
@@ -257,7 +263,7 @@ export default {
       category: 'Kategoria',
       all: 'Yote',
       categoryHelp:
-        'Oanisha jina la kategoria katika sheria zako za upangaji wa AW, au tumia Yote kwa wakati wote.',
+        'Oanisha jina la kategoria katika sheria zako za upangaji wa AW, au tumia "All" kwa wakati wote.',
       thresholds: 'Vizingiti',
       thresholdsPlaceholder: 'mfano 60, 120, 240',
       thresholdsHelp:
@@ -398,6 +404,12 @@ export default {
     exportFailed: 'Usafirishaji umeshindwa: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher imesimama:',
+      lastReported: '{name} iliripoti mara ya mwisho {ago}.',
+      hint: 'Angalia ikoni ya trei ya mfumo au {link}.',
+      restart: 'anzisha upya watcher',
+    },
     title: 'Shughuli',
     browserAllowlistMiss:
       'Hakuna dirisha la kivinjari linalolingana kwa kipindi hiki. Ikiwa ulikuwa unavinjari kwenye uma wa Chromium/Firefox, jina lake la programu linaweza bado kutambuliwa.',
@@ -470,6 +482,9 @@ export default {
     filterAudibleTooltip:
       'Ikiwa dirisha linalofanya kazi ni kichupo cha kivinjari kinachosikika, hesabu kama kinachofanya kazi. Inahitaji watcher wa kivinjari.',
     showCategory: 'Onyesha kategoria',
+    hideCategories: 'Ficha kategoria',
+    hideCategoriesHelp:
+      'Kategoria zilizofichwa na kategoria zake ndogo hazijumuishwi katika jumla za shughuli na orodha za programu na kategoria. Kwenye Android, orodha za vikoa na URL za kivinjari hazichujwi. Huhifadhiwa kama chaguo-msingi.',
     newViewTitle: 'Mwonekano mpya',
     viewId: 'Kitambulisho',
     viewName: 'Jina',
@@ -478,6 +493,7 @@ export default {
     invalidForm: 'Ingizo batili la fomu: {errors}',
     errIdNotUnique: 'Kitambulisho si cha kipekee',
     errMissingId: 'Kitambulisho kinakosekana',
+    errIdReserved: '"default" imehifadhiwa',
     errMissingName: 'Jina linakosekana',
   },
   activityView: {
@@ -507,6 +523,10 @@ export default {
     periodThisWeek: 'wiki hii',
     periodThisMonth: 'mwezi huu',
     periodThisYear: 'mwaka huu',
+    periodSelectedDay: 'katika siku iliyochaguliwa',
+    periodSelectedWeek: 'katika wiki iliyochaguliwa',
+    periodSelectedMonth: 'katika mwezi uliochaguliwa',
+    periodSelectedYear: 'katika mwaka uliochaguliwa',
     periodLast7d: 'siku 7 zilizopita',
     periodLast30d: 'siku 30 zilizopita',
     periodCustomRange: 'katika kipindi kilichochaguliwa',
@@ -548,6 +568,9 @@ export default {
       'Hakuna matukio yanayolingana na vigezo vilivyochaguliwa. Mstari wa wakati haujasasishwa.',
     scrollHint: 'Tembeza kukuza, swipe/tembeza kwa usawa kupanua, vitufe vya mshale kuelekeza',
     loading: 'Inapakia...',
+    categorizedRow: 'Iliyopangwa',
+    loadError: 'Imeshindwa kupakia matukio ya masafa haya.',
+    retry: 'Jaribu tena',
   },
   stopwatch: {
     title: 'Saa ya Kuhesabu',
@@ -617,6 +640,7 @@ export default {
     nextMonth: 'Mwezi ujao',
     nextYear: 'Mwaka ujao',
     today: 'Leo',
+    selected: 'Tarehe iliyochaguliwa',
   },
   ui: {
     activity: {
@@ -639,7 +663,7 @@ export default {
     },
     categoryTree: { showPercent: 'Onyesha asilimia' },
     selectCategories: {
-      chooseTag: 'Chagua lebo...',
+      chooseTag: 'Chagua kategoria...',
       customRegex: 'Regex maalum',
       useExisting: 'Tumia kategoria zilizopo',
     },
@@ -711,6 +735,7 @@ export default {
       duration: 'Muda',
       key: 'Ufunguo',
       value: 'Thamani',
+      endBeforeStart: 'Mwisho uko kabla ya mwanzo. Rekebisha nyakati ili kuhifadhi.',
     },
     visualizations: { bundleIds: 'Vitambulisho vya Bundle' },
     eventList: {
@@ -956,6 +981,8 @@ export default {
       rule: 'Sheria',
       type: 'Aina',
       pattern: 'Mfumo',
+      addPattern: 'Ongeza mfumo',
+      removePattern: 'Ondoa mfumo {number}',
       caseInsensitive: 'Bila kuzingatia herufi kubwa/ndogo',
       matchFields: 'Sehemu za kulinganisha',
       matchFieldsHelp: 'Acha tupu kulinganisha kila sehemu ya mfuatano (chaguo-msingi).',
@@ -966,6 +993,8 @@ export default {
       score: 'Alama',
       invalidScore:
         'Weka nambari yenye kikomo au uchague “Rithi alama ya mzazi”. Badala ya 1,125, tumia 1.125 kwa nambari ya desimali au 1125 kwa nambari kamili.',
+      scoreHint:
+        'Alama hujumlishwa katika taswira ya “{score}”. Ili kuionyesha kwenye ukurasa wa “{activity}”, bofya “{editView}”, kisha “{addVisualization}”, na uchague “{score}” kutoka kwenye menyu ya mipangilio ya paneli mpya. Bofya “{save}” ili kuihifadhi.',
       remove: 'Ondoa kategoria',
       noRule: 'Hakuna sheria',
       none: 'Hakuna',
@@ -1025,6 +1054,7 @@ export default {
       none: 'hakuna',
       groupByCategory: 'Panga kwa kategoria',
       groupByBucketType: 'Panga kwa aina ya bucket',
+      showCategorizedRow: 'Onyesha safu ya "Iliyopangwa"',
       groupedEvents: 'Matukio {count} · {duration}',
       collapseGroups: 'Kunja makundi',
       groupBreakdown: 'Mchanganuo wa shughuli',
@@ -1038,14 +1068,10 @@ export default {
     },
     buckets: { id: 'Kitambulisho' },
     userPoll: {
-      question:
-        'Habari! Umekuwa ukitumia ActivityWatch kwa muda. Je, una uwezekano gani wa kuipendekeza kwa rafiki/mwenzako kwa kiwango cha 1-10? (10 ikiwa na uwezekano mkubwa zaidi)',
       dontShowAgain: 'Usionyeshe tena',
-      submit: 'Wasilisha',
       positiveIntro:
         'Tunafurahi kusikia unafurahia kutumia ActivityWatch, lakini tunaweza kufanya vizuri zaidi!',
-      positiveHelp: 'Kutusaidia kukusaidia, hapa kuna mambo machache unayoweza kufanya:',
-      support: 'Tututie mkono kwenye',
+      supportLink: 'Unga mkono ActivityWatch',
       tellFriends: 'Mwambie marafiki na wenzako!',
       social: 'Chapisha kuhusu hilo kwenye mitandao ya kijamii; tuko kwenye',
       rate: 'Tukadirie kwenye',
@@ -1055,7 +1081,6 @@ export default {
         'Tunasikitika kusikia hukupenda ActivityWatch, lakini tunataka kuboresha! Tungeshukuru sana ikiwa utatusaidia kwa:',
       feedback: 'Jaza',
       vote: 'Piga kura kwa vipengele vipya kwenye',
-      feedbackPrefix: 'Jaza',
       feedbackForm: 'fomu ya maoni',
     },
   },

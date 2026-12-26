@@ -78,6 +78,24 @@ export default defineConfig(({ mode }) => {
       //  'Content-Security-Policy': PRODUCTION ? "default-src 'self'" : "default-src 'self' *:5666",
       //},
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Split the large vendor libraries out of the entry chunk. Without this the
+          // `index` chunk is ~2.1 MB, which exceeds workbox's default 2 MiB
+          // `maximumFileSizeToCacheInBytes` and makes vite-plugin-pwa fail the build.
+          manualChunks(id: string) {
+            if (!id.includes('/node_modules/')) return;
+            if (/\/node_modules\/(bootstrap-vue|bootstrap|popper\.js|portal-vue)\//.test(id))
+              return 'vendor-bootstrap';
+            if (/\/node_modules\/(core-js|regenerator-runtime)\//.test(id))
+              return 'vendor-polyfills';
+            if (/\/node_modules\/(moment|luxon|vue-datetime)\//.test(id)) return 'vendor-datetime';
+            if (/\/node_modules\/lodash\//.test(id)) return 'vendor-lodash';
+          },
+        },
+      },
+    },
     publicDir: './static',
     resolve: {
       alias: { '~': path.resolve(__dirname, 'src') },

@@ -113,6 +113,11 @@ export default {
       groupGranularity: 'Agrupar eventos curtos (segundos)',
       groupGranularityHelp:
         'Combina eventos curtos consecutivos em grupos com esta duração. Defina 0 para desativar o agrupamento. O filtro de duração da linha do tempo permanece independente e remove eventos antes do agrupamento.',
+      timeFormat: 'Formato de hora',
+      timeFormat24h: '24 horas (13:00)',
+      timeFormat12h: '12 horas (1:00 PM)',
+      timeFormatHelp:
+        'Como os horários são exibidos no eixo da linha do tempo e nas dicas dos eventos.',
     },
     landingPage: {
       title: 'Página inicial',
@@ -160,6 +165,7 @@ export default {
         'Apps ou títulos que correspondam a esta expressão regular nunca serão contados como AFK.',
       help2:
         'Pode ser usado para contar o tempo como ativo mesmo sem entrada do usuário (como reuniões ou jogos com controle). Uma string vazia desativa o recurso.',
+      caseSensitive: 'Maiúsculas e minúsculas devem coincidir: zoom não corresponde a Zoom.',
       example: 'Exemplo de expressão:',
       invalid: 'Padrão inválido',
       tooBroad: 'Padrão muito abrangente',
@@ -260,7 +266,7 @@ export default {
       category: 'Categoria',
       all: 'Todas',
       categoryHelp:
-        'Use o nome da categoria nas suas regras de categorização do AW ou escolha Todas para o tempo total.',
+        'Use o nome da categoria nas suas regras de categorização do AW ou use "All" para o tempo total.',
       thresholds: 'Limites',
       thresholdsPlaceholder: 'ex.: 60, 120, 240',
       thresholdsHelp:
@@ -401,6 +407,12 @@ export default {
     exportFailed: 'Falha na exportação: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher parado:',
+      lastReported: '{name} enviou o último relatório {ago}.',
+      hint: 'Verifique o ícone na bandeja do sistema ou {link}.',
+      restart: 'reinicie o watcher',
+    },
     title: 'Atividade',
     browserAllowlistMiss:
       'Nenhuma janela de navegador correspondente neste período. Se você estava navegando em um fork do Chromium/Firefox, o nome do aplicativo pode ainda não ser reconhecido.',
@@ -474,6 +486,9 @@ export default {
     filterAudibleTooltip:
       'Se a janela ativa for uma aba do navegador com áudio, considera como ativa. Requer um watcher de navegador.',
     showCategory: 'Mostrar categoria',
+    hideCategories: 'Ocultar categorias',
+    hideCategoriesHelp:
+      'Categorias ocultas e suas subcategorias ficam de fora dos totais de atividade e das listas de aplicativos e categorias. No Android, as listas de domínios e URLs do navegador não são filtradas. Salvo como padrão.',
     newViewTitle: 'Nova visualização',
     viewId: 'ID',
     viewName: 'Nome',
@@ -482,6 +497,7 @@ export default {
     invalidForm: 'Dados do formulário inválidos: {errors}',
     errIdNotUnique: 'O ID não é único',
     errMissingId: 'ID ausente',
+    errIdReserved: '"default" é reservado',
     errMissingName: 'Nome ausente',
   },
   activityView: {
@@ -511,6 +527,10 @@ export default {
     periodThisWeek: 'esta semana',
     periodThisMonth: 'este mês',
     periodThisYear: 'este ano',
+    periodSelectedDay: 'no dia selecionado',
+    periodSelectedWeek: 'na semana selecionada',
+    periodSelectedMonth: 'no mês selecionado',
+    periodSelectedYear: 'no ano selecionado',
     periodLast7d: 'nos últimos 7 dias',
     periodLast30d: 'nos últimos 30 dias',
     periodCustomRange: 'no intervalo selecionado',
@@ -553,6 +573,9 @@ export default {
     scrollHint:
       'Role para dar zoom, deslize/role na horizontal para mover, use as setas para navegar',
     loading: 'Carregando...',
+    categorizedRow: 'Categorizado',
+    loadError: 'Não foi possível carregar os eventos deste intervalo.',
+    retry: 'Tentar novamente',
   },
   stopwatch: {
     title: 'Cronômetro',
@@ -622,6 +645,7 @@ export default {
     nextMonth: 'Próximo mês',
     nextYear: 'Próximo ano',
     today: 'Hoje',
+    selected: 'Data selecionada',
   },
   ui: {
     activity: {
@@ -644,7 +668,7 @@ export default {
     },
     categoryTree: { showPercent: 'Mostrar porcentagem' },
     selectCategories: {
-      chooseTag: 'Escolha uma tag...',
+      chooseTag: 'Escolha uma categoria...',
       customRegex: 'Regex personalizada',
       useExisting: 'Usar categorias existentes',
     },
@@ -715,6 +739,7 @@ export default {
       duration: 'Duração',
       key: 'Chave',
       value: 'Valor',
+      endBeforeStart: 'O fim está antes do início. Corrija os horários para salvar.',
     },
     visualizations: { bundleIds: 'IDs de pacote' },
     eventList: {
@@ -961,6 +986,8 @@ export default {
       rule: 'Regra',
       type: 'Tipo',
       pattern: 'Padrão',
+      addPattern: 'Adicionar padrão',
+      removePattern: 'Remover padrão {number}',
       caseInsensitive: 'Sem diferenciar maiúsculas de minúsculas',
       matchFields: 'Campos de correspondência',
       matchFieldsHelp: 'Deixe em branco para corresponder a todos os campos de texto (padrão).',
@@ -971,7 +998,13 @@ export default {
       score: 'Pontuação',
       invalidScore:
         'Insira um número finito ou escolha “Herdar pontuação da categoria pai”. Em vez de 1,125, use 1.125 para um decimal ou 1125 para um número inteiro.',
+      scoreHint:
+        'As pontuações são somadas na visualização “{score}”. Para exibi-la na página “{activity}”, clique em “{editView}”, depois em “{addVisualization}”, e escolha “{score}” no menu de configurações do novo painel. Clique em “{save}” para mantê-la.',
+      descendantTaken:
+        'Uma subcategoria seria movida para {path}, que já existe. Renomeie ou mova essa categoria primeiro.',
       remove: 'Remover categoria',
+      removeWithSubcategories:
+        'Remover "{name}" e sua subcategoria? | Remover "{name}" e suas {count} subcategorias?',
       noRule: 'Sem regra',
       none: 'Nenhum',
       regularExpression: 'Expressão regular',
@@ -1030,6 +1063,7 @@ export default {
       none: 'nenhuma',
       groupByCategory: 'Agrupar por categoria',
       groupByBucketType: 'Agrupar por tipo de bucket',
+      showCategorizedRow: 'Mostrar a linha "Categorizado"',
       groupedEvents: '{count} eventos · {duration}',
       collapseGroups: 'Recolher grupos',
       groupBreakdown: 'Detalhamento das atividades',
@@ -1043,14 +1077,10 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'Olá! Você já usa o ActivityWatch há um tempo. Qual a probabilidade de você recomendá-lo a um amigo ou colega, em uma escala de 1 a 10? (sendo 10 a mais provável)',
       dontShowAgain: 'Não mostrar novamente',
-      submit: 'Enviar',
       positiveIntro:
         'Ficamos felizes em saber que você gosta de usar o ActivityWatch, mas podemos melhorar!',
-      positiveHelp: 'Para nos ajudar a ajudar você, aqui estão algumas coisas que você pode fazer:',
-      support: 'Apoie-nos no',
+      supportLink: 'Apoiar o ActivityWatch',
       tellFriends: 'Conte aos seus amigos e colegas!',
       social: 'Publique sobre nós nas redes sociais; estamos no',
       rate: 'Avalie-nos no',
@@ -1060,7 +1090,6 @@ export default {
         'Lamentamos saber que você não gostou do ActivityWatch, mas queremos melhorar! Ficaríamos muito agradecidos se você nos ajudasse:',
       feedback: 'Preencha a',
       vote: 'Vote em novos recursos no',
-      feedbackPrefix: 'Preencha o',
       feedbackForm: 'formulário de feedback',
     },
   },

@@ -111,6 +111,11 @@ export default {
       groupGranularity: 'Группировать короткие события (секунды)',
       groupGranularityHelp:
         'Объединяет последовательные короткие события в группы указанной длительности. Значение 0 отключает группировку. Фильтр длительности на временной шкале работает независимо и удаляет события до группировки.',
+      timeFormat: 'Формат времени',
+      timeFormat24h: '24-часовой (13:00)',
+      timeFormat12h: '12-часовой (1:00 PM)',
+      timeFormatHelp:
+        'Как отображается время на оси временной шкалы и во всплывающих подсказках событий.',
     },
     landingPage: {
       title: 'Стартовая страница',
@@ -211,6 +216,7 @@ export default {
       help1: 'Приложения или заголовки по этому regex никогда не будут помечены как AFK.',
       help2:
         'Полезно для встреч или игр с геймпадом без ввода с клавиатуры/мыши. Пустая строка отключает правило.',
+      caseSensitive: 'Регистр букв должен совпадать: zoom не соответствует Zoom.',
       example: 'Пример выражения:',
       invalid: 'Некорректный шаблон',
       tooBroad: 'Слишком широкий шаблон',
@@ -389,6 +395,12 @@ export default {
     exportFailed: 'Не удалось экспортировать: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher остановлен:',
+      lastReported: 'Последний отчёт от {name}: {ago}.',
+      hint: 'Проверьте значок в трее или {link}.',
+      restart: 'перезапустите watcher',
+    },
     title: 'Активность',
     browserAllowlistMiss:
       'Для этого периода не найдено подходящее окно браузера. Если вы использовали форк Chromium/Firefox, имя его приложения может пока не распознаваться.',
@@ -461,6 +473,9 @@ export default {
     filterAudibleTooltip:
       'Если активное окно — вкладка браузера со звуком, считать активностью. Нужен browser watcher.',
     showCategory: 'Показать категорию',
+    hideCategories: 'Скрыть категории',
+    hideCategoriesHelp:
+      'Скрытые категории и их подкатегории исключаются из итогов активности и списков приложений и категорий. В Android списки доменов и URL браузера не фильтруются. Сохраняется как настройка по умолчанию.',
     newViewTitle: 'Новый просмотр',
     viewId: 'ID',
     viewName: 'Название',
@@ -469,6 +484,7 @@ export default {
     invalidForm: 'Некорректные данные формы: {errors}',
     errIdNotUnique: 'ID не уникален',
     errMissingId: 'Нет ID',
+    errIdReserved: 'ID "default" зарезервирован',
     errMissingName: 'Нет названия',
   },
   activityView: {
@@ -498,6 +514,10 @@ export default {
     periodThisWeek: 'эту неделю',
     periodThisMonth: 'этот месяц',
     periodThisYear: 'этот год',
+    periodSelectedDay: 'за выбранный день',
+    periodSelectedWeek: 'за выбранную неделю',
+    periodSelectedMonth: 'за выбранный месяц',
+    periodSelectedYear: 'за выбранный год',
     periodLast7d: 'последние 7 дней',
     periodLast30d: 'последние 30 дней',
     periodCustomRange: 'за выбранный период',
@@ -539,6 +559,9 @@ export default {
     scrollHint:
       'Колёсико — масштаб, свайп/горизонтальная прокрутка — панорама, стрелки — навигация',
     loading: 'Загрузка…',
+    categorizedRow: 'По категориям',
+    loadError: 'Не удалось загрузить события для этого диапазона.',
+    retry: 'Повторить',
   },
   stopwatch: {
     title: 'Секундомер',
@@ -608,6 +631,7 @@ export default {
     nextMonth: 'Следующий месяц',
     nextYear: 'Следующий год',
     today: 'Сегодня',
+    selected: 'Выбранная дата',
   },
   ui: {
     activity: {
@@ -630,7 +654,7 @@ export default {
     },
     categoryTree: { showPercent: 'Показывать проценты' },
     selectCategories: {
-      chooseTag: 'Выберите тег…',
+      chooseTag: 'Выберите категорию…',
       customRegex: 'Своё регулярное выражение',
       useExisting: 'Использовать существующие категории',
     },
@@ -699,6 +723,7 @@ export default {
       duration: 'Длительность',
       key: 'Ключ',
       value: 'Значение',
+      endBeforeStart: 'Конец раньше начала. Исправьте время, чтобы сохранить.',
     },
     visualizations: { bundleIds: 'Идентификаторы bundle' },
     eventList: {
@@ -943,6 +968,8 @@ export default {
       rule: 'Правило',
       type: 'Тип',
       pattern: 'Шаблон',
+      addPattern: 'Добавить шаблон',
+      removePattern: 'Удалить шаблон {number}',
       caseInsensitive: 'Без учёта регистра',
       matchFields: 'Поля для сопоставления',
       matchFieldsHelp: 'Оставьте пустым, чтобы проверять все строковые поля (по умолчанию).',
@@ -953,6 +980,8 @@ export default {
       score: 'Оценка',
       invalidScore:
         'Введите конечное число или выберите «Наследовать оценку родителя». Вместо 1,125 введите 1.125 для десятичного числа или 1125 для целого.',
+      scoreHint:
+        'Оценки суммируются в визуализации «{score}». Чтобы показать её на странице «{activity}», нажмите «{editView}», затем «{addVisualization}» и выберите «{score}» в меню настроек новой панели. Нажмите «{save}», чтобы она осталась.',
       remove: 'Удалить категорию',
       noRule: 'Нет правила',
       none: 'Нет',
@@ -1012,6 +1041,7 @@ export default {
       none: 'нет',
       groupByCategory: 'Группировать по категории',
       groupByBucketType: 'Группировать по типу bucket-а',
+      showCategorizedRow: 'Показывать строку «По категориям»',
       groupedEvents: '{count} событий · {duration}',
       collapseGroups: 'Свернуть группы',
       groupBreakdown: 'Распределение активности',
@@ -1025,13 +1055,9 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'Здравствуйте! Вы уже некоторое время пользуетесь ActivityWatch. Насколько вероятно, что вы порекомендуете его другу или коллеге по шкале от 1 до 10? (10 — наиболее вероятно)',
       dontShowAgain: 'Больше не показывать',
-      submit: 'Отправить',
       positiveIntro: 'Мы рады, что вам нравится ActivityWatch, но мы можем быть лучше!',
-      positiveHelp: 'Вот несколько способов помочь нам стать лучше для вас:',
-      support: 'Поддержите нас на',
+      supportLink: 'Поддержать ActivityWatch',
       tellFriends: 'Расскажите друзьям и коллегам!',
       social: 'Напишите о нас в соцсетях; мы есть в',
       rate: 'Оцените нас на',
@@ -1041,7 +1067,6 @@ export default {
         'Нам жаль, что ActivityWatch вам не понравился, но мы хотим стать лучше! Мы будем очень благодарны, если вы поможете нам:',
       feedback: 'Заполните',
       vote: 'Голосуйте за новые функции на',
-      feedbackPrefix: 'Заполните',
       feedbackForm: 'форму обратной связи',
     },
   },
