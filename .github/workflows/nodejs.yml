@@ -43,6 +43,8 @@ jobs:
       run: npm ci
     - name: Build
       run: make build
+    - name: Check that older browsers can read it
+      run: node scripts/check-bundle-syntax.mjs
     - name: Upload build
       uses: actions/upload-artifact@v7
       with:
@@ -185,9 +187,10 @@ jobs:
       run: |
         pip install click git+https://github.com/ActivityWatch/aw-client.git
         wget --no-verbose -O fakedata.py https://raw.githubusercontent.com/ActivityWatch/aw-fakedata/master/aw_fakedata.py
-        GITDATE=$(git show -s --format=%ci HEAD | sed -r 's/ .+//g')
-        STARTDATE=$(date --date="${GITDATE} -30 day" +%Y-%m-%d)
-        ENDDATE=$(date --date="${GITDATE} +1 day" +%Y-%m-%d)
+        # The page opens on today, so the data must reach today, not the commit date.
+        TODAY=$(date +%Y-%m-%d)
+        STARTDATE=$(date --date="${TODAY} -30 day" +%Y-%m-%d)
+        ENDDATE=$(date --date="${TODAY} +1 day" +%Y-%m-%d)
         python3 fakedata.py --since $STARTDATE --until $ENDDATE
 
     - name: Install

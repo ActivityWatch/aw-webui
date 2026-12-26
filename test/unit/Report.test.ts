@@ -25,6 +25,10 @@ function mountReport() {
     stubs: {
       icon: true,
       'aw-timeline-barchart': TimelineBarChart,
+      'aw-select-categories-or-pattern': {
+        name: 'SelectCategoriesOrPattern',
+        render: h => h('div'),
+      },
       'aw-selectable-eventview': { props: ['events'], render: h => h('div') },
     },
   });
@@ -97,6 +101,27 @@ test.each([false, true])(
     wrapper.destroy();
   }
 );
+
+test('existing categories compete with unselected rules, a custom regex does not', async () => {
+  const work = [['Work'], { type: 'regex', regex: 'Acme' }];
+  const im = [['Comms', 'IM'], { type: 'regex', regex: 'Slack' }];
+  useCategoryStore().classes = [work, im].map(([name, rule]) => ({ name, rule })) as any;
+  const { wrapper, vm } = mountReport();
+  vm.filterCategories = [work];
+  await vm.generate();
+  const existing = query.mock.calls[0][1].join('');
+  expect(existing).toContain(`categorize(events, ${JSON.stringify([work, im])})`);
+  expect(existing).toContain('filter_keyvals(events, "$category", [["Work"]])');
+
+  const custom = [['searched'], { type: 'regex', regex: 'Acme' }];
+  wrapper.findComponent({ name: 'SelectCategoriesOrPattern' }).vm.$emit('update:mode', 'custom');
+  vm.filterCategories = [custom];
+  await vm.generate();
+  const searched = query.mock.calls[1][1].join('');
+  expect(searched).toContain(`categorize(events, ${JSON.stringify([custom])})`);
+  expect(searched).toContain('filter_keyvals(events, "$category", [["searched"]])');
+  wrapper.destroy();
+});
 
 function deferred() {
   let resolve: (value: any) => void;
