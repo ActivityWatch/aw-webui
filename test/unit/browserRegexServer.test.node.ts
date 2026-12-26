@@ -78,7 +78,7 @@ describeWithServer('browser regex matching through the server', () => {
     const browserBucket = `aw-watcher-web-firefox_${suffix}`;
     const created: string[] = [];
     const at = (second: number) => `2026-01-01T12:00:${second}Z`;
-    const titles = ['C:\\Users', 'D:\\Games', '"Draft"', 'Other'];
+    const titles = ['C:\\Users', 'D:\\Games', '"Draft; v2"', 'Other'];
     const timeperiods = ['2026-01-01T12:00:00Z/2026-01-01T12:01:00Z'];
     try {
       for (const [id, type, events] of [
@@ -126,7 +126,7 @@ describeWithServer('browser regex matching through the server', () => {
         categories: [
           [['C'], { type: 'regex', regex: 'C:\\\\' }],
           [['D'], { type: 'regex', regex: 'D:\\\\' }],
-          [['Draft'], { type: 'regex', regex: '(\\"Draft\\")' }],
+          [['Draft'], { type: 'regex', regex: '(\\"Draft; v2\\")' }],
         ] as [string[], { type: string; regex: string }][],
         filter_categories: [],
       };

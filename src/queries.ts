@@ -17,17 +17,10 @@ export function replaceOutsideStrings(
 ): string {
   let out = '';
   let inString = false;
-  let inEscape = false;
   for (let i = 0; i < querystr.length; i++) {
     const char = querystr[i];
-    if (inEscape) {
-      out += char;
-      inEscape = false;
-    } else if (char === '\\' && inString) {
-      out += char;
-      inEscape = true;
-    } else if (char === '"') {
-      inString = !inString;
+    if (char === '"') {
+      if (!inString || querystr[i - 1] !== '\\') inString = !inString;
       out += char;
     } else if (!inString && querystr.startsWith(marker, i)) {
       out += replacement;
@@ -46,17 +39,12 @@ export function querystr_to_array(querystr: string): string[] {
   const statements: string[] = [];
   let current = '';
   let inString = false;
-  let inEscape = false;
 
   for (const char of querystr) {
-    if (inEscape) {
-      current += char;
-      inEscape = false;
-    } else if (char === '\\' && inString) {
-      current += char;
-      inEscape = true;
-    } else if (char === '"') {
-      inString = !inString;
+    if (char === '"') {
+      // Same rule as both servers: a quote right after a backslash never closes
+      // the string, even in `\\"`, which a rule like `\"a;b\"` is sent as.
+      if (!inString || !current.endsWith('\\')) inString = !inString;
       current += char;
     } else if (char === ';' && !inString) {
       const trimmed = current.trim();

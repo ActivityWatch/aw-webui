@@ -81,6 +81,7 @@ import {
   multideviceQuery,
   canonicalMultideviceEvents,
   querystr_to_array,
+  serializeCategories,
   replaceOutsideStrings,
 } from '~/queries';
 import type { DesktopQueryParams, MultiQueryParams } from '~/queries';
@@ -577,6 +578,19 @@ describe('querystr_to_array', () => {
     expect(result).toHaveLength(2);
     expect(result[0]).toBe('x = "say \\"hello;world\\"";');
     expect(result[1]).toBe('RETURN = x;');
+  });
+
+  test('does not split a rule with an escaped quote and a semicolon', () => {
+    const rules = serializeCategories([[['Work'], { type: 'regex', regex: '\\"a;b\\"' }]]);
+    const query = 'events = categorize(events, __CATEGORIES__); RETURN = events;';
+    expect(querystr_to_array(replaceOutsideStrings(query, '__CATEGORIES__', rules))).toEqual([
+      `events = categorize(events, ${rules});`,
+      'RETURN = events;',
+    ]);
+    // The marker after such a rule is still outside a string.
+    expect(replaceOutsideStrings(`a = ${rules}; b = MARK;`, 'MARK', '1')).toBe(
+      `a = ${rules}; b = 1;`
+    );
   });
 
   test('filters out empty statements from whitespace-only segments', () => {
