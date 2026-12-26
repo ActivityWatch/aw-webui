@@ -631,6 +631,17 @@ describe('i18n', () => {
     expect(document.documentElement.dir).toBe('ltr');
   });
 
+  test.each(['livenessRunning', 'livenessStopped', 'livenessNever'])(
+    'Traditional Chinese translates notification status %s without English fallback',
+    async key => {
+      const { setAppLocale, i18n } = await loadI18n();
+      await setAppLocale('zh-TW');
+      const path = `settings.notifications.${key}`;
+      expect(i18n.te(path, 'zh-TW')).toBe(true);
+      expect(i18n.t(path)).not.toBe(i18n.t(path, 'en'));
+    }
+  );
+
   test('Traditional Chinese falls back to English, not Simplified Chinese', async () => {
     const { i18n } = await loadI18n();
     expect(i18n.fallbackLocale).toBe('en');

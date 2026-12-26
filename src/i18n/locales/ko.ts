@@ -297,6 +297,11 @@ export default {
       loadFailed: '설정을 불러오지 못했습니다: {error}',
       saveFailed: '설정을 저장하지 못했습니다: {error}',
       thresholdsInvalid: '기준은 쉼표로 구분한 양의 정수(분)여야 합니다.',
+      livenessRunning: 'aw-notify가 실행 중입니다.',
+      livenessStopped:
+        'aw-notify가 최근 30초 동안 신호를 보내지 않았습니다. 알림이 켜져 있으면 ActivityWatch와 함께 시작되며, 계속 멈춰 있으면 ActivityWatch를 다시 시작하세요.',
+      livenessNever:
+        'aw-notify가 아직 이 서버에 신호를 보낸 적이 없습니다. ActivityWatch를 다시 시작하거나 트레이 메뉴에서 알림을 켜세요.',
     },
     privacyFilters: {
       title: '개인정보 필터',
