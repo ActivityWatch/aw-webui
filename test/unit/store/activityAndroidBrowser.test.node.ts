@@ -1,7 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia';
 
 import { useActivityStore } from '~/stores/activity';
+import { useBucketsStore } from '~/stores/buckets';
 import { createClient, getClient } from '~/util/awclient';
+import { setSupportsMergeSubwatcherFields } from '~/util/serverCapabilities';
 
 createClient();
 
@@ -118,5 +120,65 @@ describe('Android browser completion', () => {
     expect(store.browser.top_domains?.[0].duration).toBe(20);
     expect(store.browser.top_urls?.[0].data.url).toBe('https://shared.example');
     expect(store.browser.top_titles?.[0].data.title).toBe('shared.example');
+  });
+});
+
+describe('Android url categorization', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    setSupportsMergeSubwatcherFields(true);
+  });
+  afterEach(() => {
+    setSupportsMergeSubwatcherFields(false);
+    jest.restoreAllMocks();
+  });
+
+  const options = {
+    host: 'phone',
+    timeperiod: { start: '2024-01-01T00:00:00Z', length: [1, 'day'] },
+    filter_categories: [],
+  } as any;
+
+  // Collects the queries behind the category totals and the category history
+  async function categoryQueries(webBucket: { id: string; hostname: string }): Promise<string[]> {
+    const bucket = (id: string, type: string, hostname: string) =>
+      ({ id, type, hostname, client: 'test', data: {}, metadata: {} } as any);
+    useBucketsStore().buckets = [
+      bucket('aw-watcher-android_phone', 'currentwindow', 'phone'),
+      bucket(webBucket.id, 'web.tab.current', webBucket.hostname),
+    ];
+    const store = useActivityStore();
+    store.query_options = options;
+    store.query_hosts = ['phone'];
+    store.buckets.android = ['aw-watcher-android_phone'];
+    // What load() selects, including its fallback to the 'unknown' host
+    store.buckets.browser = useBucketsStore().bucketsBrowser('phone');
+    expect(store.buckets.browser).toEqual([webBucket.id]);
+    const query = jest
+      .spyOn(getClient(), 'query')
+      .mockResolvedValue([
+        { app_events: [], app_cat_events: [], title_events: [], cat_events: [] },
+      ]);
+    await store.query_android(options);
+    await store.query_category_time_by_period(options);
+    return query.mock.calls.map(([, q]) => (q as string[]).join('\n'));
+  }
+
+  test('uses the browser buckets of the same device for totals and history', async () => {
+    const queries = await categoryQueries({
+      id: 'aw-watcher-android-web_phone',
+      hostname: 'phone',
+    });
+    expect(queries.length).toBeGreaterThan(1);
+    for (const query of queries) {
+      expect(query).toContain('merge_subwatcher_fields');
+      expect(query).toContain('query_bucket("aw-watcher-android-web_phone")');
+    }
+  });
+
+  test('does not use urls of a bucket that belongs to no known device', async () => {
+    const queries = await categoryQueries({ id: 'aw-watcher-web-firefox', hostname: 'unknown' });
+    expect(queries.length).toBeGreaterThan(1);
+    for (const query of queries) expect(query).not.toContain('aw-watcher-web-firefox');
   });
 });
