@@ -139,6 +139,7 @@ import { useSettingsStore } from '~/stores/settings';
 import { isBrowserAllowlistMiss } from '~/util/browserAllowlist';
 import { isExactTimeperiod, timeperiodEnd } from '~/util/timeperiod';
 import { categoryPathLabel } from '~/util/categoryLabels';
+import { pathBasename } from '~/util/paths';
 
 import moment from 'moment';
 
@@ -185,23 +186,11 @@ export default {
         'top_stopwatches',
         'top_bucket_data',
       ],
-      // TODO: Move this function somewhere else
-      top_editor_files_namefunc: e => {
-        let f = e.data.file || '';
-        f = f.split('/');
-        f = f[f.length - 1];
-        return f;
-      },
+      top_editor_files_namefunc: e => pathBasename(e.data.file || ''),
       top_editor_files_hoverfunc: e => {
         return 'file: ' + e.data.file + '\n' + 'project: ' + e.data.project;
       },
-      // TODO: Move this function somewhere else
-      top_editor_projects_namefunc: e => {
-        let f = e.data.project || '';
-        f = f.split('/');
-        f = f[f.length - 1];
-        return f;
-      },
+      top_editor_projects_namefunc: e => pathBasename(e.data.project || ''),
       top_editor_projects_hoverfunc: e => e.data.project,
       timeline_buckets: null,
     };

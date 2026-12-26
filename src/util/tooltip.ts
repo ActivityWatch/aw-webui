@@ -1,4 +1,5 @@
 import moment from 'moment';
+import { pathBasename } from './paths';
 import { seconds_to_duration } from './time';
 import DOMPurify from 'dompurify';
 import _ from 'lodash';
@@ -49,7 +50,7 @@ export function buildTooltip(bucket: { type?: string } | null | undefined, e: IE
       `;
   } else if (type.startsWith('app.editor')) {
     inner = `
-      <tr><th>Filename</th><td>${escapeText(_.last(String(data.file || '').split('/')))}</td></tr>
+      <tr><th>Filename</th><td>${escapeText(pathBasename(String(data.file || '')))}</td></tr>
       <tr><th>Path</th><td>${escapeText(data.file)}</td></tr>
       <tr><th>Language</th><td>${escapeText(data.language)}</td></tr>
       `;

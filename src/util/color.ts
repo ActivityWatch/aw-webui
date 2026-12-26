@@ -3,6 +3,7 @@ import { Category, matchString, loadClasses } from './classes';
 import Color from 'color';
 import * as d3 from 'd3';
 import { IEvent, IBucket } from './interfaces';
+import { pathBasename } from './paths';
 import { useSettingsStore } from '~/stores/settings';
 
 // See here for examples:
@@ -145,7 +146,7 @@ export function getTitleAttr(bucket: { type?: string }, e: IEvent) {
     return e.data.status;
   } else if (bucket.type?.startsWith('app.editor')) {
     const file = e.data.file;
-    return typeof file === 'string' ? _.last(file.split('/')) : '';
+    return typeof file === 'string' ? pathBasename(file) : '';
   } else if (bucket.type?.startsWith('general.stopwatch')) {
     return e.data.label;
   } else {
