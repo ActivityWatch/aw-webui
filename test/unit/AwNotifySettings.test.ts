@@ -15,22 +15,9 @@ import { createLocalVue, enableAutoDestroy, mount, shallowMount } from '@vue/tes
 import BootstrapVue from 'bootstrap-vue';
 import AwNotifySettings from '~/views/settings/AwNotifySettings.vue';
 
-// aw-notify's NotificationConfig::default() (aw-notify src/main.rs). These are the
-// alerts that fire while the setting has no `alerts` key, so the page must show them.
-const AW_NOTIFY_BUILTIN_ALERTS = [
-  { label: 'All', category: 'All', thresholdStr: '60, 120, 240, 360, 480', positive: false },
-  {
-    label: '🐦 Social Media',
-    category: 'Media > Social Media',
-    thresholdStr: '15, 30, 60',
-    positive: false,
-  },
-  { label: '📺 Media', category: 'Media', thresholdStr: '30, 60, 120, 240', positive: false },
-  { label: '💼 Work', category: 'Work', thresholdStr: '15, 30, 60, 120, 240', positive: true },
-];
-
+// aw-notify's NotificationConfig::default() (aw-notify src/main.rs). It has no alerts.
 const NOTIFICATION_DEFAULTS = {
-  hourly_checkins: true,
+  hourly_checkins: false,
   new_day_greetings: true,
   server_monitoring: true,
   productivity_score: true,
@@ -72,7 +59,7 @@ describe('AwNotifySettings', () => {
     ]) {
       const checkbox = wrapper.find(`[data-testid="${key}"]`);
       expect(checkbox.exists()).toBe(true);
-      expect(checkbox.element.checked).toBe(true);
+      expect(checkbox.element.checked).toBe(NOTIFICATION_DEFAULTS[key]);
       await checkbox.setChecked(false);
     }
     const port = wrapper.find('[data-testid="http_port"]');
@@ -150,7 +137,7 @@ describe('AwNotifySettings', () => {
   );
 
   test('keeps a switch edit made during an in-flight save', async () => {
-    mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+    mockGet.mockResolvedValue({ data: { enabled: true, alerts: [], hourly_checkins: true } });
     const localVue = createLocalVue();
     localVue.use(BootstrapVue);
     const wrapper: any = mount(AwNotifySettings, { localVue, mocks: { $t: key => key } });
@@ -206,7 +193,7 @@ describe('AwNotifySettings', () => {
     await flushPromises();
 
     expect(wrapper.vm.error).toBe('');
-    expect(wrapper.vm.alerts).toEqual(AW_NOTIFY_BUILTIN_ALERTS);
+    expect(wrapper.vm.alerts).toEqual([]);
   });
 
   test('shows an error for a malformed saved setting', async () => {
@@ -221,7 +208,7 @@ describe('AwNotifySettings', () => {
 
   // The tray toggle stores only `enabled` when nothing was saved before
   // (ActivityWatch/activitywatch#1649).
-  test('loads a setting that only has enabled, with the default alerts', async () => {
+  test('an enabled-only setting shows no alerts and says aw-notify uses its own config', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true } });
     const wrapper: any = shallowMount(AwNotifySettings, {
       mocks: { $t: key => key },
@@ -230,16 +217,18 @@ describe('AwNotifySettings', () => {
 
     expect(wrapper.vm.error).toBe('');
     expect(wrapper.vm.enabled).toBe(true);
-    expect(wrapper.vm.alerts).toEqual(AW_NOTIFY_BUILTIN_ALERTS);
+    expect(wrapper.vm.alerts).toEqual([]);
+    expect(wrapper.vm.usesModuleConfig).toBe(true);
+    expect(wrapper.text()).toContain('settings.notifications.moduleConfig');
 
-    // Disabling must not store alerts the user never saved: aw-notify uses its
-    // own built-in alerts only while the key is absent.
+    // Disabling must not store an empty list the user never saved: it would replace
+    // the alerts in aw-notify's own config file.
     wrapper.vm.enabled = false;
     await wrapper.vm.save();
     expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
   });
 
-  test('enabling from an enabled-only setting saves aw-notify built-in alerts, not a subset', async () => {
+  test('saving an enabled-only setting stores what the form shows', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true } });
     const wrapper: any = shallowMount(AwNotifySettings, {
       mocks: { $t: key => key },
@@ -250,33 +239,66 @@ describe('AwNotifySettings', () => {
     expect(mockPost.mock.calls[0][1]).toEqual({
       ...NOTIFICATION_DEFAULTS,
       enabled: true,
-      alerts: [
-        {
-          label: 'All',
-          category: 'All',
-          thresholds_minutes: [60, 120, 240, 360, 480],
-          positive: false,
-        },
-        {
-          label: '🐦 Social Media',
-          category: 'Media > Social Media',
-          thresholds_minutes: [15, 30, 60],
-          positive: false,
-        },
-        {
-          label: '📺 Media',
-          category: 'Media',
-          thresholds_minutes: [30, 60, 120, 240],
-          positive: false,
-        },
-        {
-          label: '💼 Work',
-          category: 'Work',
-          thresholds_minutes: [15, 30, 60, 120, 240],
-          positive: true,
-        },
-      ],
+      alerts: [],
     });
+    expect(wrapper.vm.usesModuleConfig).toBe(false);
+  });
+
+  test('a new opt-in stores only the reminder the user adds, with one threshold', async () => {
+    mockGet.mockResolvedValue({ data: null });
+    const wrapper: any = shallowMount(AwNotifySettings, {
+      mocks: { $t: key => key },
+    });
+    await flushPromises();
+    expect(wrapper.vm.alerts).toEqual([]);
+    expect(wrapper.vm.usesModuleConfig).toBe(false);
+
+    wrapper.vm.enabled = true;
+    wrapper.vm.addAlert();
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toEqual({
+      ...NOTIFICATION_DEFAULTS,
+      enabled: true,
+      alerts: [{ label: null, category: 'Media', thresholds_minutes: [45], positive: false }],
+    });
+  });
+
+  test('saved alerts from the earlier defaults stay as they are', async () => {
+    const alerts = [
+      {
+        label: '📺 Media',
+        category: 'Media',
+        thresholds_minutes: [30, 60, 120, 240],
+        positive: false,
+      },
+      {
+        label: '💼 Work',
+        category: 'Work',
+        thresholds_minutes: [15, 30, 60, 120, 240],
+        positive: true,
+      },
+    ];
+    mockGet.mockResolvedValue({ data: { enabled: true, alerts, hourly_checkins: true } });
+    const wrapper: any = shallowMount(AwNotifySettings, {
+      mocks: { $t: key => key },
+    });
+    await flushPromises();
+
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toMatchObject({ alerts, hourly_checkins: true });
+  });
+
+  test('on Android the desktop options do not count as missing', async () => {
+    const mocks = { $t: key => key, $isAndroid: true };
+    mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+    const saved: any = shallowMount(AwNotifySettings, { mocks });
+    await flushPromises();
+    expect(saved.vm.usesModuleConfig).toBe(false);
+
+    mockGet.mockResolvedValue({ data: { enabled: true } });
+    const flagOnly: any = shallowMount(AwNotifySettings, { mocks });
+    await flushPromises();
+    expect(flagOnly.vm.usesModuleConfig).toBe(true);
   });
 
   test('save() while disabled stores no alerts when nothing was stored', async () => {

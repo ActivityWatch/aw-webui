@@ -31,6 +31,9 @@ div
       p.small.mb-0.mt-1(v-if="config.enabled && liveness" :class="livenessClass" data-test="aw-notify-liveness")
         | {{ $t(`settings.notifications.liveness${liveness[0].toUpperCase()}${liveness.slice(1)}`) }}
 
+    b-alert(:show="usesModuleConfig" variant="info" data-test="aw-notify-module-config")
+      | {{ $t('settings.notifications.moduleConfig') }}
+
     template(v-if="enabled")
       b-form-group(:label="$t('settings.notifications.desktopOptions')")
         small.d-block.text-muted.mb-2 {{ $t('settings.notifications.desktopOptionsHelp') }}
@@ -187,6 +190,15 @@ export default {
     validHttpPort(): boolean {
       return /^\d+$/.test(this.httpPort) && Number(this.httpPort) <= 65535;
     },
+    // The tray toggle stores only `enabled`. aw-notify takes what is missing from its own
+    // config file, which this page cannot read, so the form may not show what is active.
+    usesModuleConfig(): boolean {
+      if (!this.config.enabled) return false;
+      const keys = ['alerts'];
+      // The other options are for the desktop module only.
+      if (!this.$isAndroid) keys.push(...this.notificationOptions.map(option => option.key));
+      return keys.some(key => this.config[key] === undefined);
+    },
     livenessClass(): string {
       return this.liveness === 'running' ? 'text-success' : 'text-muted';
     },
@@ -284,7 +296,7 @@ export default {
         this.notificationSwitches = this.withNotificationDefaults(config);
         this.httpPort = String(config.http_port ?? 0);
         this.enabled = config.enabled ?? false;
-        this.alerts = config.alerts?.map(dtoToRow) ?? this.defaultAlerts();
+        this.alerts = (config.alerts ?? []).map(dtoToRow);
       } catch (e: any) {
         if (e?.response?.status === 404) {
           this.useDefaults();
@@ -296,11 +308,10 @@ export default {
         this.loading = false;
       }
     },
-    // NotificationConfig::default() in aw-notify-rs/src/main.rs. These desktop
-    // options are enabled unless explicitly disabled; port 0 disables HTTP.
+    // NotificationConfig::default() in aw-notify-rs/src/main.rs; port 0 disables HTTP.
     withNotificationDefaults(config: AwNotifyConfig): AwNotifyConfig {
       return {
-        hourly_checkins: true,
+        hourly_checkins: false,
         new_day_greetings: true,
         server_monitoring: true,
         productivity_score: true,
@@ -312,7 +323,7 @@ export default {
       this.notificationSwitches = this.withNotificationDefaults({});
       this.httpPort = '0';
       this.enabled = false;
-      this.alerts = this.defaultAlerts();
+      this.alerts = [];
     },
     async save() {
       if (this.loadFailed) {
@@ -325,7 +336,7 @@ export default {
       const payload: AwNotifyConfig = { ...this.config, enabled: this.enabled };
       // When disabling, skip form validation and leave the last-saved alerts as they
       // are, so a pending invalid edit in a hidden field cannot block the toggle. If
-      // none were saved, none are written and aw-notify keeps its built-in alerts.
+      // none were saved, none are written and aw-notify keeps using its own config file.
       if (this.enabled) {
         if (!this.validHttpPort) {
           this.error = this.$t('settings.notifications.httpPortInvalid');
@@ -371,34 +382,14 @@ export default {
     addAlert() {
       this.alerts.push({
         label: '',
-        category: 'All',
-        thresholdStr: '60, 120',
+        // One daily limit for one category; the user picks both.
+        category: 'Media',
+        thresholdStr: '45',
         positive: false,
       });
     },
     removeAlert(idx: number) {
       this.alerts.splice(idx, 1);
-    },
-    // Mirrors NotificationConfig::default() in aw-notify (src/main.rs), which is what
-    // actually fires while the setting has no `alerts` key. Keep the two in sync:
-    // test/unit/AwNotifySettings.test.ts pins this list.
-    defaultAlerts(): AlertRow[] {
-      return [
-        { label: 'All', category: 'All', thresholdStr: '60, 120, 240, 360, 480', positive: false },
-        {
-          label: '🐦 Social Media',
-          category: 'Media > Social Media',
-          thresholdStr: '15, 30, 60',
-          positive: false,
-        },
-        { label: '📺 Media', category: 'Media', thresholdStr: '30, 60, 120, 240', positive: false },
-        {
-          label: '💼 Work',
-          category: 'Work',
-          thresholdStr: '15, 30, 60, 120, 240',
-          positive: true,
-        },
-      ];
     },
   },
 };
