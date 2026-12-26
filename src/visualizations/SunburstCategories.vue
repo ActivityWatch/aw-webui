@@ -2,7 +2,7 @@
 // We want to use another colorscheme than the default 'schemeAccent',
 // unfortunately it seems like the color-scheme prop is broken.
 // See this issue: https://github.com/David-Desmaisons/Vue.D3.sunburst/issues/11
-sunburst(:data="data", :colorScale="colorfunc", :getCategoryForColor="categoryForColor", :colorScheme="null" :showLabels="labelFor", ref="sunburst")
+sunburst.sunburst-categories(:data="data", :colorScale="colorfunc", :getCategoryForColor="categoryForColor", :colorScheme="null" :showLabels="labelFor", ref="sunburst")
   // Add behaviors
   template(slot-scope="{ on, actions }")
     highlightOnHover(v-bind="{ on, actions }")
@@ -13,8 +13,8 @@ sunburst(:data="data", :colorScale="colorfunc", :getCategoryForColor="categoryFo
     //nodeInfoDisplayer(:current="nodes.mouseOver" :root="nodes.root" description="time spent" :show-all-number="false")
     div.info
       div(v-if="nodes.mouseOver !== null && nodes.mouseOver")
-        div.parent {{ nodes.mouseOver.data.parent ? nodes.mouseOver.data.parent.join(" > ") : " " }}
-        div.name {{ nodes.mouseOver.data.name }}
+        div.parent {{ nodes.mouseOver.data.parent ? categoryPathLabel(nodes.mouseOver.data.parent) : " " }}
+        div.name {{ categorySegmentLabel(nodes.mouseOver.data.name) }}
         div {{ nodes.mouseOver.value | friendlyduration }}
         div ({{ Math.round(100 * nodes.mouseOver.value / nodes.root.value) }}%)
 
@@ -31,6 +31,7 @@ import {
   zoomOnClick,
 } from 'vue-d3-sunburst';
 import 'vue-d3-sunburst/dist/vue-d3-sunburst.css';
+import { categoryPathLabel, categorySegmentLabel } from '~/util/categoryLabels';
 import { getColorFromCategory } from '~/util/color';
 import { fitLabel, measureText, sunburstLabelFontPx } from '~/util/sunburstLabels';
 
@@ -79,12 +80,18 @@ export default {
     },
   },
   methods: {
+    // Display-only: arc text and hover info show translated default-category
+    // names, while categoryForColor/colorfunc keep the stored names, which are
+    // the category store's lookup keys.
+    categoryPathLabel,
+    categorySegmentLabel,
     // Called by vue-d3-sunburst for each arc with the node and its zoom context.
     // Truncates the name to the radial space where it stays visible: the ring
     // itself when child arcs are drawn over the next ring, otherwise the ring
     // plus the library's maxLabelText overflow (minus its 5px text offset).
+    // Translates before fitting so truncation measures the text actually shown.
     labelFor: function (node) {
-      const name = node.data.name;
+      const name = categorySegmentLabel(node.data.name);
       const chart = this.$refs.sunburst;
       if (!chart || !chart.scaleY) return name;
       const { scaleY, maxLabelText } = chart;
@@ -118,6 +125,14 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+// Labels on the outermost ring may extend past the chart radius by up to the
+// sunburst's maxLabelText (45px by default). The chart sizes itself to fit the
+// container, so reserve that space on the sides or the labels get clipped when
+// the container is narrow (e.g. on phones).
+.sunburst-categories {
+  padding: 0 45px;
+}
+
 .info {
   width: 300px;
   height: 100px;

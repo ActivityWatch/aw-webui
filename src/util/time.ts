@@ -1,5 +1,6 @@
 import moment, { Moment, Duration } from 'moment';
 import { useSettingsStore } from '~/stores/settings';
+import { i18n } from '~/i18n';
 
 function getStartOfDayOffset() {
   const settingsStore = useSettingsStore();
@@ -15,15 +16,18 @@ export function seconds_to_duration(seconds: number) {
   const hrs = Math.floor(seconds / 60 / 60);
   const min = Math.floor((seconds / 60) % 60);
   const sec = Math.floor(seconds % 60);
+  const hourUnit = String(i18n.t('common.durationHours'));
+  const minuteUnit = String(i18n.t('common.durationMinutes'));
+  const secondUnit = String(i18n.t('common.durationSeconds'));
   const l = [];
 
   if (hrs > 0) {
-    l.push(hrs + 'h');
-    l.push(min + 'm');
+    l.push(hrs + hourUnit);
+    l.push(min + minuteUnit);
   } else if (min > 0) {
-    l.push(min + 'm');
+    l.push(min + minuteUnit);
   }
-  l.push(sec + 's');
+  l.push(sec + secondUnit);
 
   return l.join(' ');
 }
@@ -40,6 +44,37 @@ export function friendlydate(timestamp: string | Moment) {
   return sinceNow.humanize(true);
 }
 
+// Narrow, localized labels on desktop; unit-only ages where table space is tight.
+export function compact_relative_time(
+  timestamp: string,
+  locale: string,
+  unitOnly = false,
+  now = new Date()
+) {
+  const seconds = (new Date(timestamp).getTime() - now.getTime()) / 1000;
+  const units: [Intl.RelativeTimeFormatUnit, string, number][] = [
+    ['year', 'y', 365 * 86400],
+    ['month', 'mo', 30 * 86400],
+    ['day', 'd', 86400],
+    ['hour', 'h', 3600],
+    ['minute', 'min', 60],
+    ['second', 's', 1],
+  ];
+  const [unit, label, divisor] = units.find(([, , size]) => Math.abs(seconds) >= size) || units[5];
+  const value = Math.trunc(seconds / divisor);
+  if (unitOnly) {
+    return `${value > 0 ? '+' : ''}${Math.abs(value)}${label}`;
+  }
+  if (locale.split('-')[0] === 'en') {
+    const age = `${Math.abs(value)}${label}`;
+    return value > 0 ? `in ${age}` : `${age} ago`;
+  }
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'always', style: 'narrow' }).format(
+    value === 0 ? -0 : value,
+    unit
+  );
+}
+
 export function get_day_start_with_offset(dateParam: Moment | string, offset?: string) {
   if (!offset) {
     offset = getStartOfDayOffset();
@@ -47,7 +82,14 @@ export function get_day_start_with_offset(dateParam: Moment | string, offset?: s
   const dateMoment = dateParam ? moment(dateParam) : moment().startOf('day');
   const start_of_day_hours = parseInt(offset.split(':')[0]);
   const start_of_day_minutes = parseInt(offset.split(':')[1]);
-  return dateMoment.hour(start_of_day_hours).minute(start_of_day_minutes).format();
+  // Zero seconds/ms too: callers pass "now"-derived Moments, and a boundary that
+  // inherits the refresh instant's seconds shifts every report day by up to 59 s.
+  return dateMoment
+    .hour(start_of_day_hours)
+    .minute(start_of_day_minutes)
+    .second(0)
+    .millisecond(0)
+    .format();
 }
 
 // Return the startOfDay offset as a number of hours
@@ -64,7 +106,11 @@ export function get_day_end_with_offset(date: Moment | string, offset?: string):
   if (!offset) {
     offset = getStartOfDayOffset();
   }
-  return moment(get_day_start_with_offset(date, offset)).add(1, 'days').format();
+  // Re-apply the offset on the next civil date. Adding a day to the resolved
+  // start keeps its wall clock, so a start moved out of a DST gap (02:00 -> 03:00)
+  // would end the day an hour past the next day's start.
+  const nextDate = moment(date).add(1, 'days').format('YYYY-MM-DD');
+  return get_day_start_with_offset(nextDate, offset);
 }
 
 export function get_day_period(date: Moment | string, offset?: string): string {
@@ -94,9 +140,11 @@ export function get_today_with_offset(offset?: string): string {
   if (!offset) {
     offset = getStartOfDayOffset();
   }
-  // Gets "today" in an offset-aware way
-  const offset_dur = get_offset_duration(offset);
-  return moment().subtract(offset_dur).startOf('day').format('YYYY-MM-DD');
+  // Compare against the local wall-clock boundary: subtracting elapsed hours
+  // can cross the wrong midnight on mornings when the UTC offset changes.
+  const now = moment();
+  const dayStart = moment(get_day_start_with_offset(now, offset));
+  return (now.isBefore(dayStart) ? now.subtract(1, 'day') : now).format('YYYY-MM-DD');
 }
 
 export function format_weekday_short(dateParam: Date, locale?: string | string[]) {

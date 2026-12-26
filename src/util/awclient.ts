@@ -1,7 +1,8 @@
 import { AWClient } from 'aw-client';
-import type { AxiosInstance } from 'axios';
+import type { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
 
 import { useSettingsStore } from '~/stores/settings';
+import { requestApiToken } from '~/util/apiTokenPrompt';
 
 const API_TOKEN_QUERY_PARAM = 'token';
 const API_TOKEN_STORAGE_KEY = 'aw-api-token';
@@ -37,8 +38,13 @@ export function getApiTokenFromLocation(currentLocation: Pick<Location, 'search'
   return normalizeToken(new URLSearchParams(currentLocation.search).get(API_TOKEN_QUERY_PARAM));
 }
 
-function persistApiToken(token: string): void {
+export function persistApiToken(token: string): void {
   getSessionStorage()?.setItem(API_TOKEN_STORAGE_KEY, token);
+}
+
+function forgetApiToken(client: { req: AxiosInstance }): void {
+  getSessionStorage()?.removeItem(API_TOKEN_STORAGE_KEY);
+  applyApiToken(client, null);
 }
 
 export function stripApiTokenFromCurrentUrl(): void {
@@ -90,6 +96,56 @@ export function applyApiToken(client: { req: AxiosInstance }, token: string | nu
   defaults.headers = headers as typeof defaults.headers;
 }
 
+function sentAuthorization(config: AxiosRequestConfig): string | null {
+  const headers = config.headers as Record<string, unknown> | undefined;
+  const value = headers?.Authorization ?? headers?.authorization;
+  return typeof value === 'string' ? value : null;
+}
+
+function currentAuthorization(client: { req: AxiosInstance }): string | null {
+  const headers = client.req.defaults.headers as Record<string, Record<string, unknown>>;
+  const value = headers?.common?.Authorization;
+  return typeof value === 'string' ? value : null;
+}
+
+// When the server has `[auth] api_key` set and the dashboard was opened without
+// `?token=`, every API request fails with 401. Ask for the key once, keep it for
+// this tab (same storage as the URL bootstrap) and retry the failed requests.
+export function installUnauthorizedHandler(
+  client: { req: AxiosInstance },
+  askForToken: (rejected: boolean) => Promise<string | null> = requestApiToken
+): void {
+  client.req.interceptors.response.use(undefined, async (error: AxiosError) => {
+    const config = error.config;
+    if (error.response?.status !== 401 || !config) {
+      throw error;
+    }
+
+    const sent = sentAuthorization(config);
+    let auth = currentAuthorization(client);
+    // Another request already obtained a new key while this one was in flight.
+    if (!auth || auth === sent) {
+      const token = await askForToken(sent !== null);
+      if (!token) {
+        // The server rejected the key in use; don't keep it for a reload.
+        if (sent !== null && currentAuthorization(client) === sent) {
+          forgetApiToken(client);
+        }
+        throw error;
+      }
+      persistApiToken(token);
+      applyApiToken(client, token);
+      auth = currentAuthorization(client);
+    }
+
+    config.headers = {
+      ...(config.headers as object),
+      Authorization: auth,
+    } as typeof config.headers;
+    return client.req.request(config);
+  });
+}
+
 export function createClient(force?: boolean): AWClient {
   let baseURL = '';
 
@@ -108,6 +164,7 @@ export function createClient(force?: boolean): AWClient {
       baseURL,
     });
     applyApiToken(_client, loadApiTokenFromBrowser());
+    installUnauthorizedHandler(_client);
   } else {
     throw 'Tried to instantiate global AWClient twice!';
   }

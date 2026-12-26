@@ -4,51 +4,49 @@ div
   // CategorizationSettings) omits the header so it doesn't double up
   // with the section title that wraps the embed.
   div(v-if="!embedded")
-    h3 Categorization helper
+    h3 {{ $t('ui.categoryBuilder.title') }}
     p
-      | This tool helps you create categories from your uncategorized time.
-      | It scans a recent window for the most common app/title words (by
-      | time, not count) so you can promote each one into a new category,
-      | append it to an existing rule, or ignore it. Words under 60s are
-      | hidden.
+      | {{ $t('ui.categoryBuilder.intro') }}
 
   div.d-flex
     div.flex-grow-1
       div
-        b Options
+        b {{ $t('search.options') }}
       div
-        small Hostname: {{ queryOptions.hostname || '(not selected)' }}
+        small {{ $t('ui.search.hostname') }}: {{ queryOptions.hostname || $t('ui.categoryBuilder.notSelected') }}
       div
-        small Range: {{ queryOptions.start }} - {{ queryOptions.stop }}
+        small {{ $t('extraViews.categoryBuilder.range') }}: {{ queryOptions.start }} - {{ queryOptions.stop }}
     div.flex-grow-0
-      b-button(variant="outline-dark" @click="show_options = !show_options" size="sm")
-        span(v-if="!show_options") Show options
-        span(v-else) Hide options
+      b-button(variant="outline-dark" @click="show_options = !show_options" size="sm" :disabled="!bucketsReady")
+        span(v-if="!show_options") {{ $t('extraViews.categoryBuilder.showOptions') }}
+        span(v-else) {{ $t('extraViews.categoryBuilder.hideOptions') }}
 
   div(v-if="show_options")
     hr
-    h4 Options
-    aw-query-options(v-model="queryOptions")
+    h4 {{ $t('search.options') }}
+    aw-query-options(:query-options="queryOptions" @input="queryOptions = $event")
 
   hr
 
-  h5 Common words in "{{category.join(" > ")}}" events
+  h5 {{ $t('ui.categoryBuilder.commonWords', { category: category.join(' > ') }) }}
   div(v-if="loading")
     b-spinner.mr-2(small)
-    span.text-muted Loading...
+    span.text-muted {{ $t('common.loading') }}
+  div(v-else-if="loadError" role="alert")
+    p.text-danger {{ loadError }}
+    b-button(size="sm" variant="outline-primary" @click="fetchWords") {{ $t('extraViews.categoryBuilder.retry') }}
+  div(v-else-if="noActivityBuckets")
+    p.text-muted.mb-0
+      | {{ $t('extraViews.categoryBuilder.noActivityBuckets') }}
   div(v-else-if="hostnameEmptyKind === 'no-hosts'")
     p.text-muted.mb-0
-      | No host with window/AFK buckets is available. Install
-      | #[a(href="https://docs.activitywatch.net/en/latest/watchers.html") a watcher]
-      | to start collecting data.
+      | {{ $t('extraViews.categoryBuilder.noHostPrefix') }} #[a(href="https://docs.activitywatch.net/en/latest/watchers.html") {{ $t('extraViews.categoryBuilder.watcher') }}] {{ $t('extraViews.categoryBuilder.noHostSuffix') }}
   div(v-else-if="hostnameEmptyKind === 'hostname-unselected'")
     p.text-muted.mb-0
-      | Select a hostname under
-      | #[b Show options]
-      | to load uncategorized words. The hostname picker is hidden until you open options.
+      | {{ $t('ui.categoryBuilder.selectHost') }}
   div(v-else)
     div(v-if="words_by_duration.length == 0 && ignored_words.length == 0")
-      | No words with significant duration. You're good to go!
+      | {{ $t('ui.categoryBuilder.noWords') }}
     div(v-else-if="words_by_duration.length > 0")
       div.row.category-builder-word(v-for="word in words_visible" :key="word.word")
         div.col.hover-highlight
@@ -57,63 +55,63 @@ div
               | {{ word.word }} ({{ Math.round(word.duration) }}s)
             div.flex-grow-0
               b-button.mr-1(size="sm" @click="createRule(word.word)" variant="success")
-                | New rule
+                | {{ $t('ui.categoryBuilder.newRule') }}
               b-button.mr-1(size="sm" @click="appendRule(word.word)" variant="warning")
-                | Append rule
+                | {{ $t('ui.categoryBuilder.appendRule') }}
               b-button.mr-1(size="sm" @click="ignoreWord(word.word)")
-                | Ignore
+                | {{ $t('ui.categoryBuilder.ignore') }}
               b-button(size="sm" @click="showEvents(word)" variant="outline-dark")
-                span(v-if="showing_events[0] != word") Show events
-                span(v-else) Hide events
+                span(v-if="showing_events[0] != word") {{ $t('ui.categoryBuilder.showEvents') }}
+                span(v-else) {{ $t('ui.categoryBuilder.hideEvents') }}
           div(v-if="showing_events && showing_events[0] == word")
             table.table.table-sm.table-striped
               tr
-                th Title
-                th.text-right Duration
+                th {{ $t('ui.categoryBuilder.titleColumn') }}
+                th.text-right {{ $t('ui.categoryBuilder.duration') }}
               tr(v-for="event in showing_events[1]")
                 td {{ event.data.title || event.data.app }}
                 td.text-right {{ Math.round(event.duration) }}s
             hr
       div.d-flex.align-items-center.mt-3(v-if="hasMoreWords")
         small.text-muted
-          | Showing {{ words_visible.length }} of {{ words_by_duration.length }} words
+          | {{ $t('ui.categoryBuilder.showingWords', { shown: words_visible.length, total: words_by_duration.length }) }}
         b-button.ml-auto(
           size="sm"
           variant="outline-primary"
           @click="visible_count += page_size"
-        ) Show more
+        ) {{ $t('extraViews.categoryBuilder.showMore') }}
     div.mt-3(v-if="ignored_words.length > 0")
       small.text-muted
-        | {{ ignored_words.length }} ignored {{ ignored_words.length == 1 ? 'word' : 'words' }}
+        | {{ $t('extraViews.categoryBuilder.ignoredWords', { count: ignored_words.length }) }}
       b-button.ml-2(size="sm" variant="link" @click="show_ignored = !show_ignored")
-        span(v-if="!show_ignored") Show
-        span(v-else) Hide
-      b-button(size="sm" variant="link" @click="resetIgnoredWords()") Reset
+        span(v-if="!show_ignored") {{ $t('extraViews.categoryBuilder.show') }}
+        span(v-else) {{ $t('extraViews.categoryBuilder.hide') }}
+      b-button(size="sm" variant="link" @click="resetIgnoredWords()") {{ $t('extraViews.categoryBuilder.reset') }}
       div(v-if="show_ignored")
         div.d-flex.flex-row.align-items-center.py-1(v-for="word in ignored_words" :key="word")
           span.flex-grow-1 {{ word }}
-          b-button(size="sm" variant="outline-dark" @click="unignoreWord(word)") Unignore
+          b-button(size="sm" variant="outline-dark" @click="unignoreWord(word)") {{ $t('extraViews.categoryBuilder.unignore') }}
 
   div(v-if="create.categoryId !== null")
     CategoryEditModal(:categoryId="create.categoryId",
                       @ok="createRuleOk()"
                       @hidden="createRuleCancel()")
 
-  b-modal(id="appendRule" title="Append rule" @ok="handleOk" :ok-disabled="!valid")
+  b-modal(id="appendRule" :title="$t('ui.categoryBuilder.appendRule')" @ok="handleOk" :ok-disabled="!valid")
     b-form(ref="form" @submit.stop.prevent="handleSubmit")
-      b-form-group(label="Rule"
+      b-form-group(:label="$t('ui.categoryBuilder.rule')"
                    label-for="append-category"
-                   invalid-feedback="Category is required"
+                   :invalid-feedback="$t('ui.categoryBuilder.categoryRequired')"
                    :state="validCategory"
                    required)
         b-form-select#append-category(v-model="append.category")
           b-form-select-option(v-for="cat in allCategoriesSelect" :value="cat.value" :key="cat.id") {{ cat.text }}
-      b-form-group(label="Word")
+      b-form-group(:label="$t('ui.categoryBuilder.word')")
         b-form-input(v-model="append.word")
         small
-          div.text-success(v-if="validPattern") Valid
-          div.text-danger(v-else) Invalid pattern
-          div(v-if="validPattern && broad_pattern" style="color: orange") Pattern too broad
+          div.text-success(v-if="validPattern") {{ $t('ui.categoryBuilder.valid') }}
+          div.text-danger(v-else) {{ $t('extraViews.categoryBuilder.invalid') }}
+          div(v-if="validPattern && broad_pattern" style="color: orange") {{ $t('extraViews.categoryBuilder.tooBroad') }}
 </template>
 
 <style>
@@ -141,14 +139,43 @@ import { categoryBuilderHostnameEmptyKind, selectSoleKnownHostname } from '~/uti
 export default {
   name: 'CategoryBuilder',
   components: { CategoryEditModal },
+  async beforeRouteLeave(to, from, next) {
+    const categoryStore = useCategoryStore();
+    if (categoryStore.classes_unsaved_changes) {
+      const confirmed = await this.$bvModal.msgBoxConfirm(
+        this.$t('settings.unsavedCategoriesLeave'),
+        {
+          title: this.$t('settings.unsavedCategoriesLeaveTitle'),
+          okTitle: this.$t('settings.unsavedCategoriesLeaveOk'),
+          cancelTitle: this.$t('settings.unsavedCategoriesLeaveCancel'),
+          centered: true,
+        }
+      );
+      if (confirmed) {
+        next();
+      } else {
+        next(false);
+      }
+    } else {
+      next();
+    }
+  },
   props: {
     // When embedded inside CategorizationSettings, drop the standalone
     // page chrome so the embed reads as a subsection of the parent.
     embedded: { type: Boolean, default: false },
+    // Embedded mode keeps this component mounted while the parent collapses it,
+    // so tell it whether anyone can see the suggestions: a hidden builder must
+    // not keep querying activity for edits only the editor knows about.
+    visible: { type: Boolean, default: true },
   },
   data() {
     return {
       loading: true,
+      loadError: '',
+      bucketsReady: false,
+      noActivityBuckets: false,
+      requestId: 0,
 
       categoryStore: useCategoryStore(),
       settingsStore: useSettingsStore(),
@@ -163,6 +190,7 @@ export default {
       show_options: false,
       queryOptions: {
         hostname: '',
+        filter_afk: true,
         start: moment().subtract(1, 'day').format('YYYY-MM-DD'),
         stop: moment().add(1, 'day').format('YYYY-MM-DD'),
       },
@@ -170,7 +198,7 @@ export default {
       // TODO: Support inspecting a different category than Uncategorized (e.g. to make some category more precise)
       category: ['Uncategorized'],
 
-      words: {},
+      words: new Map(),
       showing_events: [],
 
       show_ignored: false,
@@ -182,11 +210,31 @@ export default {
       create: {
         word: '',
         categoryId: null,
+        // Embedded mode: whether OK kept the new rule.
+        accepted: false,
+        // The placeholder rule object itself. The effective list can be
+        // replaced wholesale (import, set switch, discard), which renumbers
+        // ids, so Cancel has to know whether *this* rule is still there
+        // instead of trusting the numeric id it was opened with.
+        draft: null,
       },
+      // True while the New-rule modal is open. The placeholder rule is already
+      // in the store (the modal edits it by id), but the suggestions list must
+      // not follow it while the user is still deciding.
+      suggestionsPaused: false,
+      // categoryRulesKey as of the latest fetch: the list on screen is stale
+      // exactly when the current rules differ from it.
+      fetchedRulesKey: null,
     };
   },
   computed: {
-    ...mapState(useCategoryStore, ['allCategoriesSelect']),
+    ...mapState(useCategoryStore, ['allCategoriesSelect', 'classes_unsaved_changes']),
+    // Compare query contents, not array identity: saves may rebuild an equivalent
+    // class list. Every effective rule change (including imports/set switches)
+    // must invalidate suggestions, regardless of which editor action made it.
+    categoryRulesKey(): string {
+      return JSON.stringify(this.categoryStore.classes_for_query);
+    },
     // Persisted in server settings so "Ignore" survives reloads (aw-webui#486).
     ignored_words: function (): string[] {
       return this.settingsStore.category_builder_ignored_words || [];
@@ -219,8 +267,29 @@ export default {
     hostnameEmptyKind: function () {
       return categoryBuilderHostnameEmptyKind(useBucketsStore().hosts, this.queryOptions.hostname);
     },
+    // True once the draft's placeholder rule is no longer in the effective
+    // list: an import, set switch or discard replaced it, and the id the modal
+    // holds may now name a different rule.
+    draftRuleGone: function () {
+      return (
+        this.create.categoryId !== null &&
+        this.create.draft !== null &&
+        !this.categoryStore.classes.includes(this.create.draft)
+      );
+    },
   },
   watch: {
+    categoryRulesKey() {
+      this.refreshIfStale();
+    },
+    draftRuleGone(gone) {
+      // Close the modal rather than let OK/Cancel write through a stale id.
+      // The resulting `hidden` event clears the draft state.
+      if (gone) this.$bvModal.hide('edit');
+    },
+    visible() {
+      this.refreshIfStale();
+    },
     queryOptions: {
       handler: function () {
         this.fetchWords();
@@ -229,88 +298,109 @@ export default {
     },
   },
   async mounted() {
-    // Make sure we don't have stale unsaved changes in categoryStore
-    const bucketsStore = useBucketsStore();
-    await bucketsStore.ensureLoaded();
-    // Ignored words must be loaded before the first fetchWords().
-    await this.settingsStore.ensureLoaded();
-    await this.categoryStore.load();
-    const sole = selectSoleKnownHostname(bucketsStore.hosts);
-    if (sole && !this.queryOptions.hostname) {
-      this.$set(this.queryOptions, 'hostname', sole);
-      // Deep watch on queryOptions calls fetchWords.
-    } else {
-      await this.fetchWords();
-    }
+    window.addEventListener('beforeunload', this.beforeUnload);
+    await this.fetchWords();
+  },
+  beforeDestroy() {
+    window.removeEventListener('beforeunload', this.beforeUnload);
+    // Ignore results from requests that outlive this view.
+    this.requestId++;
   },
   methods: {
+    beforeUnload(e: BeforeUnloadEvent) {
+      if (this.classes_unsaved_changes) {
+        const msg = this.$t('settings.unsavedCategoriesLeave');
+        e = e || window.event;
+        e.preventDefault();
+        e.returnValue = msg;
+        return msg;
+      }
+    },
+    // Embedded mode: follow the editor's rules, but only while someone can see
+    // the list and no New-rule placeholder is being edited.
+    refreshIfStale() {
+      if (!this.embedded || !this.bucketsReady) return;
+      if (!this.visible || this.suggestionsPaused) return;
+      if (this.categoryRulesKey !== this.fetchedRulesKey) this.fetchWords();
+    },
     async fetchWords() {
+      const requestId = ++this.requestId;
+      this.fetchedRulesKey = this.categoryRulesKey;
+      const options = { ...this.queryOptions };
       this.loading = true;
-      // Reset pagination so the user sees the top of the new ranking
-      // after every requery.
+      this.loadError = '';
+      this.noActivityBuckets = false;
       this.visible_count = this.page_size;
-      if (!this.queryOptions.hostname) {
-        // Auto-select only when there is exactly one real hostname. Several
-        // known hosts (or only "unknown") stay unset so the empty-state copy
-        // can point at Show options / the hostname picker instead of
-        // silently querying the first device.
-        const sole = selectSoleKnownHostname(useBucketsStore().hosts);
-        if (sole) {
-          this.$set(this.queryOptions, 'hostname', sole);
-          // Deep watch re-enters fetchWords with hostname set.
+      this.showing_events = [];
+      try {
+        const bucketsStore = useBucketsStore();
+        // Ignored words must be loaded before the words are computed.
+        await Promise.all([bucketsStore.ensureLoaded(), this.settingsStore.ensureLoaded()]);
+        if (requestId !== this.requestId) return;
+        this.bucketsReady = true;
+
+        if (!options.hostname) {
+          const hosts = bucketsStore.hosts.filter(Boolean);
+          // Keep the explicit choice for multiple known hosts, but allow legacy
+          // Android installations whose only hostname is "unknown".
+          const sole = selectSoleKnownHostname(hosts) || (hosts.length === 1 && hosts[0]);
+          if (sole) {
+            this.queryOptions.hostname = sole;
+            // The watcher starts a new request with the selected hostname.
+          }
           return;
         }
-        this.loading = false;
-        return;
+
+        const windowBuckets = bucketsStore.bucketsWindow(options.hostname);
+        const afkBuckets = bucketsStore.bucketsAFK(options.hostname);
+        const windowAvail = windowBuckets.length > 0 && afkBuckets.length > 0;
+        const androidBuckets = bucketsStore.bucketsAndroid(options.hostname);
+        let bucketParams;
+        if (windowAvail) {
+          bucketParams = {
+            ...bucketsStore.desktopBucketIds(options.hostname),
+            filter_afk: options.filter_afk,
+          };
+        } else if (androidBuckets.length > 0) {
+          const screentimeBucket = androidBuckets.find(id => id.startsWith('aw-import-screentime'));
+          bucketParams = {
+            bid_android: screentimeBucket || androidBuckets[0],
+            // ScreenTime events have titles; Android events do not.
+            isIos: !!screentimeBucket,
+          };
+        } else {
+          this.noActivityBuckets = true;
+          return;
+        }
+
+        // Standalone: make sure we don't query with stale unsaved category changes.
+        // Embedded: the store is shared with the category editor, so reloading
+        // would discard the user's unsaved edits; query with them instead.
+        if (!this.embedded) {
+          await this.categoryStore.load();
+          if (requestId !== this.requestId) return;
+        }
+        // The rules may have changed while the stores were loading.
+        this.fetchedRulesKey = this.categoryRulesKey;
+        const query =
+          canonicalEvents({
+            ...bucketParams,
+            categories: this.categoryStore.classes_for_query,
+            filter_categories: [this.category],
+          }) + 'RETURN = limit_events(sort_by_duration(events), 1000);';
+        const data = await getClient().query(
+          [{ start: new Date(options.start), end: new Date(options.stop) }],
+          query.split('\n')
+        );
+        if (requestId !== this.requestId) return;
+        this.words = findCommonPhrases(data[0], this.ignored_words);
+      } catch (error) {
+        if (requestId !== this.requestId) return;
+        console.error('Could not load category builder words', error);
+        this.loadError = 'Could not load uncategorized words. Please try again.';
+      } finally {
+        if (requestId === this.requestId) this.loading = false;
       }
-      await this.categoryStore.load();
-      const awclient = getClient();
-
-      // Hosts without a window/AFK bucket pair (Android, iOS/ScreenTime import)
-      // need to be queried through their android-style bucket instead, mirroring
-      // query_android in the activity store (which also prefers the ScreenTime
-      // bucket when both exist for a host).
-      const bucketsStore = useBucketsStore();
-      const hostname = this.queryOptions.hostname;
-      const windowAvail =
-        bucketsStore.bucketsWindow(hostname).length > 0 &&
-        bucketsStore.bucketsAFK(hostname).length > 0;
-      const androidBuckets = bucketsStore.bucketsAndroid(hostname);
-      let bucketParams;
-      if (!windowAvail && androidBuckets.length > 0) {
-        const screentimeBucket = androidBuckets.find(id => id.startsWith('aw-import-screentime'));
-        bucketParams = {
-          bid_android: screentimeBucket || androidBuckets[0],
-          // ScreenTime (iOS) events carry a "title" key; aw-watcher-android events do not.
-          // Pass isIos so canonicalEvents uses the correct merge keys and titles are preserved.
-          isIos: !!screentimeBucket,
-        };
-      } else {
-        bucketParams = {
-          ...bucketsStore.desktopBucketIds(hostname),
-          filter_afk: this.queryOptions.filter_afk,
-        };
-      }
-
-      const query =
-        canonicalEvents({
-          ...bucketParams,
-          categories: this.categoryStore.classes_for_query,
-          filter_categories: [this.category],
-        }) + 'RETURN = limit_events(sort_by_duration(events), 1000);';
-      const data = await awclient.query(
-        [
-          {
-            start: new Date(this.queryOptions.start),
-            end: new Date(this.queryOptions.stop),
-          },
-        ],
-        query.split('\n')
-      );
-
-      const events = data[0];
-      this.words = findCommonPhrases(events, this.ignored_words);
-      this.loading = false;
     },
     showEvents(word) {
       // If already showing events, hide them and return
@@ -385,22 +475,58 @@ export default {
     },
     createRule(word: string) {
       console.log('Opening modal for creating rule with word: ' + word);
-      const lastId = this.categoryStore.addClass({
+      this.create.accepted = false;
+      // The modal edits the rule by id, so the placeholder has to be in the
+      // store before it opens. Pause refreshing instead: it would reset
+      // visible_count and hide the row the user clicked.
+      const draft = {
         name: [word],
         rule: { type: 'regex', regex: _.escapeRegExp(word) },
-      });
+      };
+      const lastId = this.categoryStore.addClass(draft);
       this.create.word = word;
+      this.create.draft = draft;
       this.create.categoryId = lastId;
+      this.suggestionsPaused = true;
     },
     async createRuleOk() {
       console.log('Creating rule with word: ' + this.create.word);
-      await this.categoryStore.save();
-      this.fetchWords();
+      if (this.embedded) {
+        // Saving here would also commit the editor's other unsaved edits.
+        // Leave the new rule unsaved; the editor's Save button persists it.
+        this.create.accepted = true;
+        this.suggestionsPaused = false;
+        this.refreshIfStale();
+      } else {
+        await this.categoryStore.save();
+        this.suggestionsPaused = false;
+        this.fetchWords();
+      }
     },
     async createRuleCancel() {
+      // Also runs after OK, since the modal emits `hidden` whenever it closes.
       console.log('Cancelling create rule');
+      const { accepted, draft } = this.create;
       this.create.categoryId = null;
-      this.categoryStore.load(); // Restore categories to last saved
+      this.create.draft = null;
+      if (!this.embedded) {
+        this.categoryStore.load(); // Restore categories to last saved
+      } else if (!accepted && draft !== null) {
+        // Drop only the placeholder rule, keeping the editor's other edits.
+        // Only while this exact rule is still in the list: an import or set
+        // switch may have reused its id for an unrelated rule.
+        if (draft.id !== undefined && this.categoryStore.classes.includes(draft)) {
+          this.categoryStore.removeClass(draft.id);
+        }
+        // Ask the store what is still unsaved rather than restoring a flag read
+        // before the placeholder: a save finishing while the draft was open
+        // already recorded the editor's real state, so that read is stale. Also
+        // runs when the modal's Remove button already dropped the draft.
+        this.categoryStore.classes_unsaved_changes = this.categoryStore.hasUnsavedChanges;
+      }
+      this.suggestionsPaused = false;
+      // A no-op if the rules are back to what the list was fetched with.
+      this.refreshIfStale();
     },
     appendRule(word) {
       console.log('Opening modal to append rule with word: ' + word);
@@ -411,8 +537,13 @@ export default {
       console.log('Appending rule with word: ' + this.append.word);
       const cat = this.categoryStore.get_category(this.append.category);
       this.categoryStore.appendClassRule(cat.id, this.append.word);
-      await this.categoryStore.save();
-      this.fetchWords();
+      // Embedded: leave the change unsaved alongside the editor's other edits.
+      if (!this.embedded) {
+        await this.categoryStore.save();
+        // Embedded mode's rule watcher owns the refresh, so the append does not
+        // race a second, identical query.
+        this.fetchWords();
+      }
     },
     handleOk(bvModalEvent) {
       // Prevent modal from closing (to be closed later in handleSubmit, if validation passes)

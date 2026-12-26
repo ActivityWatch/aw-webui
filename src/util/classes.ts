@@ -1,6 +1,7 @@
 import _ from 'lodash';
 import { IEvent } from './interfaces';
 import { useSettingsStore } from '~/stores/settings';
+import { getClient } from '~/util/awclient';
 import { getPresetCategorySets } from '~/util/presetCategories';
 
 const level_sep = '>';
@@ -52,6 +53,8 @@ export interface Category {
 export interface CategorySet {
   id: string;
   categories: Category[];
+  /** JSON-encoded category paths hidden from secondary sets when this set is primary. */
+  tombstones?: string[];
 }
 
 /**
@@ -61,11 +64,12 @@ export interface CategorySet {
  */
 export function mergeCategorySets(sets: CategorySet[]): Category[] {
   const seen = new Set<string>();
+  const hidden = new Set(sets[0]?.tombstones ?? []);
   const merged: Category[] = [];
-  for (const set of sets) {
+  for (const [index, set] of sets.entries()) {
     for (const cat of set.categories) {
       const key = JSON.stringify(cat.name);
-      if (!seen.has(key)) {
+      if (!seen.has(key) && (index === 0 || !hidden.has(key))) {
         seen.add(key);
         merged.push(cat);
       }
@@ -98,14 +102,18 @@ const LEGACY_DEFAULT_COLORS = new Map<string, string>([
 export const defaultCategories: Category[] = [
   {
     name: ['Work'],
-    rule: { type: 'regex', regex: 'Google Docs|libreoffice|ReText' },
+    rule: {
+      type: 'regex',
+      regex: 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian',
+    },
     data: { color: '#4ADE80', score: 10 },
   },
   {
     name: ['Work', 'Programming'],
     rule: {
       type: 'regex',
-      regex: 'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite',
+      regex:
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
     },
   },
   {
@@ -135,7 +143,7 @@ export const defaultCategories: Category[] = [
     name: ['Media', 'Social Media'],
     rule: {
       type: 'regex',
-      regex: 'reddit|Facebook|Twitter|Instagram|devRant',
+      regex: 'reddit|Facebook|Twitter|Instagram|devRant|LinkedIn|Hacker News',
       ignore_case: true,
     },
     data: { color: '#FACC15' },
@@ -144,7 +152,7 @@ export const defaultCategories: Category[] = [
     name: ['Media', 'Music'],
     rule: {
       type: 'regex',
-      regex: 'Spotify|Deezer',
+      regex: 'Spotify|Deezer|Amazon Music',
       ignore_case: true,
     },
     data: { color: '#A3E635' },
@@ -159,12 +167,34 @@ export const defaultCategories: Category[] = [
     rule: {
       type: 'regex',
       regex:
-        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost',
+        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
     },
   },
-  { name: ['Comms', 'Email'], rule: { type: 'regex', regex: 'Gmail|Thunderbird|mutt|alpine' } },
+  {
+    name: ['Comms', 'Email'],
+    rule: { type: 'regex', regex: 'Gmail|Thunderbird|mutt|alpine|Superhuman' },
+  },
   { name: ['Uncategorized'], rule: { type: null }, data: { color: COLOR_UNCAT } },
 ];
+
+// First-run settings saves persisted these exact rules before #495. Recognize
+// the complete old taxonomy for preset activation, without rewriting user data
+// or accepting arbitrary edits as defaults.
+const PRE_COMMON_APP_RULES = new Map<string, string>([
+  ['Work', 'Google Docs|libreoffice|ReText'],
+  ['Work>Programming', 'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite'],
+  ['Media>Social Media', 'reddit|Facebook|Twitter|Instagram|devRant'],
+  ['Media>Music', 'Spotify|Deezer'],
+  [
+    'Comms>IM',
+    'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost',
+  ],
+  ['Comms>Email', 'Gmail|Thunderbird|mutt|alpine'],
+]);
+const preCommonAppCategories = defaultCategories.map(cat => {
+  const regex = PRE_COMMON_APP_RULES.get(cat.name.join('>'));
+  return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
+});
 
 /**
  * The categories a set starts out with — what "restore defaults" restores.
@@ -200,18 +230,23 @@ export function annotate(c: Category) {
   return c;
 }
 
+/** Only rule-less parents without stored metadata may be replaced by a move. */
+export function isEmptyCategoryParent(c: Category): boolean {
+  return c.rule.type === null && Object.values(c.data || {}).every(v => v == null);
+}
+
 export function createMissingParents(classes: Category[]): Category[] {
   // Creates parents for categories that are missing theirs (implicit parents)
   classes = _.cloneDeep(classes);
   classes = classes.slice().map(c => annotate(c));
-  const all_full_names = new Set(classes.map(c => c.name.join(level_sep)));
+  const all_full_names = new Set(classes.map(c => JSON.stringify(c.name)));
 
   function _createMissing(children: Category[]) {
     children
       .map(c => c.parent)
       .filter(p => !!p)
       .map(p => {
-        const name = p.join(level_sep);
+        const name = JSON.stringify(p);
         if (p && !all_full_names.has(name)) {
           const new_parent = annotate({ name: p, rule: { type: null } });
           //console.log('Creating missing parent:', new_parent);
@@ -302,7 +337,7 @@ export function loadClasses(): Category[] {
  * Persist category sets and active set IDs to the settings store.
  * Also updates the legacy `classes` field for backwards compatibility with external readers.
  */
-export function saveCategories(sets: CategorySet[], activeIds: string[]) {
+export async function saveCategories(sets: CategorySet[], activeIds: string[]) {
   if (areWeTesting()) {
     console.log('Not saving categories in test mode');
     return;
@@ -314,11 +349,43 @@ export function saveCategories(sets: CategorySet[], activeIds: string[]) {
     .map(id => sets.find(s => s.id === id))
     .filter((s): s is CategorySet => !!s);
   const effectiveClasses = mergeCategorySets(orderedSets).map(cleanCategory);
-  return settingsStore.update({
-    category_sets: cleanSets,
-    active_set_ids: activeIds,
-    classes: effectiveClasses,
-  });
+  // settingsStore.update patches its state before persisting. On rejection the
+  // settings store must not keep the draft, or the category store's Reset would
+  // reload it as if it had been saved.
+  const confirmed = JSON.parse(
+    JSON.stringify({
+      category_sets: settingsStore.category_sets,
+      active_set_ids: settingsStore.active_set_ids,
+      classes: settingsStore.classes,
+    })
+  );
+  try {
+    await settingsStore.update({
+      category_sets: cleanSets,
+      active_set_ids: activeIds,
+      classes: effectiveClasses,
+    });
+  } catch (error) {
+    // Put the confirmed copy back at once, so nothing reads the draft while the
+    // server is asked. save() writes each key separately, so the rejection may
+    // come after some of them were written: then show what the server holds for
+    // these three fields (also keeping a concurrent write that succeeded). Other
+    // settings are left alone, e.g. a rejected preference kept for a retry.
+    const keys = ['category_sets', 'active_set_ids', 'classes'] as const;
+    for (const key of keys) settingsStore[key] = confirmed[key];
+    try {
+      const server = await getClient().get_settings();
+      for (const key of keys) {
+        if (server[key] === undefined) continue;
+        settingsStore[key] = server[key];
+        // As load() would: a stored value is not the shipped preset any more.
+        if (!settingsStore._storedKeys.includes(key)) settingsStore._storedKeys.push(key);
+      }
+    } catch (reloadError) {
+      console.warn('Could not reload settings after a rejected category save', reloadError);
+    }
+    throw error;
+  }
 }
 
 /**
@@ -412,11 +479,28 @@ function matchesInstallDefault(
   return true;
 }
 
+// Retain the install-default signature from before the Kate whole-field fix.
+// This is only a detection reference; persisted rules are never rewritten.
+const preKateFixDefaults: Category[] = defaultCategories.map(c =>
+  categoryNameKey(c) === 'Work>Programming'
+    ? {
+        ...c,
+        rule: {
+          ...c.rule,
+          regex:
+            'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code',
+        },
+      }
+    : c
+);
+
 export function classesLookUnconfigured(classes: Category[] | undefined | null): boolean {
   // Empty array is a deliberate "no categories" save, not an install default.
   if (classes == null) return true;
   if (classes.length === 0) return false;
   if (matchesInstallDefault(classes, defaultCategories, true)) return true;
+  if (matchesInstallDefault(classes, preCommonAppCategories, true)) return true;
+  if (matchesInstallDefault(classes, preKateFixDefaults, true)) return true;
   return getPresetCategorySets().some(p => matchesInstallDefault(classes, p.categories));
 }
 
@@ -520,6 +604,27 @@ function pickHighestRanked(categories: Category[]) {
   return _.maxBy(categories, categoryRank);
 }
 
+// Rules can be edited in place by the category editor, so a cached regex is
+// only reused while the rule's pattern and flags are unchanged.
+const regexCache = new WeakMap<Rule, { source: string; flags: string; re: RegExp | null }>();
+// Returns null for a pattern JS cannot compile (e.g. a server-valid `(?i)x` or an
+// unclosed `[` that an import accepted). Such a rule never matches, instead of
+// throwing out of every colouring/filtering call for every event (#1405).
+function ruleRegExp(rule: Rule): RegExp | null {
+  // using 'm' flag to make `$` and `^` in rules work
+  const flags = (rule.ignore_case ? 'i' : '') + 'm';
+  const cached = regexCache.get(rule);
+  if (cached && cached.source === rule.regex && cached.flags === flags) return cached.re;
+  let re: RegExp | null = null;
+  try {
+    re = new RegExp(rule.regex, flags);
+  } catch (e) {
+    console.warn(`Skipping category rule with an uncompilable regex: ${rule.regex}`, e);
+  }
+  regexCache.set(rule, { source: rule.regex, flags, re });
+  return re;
+}
+
 export function matchString(
   str: string,
   categories: Category[] | null,
@@ -533,11 +638,11 @@ export function matchString(
   }
 
   // Compile regexes
-  const regexes: [Category, RegExp][] = categories.filter(hasMatchableRegex).map(c => {
-    // using 'm' flag to make `$` and `^` in rules work
-    const re = RegExp(c.rule.regex, (c.rule.ignore_case ? 'i' : '') + 'm');
-    return [c, re];
-  });
+  const regexes: [Category, RegExp][] = [];
+  for (const c of categories.filter(hasMatchableRegex)) {
+    const re = ruleRegExp(c.rule);
+    if (re) regexes.push([c, re]);
+  }
 
   // Find the matching category.
   // If several categories match, explicit priority wins; otherwise depth wins.

@@ -3,9 +3,10 @@ import moment, { Moment } from 'moment';
 import { getClient } from '~/util/awclient';
 import { Category, CategorySet, getDefaultClasses, cleanCategory } from '~/util/classes';
 import { SavedQuery } from '~/util/savedQueries';
+import { AlertGoal, cleanAlertGoals } from '~/util/alerts';
 import { View, defaultViews } from '~/stores/views';
 import type { PrivacyFilterRule } from '~/util/privacyFilters';
-import { isEqual } from 'lodash';
+import { cloneDeep, isEqual } from 'lodash';
 import { AppLocale, i18n, isAppLocale, setAppLocale } from '~/i18n';
 
 function jsonEq(a: any, b: any) {
@@ -21,7 +22,31 @@ function jsonEq(a: any, b: any) {
   }
 }
 
+// Views cancel their in-flight requests with getClient().abort() (see
+// stores/activity.ts), which aborts every request on the shared client. A
+// settings read belongs to a load or a save, not to a view, so retry it against
+// the fresh controller instead of failing the save half-done.
+const SETTINGS_CANCEL_RETRIES = 3;
+async function getServerSettings(client: ReturnType<typeof getClient>) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await client.get_settings();
+    } catch (error) {
+      if (error?.code !== 'ERR_CANCELED' || attempt >= SETTINGS_CANCEL_RETRIES) throw error;
+    }
+  }
+}
+
 let settingsLoadPromise: Promise<void> | null = null;
+// Order overlapping edits of the same preference, including their comparison,
+// POST and reload. Independent preferences need not wait for one another.
+// Keep request bookkeeping out of persisted/reactive settings.
+const keyUpdates = new WeakMap<object, Record<string, Promise<void>>>();
+// Auto-saving controls read these values to compose their next edit. Reloads
+// must not replace pending local intent with an earlier server snapshot.
+const pendingValues = new WeakMap<object, Record<string, any>>();
+// A completed newer reload supersedes older responses, not independent writes.
+const settingsLoads = new WeakMap<object, { issued: number; applied: number }>();
 
 // Backoffs for NewReleaseNotification
 export const SHORT_BACKOFF_PERIOD = 24 * 60 * 60;
@@ -30,6 +55,29 @@ export const LONG_BACKOFF_PERIOD = 5 * 24 * 60 * 60;
 // Initial wait period for UserSatisfactionPoll
 export const INITIAL_WAIT_PERIOD = 7 * 24 * 60 * 60;
 
+// Integer percentages and CSS pixels. Automatic width preserves route defaults.
+export const DEFAULT_TEXT_SIZE = 100;
+export const DEFAULT_CONTENT_WIDTH = 0;
+export function isTextSize(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 80 && value <= 150;
+}
+export function isContentWidth(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    (value === 0 || (value >= 600 && value <= 2400))
+  );
+}
+
+// Keep only well-formed category paths (non-empty arrays of strings).
+export function cleanCategoryPaths(value: unknown): string[][] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (path): path is string[] =>
+      Array.isArray(path) && path.length > 0 && path.every(part => typeof part === 'string')
+  );
+}
+
 interface State {
   // Timestamp when user was first seen (first time webapp is run)
   initialTimestamp: Moment;
@@ -37,10 +85,13 @@ interface State {
   startOfDay: string;
   startOfWeek: string;
   durationDefault: number;
+  timelineGroupGranularity: number;
   useColorFallback: boolean;
   landingpage: string;
   theme: 'light' | 'dark' | 'auto';
   locale: string;
+  textSize: number;
+  contentWidth: number;
 
   newReleaseCheckData: Record<string, any>;
   userSatisfactionPollData: {
@@ -68,6 +119,9 @@ interface State {
   saved_queries: SavedQuery[];
   // Words the Category Builder's "Ignore" button hides from its suggestions.
   category_builder_ignored_words: string[];
+  // Alert goals for the Alerts view. Empty by default; `hasStoredAlerts`
+  // distinguishes "user saved an empty list" from "never saved".
+  alerts: AlertGoal[];
 
   // Whether to show certain WIP features
   devmode: boolean;
@@ -75,6 +129,16 @@ interface State {
 
   // Whether to hide visualizations that lack required data (default: off)
   hideUnsupportedVisualizations: boolean;
+  multideviceHostOrder: string[];
+  // Categories the Activity view hides by default (e.g. Uncategorized).
+  // Each entry is a category path; its subcategories are hidden too.
+  activityHiddenCategories: string[][];
+
+  // Honor-system "I already support ActivityWatch" flag. Stored in the server's
+  // settings store (not localStorage) so every browser and the desktop clients
+  // (aw-qt, aw-tauri) see the same answer. It only suppresses in-app support
+  // prompts; it is never verified, and nothing is sent anywhere when it is set.
+  supporter: boolean;
 
   // Set to true if settings loaded
   _loaded: boolean;
@@ -97,11 +161,14 @@ export const useSettingsStore = defineStore('settings', {
     startOfDay: '04:00',
     startOfWeek: 'Monday',
     durationDefault: 4 * 60 * 60,
+    timelineGroupGranularity: 0,
     useColorFallback: false,
     landingpage: '/home',
 
     theme: 'auto',
     locale: 'en',
+    textSize: DEFAULT_TEXT_SIZE,
+    contentWidth: DEFAULT_CONTENT_WIDTH,
 
     newReleaseCheckData: {
       isEnabled: true,
@@ -128,12 +195,17 @@ export const useSettingsStore = defineStore('settings', {
     views: defaultViews,
     saved_queries: [],
     category_builder_ignored_words: [],
+    alerts: [],
 
     // Developer settings
     // NOTE: PRODUCTION might be undefined (in tests, for example)
     devmode: typeof PRODUCTION === 'undefined' ? true : !PRODUCTION,
     requestTimeout: 30,
     hideUnsupportedVisualizations: false,
+    multideviceHostOrder: [],
+    activityHiddenCategories: [],
+
+    supporter: false,
 
     _loaded: false,
     _storedKeys: [],
@@ -146,6 +218,11 @@ export const useSettingsStore = defineStore('settings', {
     /** Whether the user has a stored categorization of their own (as opposed to defaults). */
     hasStoredCategories(state: State) {
       return state._storedKeys.includes('classes') || state._storedKeys.includes('category_sets');
+    },
+    /** Whether alert goals have ever been stored, so a saved empty list is not
+     * mistaken for a first run (which seeds sample goals). */
+    hasStoredAlerts(state: State) {
+      return state._storedKeys.includes('alerts');
     },
   },
 
@@ -170,13 +247,26 @@ export const useSettingsStore = defineStore('settings', {
       }
       const client = getClient();
 
+      const loads = settingsLoads.get(this) || { issued: 0, applied: 0 };
+      settingsLoads.set(this, loads);
+      const request = ++loads.issued;
       // Fetch from server, fall back to localStorage
-      const server_settings = await client.get_settings();
+      const server_settings = await getServerSettings(client);
+      if (request < loads.applied) {
+        // A newer response already applied. The state is up-to-date, but if
+        // this call requested persistence we must still honour that intent.
+        if (save) await this.save();
+        return;
+      }
+      loads.applied = request;
 
       // Build a unified map: server value wins, localStorage is fallback.
       // Skip keys that are missing from BOTH sources — otherwise `null` from
       // localStorage.getItem overrides the defaults defined in `state()`.
-      const storage: Record<string, unknown> = {};
+      const storage: Record<string, unknown> = {
+        textSize: DEFAULT_TEXT_SIZE,
+        contentWidth: DEFAULT_CONTENT_WIDTH,
+      };
       const used = new Set<string>();
 
       // 1. Server settings take priority
@@ -186,7 +276,20 @@ export const useSettingsStore = defineStore('settings', {
           console.warn('Ignoring invalid locale from server:', server_settings[key]);
           continue;
         }
-        storage[key] = server_settings[key];
+        storage[key] =
+          key === 'textSize'
+            ? isTextSize(server_settings[key])
+              ? server_settings[key]
+              : DEFAULT_TEXT_SIZE
+            : key === 'contentWidth'
+            ? isContentWidth(server_settings[key])
+              ? server_settings[key]
+              : DEFAULT_CONTENT_WIDTH
+            : key === 'alerts'
+            ? cleanAlertGoals(server_settings[key])
+            : key === 'activityHiddenCategories'
+            ? cleanCategoryPaths(server_settings[key])
+            : server_settings[key];
         used.add(key);
       }
 
@@ -204,14 +307,28 @@ export const useSettingsStore = defineStore('settings', {
           key == 'category_sets' ||
           key == 'active_set_ids' ||
           key == 'saved_queries' ||
-          key == 'category_builder_ignored_words';
+          key == 'category_builder_ignored_words' ||
+          key == 'multideviceHostOrder' ||
+          key == 'activityHiddenCategories' ||
+          key == 'alerts';
         try {
           if (isJsonKey) {
             let parsed = JSON.parse(raw);
             if (key == 'classes') {
               parsed = parsed.map(cleanCategory);
+            } else if (key == 'alerts') {
+              parsed = cleanAlertGoals(parsed);
+            } else if (key == 'activityHiddenCategories') {
+              parsed = cleanCategoryPaths(parsed);
             }
             storage[key] = parsed;
+          } else if (key === 'textSize' || key === 'contentWidth') {
+            const value = raw.trim() === '' ? NaN : Number(raw);
+            const valid = key === 'textSize' ? isTextSize(value) : isContentWidth(value);
+            if (valid) storage[key] = value;
+          } else if (key === 'timelineGroupGranularity') {
+            const seconds = Number(raw);
+            if (Number.isFinite(seconds) && seconds >= 0) storage[key] = seconds;
           } else if (raw === 'true' || raw === 'false') {
             storage[key] = raw === 'true';
           } else if (key === 'locale') {
@@ -227,13 +344,26 @@ export const useSettingsStore = defineStore('settings', {
           console.error('failed to parse', key, raw, e);
         }
       }
-      this.$patch({ ...storage, _loaded: true, _storedKeys: Object.keys(storage) });
+      // Missing supporter storage means the default, including when reconciling
+      // an optimistic first-ever choice after a rejected POST.
+      this.$patch({
+        supporter: false,
+        ...storage,
+        ...pendingValues.get(this),
+        _loaded: true,
+        _storedKeys: Object.keys(storage),
+      });
 
       const localeFromServer = 'locale' in server_settings;
       const localeFromLocalStorage = localStorage.getItem('locale') != null;
 
       if ((localeFromServer || localeFromLocalStorage) && isAppLocale(this.locale)) {
-        setAppLocale(this.locale);
+        // Wait for an unloaded language so the page never shows in the wrong one first.
+        // A failed download leaves the UI in the previous language, so mirror what was
+        // applied rather than the stored preference. Nothing is saved here, so the
+        // preference survives on the server and is retried on the next load.
+        const applied = await setAppLocale(this.locale);
+        if (applied !== this.locale) this.$patch({ locale: applied });
       } else if (isAppLocale(i18n.locale)) {
         this.$patch({ locale: i18n.locale as AppLocale });
       }
@@ -246,12 +376,18 @@ export const useSettingsStore = defineStore('settings', {
         await this.save();
       }
     },
-    async save() {
+    // Omitted keys retain full-save/migration behavior; [] deliberately saves nothing.
+    async save(explicitKeys?: string[], explicitValues: Record<string, any> = {}) {
       // Important check, to avoid saving settings before they are loaded (potentially overwriting them with defaults)
       if (!this.loaded) {
         console.error('Settings not loaded, not saving');
         return;
       }
+      // Capture intent before any transport wait: another save's reload can
+      // replace shared state while this save is still pending.
+      const settings = cloneDeep({ ...this.$state, ...explicitValues });
+      const keys = explicitKeys?.slice();
+
       // We want to avoid saving to localStorage to not accidentally mess up pre-migration data
       // For example, if the user is using several browsers, and opened in their non-main browser on first run after upgrade.
       const saveToLocalStorage = false;
@@ -261,16 +397,30 @@ export const useSettingsStore = defineStore('settings', {
       const client = getClient();
 
       // Fetch current settings from server
-      const server_settings = await client.get_settings();
+      const server_settings = await getServerSettings(client);
 
       // Save settings
-      for (const key of Object.keys(this.$state)) {
+      for (const key of Object.keys(settings)) {
+        // A stale session must not overwrite unrelated preferences confirmed elsewhere.
+        if (keys && !keys.includes(key)) continue;
+
         // Skip keys starting with underscore, as they are local to the vuex store.
         if (key.startsWith('_')) {
           continue;
         }
 
-        const value = this.$state[key];
+        // A never-saved alerts list keeps its default. Saving it with some other
+        // setting would make the Alerts view read it as deliberately emptied
+        // (see hasStoredAlerts) and hide the sample goals.
+        if (
+          key === 'alerts' &&
+          !settings._storedKeys.includes('alerts') &&
+          !keys?.includes('alerts')
+        ) {
+          continue;
+        }
+
+        const value = settings[key];
 
         // Save to localStorage
         // NOTE: we always save the theme and landingpage to localStorage, since they are used before the settings are loaded
@@ -305,8 +455,72 @@ export const useSettingsStore = defineStore('settings', {
     async update(new_state: Record<string, any>) {
       console.log('Updating state', new_state);
       await this.ensureLoaded();
-      this.$patch(new_state);
-      await this.save();
+      const appearanceKeys = ['textSize', 'contentWidth'].filter(key => key in new_state);
+      for (const key of appearanceKeys) {
+        const valid =
+          key === 'textSize' ? isTextSize(new_state[key]) : isContentWidth(new_state[key]);
+        if (!valid) throw new Error('Invalid appearance preference: ' + key);
+      }
+      // Serialize overlapping updates of any key: save() skips a key whose server
+      // value already equals the new one, so an A -> B -> A change that overlaps
+      // the first POST would otherwise end on B (ActivityWatch/aw-webui#1408).
+      const keys = Object.keys(new_state);
+      const updates = keyUpdates.get(this) || {};
+      keyUpdates.set(this, updates);
+      const predecessors = keys.map(key => updates[key]);
+      let release: () => void;
+      const settled = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      for (const key of keys) updates[key] = settled;
+      const intent = cloneDeep(new_state);
+      // Pending values override reloads, so apply the same sanitizers before
+      // publishing or capturing them rather than restoring unclean input.
+      if ('activityHiddenCategories' in intent) {
+        intent.activityHiddenCategories = cleanCategoryPaths(intent.activityHiddenCategories);
+      }
+      if ('alerts' in intent) intent.alerts = cleanAlertGoals(intent.alerts);
+      const optimistic = pendingValues.get(this) || {};
+      pendingValues.set(this, optimistic);
+      for (const key of keys) {
+        if (!appearanceKeys.includes(key)) optimistic[key] = intent[key];
+      }
+      // Publish auto-saved edits before waiting, so callers comparing or spreading
+      // the store see the latest requested value. Appearance drafts retain their
+      // ordered patch/rollback behavior.
+      this.$patch(optimistic);
+      // Pinia recursively patches nested objects. Capture the resulting complete
+      // preference, not the partial input, before a later edit can change it.
+      for (const key of keys) {
+        if (!appearanceKeys.includes(key)) {
+          intent[key] = cloneDeep(this.$state[key]);
+          optimistic[key] = intent[key];
+        }
+      }
+      if (predecessors.some(Boolean)) await Promise.all(predecessors);
+      // Snapshot only after predecessors have settled: transient optimistic
+      // values are not a rollback baseline. A failed predecessor releases too.
+      const previousAppearance: Record<string, number> = {};
+      for (const key of appearanceKeys) previousAppearance[key] = this[key];
+      for (const key of appearanceKeys) this.$patch({ [key]: intent[key] });
+      try {
+        // Explicitly updated keys are saved even if never stored before. A
+        // successful save reloads _storedKeys from the server.
+        await this.save(keys, intent);
+      } catch (error) {
+        // Appearance edits are drafts until Save. Roll back their applied values
+        // on rejection so a failed request cannot masquerade as a saved layout.
+        this.$patch(previousAppearance);
+        throw error;
+      } finally {
+        for (const key of keys) {
+          if (updates[key] === settled) {
+            delete updates[key];
+            delete optimistic[key];
+          }
+        }
+        release();
+      }
     },
   },
 });

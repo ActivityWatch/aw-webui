@@ -6,6 +6,7 @@ import {
   getDefaultClasses,
   build_category_hierarchy,
   createMissingParents,
+  isEmptyCategoryParent,
   mergeCategorySets,
   annotate,
   Category,
@@ -13,12 +14,18 @@ import {
   Rule,
   hasMatchableRegex,
 } from '~/util/classes';
+import { categoryPathLabel } from '~/util/categoryLabels';
 import { getColorFromCategory } from '~/util/color';
 import { defineStore } from 'pinia';
 
 interface State {
   classes: Category[];
   classes_unsaved_changes: boolean;
+  // Snapshot of the last loaded/saved state, so "is anything still unsaved?" can
+  // be answered after the fact: a captured boolean goes stale when a save lands
+  // while a draft is open.
+  saved_snapshot: Record<string, unknown> | null;
+  saves_pending: number;
   // Category sets — named collections of category rules
   category_sets: CategorySet[];
   // Ordered list of active set IDs; first entry has highest priority when merging
@@ -28,7 +35,7 @@ interface State {
 function getScoreFromCategory(c: Category, allCats: Category[]): number {
   // Returns the score for a certain category, falling back to parents if none set
   // Very similar to getColorFromCategory
-  if (c && c.data && c.data.score) {
+  if (c && c.data && c.data.score !== null && c.data.score !== undefined) {
     return c.data.score;
   } else if (c && c.name.slice(0, -1).length > 0) {
     // If no color is set on category, traverse parents until one is found
@@ -50,6 +57,14 @@ function normalizeSegments(cat: string[]): string[] {
       return segment;
     }
   });
+}
+
+// Prefer the name as given: stored names are decoded, so a name that already matches
+// (e.g. a literal "Sales%20Q4") must not be decoded again. Decode only as a fallback
+// for encoded route segments.
+function resolveSegments(classes: Category[], cat: string[]): string[] {
+  if (classes.some(c => _.isEqual(c.name, cat))) return cat;
+  return normalizeSegments(cat);
 }
 
 function assignIds(classes: Category[]): Category[] {
@@ -91,6 +106,11 @@ function comparableCategory(c: Category): Category {
   return clean;
 }
 
+// A "Restore defaults" preview only touches `classes`, so the next sync would
+// otherwise compare against the pre-reset primary set. Remember the restored
+// defaults until that sync (or a discard) consumes them.
+const pendingRestoredPrimary = new WeakMap<State, Category[]>();
+
 /**
  * Copy current effective classes back into the primary active set.
  *
@@ -102,17 +122,19 @@ function comparableCategory(c: Category): Category {
  * edited secondary categories, which become primary-set overrides) goes to
  * the primary set. Secondary sets are never written.
  *
- * Known limitation: because secondary sets are never written, renaming (or
- * deleting) a category that comes only from a secondary set leaves the
- * original name in that set — the rename persists as a primary override, but
- * the old name reappears alongside it on reload. Masking it needs a tombstone
- * list in the primary set (schema change); see the follow-up issue.
+ * Removed secondary names are masked by tombstones on the primary set, so
+ * renames/deletions survive reload without modifying the source set.
  */
 function syncToPrimarySet(state: State) {
+  // A pending restore is committed by the next sync, so consume it here.
+  const restoredBaseline = pendingRestoredPrimary.get(state);
+  pendingRestoredPrimary.delete(state);
   if (state.active_set_ids.length === 0 || state.category_sets.length === 0) return;
   const primaryId = state.active_set_ids[0];
   const primarySet = state.category_sets.find(s => s.id === primaryId);
   if (!primarySet) return;
+  // Reset all earlier masks, including names from sets that are inactive now.
+  if (restoredBaseline) delete primarySet.tombstones;
   const current = state.classes.map(cleanCategory);
   if (state.active_set_ids.length === 1) {
     primarySet.categories = current;
@@ -120,7 +142,11 @@ function syncToPrimarySet(state: State) {
   }
 
   const key = (c: Category) => JSON.stringify(c.name);
-  const primaryNames = new Set(primarySet.categories.map(key));
+  // What the primary set owns before the current edits. A "Restore defaults"
+  // preview replaces that baseline with the restored defaults, so provenance is
+  // decided against what the reset keeps instead of the stale set contents.
+  const primaryBaseline = restoredBaseline ?? primarySet.categories;
+  const primaryNames = new Set(primaryBaseline.map(key));
   const secondary = new Map<string, Category>();
   for (const id of state.active_set_ids.slice(1)) {
     const set = state.category_sets.find(s => s.id === id);
@@ -130,9 +156,27 @@ function syncToPrimarySet(state: State) {
   }
   // Parents createMissingParents adds for the merged sets, as they look untouched.
   // Merge in active_set_ids priority order so the "inherited" view matches
-  // state.classes (computeEffectiveClasses) exactly.
-  const merged = mergeCategorySets(orderedActiveSets(state.category_sets, state.active_set_ids));
+  // state.classes (computeEffectiveClasses) exactly. A restore also lifts the
+  // primary set's masks, so its stale tombstones must not hide secondary
+  // categories when checking which parents the restored view generates.
+  const primaryBaselineSet: CategorySet = restoredBaseline
+    ? { id: primaryId, categories: restoredBaseline }
+    : primarySet;
+  const merged = mergeCategorySets([
+    primaryBaselineSet,
+    ...orderedActiveSets(state.category_sets, state.active_set_ids.slice(1)),
+  ]);
   const mergedNames = new Set(merged.map(key));
+  const currentNames = new Set(current.map(key));
+  const tombstones = new Set(primarySet.tombstones ?? []);
+  for (const name of secondary.keys()) {
+    if (mergedNames.has(name) && !currentNames.has(name)) tombstones.add(name);
+  }
+  // Explicitly adding a previously hidden name restores it; changing the active
+  // set selection alone leaves masks intact.
+  for (const name of currentNames) tombstones.delete(name);
+  if (tombstones.size > 0) primarySet.tombstones = [...tombstones];
+  else delete primarySet.tombstones;
   const synthesized = new Map<string, Category>();
   for (const c of createMissingParents(_.cloneDeep(merged))) {
     if (!mergedNames.has(key(c))) synthesized.set(key(c), cleanCategory(c));
@@ -147,18 +191,42 @@ function syncToPrimarySet(state: State) {
       _.isEqual(_.omit(comparableCategory(inherited), 'id'), _.omit(comparableCategory(c), 'id'))
     );
   });
+  // Masks can remove the last child of an untouched generated parent. Rebuild
+  // the view now so a later save/switch cannot promote that orphan to primary.
+  state.classes = computeEffectiveClasses(state.category_sets, state.active_set_ids);
+}
+
+// Per-store queues stay outside serializable Pinia state. A rejected write must
+// reject its caller without preventing a later explicit save from retrying.
+const pendingSaves = new WeakMap<State, Promise<void>>();
+
+function saveSnapshot(state: State) {
+  return _.cloneDeep({
+    classes: state.classes.map(cleanCategory),
+    category_sets: state.category_sets,
+    active_set_ids: state.active_set_ids,
+  });
 }
 
 export const useCategoryStore = defineStore('categories', {
   state: (): State => ({
     classes: [],
     classes_unsaved_changes: false,
+    saved_snapshot: null,
+    saves_pending: 0,
     category_sets: [],
     active_set_ids: ['default'],
   }),
 
   // getters
   getters: {
+    /** Pending writes can change storage even when memory matches the last success. */
+    hasUnsavedChanges(): boolean {
+      return (
+        this.saves_pending > 0 ||
+        (this.saved_snapshot !== null && !_.isEqual(this.saved_snapshot, saveSnapshot(this)))
+      );
+    },
     classes_clean(): Category[] {
       return this.classes.map(cleanCategory);
     },
@@ -189,7 +257,8 @@ export const useCategoryStore = defineStore('categories', {
             return l;
           })
         ),
-        (v: string[]) => v.join('>>>>') // Can be any separator that doesn't appear in the category names themselves
+        // Encode segment boundaries too: category names may contain any delimiter.
+        (v: string[]) => JSON.stringify(v)
       );
     },
     allCategoriesSelect(): { value: string[]; text: string }[] {
@@ -221,27 +290,43 @@ export const useCategoryStore = defineStore('categories', {
     },
     get_category_color() {
       return (cat: string[]): string => {
-        return getColorFromCategory(this.get_category(normalizeSegments(cat)), this.classes);
+        return getColorFromCategory(
+          this.get_category(resolveSegments(this.classes, cat)),
+          this.classes
+        );
       };
     },
     get_category_score() {
       return (cat: string[]): number => {
-        return getScoreFromCategory(this.get_category(normalizeSegments(cat)), this.classes);
+        return getScoreFromCategory(
+          this.get_category(resolveSegments(this.classes, cat)),
+          this.classes
+        );
       };
     },
     category_select() {
-      return (insertMeta: boolean): { text: string; value?: string[] }[] => {
+      return (
+        insertMeta: boolean,
+        translate?: (key: string) => string
+      ): { text: string; value?: string[] }[] => {
         // Useful for <select> elements enumerating categories
         let cats = this.all_categories;
-        cats = cats
-          .map((c: string[]) => {
-            return { text: c.join(' > '), value: c };
-          })
-          .sort((a, b) => a.text > b.text);
+        // A boolean comparator is never negative, so V8 leaves the input order.
+        cats = _.sortBy(
+          cats.map((c: string[]) => {
+            return { text: categoryPathLabel(c), value: c };
+          }),
+          'text'
+        );
         if (insertMeta) {
+          // Uncategorized is a default category and also one of the meta entries.
+          cats = cats.filter(({ value }) => !_.isEqual(value, ['Uncategorized']));
           cats = [
-            { text: 'All', value: null },
-            { text: 'Uncategorized', value: ['Uncategorized'] },
+            { text: translate?.('common.all') || 'All', value: null },
+            {
+              text: translate?.('common.uncategorized') || 'Uncategorized',
+              value: ['Uncategorized'],
+            },
           ].concat(cats);
         }
         return cats;
@@ -260,10 +345,13 @@ export const useCategoryStore = defineStore('categories', {
      * Falls back to the legacy flat `classes` setting if no sets are defined yet.
      */
     load(this: State, classes?: Category[]) {
+      // A reload replaces the sets, so a previewed restore must not leak into it.
+      pendingRestoredPrimary.delete(this);
       if (classes !== undefined) {
         // Explicit categories provided (test / programmatic path)
         classes = createMissingParents(classes);
         this.classes = assignIds(classes);
+        this.saved_snapshot = saveSnapshot(this);
         this.classes_unsaved_changes = false;
         return;
       }
@@ -275,21 +363,42 @@ export const useCategoryStore = defineStore('categories', {
 
       // Compute effective classes from active sets (merged in priority order)
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
+      this.saved_snapshot = saveSnapshot(this);
       this.classes_unsaved_changes = false;
     },
 
     async save(this: State) {
-      // Sync current classes back to the primary active set before persisting
+      // Capture intent now, not when an earlier write eventually completes.
       syncToPrimarySet(this);
-      // saveCategories already writes the legacy `classes` field. Do not also
-      // call saveClasses() — the two settingsStore.update() calls raced and
-      // could persist an empty/default snapshot (ActivityWatch/aw-android#247).
-      if (process.env.NODE_ENV === 'test') {
-        this.classes_unsaved_changes = false;
-        return;
+      const snapshot = saveSnapshot(this);
+      const previous = pendingSaves.get(this);
+      this.saves_pending++;
+      this.classes_unsaved_changes = true;
+      const write = (async () => {
+        if (previous) await previous.catch(() => undefined);
+        // saveCategories already writes legacy `classes`. A second saveClasses
+        // call would race this update (ActivityWatch/aw-android#247).
+        await saveCategories(snapshot.category_sets, snapshot.active_set_ids);
+      })();
+      pendingSaves.set(this, write);
+      try {
+        await write;
+        // Writes are serialized, so each success is now what the server holds,
+        // even if a later queued write then fails before writing.
+        this.saved_snapshot = snapshot;
+        // Another queued snapshot may differ even if current data matches this
+        // one again. Only the last write can acknowledge the current contents.
+        if (pendingSaves.get(this) === write) {
+          this.classes_unsaved_changes =
+            pendingRestoredPrimary.has(this) || !_.isEqual(snapshot, saveSnapshot(this));
+        }
+      } catch (error) {
+        this.classes_unsaved_changes = true;
+        throw error;
+      } finally {
+        this.saves_pending--;
+        if (pendingSaves.get(this) === write) pendingSaves.delete(this);
       }
-      await saveCategories(this.category_sets, this.active_set_ids);
-      this.classes_unsaved_changes = false;
     },
 
     // ── Category set management ──────────────────────────────────────────────
@@ -315,6 +424,9 @@ export const useCategoryStore = defineStore('categories', {
         console.warn('Cannot delete the last category set');
         return;
       }
+      // Rebuilding the view discards its preview; it must not govern the next
+      // primary set's ownership when the automatic save syncs this new view.
+      pendingRestoredPrimary.delete(this);
       this.category_sets = this.category_sets.filter(s => s.id !== id);
       this.active_set_ids = this.active_set_ids.filter(aid => aid !== id);
       if (this.active_set_ids.length === 0) {
@@ -353,6 +465,7 @@ export const useCategoryStore = defineStore('categories', {
      * writing the discarded edits back into the set's in-memory state.
      */
     discardChanges(this: State) {
+      pendingRestoredPrimary.delete(this);
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
       this.classes_unsaved_changes = false;
     },
@@ -364,6 +477,25 @@ export const useCategoryStore = defineStore('categories', {
     setActiveSets(this: State, ids: string[]) {
       syncToPrimarySet(this);
       this.active_set_ids = ids;
+      this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
+      this.classes_unsaved_changes = true;
+    },
+
+    /** Import a secondary set without mistaking the old effective view for local edits. */
+    importSetOnTop(this: State, id: string, categories: Category[]) {
+      // Preserve local edits against the old sets, before replacing any contents.
+      syncToPrimarySet(this);
+      const primaryId = this.active_set_ids[0];
+      if (id === primaryId) {
+        do {
+          id += '-imported';
+        } while (this.category_sets.some(s => s.id === id));
+      }
+      const existing = this.category_sets.find(s => s.id === id);
+      if (existing) existing.categories = categories;
+      else this.category_sets.push({ id, categories });
+      if (!this.active_set_ids.includes(id)) this.active_set_ids.push(id);
+      // Do not call setActiveSets: it would sync the stale pre-import view again.
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
       this.classes_unsaved_changes = true;
     },
@@ -391,6 +523,8 @@ export const useCategoryStore = defineStore('categories', {
 
     // mutations
     import(this: State, classes: Category[]) {
+      // Unlike a named import, this replaces the preview instead of committing it.
+      pendingRestoredPrimary.delete(this);
       this.classes = assignIds(createMissingParents(classes));
       if (this.category_sets.length === 0) {
         const setId = this.active_set_ids[0] || 'default';
@@ -406,6 +540,24 @@ export const useCategoryStore = defineStore('categories', {
       const old_class = this.classes.find((c: Category) => c.id === new_class.id);
       const old_name = old_class.name;
       const parent_depth = old_class.name.length;
+
+      // A legal move may land on generated parents. Drop only the destination
+      // placeholders, not their children or any entries in the moving subtree;
+      // the moved categories retain their ids, rules and metadata.
+      const moving = this.classes.filter(
+        c =>
+          c.id === new_class.id ||
+          (c.name.length > parent_depth && _.isEqual(old_name, c.name.slice(0, parent_depth)))
+      );
+      const destinations = new Set(
+        moving.map(c => JSON.stringify(new_class.name.concat(c.name.slice(parent_depth))))
+      );
+      this.classes = this.classes.filter(
+        c =>
+          !isEmptyCategoryParent(c) ||
+          moving.includes(c) ||
+          !destinations.has(JSON.stringify(c.name))
+      );
 
       if (new_class.id === undefined || new_class.id === null) {
         new_class.id = (_.max(_.map(this.classes, 'id')) ?? -1) + 1;
@@ -446,7 +598,7 @@ export const useCategoryStore = defineStore('categories', {
         cat.rule.type = 'regex';
         cat.rule.regex = pattern;
       } else if (cat.rule.type === 'regex') {
-        cat.rule.regex += '|' + pattern;
+        cat.rule.regex = cat.rule.regex === '' ? pattern : cat.rule.regex + '|' + pattern;
       }
       this.classes_unsaved_changes = true;
     },
@@ -458,10 +610,20 @@ export const useCategoryStore = defineStore('categories', {
      * scheme. For a user-owned set it means the built-in categories: the
      * subsequent save syncs these classes into the active set, so restoring
      * anything else here would overwrite that set with another set's contents.
+     *
+     * Only the active (primary) set is reset. Other active sets keep contributing
+     * their categories, so the next sync does not mistake them for deletions and
+     * tombstone them; the primary set's earlier masks are lifted as part of the reset.
      */
     restoreDefaultClasses(this: State) {
       const activeId = this.active_set_ids.length > 0 ? this.active_set_ids[0] : undefined;
-      this.classes = assignIds(createMissingParents(getDefaultClasses(activeId)));
+      const defaults = getDefaultClasses(activeId);
+      const primary: CategorySet = { id: activeId ?? '', categories: defaults };
+      const secondary = orderedActiveSets(this.category_sets, this.active_set_ids.slice(1));
+      this.classes = assignIds(createMissingParents(mergeCategorySets([primary, ...secondary])));
+      // Preview only: the primary set is rewritten on the next sync, and a
+      // discard must still drop the reset.
+      pendingRestoredPrimary.set(this, defaults);
       this.classes_unsaved_changes = true;
     },
     clearAll(this: State) {

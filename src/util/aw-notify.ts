@@ -7,7 +7,9 @@ export interface AwNotifyAlert {
 
 export interface AwNotifyConfig {
   enabled?: boolean;
-  alerts: AwNotifyAlert[];
+  // Absent when only the tray toggle has written the setting; aw-notify then
+  // uses its built-in alerts.
+  alerts?: AwNotifyAlert[];
   hourly_checkins?: boolean;
   new_day_greetings?: boolean;
   server_monitoring?: boolean;
@@ -23,7 +25,9 @@ interface LegacyAwNotifyAlert {
 }
 
 export function parseThresholds(input: string): number[] | null {
-  const values = input.split(',').map(s => s.trim());
+  // Accept the Arabic comma (U+060C) as well: Arabic keyboards produce it, and
+  // the Arabic locale's own placeholder example uses it.
+  const values = input.split(/[,،]/).map(s => s.trim());
   if (values.some(part => !/^[1-9]\d*$/.test(part))) {
     return null;
   }
@@ -69,11 +73,11 @@ function isLegacyAlert(value: unknown): value is LegacyAwNotifyAlert {
 }
 
 export function parseAwNotifyConfig(value: unknown): AwNotifyConfig | null {
-  if (typeof value === 'object' && value !== null) {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     const config = value as Record<string, unknown>;
     if (
-      Array.isArray(config.alerts) &&
-      config.alerts.every(isAwNotifyAlert) &&
+      (config.alerts === undefined ||
+        (Array.isArray(config.alerts) && config.alerts.every(isAwNotifyAlert))) &&
       hasOptionalBoolean(config, 'enabled') &&
       hasOptionalBoolean(config, 'hourly_checkins') &&
       hasOptionalBoolean(config, 'new_day_greetings') &&

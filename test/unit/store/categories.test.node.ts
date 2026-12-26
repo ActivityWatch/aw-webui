@@ -1,8 +1,15 @@
 import { isEqual } from 'lodash';
 import { setActivePinia, createPinia } from 'pinia';
 
+import { i18n } from '~/i18n';
 import { useCategoryStore } from '~/stores/categories';
-import { createMissingParents, defaultCategories, Category } from '~/util/classes';
+import {
+  createMissingParents,
+  defaultCategories,
+  Category,
+  Rule,
+  matchString,
+} from '~/util/classes';
 
 describe('categories store', () => {
   setActivePinia(createPinia());
@@ -12,13 +19,56 @@ describe('categories store', () => {
     categoryStore.clearAll();
   });
 
-  test('loads default categories', () => {
+  test('category_select lists categories alphabetically', () => {
+    categoryStore.load(
+      ['Work', 'Admin', 'Media', 'Media > Games'].map(n => ({
+        name: n.split(' > '),
+        rule: { type: 'none' as const },
+      }))
+    );
+    expect(categoryStore.category_select(false).map(o => o.text)).toEqual([
+      'Admin',
+      'Media',
+      'Media > Games',
+      'Work',
+    ]);
+    // The meta entries stay first, ahead of the sorted categories.
+    expect(categoryStore.category_select(true).map(o => o.text)).toEqual([
+      'All',
+      'Uncategorized',
+      'Admin',
+      'Media',
+      'Media > Games',
+      'Work',
+    ]);
+  });
+
+  test('category_select lists Uncategorized once and translates default names', () => {
+    categoryStore.restoreDefaultClasses();
+    const isUncategorized = o => isEqual(o.value, ['Uncategorized']);
+    expect(categoryStore.category_select(true).filter(isUncategorized)).toHaveLength(1);
+    // Without the meta entries it is an ordinary category and stays listed.
+    expect(categoryStore.category_select(false).filter(isUncategorized)).toHaveLength(1);
+
+    i18n.setLocaleMessage('sv', { categoryNames: { work: 'Arbete' } });
+    i18n.locale = 'sv';
+    try {
+      expect(categoryStore.category_select(true)).toContainEqual({
+        text: 'Arbete',
+        value: ['Work'],
+      });
+    } finally {
+      i18n.locale = 'en';
+    }
+  });
+
+  test('loads default categories', async () => {
     // Load categories
     expect(categoryStore.classes).toHaveLength(0);
     categoryStore.restoreDefaultClasses();
 
     expect(categoryStore.classes_unsaved_changes).toBeTruthy();
-    categoryStore.save();
+    await categoryStore.save();
 
     expect(categoryStore.classes_unsaved_changes).toBeFalsy();
     expect(categoryStore.classes).not.toHaveLength(0);
@@ -43,6 +93,26 @@ describe('categories store', () => {
     expect(categoryStore.classes).toHaveLength(0);
     categoryStore.load([{ name: ['Test'], rule: { type: 'none' } }]);
     expect(categoryStore.all_categories).toHaveLength(1);
+  });
+
+  describe.each([1, -1])('score inheritance from parent %s', parentScore => {
+    test.each([0, 0.5, -0.5, null, undefined])('resolves child score %s', score => {
+      categoryStore.load([
+        { name: ['Parent'], rule: { type: 'none' }, data: { score: parentScore } },
+        { name: ['Parent', 'Child'], rule: { type: 'none' }, data: { score } },
+      ]);
+
+      expect(categoryStore.get_category_score(['Parent', 'Child'])).toBe(score ?? parentScore);
+    });
+
+    test('inherits when child data is absent', () => {
+      categoryStore.load([
+        { name: ['Parent'], rule: { type: 'none' }, data: { score: parentScore } },
+        { name: ['Parent', 'Child'], rule: { type: 'none' } },
+      ]);
+
+      expect(categoryStore.get_category_score(['Parent', 'Child'])).toBe(parentScore);
+    });
   });
 
   test('classes_for_query sends blank-regex rules as none (#382)', () => {
@@ -184,6 +254,38 @@ describe('categories store', () => {
     expect(encoded).toEqual(42);
   });
 
+  test('score and color lookups keep a stored name that contains a literal %XX', () => {
+    // The stored name is already decoded; decoding it again would miss it.
+    categoryStore.load([
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales' },
+        data: { color: '#654321', score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_color(['Sales%20Q4'])).toEqual('#654321');
+  });
+
+  test('an exact stored name wins over its decoded form', () => {
+    categoryStore.load([
+      {
+        name: ['Sales Q4'],
+        rule: { type: 'regex', regex: 'sales q4' },
+        data: { score: 1 },
+      } as Category,
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales%20q4' },
+        data: { score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_score(['Sales Q4'])).toEqual(1);
+  });
+
   test('addClass after clearAll assigns id 0, not NaN/null', () => {
     // Regression test for #427: _.max([]) returns undefined, so
     // `_.max(_.map(this.classes, 'id')) + 1` evaluated to NaN for an empty
@@ -209,7 +311,7 @@ describe('categories store', () => {
     expect(id).toBe(maxBefore + 1);
   });
 
-  test('import syncs classes into a primary set so save does not persist defaults', () => {
+  test('import syncs classes into a primary set so save does not persist defaults', async () => {
     categoryStore.category_sets = [];
     categoryStore.active_set_ids = ['default'];
     categoryStore.import([{ name: ['Work', 'Coding'], rule: { type: 'regex', regex: 'code' } }]);
@@ -219,7 +321,7 @@ describe('categories store', () => {
     const names = categoryStore.category_sets[0].categories.map(c => c.name);
     expect(names).toContainEqual(['Work']);
     expect(names).toContainEqual(['Work', 'Coding']);
-    categoryStore.save();
+    await categoryStore.save();
     expect(categoryStore.classes_unsaved_changes).toBeFalsy();
   });
 
@@ -269,7 +371,9 @@ describe('categories store: multiple active sets', () => {
         { id: 'mine', categories: [{ name: ['Work'], rule: { type: 'regex', regex: 'code' } }] },
         {
           id: 'shared',
-          categories: [{ name: ['Media', 'Video'], rule: { type: 'regex', regex: 'YouTube' } }],
+          categories: [
+            { name: ['Media', 'Video'], rule: { type: 'regex' as const, regex: 'YouTube' } },
+          ],
         },
       ],
       active_set_ids: ['mine'],
@@ -311,6 +415,102 @@ describe('categories store: multiple active sets', () => {
     );
   });
 
+  test.each(['rename', 'delete'])('%s of a secondary category survives reload', action => {
+    const video = store.get_category(['Media', 'Video']) as Category;
+    if (action === 'rename') {
+      store.updateClass({ ...video, name: ['Media', 'Movies'] });
+    } else {
+      store.removeClass(video.id);
+    }
+    store.save();
+    // Round-trip the persisted sets, rather than checking only the edited view.
+    store.category_sets = JSON.parse(JSON.stringify(store.category_sets));
+    store.discardChanges();
+    expect(store.classes.map(c => c.name)).not.toContainEqual(['Media', 'Video']);
+    if (action === 'rename') expect(store.get_category(['Media', 'Movies'])).toBeDefined();
+    expect(names('shared')).toEqual([['Media', 'Video']]);
+
+    store.setActiveSets(['mine']);
+    store.save();
+    store.setActiveSets(['mine', 'shared']);
+    expect(store.classes.map(c => c.name)).not.toContainEqual(['Media', 'Video']);
+  });
+
+  test.each(['save', 'switch'])(
+    'deleted inherited child keeps no generated parent after %s',
+    action => {
+      store.removeClass((store.get_category(['Media', 'Video']) as Category).id);
+      store.save();
+      if (action === 'save') store.save();
+      store.setActiveSets(['mine']);
+      store.save();
+      store.category_sets = JSON.parse(JSON.stringify(store.category_sets));
+      store.discardChanges();
+      expect(names('mine')).toEqual([['Work']]);
+      expect(store.classes.map(c => c.name)).not.toContainEqual(['Media']);
+      expect(names('shared')).toEqual([['Media', 'Video']]);
+      store.setActiveSets(['mine', 'shared']);
+      expect(store.classes.map(c => c.name)).not.toContainEqual(['Media']);
+      expect(store.classes.map(c => c.name)).not.toContainEqual(['Media', 'Video']);
+    }
+  );
+
+  test('an edited generated parent survives deletion of its last inherited child', () => {
+    const parent = store.get_category(['Media']) as Category;
+    store.updateClass({ ...parent, data: { color: '#123456' } });
+    store.removeClass((store.get_category(['Media', 'Video']) as Category).id);
+    store.save();
+    store.save();
+    store.setActiveSets(['mine']);
+    store.discardChanges();
+    expect(names('mine')).toEqual([['Work'], ['Media']]);
+    expect(store.get_category(['Media']).data.color).toBe('#123456');
+  });
+
+  test('renaming a synthesized parent masks the original descendant names', () => {
+    const parent = store.get_category(['Media']) as Category;
+    store.updateClass({ ...parent, name: ['Entertainment'] });
+    store.save();
+    store.discardChanges();
+    expect(store.classes.map(c => c.name)).not.toContainEqual(['Media', 'Video']);
+    expect(store.classes.map(c => c.name)).not.toContainEqual(['Media']);
+    expect(store.classes.map(c => c.name)).toContainEqual(['Entertainment', 'Video']);
+    expect(names('shared')).toEqual([['Media', 'Video']]);
+  });
+
+  test('deleting a primary override also masks the secondary version', () => {
+    const video = store.get_category(['Media', 'Video']) as Category;
+    store.updateClass({ ...video, rule: { type: 'regex', regex: 'Vimeo' } });
+    store.save();
+    store.removeClass(video.id);
+    store.save();
+    store.discardChanges();
+    expect(store.classes.map(c => c.name)).not.toContainEqual(['Media', 'Video']);
+  });
+
+  test('explicitly re-adding a hidden category restores it', () => {
+    const video = store.get_category(['Media', 'Video']) as Category;
+    store.removeClass(video.id);
+    store.save();
+    store.discardChanges();
+    store.addClass({
+      name: ['Media', 'Video'],
+      rule: { type: 'regex' as const, regex: 'YouTube' },
+    });
+    store.save();
+    store.discardChanges();
+    expect(store.classes.map(c => c.name)).toContainEqual(['Media', 'Video']);
+    expect(names('mine')).toEqual([['Work']]);
+  });
+
+  test('discarding a deletion creates no tombstone', () => {
+    store.removeClass((store.get_category(['Media', 'Video']) as Category).id);
+    store.discardChanges();
+    store.save();
+    store.discardChanges();
+    expect(store.classes.map(c => c.name)).toContainEqual(['Media', 'Video']);
+  });
+
   test('primary priority is respected even when sets appear in a different array order', () => {
     // Regression: the merge used `category_sets` array order instead of
     // `active_set_ids` priority, so a checked set appearing first in the array
@@ -342,5 +542,115 @@ describe('categories store: multiple active sets', () => {
     store.updateClass({ ...video, data: { color: undefined, score: undefined } });
     store.save();
     expect(names('mine')).toEqual([['Work']]);
+  });
+});
+
+describe('import add-on-top via setActiveSets', () => {
+  setActivePinia(createPinia());
+  const store = useCategoryStore();
+
+  beforeEach(() => {
+    store.clearAll();
+    store.$patch({
+      category_sets: [
+        {
+          id: 'mine',
+          categories: [{ name: ['Work'], rule: { type: 'regex', regex: 'code' } }],
+        },
+      ],
+      active_set_ids: ['mine'],
+      classes: [],
+      classes_unsaved_changes: false,
+    });
+    store.discardChanges();
+  });
+
+  test('importing a new set on top adds it to category_sets and active_set_ids', () => {
+    const importedCategories = [
+      { name: ['Media', 'Video'], rule: { type: 'regex' as const, regex: 'YouTube' } },
+    ];
+    store.category_sets.push({ id: 'shared', categories: importedCategories });
+    store.setActiveSets(['mine', 'shared']);
+
+    expect(store.active_set_ids).toEqual(['mine', 'shared']);
+    expect(store.category_sets).toHaveLength(2);
+    // Both Work (from mine) and Media/Video (from shared) are visible
+    expect(store.get_category(['Work'])).toBeDefined();
+    expect(store.get_category(['Media', 'Video'])).toBeDefined();
+  });
+
+  test('primary set is unchanged after adding imported set on top', () => {
+    const importedCategories = [
+      { name: ['Media', 'Video'], rule: { type: 'regex' as const, regex: 'YouTube' } },
+    ];
+    store.category_sets.push({ id: 'shared', categories: importedCategories });
+    store.setActiveSets(['mine', 'shared']);
+    store.save();
+
+    expect(store.category_sets.find(s => s.id === 'mine')?.categories).toHaveLength(1);
+    expect(store.category_sets.find(s => s.id === 'mine')?.categories[0].name).toEqual(['Work']);
+  });
+
+  test('updating an existing imported set on top replaces its categories', () => {
+    store.category_sets.push({
+      id: 'shared',
+      categories: [{ name: ['Dev'], rule: { type: 'regex', regex: 'code' } }],
+    });
+    store.setActiveSets(['mine', 'shared']);
+
+    // Re-import with updated categories (simulates "Add on top" with existing set)
+    const existing = store.category_sets.find(s => s.id === 'shared');
+    if (existing)
+      existing.categories = [{ name: ['Dev'], rule: { type: 'regex', regex: 'editor' } }];
+    // active_set_ids unchanged since it already included 'shared'
+    expect(store.active_set_ids).toEqual(['mine', 'shared']);
+    store.discardChanges();
+    expect(store.get_category(['Dev'])?.rule.regex).toBe('editor');
+  });
+});
+
+describe('categories store: append rule', () => {
+  test.each<Rule>([
+    { type: 'none' },
+    { type: null },
+    { type: 'regex', regex: '' },
+    { type: 'regex', regex: 'browser' },
+  ])('appends a first or additional pattern to %j without matching unrelated titles', rule => {
+    const store = useCategoryStore(createPinia());
+    store.load([{ name: ['Work'], rule }]);
+
+    store.appendClassRule(store.classes[0].id, 'editor\\.exe');
+
+    expect(matchString('editor.exe', store.classes)?.name).toEqual(['Work']);
+    expect(matchString('totally unrelated', store.classes)).toBeNull();
+    expect(matchString('editorXexe', store.classes)).toBeNull();
+    if (rule.regex === 'browser') {
+      expect(matchString('browser', store.classes)?.name).toEqual(['Work']);
+    }
+    expect(store.classes_unsaved_changes).toBe(true);
+    expect(store.classes_for_query[0][1]).toEqual(store.classes[0].rule);
+  });
+
+  test.each([false, true])('retains rule options including ignore_case=%s', ignore_case => {
+    const store = useCategoryStore(createPinia());
+    const options = { ignore_case, select_keys: ['title'], priority: 7, weight: 3 };
+    store.load([{ name: ['Work'], rule: { type: 'regex', regex: '', ...options } }]);
+
+    store.appendClassRule(store.classes[0].id, 'editor');
+
+    expect(store.classes[0].rule).toEqual({ type: 'regex', regex: 'editor', ...options });
+    expect(Boolean(matchString('EDITOR', store.classes))).toBe(ignore_case);
+    expect(matchString('totally unrelated', store.classes)).toBeNull();
+  });
+
+  test.each([' ', 'browser|', '|browser', '.*'])('preserves authored nonempty regex %j', regex => {
+    const store = useCategoryStore(createPinia());
+    store.load([{ name: ['Work'], rule: { type: 'regex', regex } }]);
+
+    store.appendClassRule(store.classes[0].id, 'editor');
+
+    expect(store.classes[0].rule.regex).toBe(regex + '|editor');
+    expect(matchString('editor', store.classes)?.name).toEqual(['Work']);
+    expect(matchString('totally unrelated', store.classes)?.name).toEqual(['Work']);
   });
 });

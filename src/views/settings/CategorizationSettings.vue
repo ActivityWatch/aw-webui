@@ -84,7 +84,13 @@ div
     div.d-flex.align-items-center.flex-wrap
       h5.mb-0 {{ $t('settings.categorization.builderTitle') }}
       small.text-muted.ml-2 {{ $t('settings.categorization.builderSubtitle') }}
-      b-btn.ml-auto(
+      b-btn.ml-auto.mr-1(
+        variant="outline-secondary"
+        size="sm"
+        to="/category-builder"
+        tag="router-link"
+      ) {{ $t('settings.categorization.openBuilderFullPage') }}
+      b-btn(
         variant="outline-primary"
         size="sm"
         @click="builderOpen = !builderOpen"
@@ -95,21 +101,33 @@ div
         | {{ builderOpen ? $t('settings.categorization.hideBuilder') : $t('settings.categorization.openBuilder') }}
     b-collapse#category-builder-collapse(v-model="builderOpen")
       div.mt-3(v-if="builderMounted")
-        CategoryBuilder(embedded)
+        //- The builder stays mounted while collapsed, so it needs to know it is
+        //- hidden and must not query activity for the suggestions list.
+        CategoryBuilder(embedded :visible="builderOpen")
 
   b-modal(
     v-model="showCreateSetModal"
-    title="New Category Set"
-    ok-title="Create"
+    :title="$t('settings.categorization.newSetModalTitle')"
+    :ok-title="$t('settings.categorization.createSet')"
     @ok="onCreateSetConfirm"
     @shown="$refs.newSetNameInput && $refs.newSetNameInput.focus()"
   )
-    b-form-group(label="Name for the new category set:")
+    b-form-group(:label="$t('settings.categorization.newSetNameLabel')")
       b-form-input(
         ref="newSetNameInput"
         v-model="newSetName"
-        placeholder="Category set name"
+        :placeholder="$t('settings.categorization.newSetNamePlaceholder')"
       )
+
+  b-modal(
+    v-model="showImportModal"
+    :title="$t('settings.categorization.importSetTitle')"
+    hide-footer
+  )
+    p {{ $t('settings.categorization.importSetPrompt', { id: pendingImportSetId }) }}
+    div.d-flex.flex-wrap(style="gap: 0.5rem;")
+      b-btn(variant="outline-primary" @click="onImportReplace") {{ $t('settings.categorization.importReplace') }}
+      b-btn(variant="primary" @click="onImportAddOnTop") {{ $t('settings.categorization.importAddOnTop') }}
 </template>
 <script lang="ts">
 import { mapState, mapGetters } from 'pinia';
@@ -139,6 +157,9 @@ export default {
     builderMounted: false,
     showCreateSetModal: false,
     newSetName: '',
+    showImportModal: false,
+    pendingImportSetId: '',
+    pendingImportCategories: null as any[] | null,
   }),
   computed: {
     ...mapState(useCategoryStore, ['classes_unsaved_changes']),
@@ -194,7 +215,11 @@ export default {
       } catch (e) {
         console.error('Failed to save categories', e);
         const httpStatus = e && e.response && e.response.status;
-        const detail = (e && e.message) || String(e);
+        const serverMessage = e?.response?.data?.message;
+        const detail =
+          typeof serverMessage === 'string' && serverMessage.trim()
+            ? serverMessage
+            : (e && e.message) || String(e);
         const prefix = httpStatus
           ? `Failed to save categories (HTTP ${httpStatus})`
           : 'Failed to save categories';
@@ -239,29 +264,47 @@ export default {
       if (import_obj.categories && !import_obj.id) {
         this.categoryStore.import(import_obj.categories);
       } else if (import_obj.id && import_obj.categories) {
-        let setId = import_obj.id;
-        while (
-          this.categoryStore.category_sets.find(
-            s => s.id === setId && s.id !== (this.categoryStore.active_set_ids[0] || '')
-          )
-        ) {
-          setId = setId + '-imported';
-        }
-        const existing = this.categoryStore.category_sets.find(s => s.id === setId);
-        if (existing) {
-          existing.categories = import_obj.categories;
-          const isActiveSet = setId === (this.categoryStore.active_set_ids[0] || '');
-          if (isActiveSet) {
-            this.categoryStore.discardChanges();
-          } else {
-            this.categoryStore.switchToSet(setId);
-          }
+        // For a named set, ask whether to replace the primary or layer on top.
+        this.pendingImportSetId = import_obj.id;
+        this.pendingImportCategories = import_obj.categories;
+        this.showImportModal = true;
+      }
+    },
+    onImportReplace: function () {
+      this.showImportModal = false;
+      if (!this.pendingImportSetId || !this.pendingImportCategories) return;
+      let setId = this.pendingImportSetId;
+      const cats = this.pendingImportCategories;
+      while (
+        this.categoryStore.category_sets.find(
+          s => s.id === setId && s.id !== (this.categoryStore.active_set_ids[0] || '')
+        )
+      ) {
+        setId = setId + '-imported';
+      }
+      const existing = this.categoryStore.category_sets.find(s => s.id === setId);
+      if (existing) {
+        existing.categories = cats;
+        const isActiveSet = setId === (this.categoryStore.active_set_ids[0] || '');
+        if (isActiveSet) {
+          this.categoryStore.discardChanges();
         } else {
-          this.categoryStore.category_sets.push({ id: setId, categories: import_obj.categories });
           this.categoryStore.switchToSet(setId);
         }
-        this.categoryStore.classes_unsaved_changes = true;
+      } else {
+        this.categoryStore.category_sets.push({ id: setId, categories: cats });
+        this.categoryStore.switchToSet(setId);
       }
+      this.categoryStore.classes_unsaved_changes = true;
+      this.pendingImportSetId = '';
+      this.pendingImportCategories = null;
+    },
+    onImportAddOnTop: function () {
+      this.showImportModal = false;
+      if (!this.pendingImportSetId || !this.pendingImportCategories) return;
+      this.categoryStore.importSetOnTop(this.pendingImportSetId, this.pendingImportCategories);
+      this.pendingImportSetId = '';
+      this.pendingImportCategories = null;
     },
     createSet: function () {
       this.newSetName = '';
@@ -281,16 +324,30 @@ export default {
       this.categoryStore.createSet(name);
       this.categoryStore.switchToSet(name);
     },
-    deleteActiveSet: function () {
+    deleteActiveSet: async function () {
       const id = this.categoryStore.active_set_ids[0];
       if (!id) return;
-      if (!confirm(`Delete category set "${id}"? This cannot be undone.`)) return;
+      const confirmed = await this.$bvModal.msgBoxConfirm(
+        `Delete category set "${id}"? This cannot be undone.`,
+        {
+          title: 'Delete Category Set',
+          okTitle: 'Delete',
+          okVariant: 'danger',
+          cancelTitle: 'Cancel',
+          centered: true,
+        }
+      );
+      if (!confirmed) return;
       this.categoryStore.deleteSet(id);
       this.categoryStore.save();
     },
-    onSetChange: function (setId: string) {
+    onSetChange: async function (setId: string) {
       if (this.classes_unsaved_changes) {
-        if (!confirm('You have unsaved changes. Switch sets anyway? (Changes will be discarded)')) {
+        const confirmed = await this.$bvModal.msgBoxConfirm(
+          'You have unsaved changes. Switch sets anyway? (Changes will be discarded)',
+          { title: 'Unsaved Changes', okTitle: 'Switch', cancelTitle: 'Cancel', centered: true }
+        );
+        if (!confirmed) {
           this.activeSetId = this.categoryStore.active_set_ids[0] || 'default';
           return;
         }

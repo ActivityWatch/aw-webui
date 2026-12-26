@@ -2,6 +2,27 @@ import * as classes from '~/util/classes';
 import { IEvent } from '~/util/interfaces';
 import { Category } from '~/util/classes';
 
+describe('empty category parents', () => {
+  test.each([
+    [undefined, true],
+    [{}, true],
+    [{ color: undefined, score: undefined }, true],
+    [{ color: null, score: null }, true],
+    [{ score: 0 }, false],
+    [{ color: '#123456' }, false],
+    [{ custom: false }, false],
+    [{ custom: '' }, false],
+  ])('only considers unset metadata disposable: %j', (data, empty) => {
+    expect(classes.isEmptyCategoryParent({ name: ['Parent'], rule: { type: null }, data })).toBe(
+      empty
+    );
+  });
+
+  test('an explicit category is never disposable, even without metadata', () => {
+    expect(classes.isEmptyCategoryParent({ name: ['Parent'], rule: { type: 'none' } })).toBe(false);
+  });
+});
+
 const testClasses: Category[] = [
   { name: ['Test', 'Subtest'], rule: { type: 'regex', regex: 'subtest' } },
   { name: ['Test', 'Subtest', 'Subsubtest'], rule: { type: 'regex', regex: 'subsubtest' } },
@@ -19,6 +40,60 @@ test('correctly builds hierarchy', () => {
 test('correctly flatten hierarchy', () => {
   const result = classes.flatten_category_hierarchy(classes.build_category_hierarchy(testClasses));
   expect(result).toHaveLength(3);
+});
+
+describe('structural category hierarchy', () => {
+  const category = (name: string[]): Category => ({ name, rule: { type: 'none' } });
+
+  test.each([
+    [['Work>Code'], ['Work', 'Code', 'Review']],
+    [
+      ['Work', 'Code'],
+      ['Work>Code', 'Review'],
+    ],
+    [
+      ['A>B', 'C'],
+      ['A', 'B>C', 'Child'],
+    ],
+    [
+      ['A', 'B>C'],
+      ['A>B', 'C', 'Child'],
+    ],
+  ])('creates missing parents despite colliding display names: %j / %j', (flat, nested) => {
+    const input = [category(flat), category(nested)];
+    const before = JSON.parse(JSON.stringify(input));
+    const result = classes.createMissingParents(input);
+    for (let depth = 1; depth < nested.length; depth++) {
+      expect(
+        result.filter(c => JSON.stringify(c.name) === JSON.stringify(nested.slice(0, depth)))
+      ).toHaveLength(1);
+    }
+    const flattened = classes.flatten_category_hierarchy(classes.build_category_hierarchy(input));
+    expect(flattened.map(c => c.name)).toEqual(expect.arrayContaining([flat, nested]));
+    expect(input).toEqual(before);
+  });
+
+  test('keeps explicit parents and adds each shared implicit parent only once', () => {
+    const parent: Category = {
+      ...category(['Work', 'Code']),
+      id: 10,
+      data: { color: '#336699' },
+    };
+    const input = [
+      category(['Work>Code']),
+      parent,
+      category(['Work', 'Code', 'Review']),
+      category(['Work', 'Code', 'Test']),
+    ];
+    const before = JSON.parse(JSON.stringify(input));
+    const result = classes.build_category_hierarchy(input);
+    const work = result.find(c => c.subname === 'Work');
+    expect(work.children).toHaveLength(1);
+    expect(work.children[0]).toMatchObject(parent);
+    expect(work.children[0].children.map(c => c.subname)).toEqual(['Review', 'Test']);
+    expect(classes.flatten_category_hierarchy(result)).toHaveLength(5);
+    expect(input).toEqual(before);
+  });
 });
 
 test('matches string to category', () => {
@@ -149,4 +224,140 @@ test('blank regex category never matches, children still do', () => {
     cats
   );
   expect(events.map(e => e.data.$category)).toEqual([['Uncategorized'], ['Work', 'Programming']]);
+});
+
+// The ambiguous 'kate' alternative must match a whole app/title field,
+// not a substring of an unrelated title ('Skateboarding tips').
+test.each<[string, string, string[] | null]>([
+  ['Firefox', 'Skateboarding tips', null],
+  ['Firefox', 'Dinner with kate', null],
+  ['kate', 'notes.txt', ['Work', 'Programming']],
+  ['vim', 'main.c', ['Work', 'Programming']],
+  ['Firefox', 'GitHub - owner/repo', ['Work', 'Programming']],
+])('default Programming rule for app=%s title=%s', (app, title, expected) => {
+  const event: IEvent = { timestamp: '', duration: 1, data: { app, title } };
+  const cat = classes.matchString(`${app}\n${title}`, classes.defaultCategories, event);
+  expect(cat?.name ?? null).toEqual(expected);
+
+  const [classified] = classes.classifyEvents([event], classes.defaultCategories);
+  expect(classified.data.$category).toEqual(expected ?? ['Uncategorized']);
+});
+
+test('reuses regex objects while respecting in-place rule edits', () => {
+  const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex: '^vim$' } }];
+  const construct = jest.spyOn(global, 'RegExp');
+  try {
+    expect(classes.matchString('vim', cats)).toBe(cats[0]);
+    expect(classes.matchString('other', cats)).toBeNull();
+    expect(construct).toHaveBeenCalledTimes(1);
+    cats[0].rule.ignore_case = true;
+    expect(classes.matchString('VIM', cats)).toBe(cats[0]);
+    cats[0].rule.regex = '^code$';
+    expect(classes.matchString('vim', cats)).toBeNull();
+    expect(classes.matchString('CODE', cats)).toBe(cats[0]);
+    expect(construct).toHaveBeenCalledTimes(3);
+  } finally {
+    construct.mockRestore();
+  }
+});
+
+// #495: common apps added to the built-in default categories.
+describe('default category carry for common apps (#495)', () => {
+  test.each([
+    ['Google Sheets', ['Work']],
+    ['TextEdit', ['Work']],
+    ['Pages', ['Work']],
+    ['Obsidian', ['Work']],
+    ['iTerm', ['Work', 'Programming']],
+    ['Visual Studio Code', ['Work', 'Programming']],
+    ['LinkedIn', ['Media', 'Social Media']],
+    ['Hacker News', ['Media', 'Social Media']],
+    ['Amazon Music', ['Media', 'Music']],
+    ['Texts', ['Comms', 'IM']],
+    ['Superhuman', ['Comms', 'Email']],
+  ])('%s is categorized by defaults', (str, expected) => {
+    expect(classes.matchString(str, classes.defaultCategories)?.name).toEqual(expected);
+  });
+
+  test.each([
+    ['Google Docs', ['Work']],
+    ['GitHub', ['Work', 'Programming']],
+    ['Slack', ['Comms', 'IM']],
+    ['Gmail', ['Comms', 'Email']],
+    ['Spotify', ['Media', 'Music']],
+    ['reddit', ['Media', 'Social Media']],
+    ['YouTube', ['Media', 'Video']],
+    ['Minecraft', ['Media', 'Games']],
+    ['unknown app', null],
+  ])('existing control %s keeps its category', (str, expected) => {
+    expect(classes.matchString(str, classes.defaultCategories)?.name ?? null).toEqual(expected);
+  });
+
+  test.each([
+    ['Pages', ['Work']],
+    ['Texts', ['Comms', 'IM']],
+  ])('matches the complete %s app line beside a window title', (app, expected) => {
+    expect(classes.matchString(`${app}\nUntitled`, classes.defaultCategories)?.name).toEqual(
+      expected
+    );
+  });
+
+  test.each(['Yellow Pages', 'Sacred Texts', 'Pages of history', 'Texts about history'])(
+    'does not categorize the unrelated browser title %s as an app',
+    title => {
+      expect(classes.matchString(`Firefox\n${title}`, classes.defaultCategories)).toBeNull();
+      const event: IEvent = {
+        timestamp: new Date().toISOString(),
+        duration: 1,
+        data: { app: 'Firefox', title },
+      };
+      expect(classes.classifyEvents([event], classes.defaultCategories)[0].data.$category).toEqual([
+        'Uncategorized',
+      ]);
+    }
+  );
+
+  test('saved custom rules still win and matching does not mutate them', () => {
+    const custom: Category[] = [
+      { name: ['Custom', 'Notes'], rule: { type: 'regex', regex: 'Obsidian', priority: 99 } },
+    ];
+    const customBefore = JSON.stringify(custom);
+    const defaultsBefore = JSON.stringify(classes.defaultCategories);
+
+    expect(
+      classes.matchString('Obsidian', [...classes.defaultCategories, ...custom])?.name
+    ).toEqual(['Custom', 'Notes']);
+    expect(classes.matchString('Google Docs', classes.defaultCategories)?.name).toEqual(['Work']);
+
+    expect(JSON.stringify(custom)).toBe(customBefore);
+    expect(JSON.stringify(classes.defaultCategories)).toBe(defaultsBefore);
+  });
+});
+
+describe('category rules whose regex JS cannot compile (#1405)', () => {
+  const cat = (name: string, regex: string): Category => ({
+    name: [name],
+    rule: { type: 'regex', regex },
+  });
+
+  beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => undefined));
+  afterEach(() => jest.restoreAllMocks());
+
+  test.each(['(?i)youtube', '['])(
+    'matchString skips the uncompilable rule %s and still matches other categories',
+    bad => {
+      const cats = [cat('Good', 'github'), cat('Bad', bad)];
+      expect(() => classes.matchString('github.com', cats)).not.toThrow();
+      expect(classes.matchString('github.com', cats)?.name).toEqual(['Good']);
+      expect(classes.matchString('youtube', cats)).toBeNull();
+      expect(console.warn).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  test('an edited rule is recompiled once its pattern becomes valid', () => {
+    const rule = cat('Fixable', '[');
+    expect(classes.matchString('abc', [rule])).toBeNull();
+    rule.rule.regex = 'abc';
+    expect(classes.matchString('abc', [rule])?.name).toEqual(['Fixable']);
+  });
 });

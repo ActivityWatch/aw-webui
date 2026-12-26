@@ -3,8 +3,8 @@
 // in isolation.
 
 type HostParamOverride =
-  | { bid_window: string; bid_afk: string }
-  | { bid_android: string; isIos?: boolean };
+  | { bid_window: string; bid_afk: string; bid_browsers?: string[] }
+  | { bid_android: string; isIos?: boolean; bid_browsers?: string[] };
 
 export interface MultideviceHostSelection {
   /** Per-host bucket-ID overrides, keyed by hostname. */
@@ -32,15 +32,18 @@ export function buildMultideviceHostParams(
   hosts: string[],
   bucketsWindow: (host: string) => string[],
   bucketsAFK: (host: string) => string[],
-  bucketsAndroid?: (host: string) => string[]
+  bucketsAndroid?: (host: string) => string[],
+  bucketsBrowser?: (host: string) => string[]
 ): MultideviceHostSelection {
   const host_params: MultideviceHostSelection['host_params'] = {};
   const hosts_with_buckets: string[] = [];
   hosts.forEach(host => {
+    const bid_browsers = bucketsBrowser ? bucketsBrowser(host) : [];
+    const browserOverride = bid_browsers.length > 0 ? { bid_browsers } : {};
     const bid_window = bucketsWindow(host)[0];
     const bid_afk = bucketsAFK(host)[0];
     if (bid_window && bid_afk) {
-      host_params[host] = { bid_window, bid_afk };
+      host_params[host] = { bid_window, bid_afk, ...browserOverride };
       hosts_with_buckets.push(host);
       return;
     }
@@ -53,7 +56,11 @@ export function buildMultideviceHostParams(
     const bid_android =
       androidBucketIds.find(id => id.startsWith('aw-import-screentime')) || androidBucketIds[0];
     if (bid_android) {
-      host_params[host] = { bid_android, isIos: bid_android.startsWith('aw-import-screentime') };
+      host_params[host] = {
+        bid_android,
+        isIos: bid_android.startsWith('aw-import-screentime'),
+        ...browserOverride,
+      };
       hosts_with_buckets.push(host);
       return;
     }
@@ -230,4 +237,46 @@ export function eligibleMultideviceHosts(
         bucketsAndroid(host).length > 0) &&
       (includeFakedata || !host.startsWith('fakedata'))
   );
+}
+
+/** Saved priority first; new devices default to desktops, phones, then imports. */
+export function orderMultideviceHosts(
+  hosts: string[],
+  savedOrder: string[],
+  bucketsWindow: (host: string) => string[],
+  bucketsAFK: (host: string) => string[],
+  bucketsAndroid: (host: string) => string[]
+): string[] {
+  const rank = (host: string) => {
+    if (bucketsWindow(host).length && bucketsAFK(host).length) return 0;
+    if (bucketsAndroid(host).some(id => id.startsWith('aw-watcher-android'))) return 1;
+    return 2;
+  };
+  const defaults = [...hosts].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
+  return _uniq([...savedOrder.filter(h => hosts.includes(h)), ...defaults]);
+}
+
+export interface HostDuration {
+  host: string;
+  // Time credited to this host after overlap resolution. The credited
+  // durations of all hosts add up to the merged total.
+  duration: number;
+  // Time this host had that overlapped a higher-priority host.
+  overlap: number;
+}
+
+// Per-device breakdown from the multidevice query's per-host durations.
+// cumulative[i] is the merged duration after host i was added in priority
+// order, so host i's credited share is cumulative[i] - cumulative[i - 1].
+export function hostDurationBreakdown(
+  hosts: string[],
+  cumulative: number[] | undefined,
+  raw: number[] | undefined
+): HostDuration[] {
+  if (!cumulative || cumulative.length !== hosts.length) return [];
+  return hosts.map((host, i) => {
+    const duration = Math.max(0, (cumulative[i] || 0) - (i > 0 ? cumulative[i - 1] || 0 : 0));
+    const own = raw && raw[i] !== undefined ? raw[i] : duration;
+    return { host, duration, overlap: Math.max(0, own - duration) };
+  });
 }

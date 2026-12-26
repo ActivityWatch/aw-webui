@@ -1,12 +1,13 @@
 <template lang="pug">
   div
+    button.btn.btn-sm.btn-outline-secondary(v-if="expandedGroups.length" type="button" @click="collapseGroups") {{ $t('ui.timeline.collapseGroups') }}
     div#visualization
 
     div.small.text-muted.my-2(v-if="bucketsFromEither.length != 1")
-      i Buckets with no events in the queried range will be hidden.
+      i {{ $t('ui.timeline.bucketsNoEvents') }}
 
     div(v-if="editingEvent")
-      EventEditor(:event="editingEvent" :bucket_id="editingEventBucket")
+      EventEditor(:event="editingEvent" :bucket_id="editingEventBucket" @saved="onEventSaved")
 </template>
 
 <style lang="scss">
@@ -17,6 +18,17 @@ div#visualization {
 
   .vis-timeline {
     overflow: visible;
+  }
+
+  .vis-item.timeline-composite {
+    color: white;
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent,
+      transparent 5px,
+      rgba(255, 255, 255, 0.12) 5px,
+      rgba(255, 255, 255, 0.12) 10px
+    );
   }
 
   .vis-tooltip {
@@ -31,6 +43,24 @@ div#visualization {
     white-space: normal;
     overflow-wrap: anywhere;
     pointer-events: none;
+
+    // Keep labels on one line; only the values should wrap, otherwise long
+    // titles/URLs squeeze the label column down to a few characters.
+    th {
+      white-space: nowrap;
+      overflow-wrap: normal;
+      vertical-align: top;
+      padding-right: 0.5em;
+    }
+
+    th.timeline-composite-activity {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    td {
+      vertical-align: top;
+    }
   }
 
   .vis-labelset .vis-label .vis-inner {
@@ -58,32 +88,42 @@ div#visualization {
 
 <script lang="ts">
 import _ from 'lodash';
-import moment from 'moment';
+import { markRaw } from 'vue';
 import Color from 'color';
-import { buildTooltip } from '../util/tooltip.js';
-import { getCategoryColorFromEvent, getTitleAttr } from '../util/color';
-import { getSwimlane } from '../util/swimlane.js';
+import { buildTooltip } from '../util/tooltip';
+import { seconds_to_duration } from '../util/time';
+import { getCategoryColorFromEvent, getColorFromCategory } from '../util/color';
+import { getEventDisplayTitle } from '../util/eventDisplay';
+import { useCategoryStore } from '~/stores/categories';
+import { i18n, restoreMomentLocale } from '~/i18n';
+import { getSwimlane } from '../util/swimlane';
+import {
+  indexTimelineEvents,
+  visibleTimelineEvents,
+  syncTimelineData,
+} from '../util/timelineIndex';
+import { DataSet } from 'vis-data';
 import { IEvent } from '../util/interfaces';
-import { formatTimelineBucketLabelHtml, shortenBucketLabel } from '../util/timelineLabels';
+import { categoryPathLabel } from '~/util/categoryLabels';
+import {
+  formatTimelineBucketLabelHtml,
+  formatTimelineHostLabelHtml,
+  shortenBucketLabel,
+} from '../util/timelineLabels';
+import { HOST_GROUP_PREFIX, nestGroupsByHost } from '../util/timelineHostGroups';
 
 import { Timeline } from 'vis-timeline/esnext';
 import 'vis-timeline/styles/vis-timeline-graph2d.css';
 import EventEditor from '~/components/EventEditor.vue';
 
-let isAlertWarningShown = false;
+// Importing vis-timeline resets moment's global locale to the browser language.
+restoreMomentLocale();
+
 const PIXELS_PER_WHEEL_LINE = 40;
+// Group id of the derived category row; its events are not editable.
+const CATEGORIZED_ROW = '__categorized__';
 const PIXELS_PER_WHEEL_PAGE = 800;
 
-interface IChartDataItem {
-  bucketId: string;
-  title: string;
-  tooltip: string;
-  start: Date;
-  end: Date;
-  color: string;
-  event: IEvent;
-  swimlane: string;
-}
 export default {
   components: {
     EventEditor,
@@ -91,11 +131,13 @@ export default {
   props: {
     buckets: { type: Array },
     events: { type: Array },
+    categorizedEvents: { type: Array, default: () => [] },
     showRowLabels: { type: Boolean },
     queriedInterval: { type: Array },
     showQueriedInterval: { type: Boolean },
     swimlane: { type: String },
     updateTimelineWindow: { type: Boolean },
+    groupGranularity: { type: Number, default: 0 },
   },
   data() {
     return {
@@ -103,6 +145,7 @@ export default {
       filterShortEvents: true,
       items: [],
       groups: [],
+      hostNested: false,
       options: {
         zoomMin: 1000 * 60, // 10min in milliseconds
         zoomMax: 1000 * 60 * 60 * 24 * 31 * 3, // about three months in milliseconds
@@ -122,6 +165,9 @@ export default {
       },
       editingEvent: null,
       editingEventBucket: null,
+      eventOverrides: {} as Record<string, IEvent>,
+      expandedGroups: [] as string[],
+      pendingWindowRestore: null as { start: Date; end: Date } | null,
 
       updateHasRun: false,
     };
@@ -144,37 +190,42 @@ export default {
         return [];
       }
     },
-    chartData(): IChartDataItem[] {
-      const data: IChartDataItem[] = [];
-      _.each(this.bucketsFromEither, bucket => {
-        if (bucket.events === undefined) {
-          return;
-        }
-        let events = bucket.events;
-        // Filter out events shorter than 1 second (notably including 0-duration events)
-        // TODO: Use flooding instead, preferably with some additional method of removing/simplifying short events for even greater performance
-        if (this.filterShortEvents) {
-          events = _.filter(events, e => e.duration > 1);
-          console.log(`Filtered ${bucket.events.length - events.length} events`);
-        }
-        events.sort((a, b) => a.timestamp.valueOf() - b.timestamp.valueOf());
-        _.each(events, e => {
-          data.push({
-            bucketId: bucket.id,
-            title: getTitleAttr(bucket, e),
-            tooltip: buildTooltip(bucket, e),
-            start: new Date(e.timestamp),
-            end: new Date(moment(e.timestamp).add(e.duration, 'seconds').valueOf()),
-            color: getCategoryColorFromEvent(bucket, e),
-            event: e,
-            swimlane: getSwimlane(bucket, e.color, this.swimlane, e),
-          });
-        });
-      });
-      return data;
+    eventIndex() {
+      const rows = [...this.bucketsFromEither];
+      if (this.categorizedEvents?.length) {
+        rows.unshift({ id: CATEGORIZED_ROW, type: 'categorized', events: this.categorizedEvents });
+      }
+      // The derived category row keeps subsecond intervals, as they are already merged.
+      const seconds =
+        Number.isFinite(this.groupGranularity) && this.groupGranularity > 0
+          ? this.groupGranularity
+          : 0;
+      const granularity = bucket => (bucket.id === CATEGORIZED_ROW ? 0 : seconds);
+      return indexTimelineEvents(
+        rows,
+        bucket => this.filterShortEvents && bucket.id !== CATEGORIZED_ROW && !granularity(bucket),
+        (bucketId, event) => this.displayEvent(bucketId, event),
+        granularity,
+        this.expandedGroups
+      );
     },
   },
   watch: {
+    '$i18n.locale'() {
+      // Labels are stored in vis DataSets, outside Vue's render cycle. Rebuild
+      // their cached strings without changing the user's viewport.
+      this.preparedItems?.clear();
+      this.renderedViewport = null;
+      this.update(false);
+      this.timeline?.redraw();
+    },
+    groupGranularity() {
+      this.expandedGroups = [];
+      this.update(false);
+    },
+    categorizedEvents() {
+      this.update();
+    },
     buckets() {
       // For some reason, an object is passed here, after which the correct array arrives
       if (this.buckets.length === undefined) {
@@ -182,6 +233,8 @@ export default {
         return;
       }
 
+      this.eventOverrides = {};
+      this.expandedGroups = [];
       this.update();
     },
     events() {
@@ -189,17 +242,31 @@ export default {
         return;
       }
 
+      this.eventOverrides = {};
+      this.expandedGroups = [];
       this.update();
     },
   },
+  created() {
+    this.itemData = new DataSet();
+    this.groupData = new DataSet();
+    this.itemEvents = new Map();
+    this.preparedItems = new Map();
+    this.hasInitialRange = false;
+    this.viewportFrame = null;
+    this.renderedViewport = null;
+  },
   mounted() {
     this.$nextTick(() => {
+      if (this._isDestroyed || this._isBeingDestroyed) return;
       const el = this.$el.querySelector('#visualization');
       el.addEventListener('wheel', this.onHorizontalWheel, {
         capture: true,
         passive: false,
       });
-      this.timeline = new Timeline(el, [], [], this.options);
+      this.options.tooltip.template = item => item.title || this.tooltipForItem(item.id);
+      this.timeline = markRaw(new Timeline(el, this.itemData, this.groupData, this.options));
+      this.timeline.on('rangechange', this.scheduleViewportUpdate);
       this.timeline.on('select', properties => {
         // Sends both 'press' and 'tap' events, only one should trigger
         if (properties.event.type == 'tap') {
@@ -211,12 +278,68 @@ export default {
     });
   },
   beforeDestroy() {
+    if (this.viewportFrame != null) cancelAnimationFrame(this.viewportFrame);
+    this.itemEvents?.clear();
+    this.preparedItems?.clear();
+    this.renderedViewport = null;
     const el = this.$el.querySelector('#visualization');
     if (el) {
       el.removeEventListener('wheel', this.onHorizontalWheel, { capture: true });
     }
+    if (this.timeline) {
+      this.timeline.destroy();
+      this.timeline = null;
+    }
   },
   methods: {
+    formatGroupDuration(duration: number): string {
+      const seconds = Number(duration.toFixed(6));
+      return Number.isInteger(seconds)
+        ? seconds_to_duration(seconds)
+        : `${seconds}${this.$t('common.durationSeconds')}`;
+    },
+    scheduleViewportUpdate() {
+      if (this.viewportFrame != null) return;
+      this.viewportFrame = requestAnimationFrame(() => {
+        this.viewportFrame = null;
+        if (this.timeline) this.update(false);
+      });
+    },
+    tooltipForItem(id) {
+      if (id === 'queried-interval' && this.queriedInterval) {
+        return buildTooltip(
+          { type: 'test' },
+          {
+            timestamp: this.queriedInterval[0],
+            duration: this.queriedInterval[1].diff(this.queriedInterval[0], 'seconds'),
+            data: { title: 'query' },
+          }
+        );
+      }
+      const item = this.itemEvents.get(id);
+      if (item?.members) {
+        const totals = new Map<string, number>();
+        for (const member of item.members) {
+          const label = String(
+            getEventDisplayTitle(item.bucket, member.event) || JSON.stringify(member.event.data)
+          );
+          totals.set(label, (totals.get(label) || 0) + member.event.duration);
+        }
+        const rows = [...totals]
+          .sort((a, b) => b[1] - a[1])
+          .map(
+            ([label, duration]) =>
+              `<tr><th class="timeline-composite-activity" scope="row">${_.escape(
+                label
+              )}</th><td>${_.escape(this.formatGroupDuration(duration))}</td></tr>`
+          )
+          .join('');
+        return `<table><caption>${_.escape(
+          this.$t('ui.timeline.groupBreakdown')
+        )}</caption>${rows}</table>`;
+      }
+      return item ? buildTooltip({ ...item.bucket, type: item.bucket.type || '' }, item.event) : '';
+    },
     onHorizontalWheel: function (event: WheelEvent) {
       if (!this.timeline || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) {
         return;
@@ -242,14 +365,34 @@ export default {
     openEditor: function () {
       this.$bvModal.show('edit-modal-' + this.editingEvent.id);
     },
+    displayEvent: function (bucketId: string, event: IEvent): IEvent {
+      return this.eventOverrides[`${bucketId}\0${event.id}`] || event;
+    },
+    onEventSaved: function (event: IEvent, bucketId?: string) {
+      const bucket = bucketId || this.editingEventBucket;
+      const key = `${bucket}\0${event.id}`;
+      this.$set(this.eventOverrides, key, event);
+      this.editingEvent = event;
+      if (this.timeline) {
+        const w = this.timeline.getWindow();
+        this.pendingWindowRestore = { start: w.start, end: w.end };
+      }
+      this.update();
+      this.$emit('event-saved', event);
+    },
     onSelect: async function (properties) {
       if (properties.items.length == 0) {
         return;
       } else if (properties.items.length == 1) {
-        const event = this.chartData[properties.items[0]].event;
-        const groupId = this.items[properties.items[0]].group;
-        // Use group.id (not group.content) — content is '' when showRowLabels=false
-        const bucketId = _.find(this.groups, g => g.id == groupId).id;
+        const selected = this.itemEvents.get(properties.items[0]);
+        if (!selected) return;
+        if (selected.members) {
+          this.expandedGroups = [...this.expandedGroups, selected.id];
+          this.update(false);
+          return;
+        }
+        const event = selected.event;
+        const bucketId = selected.bucket.id;
 
         // Skip editing if event has no ID (e.g. merged query results) or bucket is a placeholder
         if (!event.id || !bucketId || bucketId === 'events' || bucketId === 'search') {
@@ -270,22 +413,6 @@ export default {
           console.log('Editing event', event, ', in bucket', bucketId);
           this.openEditor();
         });
-        if (!isAlertWarningShown) {
-          // Show a one-time inline toast instead of a blocking alert(),
-          // which fired on top of the editor and rudely interrupted the
-          // edit flow. Persist the dismissal via localStorage so the user
-          // doesn't see it every session.
-          if (!this.editRefreshHintDismissed()) {
-            this.$bvToast.toast('Your edit is saved. Refresh the timeline to see it reflected.', {
-              title: 'Heads up',
-              variant: 'info',
-              autoHideDelay: 6000,
-              solid: true,
-            });
-            this.markEditRefreshHintDismissed();
-          }
-          isAlertWarningShown = true;
-        }
       } else {
         alert('selected multiple items: ' + JSON.stringify(properties.items));
       }
@@ -296,19 +423,9 @@ export default {
       // the multi-host hint.
       return formatTimelineBucketLabelHtml(bucketId);
     },
-    editRefreshHintDismissed(): boolean {
-      try {
-        return localStorage.getItem('aw.timeline.editRefreshHintDismissed') === '1';
-      } catch (e) {
-        return false;
-      }
-    },
-    markEditRefreshHintDismissed(): void {
-      try {
-        localStorage.setItem('aw.timeline.editRefreshHintDismissed', '1');
-      } catch (e) {
-        /* localStorage disabled — fine, fall back to the in-memory flag */
-      }
+    collapseGroups() {
+      this.expandedGroups = [];
+      this.update(false);
     },
     ensureUpdate() {
       // Will only run update() if data available and never ran before
@@ -316,15 +433,72 @@ export default {
         this.update();
       }
     },
-    update() {
+    update(resetWindow = true) {
       // Guard against the buckets/events watch firing before mounted's
       // $nextTick has constructed the vis Timeline. Otherwise revisiting
       // the route with the keep-alive cache cleared throws
       // "can't access property setData, this.timeline is null".
       if (!this.timeline) return;
 
-      // Used by unsureUpdate to check if ran
+      const index = this.eventIndex;
+      // The window to show, applied after the data is synced below: vis-timeline
+      // lays out items one by one (forcing a reflow each) when they are added
+      // inside the visible window, but in batches when the window moves onto them.
+      let nextWindow: [number, number] | null = null;
+      let bounds: [number, number] | null = null;
+      if (resetWindow) {
+        const start = this.queriedInterval?.[0]?.valueOf() ?? index.entries[0]?.start;
+        const end = this.queriedInterval?.[1]?.valueOf() ?? index.ends[index.ends.length - 1];
+        if (start !== undefined && end !== undefined) {
+          // Always bound scrolling to the queried interval when one is given, even
+          // if the caller doesn't want the visible window reset (e.g. the Daily
+          // Timeline on the Activity page, see #996).
+          let boundsChanged = false;
+          if (this.queriedInterval || this.updateTimelineWindow) {
+            // vis-timeline doesn't re-clamp the visible window when min/max
+            // change, so a view left zoomed into the previous day would stay out
+            // of range. Reset the window when the bounds move, but keep the
+            // user's zoom when the same interval is re-rendered.
+            boundsChanged = this.options.min !== start || this.options.max !== end;
+            bounds = [start, end];
+          }
+          // Only items near the window are rendered, so the first render
+          // needs one even when there are no bounds to apply.
+          if (this.updateTimelineWindow || boundsChanged || !this.hasInitialRange) {
+            this.hasInitialRange = true;
+            nextWindow = [start, end];
+          }
+        }
+      }
+      // Keep the user's view in place after an edit re-renders the data.
+      if (this.pendingWindowRestore) {
+        nextWindow = [
+          this.pendingWindowRestore.start.valueOf(),
+          this.pendingWindowRestore.end.valueOf(),
+        ];
+        this.pendingWindowRestore = null;
+      }
       this.updateHasRun = true;
+
+      const timelineWindow = this.timeline.getWindow();
+      const [start, end] = nextWindow ?? [
+        timelineWindow.start.valueOf(),
+        timelineWindow.end.valueOf(),
+      ];
+      const buffer = (end - start) / 2;
+      const previous = this.renderedViewport;
+      // Reuse the loaded buffer for small pans, leaving 10% of a window as
+      // overscan before refilling it. Zooms still sync every frame: deferring
+      // them adds too many visible items at once and causes expensive reflows.
+      if (
+        !resetWindow &&
+        previous?.index === index &&
+        previous.width === end - start &&
+        start >= previous.start &&
+        end <= previous.end
+      ) {
+        return;
+      }
 
       // Build groups
       const buckets = this.bucketsFromEither;
@@ -374,94 +548,112 @@ export default {
         return { id: bucket.id, content: label };
       });
 
-      // Build items
-      const items = _.map(this.chartData, (item, i) => {
-        const bgColor = item.color;
-        const borderColor = Color(bgColor).darken(0.3);
+      if (this.categorizedEvents?.length) {
+        groups.unshift({
+          id: CATEGORIZED_ROW,
+          content: this.showRowLabels ? String(i18n.t('timeline.categorizedRow')) : '',
+        });
+      }
+
+      const visible = visibleTimelineEvents(index, start - buffer, end + buffer);
+      this.itemEvents = new Map(visible.map(item => [item.id, item]));
+      const colors = new Map();
+      const allCats = this.categorizedEvents?.length ? useCategoryStore().classes : [];
+      const items = visible.map(item => {
+        if (!resetWindow && this.preparedItems.has(item.id)) return this.preparedItems.get(item.id);
+        const categorized = item.bucket.id === CATEGORIZED_ROW;
+        const name = item.event.data.$category;
+        const color = item.members
+          ? '#777'
+          : categorized
+          ? getColorFromCategory(
+              allCats.find(c => _.isEqual(c.name, name)),
+              allCats
+            )
+          : getCategoryColorFromEvent(item.bucket, item.event);
+        if (!colors.has(color)) colors.set(color, Color(color).darken(0.3).toString());
+        // vis-timeline renders content as HTML (after its xss filter, which
+        // keeps links), so category names and titles are escaped like tooltips.
+        const content = item.members
+          ? this.$t('ui.timeline.groupedEvents', {
+              count: item.members.length,
+              duration: this.formatGroupDuration(item.event.duration),
+            })
+          : categorized
+          ? categoryPathLabel(name)
+          : getEventDisplayTitle(item.bucket, item.event);
         return {
-          id: String(i),
-          group: item.bucketId,
-          content: item.title,
-          title: item.tooltip,
-          start: moment(item.start),
-          end: moment(item.end),
-          style: `background-color: ${bgColor}; border-color: ${borderColor}`,
-          subgroup: item.swimlane,
+          id: item.id,
+          group: item.bucket.id,
+          content: _.escape(content),
+          start: item.start,
+          end: item.end,
+          style: `background-color: ${color}; border-color: ${colors.get(color)}`,
+          className: item.members ? 'timeline-composite' : '',
+          // Only with swimlanes: vis-timeline re-measures a subgroup on every
+          // item removed from it, which makes large removals quadratic.
+          subgroup:
+            this.swimlane && !categorized && !item.members
+              ? getSwimlane(item.bucket, color, this.swimlane, item.event)
+              : undefined,
         };
       });
 
-      if (groups.length > 0 && items.length > 0) {
-        if (this.queriedInterval && this.showQueriedInterval) {
-          const duration = this.queriedInterval[1].diff(this.queriedInterval[0], 'seconds');
-          groups.push({ id: String(groups.length), content: 'queried interval' });
-          items.push({
-            id: String(items.length + 1),
-            group: groups.length - 1,
-            title: buildTooltip(
-              { type: 'test' },
-              {
-                timestamp: this.queriedInterval[0],
-                duration: duration,
-                data: { title: 'test' },
-              }
-            ),
-            content: 'query',
-            start: this.queriedInterval[0],
-            end: this.queriedInterval[1],
-            style: 'background-color: #aaa; height: 10px',
-            subgroup: ``,
-          });
-        }
-
-        // Always bound scrolling to the queried interval when one is given, even
-        // if the caller doesn't want the visible window reset (e.g. the Daily
-        // Timeline on the Activity page, see #996).
-        if (this.queriedInterval || this.updateTimelineWindow) {
-          const start =
-            (this.queriedInterval && this.queriedInterval[0]) ||
-            _.min(_.map(items, item => item.start));
-          const end =
-            (this.queriedInterval && this.queriedInterval[1]) ||
-            _.max(_.map(items, item => item.end));
-          // vis-timeline doesn't re-clamp the visible window when min/max
-          // change, so a view left zoomed into the previous day would stay out
-          // of range. Reset the window when the bounds move, but keep the
-          // user's zoom when the same interval is re-rendered.
-          const boundsChanged =
-            moment(this.options.min).valueOf() !== moment(start).valueOf() ||
-            moment(this.options.max).valueOf() !== moment(end).valueOf();
-          this.options.min = start;
-          this.options.max = end;
-          this.timeline.setOptions(this.options);
-          if (this.updateTimelineWindow || boundsChanged) {
-            this.timeline.setWindow(start, end);
-          }
-        }
-
-        // Hide buckets with no events in the queried range
-        const count = _.countBy(items, i => i.group);
-        groups = _.filter(groups, g => {
-          return count[g.id] && count[g.id] > 0;
-        });
-        this.timeline.setData({ groups: groups, items: items });
-
-        this.items = items;
-        this.groups = groups;
-      } else {
-        // update the timeline range (only if a queried interval is provided;
-        // some callers like the Bucket detail view don't pass one)
-        if (this.queriedInterval) {
-          this.options.min = this.queriedInterval[0];
-          this.options.max = this.queriedInterval[1];
-          this.timeline.setOptions(this.options);
-          this.timeline.setWindow(this.queriedInterval[0], this.queriedInterval[1]);
-        }
-
-        // clear the data
-        this.timeline.setData({ groups: [], items: [] });
-        this.items = [];
-        this.groups = [];
+      // Keep group rows stable while panning through gaps in a bucket's data.
+      this.preparedItems = new Map(items.map(item => [item.id, item]));
+      groups = groups.filter(group => index.groups.has(group.id));
+      let isNested = false;
+      if (this.showRowLabels) {
+        const hostById = new Map<string, string | undefined>(buckets.map(b => [b.id, realHost(b)]));
+        const nested = nestGroupsByHost(
+          groups,
+          id => hostById.get(id),
+          formatTimelineHostLabelHtml
+        );
+        // nestGroupsByHost always returns explicit levels, so nesting is visible
+        // in the rows themselves rather than in array identity.
+        isNested = nested.some(g => g.id.startsWith(HOST_GROUP_PREFIX));
+        // A host parent row carries the hostname, so its children drop the
+        // "@ host" suffix. Flat rows have no parent row and keep it.
+        groups = nested.map(g =>
+          g.treeLevel === 1
+            ? { ...g, content: formatTimelineBucketLabelHtml(g.id, { omitHost: true }) }
+            : g
+        );
       }
+      // vis-timeline hid the children of a collapsed host by writing visible:false
+      // into the group data. Once the host rows are gone, show the buckets again.
+      if (this.hostNested && !isNested) groups = groups.map(g => ({ ...g, visible: true }));
+      this.hostNested = isNested;
+      if (this.queriedInterval && this.showQueriedInterval) {
+        groups.push({ id: 'queried-interval', content: 'queried interval' });
+        items.push({
+          id: 'queried-interval',
+          group: 'queried-interval',
+          content: 'query',
+          start: this.queriedInterval[0].valueOf(),
+          end: this.queriedInterval[1].valueOf(),
+          style: 'background-color: #aaa; height: 10px',
+        });
+      }
+      syncTimelineData(this.groupData, groups);
+      syncTimelineData(this.itemData, items);
+      this.renderedViewport = {
+        index,
+        width: end - start,
+        start: start - buffer * 0.8,
+        end: end + buffer * 0.8,
+      };
+      if (bounds) {
+        this.options.min = bounds[0];
+        this.options.max = bounds[1];
+        this.timeline.setOptions(this.options);
+      }
+      if (nextWindow) {
+        this.timeline.setWindow(nextWindow[0], nextWindow[1], { animation: false });
+      }
+      this.items = items;
+      this.groups = groups;
     },
   },
 };
