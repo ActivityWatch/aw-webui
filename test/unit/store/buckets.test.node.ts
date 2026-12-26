@@ -28,11 +28,25 @@ describe('bucketsByDevice', () => {
     });
   });
 
+  test('lists this device first and the others newest first, also with all-digit hostnames', () => {
+    const store = useBucketsStore();
+    const on = (hostname: string, day: string) =>
+      bucket({ id: `aw-watcher-window_${hostname}`, hostname, last_updated: new Date(day) });
+    store.update_buckets([
+      on('42', '2026-09-10'),
+      on('7', '2026-09-12'),
+      on('erb-m2', '2026-09-11'),
+      on('laptop', '2026-09-13'),
+    ]);
+
+    expect(store.bucketsByDevice.map(d => d.hostname)).toEqual(['erb-m2', 'laptop', '7', '42']);
+  });
+
   test('falls back to hostname when data.device_id is missing', () => {
     const store = useBucketsStore();
     store.update_buckets([bucket({ id: 'aw-watcher-window_erb-m2' })]);
 
-    const device = Object.values(store.bucketsByDevice)[0];
+    const device = store.bucketsByDevice[0];
     expect(device.hostname).toBe('erb-m2');
     expect(device.device_id).toBe('erb-m2');
     expect(device.device_ids).toEqual(['erb-m2']);
@@ -48,7 +62,7 @@ describe('bucketsByDevice', () => {
       }),
     ]);
 
-    const device = Object.values(store.bucketsByDevice)[0];
+    const device = store.bucketsByDevice[0];
     expect(device.hostname).toBe('erb-m2');
     expect(device.device_id).toBe('dev-uuid-1');
     expect(device.hostname !== device.device_id).toBe(true);
@@ -70,7 +84,7 @@ describe('bucketsByDevice', () => {
       }),
     ]);
 
-    const device = Object.values(store.bucketsByDevice)[0];
+    const device = store.bucketsByDevice[0];
     expect(device.hostname).toBe('erb-m2');
     expect(device.device_id).toBe('real-uuid-xyz');
     expect(device.hostname !== device.device_id).toBe(true);
@@ -92,7 +106,7 @@ describe('bucketsByDevice', () => {
       }),
     ]);
 
-    const device = Object.values(store.bucketsByDevice)[0];
+    const device = store.bucketsByDevice[0];
     expect(device.device_id).toBe('real-uuid-xyz');
     expect(device.hostname !== device.device_id).toBe(true);
   });
@@ -111,7 +125,7 @@ describe('bucketsByDevice', () => {
       }),
     ]);
 
-    const device = Object.values(store.bucketsByDevice)[0];
+    const device = store.bucketsByDevice[0];
     expect(device.device_id).toBe('f81d4fae-7dec-11d0-a765-00a0c91e6bf6');
   });
 
@@ -129,7 +143,7 @@ describe('bucketsByDevice', () => {
       }),
     ]);
 
-    const device = Object.values(store.bucketsByDevice)[0];
+    const device = store.bucketsByDevice[0];
     expect(device.device_ids).toEqual(expect.arrayContaining(['uuid-a', 'uuid-b']));
     expect(device.device_ids).toHaveLength(2);
   });

@@ -78,7 +78,7 @@ describe('Buckets host deletion with the real bucket store', () => {
     catalogue.delete(id);
   };
   const openConfirmation = async () => {
-    wrapper.vm.openDeleteHostModal(store.bucketsByDevice.host);
+    wrapper.vm.openDeleteHostModal(store.bucketsByDevice[0]);
     await wrapper.vm.$nextTick();
   };
   const submit = () => wrapper.vm.deleteBucketsForSelectedHost();

@@ -168,12 +168,13 @@ export const useBucketsStore = defineStore('buckets', {
     },
 
     // Group all buckets by their device.
-    // Returns a dict with buckets by device/host (hostname or device_id)
+    // Returns a list with one entry per device/host (hostname or device_id)
     //
     // First element will be the current hostname/device, if present.
     // Others sorted by last_updated.
+    // A list and not an object: objects put all-digit keys such as "42" first.
     bucketsByDevice: function () {
-      let devices = _.mapValues(
+      const devices = _.mapValues(
         _.groupBy(this.buckets, b => b.hostname || b.device_id),
         d => {
           const hostnames = _.uniq(_.map(d, b => b.hostname || b.data.hostname));
@@ -203,27 +204,14 @@ export const useBucketsStore = defineStore('buckets', {
         }
       );
 
-      // Sort by last_updated
-      const sortObjectByUpdated = _.flow([
-        _.toPairs,
-        pairs => _.orderBy(pairs, pair => pair[1].last_updated, ['desc']),
-        _.fromPairs,
-      ]);
-      devices = sortObjectByUpdated(devices);
-
-      // find self-device and put first
+      // This device first, then by last_updated
       const serverStore = useServerStore();
       const hostname = serverStore.info && serverStore.info.hostname;
-      const currentDevice = Object.prototype.hasOwnProperty.call(devices, hostname)
-        ? devices[hostname]
-        : null;
-      if (currentDevice) {
-        // remove self from list
-        delete devices[hostname];
-        // add self-device back to the top;
-        devices = { [hostname]: currentDevice, ...devices };
-      }
-      return devices;
+      return _.orderBy(
+        _.toPairs(devices),
+        [([key]) => key === hostname, ([, device]) => device.last_updated],
+        ['desc', 'desc']
+      ).map(([, device]) => device);
     },
   },
 
