@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Pengaturan sinkronisasi',
     apiAuthentication: 'Autentikasi API',
     openInBrowser: 'Buka di browser',
+    pauseLogging: 'Jeda pencatatan web dan media',
+    resumeLogging: 'Lanjutkan pencatatan web dan media',
     app: 'Aplikasi',
   },
   footer: {
@@ -113,6 +115,10 @@ export default {
       groupGranularity: 'Kelompokkan event singkat (detik)',
       groupGranularityHelp:
         'Menggabungkan event singkat berturut-turut menjadi kelompok dengan durasi ini. Atur ke 0 untuk menonaktifkan pengelompokan. Filter durasi linimasa tetap terpisah dan menghapus event sebelum pengelompokan.',
+      timeFormat: 'Format waktu',
+      timeFormat24h: '24 jam (13:00)',
+      timeFormat12h: '12 jam (1:00 PM)',
+      timeFormatHelp: 'Cara waktu ditampilkan pada sumbu linimasa dan tooltip event.',
     },
     landingPage: {
       title: 'Halaman awal',
@@ -159,6 +165,7 @@ export default {
         'Aplikasi atau judul yang cocok dengan ekspresi reguler ini tidak akan pernah dihitung sebagai AFK.',
       help2:
         'Dapat digunakan untuk menghitung waktu sebagai aktif meski tanpa input (seperti rapat, atau permainan dengan kontroler). String kosong menonaktifkannya.',
+      caseSensitive: 'Huruf besar dan kecil harus sama: zoom tidak cocok dengan Zoom.',
       example: 'Contoh ekspresi:',
       invalid: 'Pola tidak valid',
       tooBroad: 'Pola terlalu luas',
@@ -553,6 +560,8 @@ export default {
       'Gulir untuk zoom, geser/gulir horizontal untuk menggeser, tombol panah untuk bernavigasi',
     loading: 'Memuat...',
     categorizedRow: 'Terkategori',
+    loadError: 'Tidak dapat memuat peristiwa untuk rentang ini.',
+    retry: 'Coba lagi',
   },
   stopwatch: {
     title: 'Stopwatch',
@@ -960,7 +969,11 @@ export default {
       rule: 'Aturan',
       type: 'Tipe',
       pattern: 'Pola',
+      addPattern: 'Tambah pola',
+      removePattern: 'Hapus pola {number}',
       caseInsensitive: 'Tidak peka huruf besar/kecil',
+      byField: 'Satu pola per kolom, semuanya harus cocok',
+      byFieldHelp: 'Misalnya app "mstsc" dan title "office". Kolom yang kosong tidak diperiksa.',
       matchFields: 'Kolom yang dicocokkan',
       matchFieldsHelp: 'Biarkan kosong untuk mencocokkan semua kolom string (default).',
       color: 'Warna',
@@ -970,6 +983,8 @@ export default {
       score: 'Skor',
       invalidScore:
         'Masukkan angka berhingga atau pilih “Gunakan skor induk”. Gunakan 1.125 untuk desimal atau 1125 untuk bilangan bulat, bukan 1,125.',
+      scoreHint:
+        'Skor dijumlahkan dalam visualisasi “{score}”. Untuk menampilkannya di halaman “{activity}”, klik “{editView}”, lalu “{addVisualization}”, dan pilih “{score}” dari menu pengaturan panel baru. Klik “{save}” untuk menyimpannya.',
       remove: 'Hapus kategori',
       noRule: 'Tanpa aturan',
       none: 'Tidak ada',
@@ -1029,6 +1044,7 @@ export default {
       none: 'tidak ada',
       groupByCategory: 'Kelompokkan menurut kategori',
       groupByBucketType: 'Kelompokkan menurut tipe bucket',
+      showCategorizedRow: 'Tampilkan baris "Terkategori"',
       groupedEvents: '{count} event · {duration}',
       collapseGroups: 'Ciutkan kelompok',
       groupBreakdown: 'Rincian aktivitas',
@@ -1042,14 +1058,9 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'Halo! Anda sudah cukup lama menggunakan ActivityWatch. Seberapa besar kemungkinan Anda merekomendasikannya kepada teman/kolega, dalam skala 1-10? (10 berarti sangat mungkin)',
       dontShowAgain: 'Jangan tampilkan lagi',
-      submit: 'Kirim',
       positiveIntro: 'Kami senang Anda menikmati ActivityWatch, tetapi kami bisa lebih baik lagi!',
-      positiveHelp:
-        'Agar kami dapat membantu Anda lebih baik, berikut beberapa hal yang bisa Anda lakukan:',
-      support: 'Dukung kami di',
+      supportLink: 'Dukung ActivityWatch',
       tellFriends: 'Ceritakan kepada teman dan kolega Anda!',
       social: 'Bagikan di media sosial; kami ada di',
       rate: 'Beri kami nilai di',
@@ -1059,7 +1070,6 @@ export default {
         'Kami menyesal mendengar Anda kurang menyukai ActivityWatch, tetapi kami ingin menjadi lebih baik! Kami akan sangat berterima kasih jika Anda membantu kami dengan:',
       feedback: 'Isi',
       vote: 'Pilih fitur baru di',
-      feedbackPrefix: 'Isi',
       feedbackForm: 'formulir masukan',
     },
   },

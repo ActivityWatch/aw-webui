@@ -5,10 +5,10 @@ div#wrapper(v-if="loaded")
   div.aw-content(:class="{'container': !fullContainer, 'container-fluid': fullContainer}" :style="contentStyle").px-0.px-md-2
     div.aw-container.my-sm-3.mb-3.p-3
       error-boundary
-        user-satisfaction-poll
         router-view
 
   notice-host
+    user-satisfaction-poll
     new-release-notification(v-if="isNewReleaseCheckEnabled")
 
   aw-footer
@@ -46,6 +46,10 @@ async function loadApp(vm) {
     throw error;
   }
   vm.applyTheme(settingsStore.theme);
+  // Server info also runs the query-capability probe, and the views query
+  // the server as soon as they mount — so fetch it before rendering them.
+  const serverStore = useServerStore();
+  await serverStore.getInfo();
   vm.loaded = true;
 }
 
@@ -88,11 +92,6 @@ export default {
     });
     // Returning the promise lets Vue route a non-auth load failure to its error handler.
     return this.loadApp();
-  },
-
-  mounted: async function () {
-    const serverStore = useServerStore();
-    await serverStore.getInfo();
   },
 
   methods: {

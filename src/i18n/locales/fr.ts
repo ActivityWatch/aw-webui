@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Paramètres de synchronisation',
     apiAuthentication: 'Authentification API',
     openInBrowser: 'Ouvrir dans le navigateur',
+    pauseLogging: 'Suspendre le suivi web et multimédia',
+    resumeLogging: 'Reprendre le suivi web et multimédia',
     app: 'Application',
   },
   footer: {
@@ -113,6 +115,11 @@ export default {
       groupGranularity: 'Regrouper les événements courts (secondes)',
       groupGranularityHelp:
         'Regroupe les événements courts consécutifs en groupes de cette durée. La valeur 0 désactive le regroupement. Le filtre de durée de la chronologie reste indépendant et retire les événements avant le regroupement.',
+      timeFormat: 'Format de l’heure',
+      timeFormat24h: '24 heures (13:00)',
+      timeFormat12h: '12 heures (1:00 PM)',
+      timeFormatHelp:
+        'Comment les heures sont affichées sur l’axe de la chronologie et dans les infobulles des événements.',
     },
     landingPage: {
       title: 'Page d’accueil',
@@ -160,6 +167,8 @@ export default {
         'Les applications ou titres correspondant à cette expression régulière ne seront jamais comptés comme AFK.',
       help2:
         'Permet de compter le temps comme actif malgré l’absence d’entrée (réunions, jeux avec manette, etc.). Une chaîne vide désactive cette option.',
+      caseSensitive:
+        'Les majuscules et minuscules doivent correspondre : zoom ne correspond pas à Zoom.',
       example: 'Exemple d’expression :',
       invalid: 'Motif invalide',
       tooBroad: 'Motif trop large',
@@ -564,6 +573,8 @@ export default {
       'Faites défiler pour zoomer, balayez ou faites défiler horizontalement pour vous déplacer, utilisez les flèches pour naviguer',
     loading: 'Chargement…',
     categorizedRow: 'Catégorisé',
+    loadError: 'Impossible de charger les événements pour cette plage.',
+    retry: 'Réessayer',
   },
   stopwatch: {
     title: 'Chronomètre',
@@ -976,7 +987,12 @@ export default {
       rule: 'Règle',
       type: 'Type',
       pattern: 'Motif',
+      addPattern: 'Ajouter un motif',
+      removePattern: 'Supprimer le motif {number}',
       caseInsensitive: 'Insensible à la casse',
+      byField: 'Un motif par champ, tous doivent correspondre',
+      byFieldHelp:
+        'Par exemple app « mstsc » et title « office ». Un champ laissé vide n’est pas vérifié.',
       matchFields: 'Champs à comparer',
       matchFieldsHelp: 'Laissez vide pour comparer tous les champs de type chaîne (par défaut).',
       color: 'Couleur',
@@ -986,6 +1002,8 @@ export default {
       score: 'Score',
       invalidScore:
         'Saisissez un nombre fini ou choisissez Hériter du score du parent. Au lieu de 1,125, utilisez 1.125 pour un nombre décimal ou 1125 pour un entier.',
+      scoreHint:
+        'Les scores sont additionnés dans la visualisation {score}. Pour l’afficher sur la page {activity}, cliquez sur {editView}, puis sur {addVisualization}, et choisissez {score} dans le menu des paramètres du nouveau panneau. Cliquez sur {save} pour la conserver.',
       remove: 'Supprimer la catégorie',
       noRule: 'Aucune règle',
       none: 'Aucun',
@@ -1046,6 +1064,7 @@ export default {
       none: 'aucune',
       groupByCategory: 'Grouper par catégorie',
       groupByBucketType: 'Grouper par type de bucket',
+      showCategorizedRow: 'Afficher la ligne « Catégorisé »',
       groupedEvents: '{count} événements · {duration}',
       collapseGroups: 'Réduire les groupes',
       groupBreakdown: 'Répartition des activités',
@@ -1060,14 +1079,10 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'Bonjour ! Vous utilisez ActivityWatch depuis un moment. Quelle est la probabilité que vous le recommandiez à un ami ou collègue, sur une échelle de 1 à 10 ? (10 étant le plus probable)',
       dontShowAgain: 'Ne plus afficher',
-      submit: 'Envoyer',
       positiveIntro:
         'Nous sommes ravis que vous aimiez utiliser ActivityWatch, mais nous pouvons faire mieux !',
-      positiveHelp: 'Pour nous aider à mieux vous aider, voici quelques actions possibles :',
-      support: 'Soutenez-nous sur',
+      supportLink: 'Soutenir ActivityWatch',
       tellFriends: 'Parlez-en à vos amis et collègues !',
       social: 'Parlez-en sur les réseaux sociaux ; nous sommes sur',
       rate: 'Évaluez-nous sur',
@@ -1077,7 +1092,6 @@ export default {
         'Nous sommes désolés que vous n’ayez pas aimé ActivityWatch, mais nous voulons nous améliorer ! Nous vous serions très reconnaissants de nous aider en :',
       feedback: 'Remplissez le',
       vote: 'Votez pour les nouvelles fonctionnalités sur le',
-      feedbackPrefix: 'Remplissez le',
       feedbackForm: 'formulaire de commentaires',
     },
   },
