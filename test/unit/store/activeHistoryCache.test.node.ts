@@ -64,11 +64,9 @@ describe('query_active_history caching', () => {
     useSettingsStore().$patch({ _loaded: true, startOfDay: '00:00' });
     activityStore = useActivityStore();
     jest.restoreAllMocks();
-    // activeDurationQuery returns an event array per period on this branch.
+    // activeDurationQuery returns a summed duration (number) per period.
     query = mockQuery([]);
-    query.mockImplementation(async (periods: string[]) =>
-      periods.map((tp: string) => [{ timestamp: tp.split('/')[0], duration: 60, data: {} }])
-    );
+    query.mockImplementation(async (periods: string[]) => periods.map(() => 60));
     activityStore.buckets = { ...DESKTOP_BUCKETS };
   });
 
@@ -104,33 +102,38 @@ describe('query_active_history caching', () => {
     query.mockImplementation(async (periods: string[]) =>
       periods.map((tp: string) => {
         const [start, end] = tp.split('/').map((d: string) => new Date(d).getTime());
-        const seconds = (Math.min(Date.now(), end) - start) / 1000;
-        return [{ timestamp: tp.split('/')[0], duration: seconds, data: {} }];
+        return (Math.min(Date.now(), end) - start) / 1000;
       })
     );
-    const dayDuration = () => {
-      const hist: Record<string, any[]> = activityStore.active.history;
-      const key = Object.keys(hist).find(tp => tp.startsWith('2026-09-10T00:00:00'));
-      return key ? hist[key][0].duration : undefined;
-    };
+    // Day periods follow the local timezone, so find the one that is open now
+    // by time rather than by a UTC date prefix.
+    const now = Date.now();
+    const bounds = (tp: string) => tp.split('/').map((d: string) => new Date(d).getTime());
+    const hist = (): Record<string, any[]> => activityStore.active.history;
 
-    await run(); // 12:00 on 09-10: the day is half done
-    expect(dayDuration()).toBe(43200);
+    await run(); // the day containing 12:00Z on 09-10 is still open
+    const dayKey = Object.keys(hist()).find(tp => {
+      const [start, end] = bounds(tp);
+      return start <= now && now < end;
+    }) as string;
+    expect(dayKey).toBeDefined();
+    const [dayStart, dayEnd] = bounds(dayKey);
+    expect(hist()[dayKey][0].duration).toBe((now - dayStart) / 1000);
 
-    jest.setSystemTime(new Date('2026-09-11T08:00:00Z'));
+    jest.setSystemTime(new Date('2026-09-12T00:00:00Z')); // past that day's end in every timezone
     await run();
-    expect(dayDuration()).toBe(86400);
+    expect(hist()[dayKey][0].duration).toBe((dayEnd - dayStart) / 1000);
 
-    // Fetched after it closed, so it is complete and not queried again.
+    // Fetched after it closed, so it is complete and not queried again. Only
+    // look at calls made by this run: it may issue none at all.
+    const callsBefore = query.mock.calls.length;
     await run();
-    const lastAsked: string[] = query.mock.calls[query.mock.calls.length - 1][0];
-    expect(lastAsked.some(tp => tp.startsWith('2026-09-10T00:00:00'))).toBe(false);
+    const askedNow: string[] = query.mock.calls.slice(callsBefore).flatMap(call => call[0]);
+    expect(askedNow).not.toContain(dayKey);
   });
 
   test('a cached empty result is not refetched', async () => {
-    query.mockImplementation(async (periods: string[]) =>
-      periods.map((tp: string) => [{ timestamp: tp.split('/')[0], duration: 0, data: {} }])
-    );
+    query.mockImplementation(async (periods: string[]) => periods.map(() => 0));
     await run();
     const first = periodsAsked()[0];
 
@@ -257,21 +260,14 @@ describe('query_active_history caching', () => {
     query.mockImplementationOnce(
       (periods: string[]) =>
         new Promise(resolve => {
-          releaseA = () =>
-            resolve(
-              periods.map((tp: string) => [
-                { timestamp: tp.split('/')[0], duration: 111, data: {} },
-              ])
-            );
+          releaseA = () => resolve(periods.map(() => 111));
         })
     );
 
     // Host A's request starts but does not resolve.
     const pendingA = run();
     // Host B completes first.
-    query.mockImplementation(async (periods: string[]) =>
-      periods.map((tp: string) => [{ timestamp: tp.split('/')[0], duration: 222, data: {} }])
-    );
+    query.mockImplementation(async (periods: string[]) => periods.map(() => 222));
     await activityStore.query_active_history({ host: 'hostB', timeperiod: TIMEPERIOD });
 
     const afterB = { ...activityStore.active.history };
@@ -297,10 +293,7 @@ describe('query_active_history caching', () => {
         query.mockImplementationOnce(
           periods =>
             new Promise(resolve => {
-              release = () =>
-                resolve(
-                  periods.map(tp => [{ timestamp: tp.split('/')[0], duration: 111, data: {} }])
-                );
+              release = () => resolve(periods.map(() => 111));
             })
         );
         oldRequest = run({ force: true });
@@ -322,17 +315,13 @@ describe('query_active_history caching', () => {
     await expect(run()).rejects.toThrow('offline');
     expect(activityStore.active.history).toEqual({});
 
-    query.mockImplementation(async (periods: string[]) =>
-      periods.map((tp: string) => [{ timestamp: tp.split('/')[0], duration: 60, data: {} }])
-    );
+    query.mockImplementation(async (periods: string[]) => periods.map(() => 60));
     await run();
     expect(Object.keys(activityStore.active.history).length).toBeGreaterThan(0);
   });
 
   test('the open period keeps growing across repeated requests', async () => {
-    query.mockImplementation(async (periods: string[]) =>
-      periods.map((tp: string) => [{ timestamp: tp.split('/')[0], duration: 100, data: {} }])
-    );
+    query.mockImplementation(async (periods: string[]) => periods.map(() => 100));
     await run();
 
     const openPeriod = periodsAsked()[0].find((tp: string) => {
@@ -343,9 +332,7 @@ describe('query_active_history caching', () => {
     expect(activityStore.active.history[openPeriod].duration).toBeUndefined();
     expect(activityStore.active.history[openPeriod][0].duration).toBe(100);
 
-    query.mockImplementation(async (periods: string[]) =>
-      periods.map((tp: string) => [{ timestamp: tp.split('/')[0], duration: 250, data: {} }])
-    );
+    query.mockImplementation(async (periods: string[]) => periods.map(() => 250));
     await run();
     expect(activityStore.active.history[openPeriod][0].duration).toBe(250);
   });
@@ -452,9 +439,7 @@ describe('multidevice history cache after merging device selection', () => {
     ]);
     store = useActivityStore();
     query = mockQuery();
-    query.mockImplementation(async periods =>
-      periods.map(tp => [{ timestamp: tp.split('/')[0], duration: 60, data: {} }])
-    );
+    query.mockImplementation(async periods => periods.map(() => 60));
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -486,7 +471,7 @@ describe('multidevice history cache after merging device selection', () => {
     await run();
     await run({}, ['desktop', 'phone', 'other']);
     expect(query).toHaveBeenCalledTimes(2);
-    expect(query.mock.calls[1][1].join(' ')).toContain('aw-watcher-window_other');
+    expect(query.mock.calls[1][1].join(' ')).toContain('aw-watcher-afk_other');
   });
 
   test('changing a mobile source invalidates closed periods', async () => {
@@ -511,8 +496,7 @@ describe('multidevice history cache after merging device selection', () => {
     query.mockImplementationOnce(
       periods =>
         new Promise(resolve => {
-          release = () =>
-            resolve(periods.map(tp => [{ timestamp: tp.split('/')[0], duration: 111, data: {} }]));
+          release = () => resolve(periods.map(() => 111));
         })
     );
     const pendingRequest = run({

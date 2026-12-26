@@ -23,13 +23,30 @@ div
       :aria-label="$t('stopwatch.placeholder')"
       @keyup.enter="startTimer(label)"
     )
+    b-input.stopwatch-tags-input(
+      id="stopwatch-tags"
+      data-testid="stopwatch-tags"
+      v-model="tags"
+      placeholder="work, meeting"
+      :aria-label="$t('stopwatch.tagsLabel')"
+      :title="$t('stopwatch.tagsLabel')"
+      @keyup.enter="startTimer(label)"
+    )
     b-input-group-append
       b-button(@click="startTimer(label)", variant="success")
         icon(name="play")
         | {{ $t('stopwatch.start') }}
 
-  b-form-group.mt-2(:label="$t('stopwatch.tagsLabel')" label-for="stopwatch-tags")
-    b-input(id="stopwatch-tags" data-testid="stopwatch-tags" v-model="tags" placeholder="work, meeting")
+  div.mt-1(v-if="recentTags.length > 0" data-testid="stopwatch-recent-tags")
+    b-button.stopwatch-recent-tag(
+      v-for="t in recentTags"
+      :key="t"
+      size="sm"
+      pill
+      :variant="draftTags.includes(t) ? 'primary' : 'outline-dark'"
+      :aria-pressed="draftTags.includes(t) ? 'true' : 'false'"
+      @click="toggleTag(t)"
+    ) {{ t }}
 
   hr
 
@@ -69,6 +86,16 @@ div
 </template>
 
 <style scoped lang="scss">
+// The title input keeps twice the width of the optional tags input
+.input-group > .stopwatch-tags-input {
+  flex: 0.5 1 0;
+  max-width: 14em;
+}
+
+.btn.stopwatch-recent-tag {
+  margin: 0 0.25em 0.25em 0;
+}
+
 .btn {
   margin-right: 0.5em;
 
@@ -83,6 +110,8 @@ div
 import _ from 'lodash';
 import moment from 'moment';
 import { parseTags } from '../util/tags';
+
+const RECENT_TAG_LIMIT = 8;
 
 import StopwatchEntry from '../components/StopwatchEntry.vue';
 import 'vue-awesome/icons/play';
@@ -120,6 +149,23 @@ export default {
     stoppedTimers() {
       return _.filter(this.events, e => !e.data.running);
     },
+    draftTags(): string[] {
+      return parseTags(this.tags);
+    },
+    // Most recently used first. Old events may carry comma-separated text; a tag
+    // that itself contains a comma cannot round-trip through the input, so it
+    // gets no chip.
+    recentTags(): string[] {
+      const newestFirst = _.orderBy(this.events, e => new Date(e.timestamp).getTime(), 'desc');
+      const tags = _.flatMap(newestFirst, e => {
+        const t = e.data.tags;
+        return Array.isArray(t) ? t : typeof t === 'string' ? parseTags(t) : [];
+      })
+        .filter(t => typeof t === 'string' && !t.includes(','))
+        .map(t => t.trim())
+        .filter(Boolean);
+      return _.uniq(tags).slice(0, RECENT_TAG_LIMIT);
+    },
     timersByDate() {
       return _.groupBy(this.stoppedTimers, e => moment(e.timestamp).format('YYYY-MM-DD'));
     },
@@ -141,6 +187,11 @@ export default {
     clearInterval(this.clockInterval);
   },
   methods: {
+    toggleTag: function (tag: string) {
+      const tags = this.draftTags;
+      this.tags = (tags.includes(tag) ? _.without(tags, tag) : [...tags, tag]).join(', ');
+    },
+
     startTimer: async function (label, tags = parseTags(this.tags)) {
       // Old events may carry comma-separated text or an unsupported shape.
       // Normalize only the new timer; never rewrite the historical event.

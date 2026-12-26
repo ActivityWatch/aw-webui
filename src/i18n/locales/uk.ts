@@ -112,6 +112,10 @@ export default {
       groupGranularity: 'Групувати короткі події (секунди)',
       groupGranularityHelp:
         'Об’єднує послідовні короткі події в групи вказаної тривалості. Значення 0 вимикає групування. Фільтр тривалості часової шкали працює незалежно й видаляє події перед групуванням.',
+      timeFormat: 'Формат часу',
+      timeFormat24h: '24-годинний (13:00)',
+      timeFormat12h: '12-годинний (1:00 PM)',
+      timeFormatHelp: 'Як показується час на осі часової шкали та у спливаючих підказках подій.',
     },
     landingPage: {
       title: 'Стартова сторінка',
@@ -211,6 +215,7 @@ export default {
       help1: 'Застосунки або заголовки за цим regex ніколи не будуть позначені як AFK.',
       help2:
         'Корисно для зустрічей або ігор з геймпадом, коли немає вводу з клавіатури/миші. Порожній рядок вимикає правило.',
+      caseSensitive: 'Регістр літер має збігатися: zoom не відповідає Zoom.',
       example: 'Приклад виразу:',
       invalid: 'Некоректний шаблон',
       tooBroad: 'Занадто широкий шаблон',
@@ -477,6 +482,7 @@ export default {
     invalidForm: 'Некоректні дані форми: {errors}',
     errIdNotUnique: 'ID не унікальний',
     errMissingId: 'Немає ID',
+    errIdReserved: 'ID "default" зарезервований',
     errMissingName: 'Немає назви',
   },
   activityView: {
@@ -552,6 +558,8 @@ export default {
       'Коліщатко — масштаб, свайп/горизонтальна прокрутка — панорама, стрілки — навігація',
     loading: 'Завантаження…',
     categorizedRow: 'За категоріями',
+    loadError: 'Не вдалося завантажити події для цього діапазону.',
+    retry: 'Повторити',
   },
   stopwatch: {
     title: 'Секундомір',
@@ -643,7 +651,7 @@ export default {
     },
     categoryTree: { showPercent: 'Показувати відсотки' },
     selectCategories: {
-      chooseTag: 'Оберіть тег…',
+      chooseTag: 'Оберіть категорію…',
       customRegex: 'Власний регулярний вираз',
       useExisting: 'Використати наявні категорії',
     },
@@ -712,6 +720,7 @@ export default {
       duration: 'Тривалість',
       key: 'Ключ',
       value: 'Значення',
+      endBeforeStart: 'Кінець раніше за початок. Виправте час, щоб зберегти.',
     },
     visualizations: { bundleIds: 'Bundle ID-и' },
     eventList: {
@@ -954,6 +963,8 @@ export default {
       rule: 'Правило',
       type: 'Тип',
       pattern: 'Шаблон',
+      addPattern: 'Додати шаблон',
+      removePattern: 'Видалити шаблон {number}',
       caseInsensitive: 'Без урахування регістру',
       matchFields: 'Поля для зіставлення',
       matchFieldsHelp: 'Залиште порожнім, щоб зіставляти всі рядкові поля (типово).',
@@ -964,6 +975,8 @@ export default {
       score: 'Оцінка',
       invalidScore:
         'Введіть скінченне число або виберіть «Успадкувати оцінку батьківської». Замість 1,125 введіть 1.125 для десяткового числа або 1125 для цілого.',
+      scoreHint:
+        'Оцінки підсумовуються у візуалізації «{score}». Щоб показати її на сторінці «{activity}», натисніть «{editView}», потім «{addVisualization}» і виберіть «{score}» у меню налаштувань нової панелі. Натисніть «{save}», щоб вона залишилася.',
       remove: 'Видалити категорію',
       noRule: 'Без правила',
       none: 'Немає',
@@ -1023,6 +1036,7 @@ export default {
       none: 'немає',
       groupByCategory: 'Групувати за категорією',
       groupByBucketType: 'Групувати за типом bucket',
+      showCategorizedRow: 'Показувати рядок «За категоріями»',
       groupedEvents: '{count} подій · {duration}',
       collapseGroups: 'Згорнути групи',
       groupBreakdown: 'Розподіл активності',

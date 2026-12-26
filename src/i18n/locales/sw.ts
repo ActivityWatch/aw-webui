@@ -113,6 +113,11 @@ export default {
       groupGranularity: 'Panga matukio mafupi (sekunde)',
       groupGranularityHelp:
         'Huunganisha matukio mafupi yanayofuatana katika makundi ya muda huu. Weka 0 kuzima upangaji. Kichujio cha muda cha ratiba hubaki huru na huondoa matukio kabla ya kuyapanga.',
+      timeFormat: 'Muundo wa saa',
+      timeFormat24h: 'Saa 24 (13:00)',
+      timeFormat12h: 'Saa 12 (1:00 PM)',
+      timeFormatHelp:
+        'Jinsi nyakati zinavyoonyeshwa kwenye mhimili wa rekodi ya matukio na katika vidokezo vya matukio.',
     },
     landingPage: {
       title: 'Ukurasa wa kuingia',
@@ -159,6 +164,7 @@ export default {
         'Programu au majina yanayolingana na usemi huu wa kawaida hayatahesabiwa kamwe kama AFK.',
       help2:
         'Inaweza kutumika kuhesabu muda kama unaofanya kazi, licha ya kutokuwa na ingizo (kama mikutano, au michezo yenye vidhibiti). Mfuatano tupu unaizima.',
+      caseSensitive: 'Herufi kubwa na ndogo lazima zilingane: zoom hailingani na Zoom.',
       example: 'Mfano wa usemi:',
       invalid: 'Mfumo batili',
       tooBroad: 'Mfumo pana sana',
@@ -257,7 +263,7 @@ export default {
       category: 'Kategoria',
       all: 'Yote',
       categoryHelp:
-        'Oanisha jina la kategoria katika sheria zako za upangaji wa AW, au tumia Yote kwa wakati wote.',
+        'Oanisha jina la kategoria katika sheria zako za upangaji wa AW, au tumia "All" kwa wakati wote.',
       thresholds: 'Vizingiti',
       thresholdsPlaceholder: 'mfano 60, 120, 240',
       thresholdsHelp:
@@ -485,6 +491,7 @@ export default {
     invalidForm: 'Ingizo batili la fomu: {errors}',
     errIdNotUnique: 'Kitambulisho si cha kipekee',
     errMissingId: 'Kitambulisho kinakosekana',
+    errIdReserved: '"default" imehifadhiwa',
     errMissingName: 'Jina linakosekana',
   },
   activityView: {
@@ -560,6 +567,8 @@ export default {
     scrollHint: 'Tembeza kukuza, swipe/tembeza kwa usawa kupanua, vitufe vya mshale kuelekeza',
     loading: 'Inapakia...',
     categorizedRow: 'Iliyopangwa',
+    loadError: 'Imeshindwa kupakia matukio ya masafa haya.',
+    retry: 'Jaribu tena',
   },
   stopwatch: {
     title: 'Saa ya Kuhesabu',
@@ -652,7 +661,7 @@ export default {
     },
     categoryTree: { showPercent: 'Onyesha asilimia' },
     selectCategories: {
-      chooseTag: 'Chagua lebo...',
+      chooseTag: 'Chagua kategoria...',
       customRegex: 'Regex maalum',
       useExisting: 'Tumia kategoria zilizopo',
     },
@@ -724,6 +733,7 @@ export default {
       duration: 'Muda',
       key: 'Ufunguo',
       value: 'Thamani',
+      endBeforeStart: 'Mwisho uko kabla ya mwanzo. Rekebisha nyakati ili kuhifadhi.',
     },
     visualizations: { bundleIds: 'Vitambulisho vya Bundle' },
     eventList: {
@@ -969,6 +979,8 @@ export default {
       rule: 'Sheria',
       type: 'Aina',
       pattern: 'Mfumo',
+      addPattern: 'Ongeza mfumo',
+      removePattern: 'Ondoa mfumo {number}',
       caseInsensitive: 'Bila kuzingatia herufi kubwa/ndogo',
       matchFields: 'Sehemu za kulinganisha',
       matchFieldsHelp: 'Acha tupu kulinganisha kila sehemu ya mfuatano (chaguo-msingi).',
@@ -979,6 +991,8 @@ export default {
       score: 'Alama',
       invalidScore:
         'Weka nambari yenye kikomo au uchague “Rithi alama ya mzazi”. Badala ya 1,125, tumia 1.125 kwa nambari ya desimali au 1125 kwa nambari kamili.',
+      scoreHint:
+        'Alama hujumlishwa katika taswira ya “{score}”. Ili kuionyesha kwenye ukurasa wa “{activity}”, bofya “{editView}”, kisha “{addVisualization}”, na uchague “{score}” kutoka kwenye menyu ya mipangilio ya paneli mpya. Bofya “{save}” ili kuihifadhi.',
       remove: 'Ondoa kategoria',
       noRule: 'Hakuna sheria',
       none: 'Hakuna',
@@ -1038,6 +1052,7 @@ export default {
       none: 'hakuna',
       groupByCategory: 'Panga kwa kategoria',
       groupByBucketType: 'Panga kwa aina ya bucket',
+      showCategorizedRow: 'Onyesha safu ya "Iliyopangwa"',
       groupedEvents: 'Matukio {count} · {duration}',
       collapseGroups: 'Kunja makundi',
       groupBreakdown: 'Mchanganuo wa shughuli',

@@ -112,6 +112,10 @@ export default {
       groupGranularity: 'تجميع الأحداث القصيرة (بالثواني)',
       groupGranularityHelp:
         'يجمع الأحداث القصيرة المتتالية في مجموعات بهذه المدة. اضبط القيمة على 0 لإيقاف التجميع. يظل مرشّح المدة في الخط الزمني مستقلاً ويزيل الأحداث قبل التجميع.',
+      timeFormat: 'تنسيق الوقت',
+      timeFormat24h: '24 ساعة (13:00)',
+      timeFormat12h: '12 ساعة (1:00 PM)',
+      timeFormatHelp: 'طريقة عرض الأوقات على محور المخطط الزمني وفي تلميحات الأحداث.',
     },
     landingPage: {
       title: 'صفحة البداية',
@@ -158,6 +162,7 @@ export default {
         'لن تُحتسب التطبيقات أو العناوين المطابقة لهذا التعبير النمطي على أنها في حالة خمول (AFK) أبدًا.',
       help2:
         'يمكن استخدامه لاحتساب الوقت كنشاط رغم عدم وجود إدخال (مثل الاجتماعات أو الألعاب بأذرع التحكم). تؤدي القيمة الفارغة إلى تعطيله.',
+      caseSensitive: 'يجب أن تتطابق الأحرف الكبيرة والصغيرة: zoom لا يطابق Zoom.',
       example: 'مثال على تعبير نمطي:',
       invalid: 'نمط غير صالح',
       tooBroad: 'النمط واسع جدًا',
@@ -252,7 +257,7 @@ export default {
       labelPlaceholder: 'مثال: العمل',
       category: 'الفئة',
       all: 'الكل',
-      categoryHelp: 'طابق اسم الفئة في قواعد التصنيف في AW، أو استخدم "الكل" للوقت الإجمالي.',
+      categoryHelp: 'طابق اسم الفئة في قواعد التصنيف في AW، أو استخدم "All" للوقت الإجمالي.',
       thresholds: 'الحدود',
       thresholdsPlaceholder: 'مثال: 60، 120، 240',
       thresholdsHelp: 'دقائق صحيحة موجبة مفصولة بفواصل. يُطلق إشعار عند تجاوز كل حد.',
@@ -474,6 +479,7 @@ export default {
     invalidForm: 'إدخال النموذج غير صالح: {errors}',
     errIdNotUnique: 'المعرّف غير فريد',
     errMissingId: 'المعرّف مفقود',
+    errIdReserved: '"default" محجوز',
     errMissingName: 'الاسم مفقود',
   },
   activityView: {
@@ -548,6 +554,8 @@ export default {
     scrollHint: 'مرّر للتكبير والتصغير، واسحب أو مرّر أفقيًا للتحريك، واستخدم مفاتيح الأسهم للتنقل',
     loading: 'جارٍ التحميل...',
     categorizedRow: 'مصنّف',
+    loadError: 'تعذر تحميل الأحداث لهذا النطاق.',
+    retry: 'إعادة المحاولة',
   },
   stopwatch: {
     title: 'ساعة الإيقاف',
@@ -639,7 +647,7 @@ export default {
     },
     categoryTree: { showPercent: 'عرض النسبة المئوية' },
     selectCategories: {
-      chooseTag: 'اختر وسمًا...',
+      chooseTag: 'اختر فئة...',
       customRegex: 'regex مخصص',
       useExisting: 'استخدام الفئات الحالية',
     },
@@ -709,6 +717,7 @@ export default {
       duration: 'المدة',
       key: 'المفتاح',
       value: 'القيمة',
+      endBeforeStart: 'النهاية قبل البداية. صحّح الأوقات للحفظ.',
     },
     visualizations: { bundleIds: 'معرّفات الحزم' },
     eventList: {
@@ -948,6 +957,8 @@ export default {
       rule: 'القاعدة',
       type: 'النوع',
       pattern: 'النمط',
+      addPattern: 'إضافة نمط',
+      removePattern: 'إزالة النمط {number}',
       caseInsensitive: 'غير حساس لحالة الأحرف',
       matchFields: 'حقول المطابقة',
       matchFieldsHelp: 'اتركه فارغًا لمطابقة كل حقول النصوص (الافتراضي).',
@@ -958,6 +969,8 @@ export default {
       score: 'الدرجة',
       invalidScore:
         'أدخل عددًا محدودًا أو اختر «وراثة درجة الأصل». بدلًا من 1,125، اكتب 1.125 للعدد العشري أو 1125 للعدد الصحيح.',
+      scoreHint:
+        'تُجمع الدرجات في عرض «{score}». لإظهاره في صفحة «{activity}»، انقر على «{editView}» ثم «{addVisualization}»، واختر «{score}» من قائمة إعدادات اللوحة الجديدة. انقر على «{save}» للاحتفاظ به.',
       remove: 'إزالة الفئة',
       noRule: 'بدون قاعدة',
       none: 'بلا',
@@ -1017,6 +1030,7 @@ export default {
       none: 'بلا',
       groupByCategory: 'التجميع حسب الفئة',
       groupByBucketType: 'التجميع حسب نوع الـ bucket',
+      showCategorizedRow: 'إظهار صف «مصنّف»',
       groupedEvents: '{count} أحداث · {duration}',
       collapseGroups: 'طي المجموعات',
       groupBreakdown: 'تفصيل الأنشطة',

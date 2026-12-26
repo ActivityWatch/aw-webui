@@ -38,6 +38,8 @@ describe('i18n', () => {
     expect(isAppLocale('id')).toBe(true);
     expect(isAppLocale('id-ID')).toBe(false);
     expect(isAppLocale('sw')).toBe(true);
+    expect(isAppLocale('ko')).toBe(true);
+    expect(isAppLocale('ko-KR')).toBe(false);
     expect(isAppLocale('zh-TW')).toBe(true);
     expect(isAppLocale('zh-Hant')).toBe(false);
     expect(isAppLocale('')).toBe(false);
@@ -392,6 +394,21 @@ describe('i18n', () => {
     expect(localStorage.getItem('locale')).toBe('bn');
   });
 
+  // The total-time alert matches the literal category "All" (aw-notify-rs and
+  // aw-android compare it verbatim), so the help must not translate it.
+  // zh-CN instead says to leave the field empty, which saves "All".
+  test('notification help names the literal All category in every locale', async () => {
+    const { setAppLocale, i18n, SUPPORTED } = await loadI18n();
+    for (const locale of SUPPORTED) {
+      if (locale === 'zh-CN') continue;
+      await setAppLocale(locale);
+      expect([locale, i18n.t('settings.notifications.categoryHelp')]).toEqual([
+        locale,
+        expect.stringMatching(/\bAll\b/),
+      ]);
+    }
+  });
+
   test('Bengali notification help preserves the literal total-time category', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('bn');
@@ -493,7 +510,7 @@ describe('i18n', () => {
 
   test('initial locale falls back to en', async () => {
     Object.defineProperty(navigator, 'language', {
-      value: 'ko-KR',
+      value: 'it-IT',
       configurable: true,
     });
     const { i18n } = await loadI18n();
@@ -524,6 +541,24 @@ describe('i18n', () => {
     expect(i18n.t('common.save')).toBe('Hifadhi');
     expect(document.documentElement.lang).toBe('sw');
     expect(localStorage.getItem('locale')).toBe('sw');
+  });
+
+  test('initial locale detects Korean browser language', async () => {
+    Object.defineProperty(navigator, 'language', {
+      value: 'ko-KR',
+      configurable: true,
+    });
+    const { i18n } = await loadI18n();
+    expect(i18n.locale).toBe('ko');
+  });
+
+  test('setAppLocale switches to Korean messages', async () => {
+    const { setAppLocale, i18n } = await loadI18n();
+    await setAppLocale('ko');
+    expect(i18n.locale).toBe('ko');
+    expect(i18n.t('common.save')).toBe('저장');
+    expect(document.documentElement.lang).toBe('ko');
+    expect(localStorage.getItem('locale')).toBe('ko');
   });
 
   test.each([

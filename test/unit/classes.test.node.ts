@@ -2,6 +2,27 @@ import * as classes from '~/util/classes';
 import { IEvent } from '~/util/interfaces';
 import { Category } from '~/util/classes';
 
+describe('empty category parents', () => {
+  test.each([
+    [undefined, true],
+    [{}, true],
+    [{ color: undefined, score: undefined }, true],
+    [{ color: null, score: null }, true],
+    [{ score: 0 }, false],
+    [{ color: '#123456' }, false],
+    [{ custom: false }, false],
+    [{ custom: '' }, false],
+  ])('only considers unset metadata disposable: %j', (data, empty) => {
+    expect(classes.isEmptyCategoryParent({ name: ['Parent'], rule: { type: null }, data })).toBe(
+      empty
+    );
+  });
+
+  test('an explicit category is never disposable, even without metadata', () => {
+    expect(classes.isEmptyCategoryParent({ name: ['Parent'], rule: { type: 'none' } })).toBe(false);
+  });
+});
+
 const testClasses: Category[] = [
   { name: ['Test', 'Subtest'], rule: { type: 'regex', regex: 'subtest' } },
   { name: ['Test', 'Subtest', 'Subsubtest'], rule: { type: 'regex', regex: 'subsubtest' } },
@@ -222,6 +243,117 @@ test.each<[string, string, string[] | null]>([
   expect(classified.data.$category).toEqual(expected ?? ['Uncategorized']);
 });
 
+// `vim` and `aw-` must not match inside longer words. Titles contain such words
+// ('law-abiding'), and web addresses do all the time.
+test.each<[string, string, string[] | null]>([
+  ['Firefox', 'A guide for law-abiding drone pilots', null],
+  ['Firefox', 'https://www.joelonsoftware.com/2002/11/11/the-law-of-leaky-abstractions/', null],
+  ['Firefox', 'https://vimeo.com/12345', null],
+  ['Firefox', 'aw-server-rust/README.md', ['Work', 'Programming', 'ActivityWatch']],
+  ['aw-qt', 'Settings', ['Work', 'Programming', 'ActivityWatch']],
+  ['Firefox', 'https://github.com/x/aw-webui', ['Work', 'Programming', 'ActivityWatch']],
+  ['nvim', 'main.c', ['Work', 'Programming']],
+  ['Alacritty', '~/.vimrc', ['Work', 'Programming']],
+  ['Alacritty', 'vimdiff a.c b.c', ['Work', 'Programming']],
+  ['Gvimdiff', 'a.c', ['Work', 'Programming']],
+  ['Alacritty', 'vimtutor', ['Work', 'Programming']],
+])('default vim and aw- rules for app=%s title=%s', (app, title, expected) => {
+  const event: IEvent = { timestamp: '', duration: 1, data: { app, title } };
+  const [classified] = classes.classifyEvents([event], classes.defaultCategories);
+  expect(classified.data.$category).toEqual(expected ?? ['Uncategorized']);
+});
+
+// Common office, design, terminal, and meeting apps match, while anchored
+// ordinary words (Terminal, kitty, Notion, Zoom) do not false-positive in prose.
+test.each<[string, string, string[] | null]>([
+  ['Microsoft Word', 'Report.docx', ['Work']],
+  ['EXCEL.EXE', 'budget.xlsx', ['Work']],
+  ['Notion', 'Q4 Notes', ['Work']],
+  ['Firefox', 'A strange notion about calendars', null],
+  ['Terminal', 'zsh', ['Work', 'Programming']],
+  ['kitty', 'fish', ['Work', 'Programming']],
+  ['Firefox', 'Airport terminal map', null],
+  ['Firefox', 'Cute kitty photos', null],
+  ['PyCharm', 'app.py', ['Work', 'Programming']],
+  ['pycharm64.exe', 'myproj – app.py', ['Work', 'Programming']],
+  ['idea64.exe', 'myproj – Main.java', ['Work', 'Programming']],
+  ['jetbrains-idea', 'myproj – Main.java', ['Work', 'Programming']],
+  ['org.wezfurlong.wezterm', 'fish', ['Work', 'Programming']],
+  ['alacritty.exe', 'fish', ['Work', 'Programming']],
+  ['WindowsTerminal.exe', 'PowerShell', ['Work', 'Programming']],
+  ['dbeaver.exe', 'orders', ['Work', 'Programming']],
+  ['Postman.exe', 'My Workspace', ['Work', 'Programming']],
+  ['Firefox', 'Postman Pat - Wikipedia', null],
+  ['Acrobat.exe', 'paper.pdf', ['Work']],
+  ['Adobe Acrobat Reader', 'paper.pdf', ['Work']],
+  ['Firefox', 'Acrobatics - Wikipedia', null],
+  ['Illustrator.exe', 'logo.ai', ['Work', 'Image']],
+  ['Adobe Illustrator', 'logo.ai', ['Work', 'Image']],
+  ['Adobe Photoshop 2026', 'banner.psd', ['Work', 'Image']],
+  ['Photoshop.exe', 'banner.psd', ['Work', 'Image']],
+  ['Figma.exe', 'Landing Page', ['Work', 'Image']],
+  ['Firefox', 'Landing Page – Figma', ['Work', 'Image']],
+  // Windows and Linux browsers add their own name after the page title
+  ['chrome.exe', 'Landing Page – Figma - Google Chrome', ['Work', 'Image']],
+  ['firefox', 'Landing Page – Figma — Mozilla Firefox', ['Work', 'Image']],
+  [
+    'msedge.exe',
+    'Landing Page – Figma and 3 more pages - Personal - Microsoft Edge',
+    ['Work', 'Image'],
+  ],
+  ['Firefox', 'Photoshop tutorial for beginners - YouTube', ['Media', 'Video']],
+  ['Firefox', 'Figma tips : r/design - reddit', ['Media', 'Social Media']],
+  ['Firefox', 'Illustrator - Wikipedia', null],
+  ['Figma', 'Landing Page', ['Work', 'Image']],
+  ['Adobe Photoshop', 'banner.psd', ['Work', 'Image']],
+  ['Firefox', 'Netflix - Watch TV Shows', ['Media', 'Video']],
+  ['Zoom', 'Weekly Standup', ['Comms', 'IM']],
+  ['zoom.us', 'Zoom Meeting', ['Comms', 'IM']],
+  ['Zoom.exe', 'Zoom Meeting', ['Comms', 'IM']],
+  ['zoom', 'Zoom Meeting', ['Comms', 'IM']],
+  ['Notion.exe', 'Q4 Notes', ['Work']],
+  ['Microsoft Teams', 'Design Sync', ['Comms', 'IM']],
+  ['Firefox', 'How to zoom in on a photo', null],
+])('default common-app rule for app=%s title=%s', (app, title, expected) => {
+  const event: IEvent = { timestamp: '', duration: 1, data: { app, title } };
+  const cat = classes.matchString(`${app}\n${title}`, classes.defaultCategories, event);
+  expect(cat?.name ?? null).toEqual(expected);
+
+  const [classified] = classes.classifyEvents([event], classes.defaultCategories);
+  expect(classified.data.$category).toEqual(expected ?? ['Uncategorized']);
+});
+
+// As saved by v0.14.5 (vim and aw- unbounded), and as saved after the word
+// boundaries but before the office and design apps.
+test.each([
+  [
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+    'ActivityWatch|aw-',
+  ],
+  [
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc|diff|tutor)?\\b|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+    'ActivityWatch|\\baw-',
+  ],
+])(
+  'classesLookUnconfigured recognizes previous defaults before office/design apps (%s)',
+  (programming, activitywatch) => {
+    const prevDefaults = classes.defaultCategories.map(cat => {
+      const key = cat.name.join('>');
+      const prevRegex: Record<string, string> = {
+        Work: 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian',
+        'Work>Programming': programming,
+        'Work>Programming>ActivityWatch': activitywatch,
+        'Work>Image': 'GIMP|Inkscape',
+        'Media>Video': 'YouTube|Plex|VLC',
+        'Comms>IM':
+          'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
+      };
+      return prevRegex[key] ? { ...cat, rule: { ...cat.rule, regex: prevRegex[key] } } : cat;
+    });
+    expect(classes.classesLookUnconfigured(prevDefaults)).toBe(true);
+  }
+);
+
 test('reuses regex objects while respecting in-place rule edits', () => {
   const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex: '^vim$' } }];
   const construct = jest.spyOn(global, 'RegExp');
@@ -310,5 +442,33 @@ describe('default category carry for common apps (#495)', () => {
 
     expect(JSON.stringify(custom)).toBe(customBefore);
     expect(JSON.stringify(classes.defaultCategories)).toBe(defaultsBefore);
+  });
+});
+
+describe('category rules whose regex JS cannot compile (#1405)', () => {
+  const cat = (name: string, regex: string): Category => ({
+    name: [name],
+    rule: { type: 'regex', regex },
+  });
+
+  beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => undefined));
+  afterEach(() => jest.restoreAllMocks());
+
+  test.each(['(?i)youtube', '['])(
+    'matchString skips the uncompilable rule %s and still matches other categories',
+    bad => {
+      const cats = [cat('Good', 'github'), cat('Bad', bad)];
+      expect(() => classes.matchString('github.com', cats)).not.toThrow();
+      expect(classes.matchString('github.com', cats)?.name).toEqual(['Good']);
+      expect(classes.matchString('youtube', cats)).toBeNull();
+      expect(console.warn).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  test('an edited rule is recompiled once its pattern becomes valid', () => {
+    const rule = cat('Fixable', '[');
+    expect(classes.matchString('abc', [rule])).toBeNull();
+    rule.rule.regex = 'abc';
+    expect(classes.matchString('abc', [rule])?.name).toEqual(['Fixable']);
   });
 });

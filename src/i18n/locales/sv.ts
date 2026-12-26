@@ -113,6 +113,10 @@ export default {
       groupGranularity: 'Gruppera korta händelser (sekunder)',
       groupGranularityHelp:
         'Samlar korta händelser i följd i grupper med denna längd. Ange 0 för att stänga av grupperingen. Tidslinjens längdfilter är oberoende och tar bort händelser före grupperingen.',
+      timeFormat: 'Tidsformat',
+      timeFormat24h: '24-timmars (13:00)',
+      timeFormat12h: '12-timmars (1:00 PM)',
+      timeFormatHelp: 'Hur klockslag visas på tidslinjens axel och i händelsernas inforutor.',
     },
     landingPage: {
       title: 'Startsida',
@@ -157,6 +161,7 @@ export default {
       help1: 'Appar eller titlar som matchar detta reguljära uttryck räknas aldrig som AFK.',
       help2:
         'Kan användas för att räkna tid som aktiv trots avsaknad av inmatning (t.ex. möten eller spel med handkontroll). En tom sträng inaktiverar funktionen.',
+      caseSensitive: 'Stora och små bokstäver måste stämma: zoom matchar inte Zoom.',
       example: 'Exempel på uttryck:',
       invalid: 'Ogiltigt mönster',
       tooBroad: 'Mönstret är för brett',
@@ -485,6 +490,7 @@ export default {
     invalidForm: 'Ogiltig formulärinmatning: {errors}',
     errIdNotUnique: 'ID:t är inte unikt',
     errMissingId: 'ID saknas',
+    errIdReserved: '"default" är reserverat',
     errMissingName: 'Namn saknas',
   },
   activityView: {
@@ -560,6 +566,8 @@ export default {
       'Rulla för att zooma, svep/rulla horisontellt för att panorera, använd piltangenterna för att navigera',
     loading: 'Läser in...',
     categorizedRow: 'Kategoriserat',
+    loadError: 'Det gick inte att läsa in händelser för det här intervallet.',
+    retry: 'Försök igen',
   },
   stopwatch: {
     title: 'Stoppur',
@@ -653,7 +661,7 @@ export default {
       showPercent: 'Visa procent',
     },
     selectCategories: {
-      chooseTag: 'Välj en tagg...',
+      chooseTag: 'Välj en kategori...',
       customRegex: 'Anpassat regex',
       useExisting: 'Använd befintliga kategorier',
     },
@@ -727,6 +735,7 @@ export default {
       duration: 'Varaktighet',
       key: 'Nyckel',
       value: 'Värde',
+      endBeforeStart: 'Slutet ligger före starten. Rätta tiderna för att spara.',
     },
     visualizations: {
       bundleIds: 'Bundle-ID:n',
@@ -975,6 +984,8 @@ export default {
       rule: 'Regel',
       type: 'Typ',
       pattern: 'Mönster',
+      addPattern: 'Lägg till mönster',
+      removePattern: 'Ta bort mönster {number}',
       caseInsensitive: 'Skiftlägesokänslig',
       matchFields: 'Matchningsfält',
       matchFieldsHelp: 'Lämna tomt för att matcha alla strängfält (standard).',
@@ -985,6 +996,8 @@ export default {
       score: 'Poäng',
       invalidScore:
         'Ange ett ändligt tal eller välj Ärv överordnads poäng. Skriv 1.125 för ett decimaltal eller 1125 för ett heltal i stället för 1,125.',
+      scoreHint:
+        'Poängen summeras i visualiseringen {score}. Visa den på sidan {activity} genom att klicka på {editView} och sedan {addVisualization}, och välj {score} i den nya panelens inställningsmeny. Klicka på {save} för att behålla den.',
       remove: 'Ta bort kategori',
       noRule: 'Ingen regel',
       none: 'Ingen',
@@ -1046,6 +1059,7 @@ export default {
       none: 'ingen',
       groupByCategory: 'Gruppera efter kategori',
       groupByBucketType: 'Gruppera efter buckettyp',
+      showCategorizedRow: 'Visa raden ”Kategoriserat”',
       groupedEvents: '{count} händelser · {duration}',
       collapseGroups: 'Fäll ihop grupper',
       groupBreakdown: 'Aktivitetsfördelning',

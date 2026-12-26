@@ -14,15 +14,18 @@ div
     | {{ $t('settings.language.machineTranslatedNote') }}
     = ' '
     a(href="https://github.com/ActivityWatch/aw-webui/issues" target="_blank" rel="noopener noreferrer") {{ $t('settings.language.contributeTranslation') }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 
 <script lang="ts">
 import { mapState } from 'pinia';
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 import { LANGUAGE_NAMES, SUPPORTED, isAppLocale, setAppLocale } from '~/i18n';
 
 export default {
   name: 'LanguageSettings',
+  mixins: [settingsSave],
   data() {
     return { locales: SUPPORTED, languageNames: LANGUAGE_NAMES };
   },
@@ -38,7 +41,7 @@ export default {
           return;
         }
         const store = useSettingsStore();
-        store.update({ locale: value });
+        this.saveSetting('locale', value);
         setAppLocale(value).then(applied => {
           // A failed download keeps the previous language, so don't let the selector
           // claim a language the UI is not showing. The preference is already stored

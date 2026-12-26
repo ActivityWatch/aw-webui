@@ -90,7 +90,7 @@ describe('SupporterSettings', () => {
     wrapper.destroy();
     // Settings.init() reloads the persisted value on each route entry.
     await store.load();
-    expect(store.supporter).toBe(false);
+    expect(store.supporter).toBe(true); // Pending local choice survives the route-entry reload.
     wrapper = shallowMount(SupporterSettings, {
       localVue,
       pinia,

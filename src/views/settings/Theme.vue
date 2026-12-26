@@ -18,6 +18,7 @@ div
         .aw-loading {{ $t('common.loading') }}
   small.text-muted
     | {{ $t('settings.theme.help') }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 
 <script lang="ts">
@@ -25,11 +26,13 @@ import 'vue-awesome/icons/desktop';
 import 'vue-awesome/icons/sun';
 import 'vue-awesome/icons/moon';
 import { mapState } from 'pinia';
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
 
 export default {
   name: 'Theme',
+  mixins: [settingsSave],
   data() {
     return {
       themeOptions: [
@@ -48,10 +51,7 @@ export default {
       },
       set(value) {
         console.log('Set theme to ' + value);
-        const settingsStore = useSettingsStore();
-        settingsStore.update({
-          theme: value,
-        });
+        this.saveSetting('theme', value);
 
         // Determine the actual theme to apply
         const detectedTheme = value === 'auto' ? detectPreferredTheme() : value;

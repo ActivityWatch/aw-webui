@@ -12,6 +12,17 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      # Its packages must share a major version; one bumped alone can't install.
+      fullcalendar:
+        patterns: ["@fullcalendar/*"]
+    ignore:
+      # vue-i18n 9+ needs Vue 3: revisit with the Vue 3 move (#1012).
+      - dependency-name: "vue-i18n"
+        update-types: ["version-update:semver-major"]
+      # Babel 8 needs @babel/core 8, which @vue/cli-plugin-babel 5 doesn't support.
+      - dependency-name: "@babel/*"
+        update-types: ["version-update:semver-major"]
 
   # Maintain submodule versions
   - package-ecosystem: "gitsubmodule"

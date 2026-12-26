@@ -307,12 +307,13 @@ div
   // day-split week/month views) report their progress; show it for all of
   // them, not only for All time. Kept outside the v-if/v-else-if chain
   // below so the period-usage chart stays mounted while loading.
-  b-progress.mb-2(
-    v-if="activityStore.progress && activityStore.progress.total > 1"
-    :value="activityStore.progress.done"
-    :max="activityStore.progress.total"
-    height="0.5rem"
-  )
+  .activity-progress-slot
+    b-progress(
+      v-if="activityStore.progress && activityStore.progress.total > 1"
+      :value="activityStore.progress.done"
+      :max="activityStore.progress.total"
+      height="0.25rem"
+    )
   div.mb-2.small.text-muted(v-if="periodLength === 'all'")
     span(:title="$t('activity.allTimeSlowHint')") 🐌 {{ $t('activity.allTimeSlowHint') }}
   // Neighbouring periods of a custom range aren't meaningful, and 31 of
@@ -425,7 +426,16 @@ div
   // row-gap kicks in only when items wrap to a second line, so the
   // single-row case stays compact without piling mb-2 on every child.
   row-gap: 0.5rem;
-  margin-bottom: 0.5rem;
+}
+
+// Reuse the toolbar's half-rem gap while the query is in flight.
+.activity-progress-slot {
+  height: 0.5rem;
+  padding-block: 0.125rem;
+
+  .progress {
+    background-color: rgba(128, 128, 128, 0.2);
+  }
 }
 
 .device-breakdown-toggle {
@@ -649,6 +659,10 @@ export default {
       // Bumped only when the reporting day really changes (see syncDayClock), so
       // computeds that read it are invalidated at the day boundary and nowhere else.
       dayClock: 0,
+      // The notice above the tabs as of the last finished query, and the device
+      // and period it was for. A refresh of the same period keeps it on screen
+      // until the new result is in, so the tabs don't move while loading.
+      settledDiagnostic: null as { key: string; value: ActivityDiagnostic | null } | null,
       // Force flag handed from a refresh() that deferred to the timeperiod watcher.
       deferredRolloverForce: false,
       navigationTimer: null as ReturnType<typeof setInterval> | null,
@@ -848,15 +862,34 @@ export default {
       if (['range', 'interval', 'all'].includes(this.periodLength) || !this.date) return false;
       return !moment(this.date, 'YYYY-MM-DD', true).isValid();
     },
-    activityDiagnostic: function (): ActivityDiagnostic | null {
+    activityQueryComplete: function (): boolean {
+      return this.activityStore.loaded && this.activityStore.window.top_apps !== null;
+    },
+    activityDiagnosticKey: function (): string {
+      return JSON.stringify([this.host, this.timeperiod]);
+    },
+    currentActivityDiagnostic: function (): ActivityDiagnostic | null {
       return diagnoseActivity({
         host: this.host,
         buckets: this.bucketsStore.buckets,
         isMultidevice: this.isMultidevice,
         isMobile: this.isMobileHost(this.host),
-        queryComplete: this.activityStore.loaded && this.activityStore.window.top_apps !== null,
+        queryComplete: this.activityQueryComplete,
         rawWindowDuration: this.activityStore.window.raw_duration,
       });
+    },
+    activityDiagnostic: function (): ActivityDiagnostic | null {
+      const settled = this.settledDiagnostic;
+      // Only while loading: a failed load must not leave the old notice up.
+      if (
+        this.refreshing &&
+        !this.activityQueryComplete &&
+        settled &&
+        settled.key === this.activityDiagnosticKey
+      ) {
+        return settled.value;
+      }
+      return this.currentActivityDiagnostic;
     },
     activityDiagnosticMessage: function (): string {
       if (!this.activityDiagnostic) return '';
@@ -1109,6 +1142,8 @@ export default {
     },
   },
   watch: {
+    currentActivityDiagnostic: 'settleActivityDiagnostic',
+    activityQueryComplete: 'settleActivityDiagnostic',
     hostPriorityKey() {
       // moveHost refreshes after save: an early refresh aborts the shared
       // client's in-flight settings request, losing persistence on reload.
@@ -1175,6 +1210,7 @@ export default {
     this.navigationTimer = setInterval(this.updateNavigationClock, 60000);
     window.addEventListener('focus', this.updateNavigationClock);
     document.addEventListener('visibilitychange', this.updateNavigationClock);
+    document.addEventListener('focusin', this.updateNavigationClock);
   },
 
   mounted: async function () {
@@ -1195,12 +1231,29 @@ export default {
     if (this.navigationTimer !== null) clearInterval(this.navigationTimer);
     window.removeEventListener('focus', this.updateNavigationClock);
     document.removeEventListener('visibilitychange', this.updateNavigationClock);
+    document.removeEventListener('focusin', this.updateNavigationClock);
     this.priorityDisposed = true;
     // Cancels pending requests and resets store
     await this.activityStore.reset();
   },
 
   methods: {
+    settleActivityDiagnostic: function () {
+      if (!this.activityQueryComplete) return;
+      // After a host or period switch this watcher runs before the new load
+      // starts, while the store still holds the previous query's result. Saving
+      // that under the new key would show the old device's notice on the new one.
+      const loaded = this.activityStore.query_options;
+      if (
+        !loaded ||
+        JSON.stringify([loaded.host, loaded.timeperiod]) !== this.activityDiagnosticKey
+      )
+        return;
+      this.settledDiagnostic = {
+        key: this.activityDiagnosticKey,
+        value: this.currentActivityDiagnostic,
+      };
+    },
     // Compares against the cached todayDate, which tracks startOfDay reactively,
     // so a settings change never counts as a day change. Returns true on a change.
     syncDayClock: function (): boolean {
@@ -1757,6 +1810,8 @@ export default {
           this.viewsStore.isViewIdTaken(this.new_view.id),
         ],
         [this.$t('activity.errMissingId').toString(), this.new_view.id === ''],
+        // The view route treats "default" as an alias for the first view
+        [this.$t('activity.errIdReserved').toString(), this.new_view.id === 'default'],
         [this.$t('activity.errMissingName').toString(), this.new_view.name === ''],
       ];
       const errors = checks.filter(([, v]) => v).map(([k]) => k);

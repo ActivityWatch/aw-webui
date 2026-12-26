@@ -113,6 +113,10 @@ export default {
       groupGranularity: 'Kelompokkan event singkat (detik)',
       groupGranularityHelp:
         'Menggabungkan event singkat berturut-turut menjadi kelompok dengan durasi ini. Atur ke 0 untuk menonaktifkan pengelompokan. Filter durasi linimasa tetap terpisah dan menghapus event sebelum pengelompokan.',
+      timeFormat: 'Format waktu',
+      timeFormat24h: '24 jam (13:00)',
+      timeFormat12h: '12 jam (1:00 PM)',
+      timeFormatHelp: 'Cara waktu ditampilkan pada sumbu linimasa dan tooltip event.',
     },
     landingPage: {
       title: 'Halaman awal',
@@ -159,6 +163,7 @@ export default {
         'Aplikasi atau judul yang cocok dengan ekspresi reguler ini tidak akan pernah dihitung sebagai AFK.',
       help2:
         'Dapat digunakan untuk menghitung waktu sebagai aktif meski tanpa input (seperti rapat, atau permainan dengan kontroler). String kosong menonaktifkannya.',
+      caseSensitive: 'Huruf besar dan kecil harus sama: zoom tidak cocok dengan Zoom.',
       example: 'Contoh ekspresi:',
       invalid: 'Pola tidak valid',
       tooBroad: 'Pola terlalu luas',
@@ -255,7 +260,7 @@ export default {
       category: 'Kategori',
       all: 'Semua',
       categoryHelp:
-        'Cocokkan nama kategori di aturan pengategorian AW Anda, atau gunakan Semua untuk total waktu.',
+        'Cocokkan nama kategori di aturan pengategorian AW Anda, atau gunakan "All" untuk total waktu.',
       thresholds: 'Ambang batas',
       thresholdsPlaceholder: 'mis. 60, 120, 240',
       thresholdsHelp:
@@ -483,6 +488,7 @@ export default {
     invalidForm: 'Input formulir tidak valid: {errors}',
     errIdNotUnique: 'ID tidak unik',
     errMissingId: 'ID belum diisi',
+    errIdReserved: '"default" dicadangkan',
     errMissingName: 'Nama belum diisi',
   },
   activityView: {
@@ -558,6 +564,8 @@ export default {
       'Gulir untuk zoom, geser/gulir horizontal untuk menggeser, tombol panah untuk bernavigasi',
     loading: 'Memuat...',
     categorizedRow: 'Terkategori',
+    loadError: 'Tidak dapat memuat peristiwa untuk rentang ini.',
+    retry: 'Coba lagi',
   },
   stopwatch: {
     title: 'Stopwatch',
@@ -650,7 +658,7 @@ export default {
     },
     categoryTree: { showPercent: 'Tampilkan persen' },
     selectCategories: {
-      chooseTag: 'Pilih tag...',
+      chooseTag: 'Pilih kategori...',
       customRegex: 'Regex kustom',
       useExisting: 'Gunakan kategori yang ada',
     },
@@ -721,6 +729,7 @@ export default {
       duration: 'Durasi',
       key: 'Kunci',
       value: 'Nilai',
+      endBeforeStart: 'Akhir berada sebelum awal. Perbaiki waktunya untuk menyimpan.',
     },
     visualizations: { bundleIds: 'ID Bundle' },
     eventList: {
@@ -964,6 +973,8 @@ export default {
       rule: 'Aturan',
       type: 'Tipe',
       pattern: 'Pola',
+      addPattern: 'Tambah pola',
+      removePattern: 'Hapus pola {number}',
       caseInsensitive: 'Tidak peka huruf besar/kecil',
       matchFields: 'Kolom yang dicocokkan',
       matchFieldsHelp: 'Biarkan kosong untuk mencocokkan semua kolom string (default).',
@@ -974,6 +985,8 @@ export default {
       score: 'Skor',
       invalidScore:
         'Masukkan angka berhingga atau pilih “Gunakan skor induk”. Gunakan 1.125 untuk desimal atau 1125 untuk bilangan bulat, bukan 1,125.',
+      scoreHint:
+        'Skor dijumlahkan dalam visualisasi “{score}”. Untuk menampilkannya di halaman “{activity}”, klik “{editView}”, lalu “{addVisualization}”, dan pilih “{score}” dari menu pengaturan panel baru. Klik “{save}” untuk menyimpannya.',
       remove: 'Hapus kategori',
       noRule: 'Tanpa aturan',
       none: 'Tidak ada',
@@ -1033,6 +1046,7 @@ export default {
       none: 'tidak ada',
       groupByCategory: 'Kelompokkan menurut kategori',
       groupByBucketType: 'Kelompokkan menurut tipe bucket',
+      showCategorizedRow: 'Tampilkan baris "Terkategori"',
       groupedEvents: '{count} event · {duration}',
       collapseGroups: 'Ciutkan kelompok',
       groupBreakdown: 'Rincian aktivitas',

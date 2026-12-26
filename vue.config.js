@@ -41,6 +41,10 @@ export default {
     });
   },
   configureWebpack: {
+    // Babel doesn't touch webpack's own loader code. Left alone, that uses optional
+    // chaining, and in a browser from before 2020 the page stays blank. The WebView
+    // that Android 10 came with is one (Chromium 74, tested in aw-android's CI).
+    target: ['web', 'es2019'],
     // sourcemaps are not enabled when `--watch` is used https://github.com/vuejs/vue-cli/issues/1806#issuecomment-832111894
     devtool: 'source-map',
     resolve: {
