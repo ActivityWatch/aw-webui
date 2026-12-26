@@ -334,8 +334,22 @@ describe('Query Explorer submission ownership', () => {
     const wrapper = mountExplorer(query);
     await wrapper.setData({ query_code: 'a = __CATEGORIES__; RETURN = __CATEGORIES__;' });
     await wrapper.vm.query();
-    const json = JSON.stringify(rules);
+    // The servers don't un-double backslashes, so the regex must arrive as `^\$$`.
+    const json =
+      '[[["Finance","$$$"],{"type":"regex","regex":"^\\$$"}],' +
+      '[["Odd","a$`b$\'c$&d"],{"type":"none"}]]';
     expect(query.mock.calls[0][1]).toEqual([`a = ${json};`, `RETURN = ${json};`]);
+  });
+
+  test('closes a category rule ending in a backslash', async () => {
+    mockCategories.classes_for_query = [[['Files'], { type: 'regex', regex: 'C:\\\\' }]];
+    const query = jest.fn().mockResolvedValue([[]]);
+    const wrapper = mountExplorer(query);
+    await wrapper.setData({ query_code: 'RETURN = __CATEGORIES__;' });
+    await wrapper.vm.query();
+    expect(query.mock.calls[0][1]).toEqual([
+      'RETURN = [[["Files"],{"type":"regex","regex":"C:\\\\(?:)"}]];',
+    ]);
   });
 
   test('leaves a quoted __CATEGORIES__ search text alone and fills the real placeholder', async () => {

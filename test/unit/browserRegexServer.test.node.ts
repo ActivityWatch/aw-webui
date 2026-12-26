@@ -1,4 +1,5 @@
-import { fullDesktopQuery } from '~/queries';
+import { browserSearchQuery, fullDesktopQuery, serializeCategories } from '~/queries';
+import { buildWorkReportQuery } from '~/util/workReport';
 
 // CI runs this against both supported servers; local unit runs need no server.
 const server = process.env.AW_QUERY_TEST_SERVER_URL;
@@ -62,6 +63,103 @@ describeWithServer('browser regex matching through the server', () => {
         query,
       });
       expect(result[0].browser.duration).toBe(expected);
+    } finally {
+      for (const id of created) {
+        await request(`/buckets/${id}`, 'DELETE');
+      }
+    }
+  });
+
+  test('regexes ending in a backslash match and leave other rules alone', async () => {
+    const suffix = `backslash-${process.pid}-${Date.now()}`;
+    const windowBucket = `aw-watcher-window_${suffix}`;
+    const afkBucket = `aw-watcher-afk_${suffix}`;
+    const activeBucket = `aw-watcher-afk_active_${suffix}`;
+    const browserBucket = `aw-watcher-web-firefox_${suffix}`;
+    const created: string[] = [];
+    const at = (second: number) => `2026-01-01T12:00:${second}Z`;
+    const titles = ['C:\\Users', 'D:\\Games', '"Draft; v2"', 'Other'];
+    const timeperiods = ['2026-01-01T12:00:00Z/2026-01-01T12:01:00Z'];
+    try {
+      for (const [id, type, events] of [
+        [
+          windowBucket,
+          'currentwindow',
+          titles.map((title, i) => ({
+            timestamp: at(10 + i * 10),
+            duration: 10,
+            data: { app: 'Explorer', title },
+          })),
+        ],
+        // The user is away the whole time, so only the always-active pattern counts.
+        [afkBucket, 'afkstatus', [{ timestamp: at(10), duration: 40, data: { status: 'afk' } }]],
+        [
+          activeBucket,
+          'afkstatus',
+          [{ timestamp: at(10), duration: 40, data: { status: 'not-afk' } }],
+        ],
+        [
+          browserBucket,
+          'web.tab.current',
+          titles.map((title, i) => ({
+            timestamp: at(10 + i * 10),
+            duration: 10,
+            data: { url: 'https://example.com/', title },
+          })),
+        ],
+      ] as const) {
+        await request(`/buckets/${id}`, 'POST', {
+          client: 'aw-webui-regression-test',
+          type,
+          hostname: suffix,
+        });
+        created.push(id);
+        await request(`/buckets/${id}/events`, 'POST', events);
+      }
+
+      const params = {
+        bid_window: windowBucket,
+        bid_afk: afkBucket,
+        bid_browsers: [],
+        filter_afk: false,
+        include_audible: false,
+        categories: [
+          [['C'], { type: 'regex', regex: 'C:\\\\' }],
+          [['D'], { type: 'regex', regex: 'D:\\\\' }],
+          [['Draft'], { type: 'regex', regex: '(\\"Draft; v2\\")' }],
+        ] as [string[], { type: string; regex: string }][],
+        filter_categories: [],
+      };
+      const [all] = await request('/query/', 'POST', {
+        timeperiods,
+        query: fullDesktopQuery(params),
+      });
+      const seconds = Object.fromEntries(
+        all.window.cat_events.map((e: any) => [e.data.$category.join(' > '), e.duration])
+      );
+      expect(seconds).toEqual({ C: 10, D: 10, Draft: 10, Uncategorized: 10 });
+
+      const [report] = await request('/query/', 'POST', {
+        timeperiods,
+        query: buildWorkReportQuery(
+          [{ host: suffix, window: windowBucket, afk: activeBucket }],
+          serializeCategories(params.categories),
+          [['C'], ['Draft']]
+        ).split('\n'),
+      });
+      expect(report.duration).toBe(20);
+
+      const [active] = await request('/query/', 'POST', {
+        timeperiods,
+        query: fullDesktopQuery({ ...params, filter_afk: true, always_active_pattern: 'C:\\\\' }),
+      });
+      expect(active.window.duration).toBe(10);
+
+      const [found] = await request('/query/', 'POST', {
+        timeperiods,
+        query: browserSearchQuery([browserBucket], 'c:\\\\'),
+      });
+      expect(found.map((e: any) => e.data.title)).toEqual(['C:\\Users']);
     } finally {
       for (const id of created) {
         await request(`/buckets/${id}`, 'DELETE');

@@ -17,17 +17,10 @@ export function replaceOutsideStrings(
 ): string {
   let out = '';
   let inString = false;
-  let inEscape = false;
   for (let i = 0; i < querystr.length; i++) {
     const char = querystr[i];
-    if (inEscape) {
-      out += char;
-      inEscape = false;
-    } else if (char === '\\' && inString) {
-      out += char;
-      inEscape = true;
-    } else if (char === '"') {
-      inString = !inString;
+    if (char === '"') {
+      if (!inString || querystr[i - 1] !== '\\') inString = !inString;
       out += char;
     } else if (!inString && querystr.startsWith(marker, i)) {
       out += replacement;
@@ -46,17 +39,12 @@ export function querystr_to_array(querystr: string): string[] {
   const statements: string[] = [];
   let current = '';
   let inString = false;
-  let inEscape = false;
 
   for (const char of querystr) {
-    if (inEscape) {
-      current += char;
-      inEscape = false;
-    } else if (char === '\\' && inString) {
-      current += char;
-      inEscape = true;
-    } else if (char === '"') {
-      inString = !inString;
+    if (char === '"') {
+      // Same rule as both servers: a quote right after a backslash never closes
+      // the string, even in `\\"`, which a rule like `\"a;b\"` is sent as.
+      if (!inString || !current.endsWith('\\')) inString = !inString;
       current += char;
     } else if (char === ';' && !inString) {
       const trimmed = current.trim();
@@ -75,6 +63,24 @@ export function querystr_to_array(querystr: string): string[] {
 
 function escape_doublequote(s: string) {
   return s.replace(/"/g, '\\"');
+}
+
+// Both servers read a backslash before a quote as an escaped quote, so a regex
+// ending in a backslash (`C:\\`) would never close its string literal and the
+// whole query would fail to parse. An empty group matches the same text.
+function closeTrailingBackslash(regex: string): string {
+  return regex.endsWith('\\') ? regex + '(?:)' : regex;
+}
+
+// Category rules as a query literal. JSON.stringify doubles backslashes, but the
+// servers don't un-double them, so undo that for regexes like '\w' to work.
+export function serializeCategories(categories: [string[], Rule][]): string {
+  return JSON.stringify(
+    categories.map(([name, rule]) => [
+      name,
+      rule?.regex ? { ...rule, regex: closeTrailingBackslash(rule.regex) } : rule,
+    ])
+  ).replace(/\\\\/g, '\\');
 }
 
 // Hostname safe for using as a variable name
@@ -238,12 +244,9 @@ export function canonicalEvents(
   params: DesktopQueryParams | AndroidQueryParams,
   stopwatchExcludeCategories = params.exclude_categories
 ): string {
-  // Needs escaping for regex patterns like '\w' to work (JSON.stringify adds extra unnecessary escaping)
-  const categories_str = params.categories
-    ? JSON.stringify(params.categories).replace(/\\\\/g, '\\')
-    : '';
+  const categories_str = params.categories ? serializeCategories(params.categories) : '';
   const always_active_pattern_str = isDesktopParams(params)
-    ? params.always_active_pattern
+    ? closeTrailingBackslash(params.always_active_pattern ?? '')
     : undefined;
   const cat_filter_str = JSON.stringify(params.filter_categories);
   const hide_str =
@@ -768,7 +771,10 @@ export function browserSearchQuery(browserBuckets: string[], pattern: string): s
   // needs a single backslash, so patterns like '\d' must be un-escaped to match
   // (same treatment as `categories_str` in canonicalEvents).
   // Match window search's ignore_case rule for both URL and title matches.
-  const escapedPattern = JSON.stringify('(?i)' + pattern).replace(/\\\\/g, '\\');
+  const escapedPattern = JSON.stringify('(?i)' + closeTrailingBackslash(pattern)).replace(
+    /\\\\/g,
+    '\\'
+  );
   let code = 'browser_results = [];';
   // Use numeric indices as variable-name suffixes so every bucket is queried
   // regardless of whether its name matches a known browser — this also handles
