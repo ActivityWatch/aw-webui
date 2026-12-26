@@ -15,6 +15,8 @@ import EventEditorComponent from '~/components/EventEditor.vue';
 import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
+import { useCategoryStore } from '~/stores/categories';
+import { DARK_THEME_HREF } from '~/util/theme';
 import { setAppLocale } from '~/i18n';
 import { DataSet } from 'vis-data';
 import { FilterXSS } from 'xss';
@@ -553,6 +555,44 @@ describe('derived category row (#700)', () => {
     expect(items[0].end - items[0].start).toBe(500);
   });
 
+  // ActivityWatch/activitywatch#827: near-black text on a dark category color.
+  test.each([
+    ['#0B3D91', '#fff'],
+    ['#7CFC00', '#1A1A1A'],
+  ])('text on a %s category is %s', (background, expected) => {
+    useCategoryStore().classes = [
+      { id: 0, name: ['Web'], rule: { type: 'none' }, data: { color: background } },
+    ];
+    const vm = makeVm([
+      { timestamp: '2026-10-18T10:00:00Z', duration: 60, data: { $category: ['Web'] } },
+    ]);
+    vm.update();
+    const [item] = vm.itemData.get();
+    expect(item.style).toContain(`background-color: ${background};`);
+    expect(item.style).toMatch(new RegExp(`; color: ${expected}$`));
+  });
+
+  test.each([
+    ['light', 'rgba(0, 0, 0, 0.1)', '#1A1A1A'],
+    ['dark', 'rgba(255, 255, 255, 0.1)', '#fff'],
+  ])('in the %s theme, text on see-through %s is %s', (theme, background, expected) => {
+    const link = document.createElement('link');
+    link.setAttribute('href', DARK_THEME_HREF);
+    if (theme === 'dark') document.head.appendChild(link);
+    try {
+      useCategoryStore().classes = [
+        { id: 0, name: ['Web'], rule: { type: 'none' }, data: { color: background } },
+      ];
+      const vm = makeVm([
+        { timestamp: '2026-10-18T10:00:00Z', duration: 60, data: { $category: ['Web'] } },
+      ]);
+      vm.update();
+      expect(vm.itemData.get()[0].style).toMatch(new RegExp(`; color: ${expected}$`));
+    } finally {
+      link.remove();
+    }
+  });
+
   test('creates a top-level category group without giving derived events an editor', async () => {
     const vm = makeVm([
       { timestamp: '2026-10-18T10:00:00Z', duration: 60, data: { $category: ['Work'] } },
@@ -622,6 +662,71 @@ describe('VisTimeline rendering cost', () => {
     vm.update();
 
     expect(calls).toEqual([['items', 1], ['window']]);
+  });
+
+  // vis-timeline forces a reflow for every item added inside the visible window.
+  test.each([
+    ['the first load', undefined],
+    ['a new range', dayStart.valueOf()],
+  ])('moves the window off the data while adding many items on %s', (_name, max) => {
+    const vm = makeVm();
+    const start = dayStart.valueOf();
+    vm.bucketsFromEither[0].events = Array.from({ length: 500 }, (_, i) => ({
+      id: i,
+      timestamp: new Date(start + i * 60_000).toISOString(),
+      duration: 50,
+      data: { status: 'afk' },
+    }));
+    vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+    if (max !== undefined) Object.assign(vm.options, { min: max - 86400_000, max });
+    // Like vis-timeline: a window past the upper bound is moved back inside it.
+    let view = [start - 3 * 86400_000, start + 4 * 86400_000];
+    let limit = max ?? Infinity;
+    vm.timeline.getWindow = () => ({ start: new Date(view[0]), end: new Date(view[1]) });
+    vm.timeline.setOptions.mockImplementation(o => (limit = o.max ?? limit));
+    vm.timeline.setWindow.mockImplementation((from, to) => {
+      const over = Math.max(0, to - limit);
+      view = [from - over, to - over];
+    });
+    let addedInView = -1;
+    vm.itemData.on('add', (_event, { items }) => {
+      addedInView = vm.itemData
+        .get(items)
+        .filter(item => item.start <= view[1] && item.end >= view[0]).length;
+    });
+
+    vm.update();
+
+    expect(vm.itemData.length).toBe(500);
+    expect(addedInView).toBe(0);
+    expect(view).toEqual([vm.queriedInterval[0].valueOf(), vm.queriedInterval[1].valueOf()]);
+    expect(limit).toBe(vm.queriedInterval[1].valueOf());
+  });
+
+  test('keeps the window and bounds when many items return in the same range', () => {
+    const vm = makeVm();
+    const start = dayStart.valueOf();
+    const events = Array.from({ length: 500 }, (_, i) => ({
+      id: i,
+      timestamp: new Date(start + i * 60_000).toISOString(),
+      duration: 50,
+      data: { status: 'afk' },
+    }));
+    vm.update();
+    const zoomed = { start: new Date(start), end: new Date(start + 6 * 3600_000) };
+    vm.timeline.getWindow = () => zoomed;
+    vm.bucketsFromEither[0].events = events;
+    vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+
+    vm.update();
+
+    expect(vm.timeline.setWindow).toHaveBeenLastCalledWith(
+      zoomed.start.valueOf(),
+      zoomed.end.valueOf(),
+      { animation: false }
+    );
+    expect(vm.timeline.setOptions).toHaveBeenLastCalledWith(vm.options);
+    expect(vm.options.max).toBe(vm.queriedInterval[1].valueOf());
   });
 
   test('only sets subgroups when grouping into swimlanes', () => {

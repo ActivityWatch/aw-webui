@@ -19,6 +19,8 @@
  *             (macOS bundle ID retained as exact: 'company.thebrowser.dia')
  *             Helium running the Chrome Web Store extension build (#898):
  *             'Helium', 'helium.exe'
+ *             Roar running the Chrome Web Store extension build:
+ *             'Roar', 'Roar.exe'
  *             Ungoogled Chromium, which also runs the Chrome Web Store extension
  *             build but whose process name does not start with 'chromium':
  *             'ungoogled-chromium', 'ungoogled_chromium', 'Ungoogled Chromium',
@@ -120,6 +122,9 @@ describe('browser_appname_regex', () => {
       // Helium running the Chrome Web Store extension build (#898)
       'Helium',
       'helium.exe',
+      // Roar running the Chrome Web Store extension build
+      'Roar',
+      'Roar.exe',
       // Ungoogled Chromium via the Chrome Web Store extension build; its process
       // name does not start with 'chromium' so the base alternatives miss it.
       'ungoogled-chromium',
@@ -144,6 +149,7 @@ describe('browser_appname_regex', () => {
     expect(re.test('arcade')).toBe(false);
     expect(re.test('Dialog')).toBe(false);
     expect(re.test('Heliumburger')).toBe(false);
+    expect(re.test('Roaring')).toBe(false);
   });
 
   test('chrome exact list includes the Dia macOS bundle id', () => {
@@ -328,6 +334,15 @@ describe('browser_appname_regex', () => {
       expect(re.test(name)).toBe(true);
     }
   });
+
+  test('safari pattern matches known Safari app names', () => {
+    const re = toRegex(browser_appname_regex.safari);
+    expect(re.test('Safari')).toBe(true);
+    expect(re.test('safari')).toBe(true);
+    expect(re.test('Safari浏览器')).toBe(true); // macOS Chinese localization
+    // Should not match unrelated apps
+    expect(re.test('SafariBrowser')).toBe(false);
+  });
 });
 
 describe('Zen matching in generated query', () => {
@@ -410,6 +425,39 @@ describe('Zen matching in generated query', () => {
       expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
       expect(query).not.toContain('events_firefox_zen');
     }
+  });
+});
+
+describe('several buckets for one browser in generated query', () => {
+  const query = (...bid_browsers: string[]) =>
+    fullDesktopQuery({
+      bid_window: 'aw-watcher-window_testhost',
+      bid_afk: 'aw-watcher-afk_testhost',
+      filter_afk: true,
+      include_audible: false,
+      categories: [],
+      filter_categories: [],
+      bid_browsers,
+    }).join('\n');
+
+  test('every profile bucket is queried and overlapping time is counted once', () => {
+    const q = query(
+      'aw-watcher-web-chrome_testhost',
+      'aw-watcher-web-chrome_testhost_Work',
+      'aw-watcher-web-firefox_testhost',
+      'aw-watcher-web-chrome_testhost_Client A'
+    );
+    expect(q).toContain('events_chrome = flood(query_bucket("aw-watcher-web-chrome_testhost"));');
+    for (const profile of ['Work', 'Client A']) {
+      expect(q).toContain(
+        `events_chrome = union_no_overlap(events_chrome, flood(query_bucket("aw-watcher-web-chrome_testhost_${profile}")));`
+      );
+    }
+    expect(q.match(/browser_events = concat\(browser_events, events_chrome\);/g)).toHaveLength(1);
+  });
+
+  test('a single bucket needs no union', () => {
+    expect(query('aw-watcher-web-chrome_testhost')).not.toContain('union_no_overlap');
   });
 });
 
@@ -551,6 +599,70 @@ describe('browser regex escaping in generated query', () => {
   });
 });
 
+describe('browser names typed into the extension settings', () => {
+  const query = (...bid_browsers: string[]) =>
+    fullDesktopQuery({
+      bid_window: 'aw-watcher-window_testhost',
+      bid_afk: 'aw-watcher-afk_testhost',
+      filter_afk: true,
+      include_audible: false,
+      categories: [],
+      filter_categories: [],
+      bid_browsers,
+    }).join('\n');
+  const appRegex = (q: string, name: string) =>
+    toRegex(
+      q.match(
+        new RegExp(`window_${name} = filter_keyvals_regex\\(events, "app", "(.*)"\\);`)
+      )?.[1] ?? '(?!)'
+    );
+
+  test.each([
+    ['waterfox', ['waterfox', 'Waterfox.exe', 'waterfox-default', 'net.waterfox.waterfox']],
+    ['librewolf', ['LibreWolf', 'LibreWolf-Portable.exe', 'io.gitlab.librewolf-community']],
+    ['thorium', ['Thorium-browser', 'thorium.exe']],
+    ['mullvad', ['Mullvad Browser', 'mullvadbrowser.exe']],
+  ])('%s bucket is matched to its windows', (name, apps) => {
+    for (const bucketId of [
+      `aw-watcher-web-${name}`,
+      `aw-watcher-web-${name}_testhost`,
+      `aw-watcher-web-${name}-synced-from-testhost`,
+    ]) {
+      const q = query(bucketId);
+      expect(q).toContain(`events_${name} = flood(query_bucket("${bucketId}"));`);
+      const re = appRegex(q, name);
+      for (const app of apps) expect(re.test(app)).toBe(true);
+      for (const app of ['Firefox', 'konsole', `my${name}`, `${name}log`])
+        expect(re.test(app)).toBe(false);
+    }
+  });
+
+  test('time covered by the firefox bucket too is counted once', () => {
+    const q = query('aw-watcher-web-waterfox_testhost', 'aw-watcher-web-firefox_testhost');
+    const union = 'browser_events = union_no_overlap(events_waterfox, browser_events);';
+    expect(q).toContain(union);
+    expect(q).not.toContain('concat(browser_events, events_waterfox)');
+    expect(q.indexOf(union)).toBeGreaterThan(q.indexOf('concat(browser_events, events_firefox)'));
+  });
+
+  test('all buckets of a name are used, the first wins where they overlap', () => {
+    const q = query('aw-watcher-web-waterfox_testhost', 'aw-watcher-web-waterfox_testhost~Work');
+    expect(q).toContain(
+      'events_waterfox = flood(query_bucket("aw-watcher-web-waterfox_testhost"));'
+    );
+    expect(q).toContain(
+      'events_waterfox = union_no_overlap(events_waterfox, flood(query_bucket("aw-watcher-web-waterfox_testhost~Work")));'
+    );
+    expect(q.match(/window_waterfox = /g)).toHaveLength(1);
+  });
+
+  test('known and unidentified browsers are not treated as custom names', () => {
+    const q = query('aw-watcher-web-chrome_testhost', 'aw-watcher-web-unknown_testhost');
+    expect(q).not.toContain('union_no_overlap');
+    expect(q).not.toContain('aw-watcher-web-unknown_testhost');
+  });
+});
+
 describe('querystr_to_array', () => {
   test('splits simple multi-statement query correctly', () => {
     const query = 'events = query_bucket("aw-watcher-window_host"); RETURN = {"events": events};';
@@ -625,7 +737,11 @@ describe('generated AQL contains no JavaScript comments', () => {
     ['categoryQuery (desktop)', () => categoryQuery(desktop)],
     ['categoryQuery (multidevice)', () => categoryQuery(multi)],
     ['appQuery', () => appQuery('aw-watcher-android-test', categories, [])],
-    ['editorActivityQuery', () => editorActivityQuery(['aw-watcher-vim_testhost'])],
+    [
+      'editorActivityQuery',
+      () =>
+        editorActivityQuery([{ ...desktop, bid_editors: ['aw-watcher-vim_testhost'] }], desktop),
+    ],
     ['activityQuery', () => activityQuery(['aw-watcher-afk_testhost'])],
   ])('%s', (_name, build) => {
     const query = build().join('\n');

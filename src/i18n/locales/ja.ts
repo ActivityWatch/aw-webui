@@ -113,6 +113,10 @@ export default {
       groupGranularity: '短いイベントをまとめる（秒）',
       groupGranularityHelp:
         '連続する短いイベントをこの長さのグループにまとめます。0にすると無効になります。タイムラインの時間フィルターは独立して動作し、グループ化する前にイベントを除外します。',
+      timeFormat: '時刻の形式',
+      timeFormat24h: '24時間制 (13:00)',
+      timeFormat12h: '12時間制 (1:00 PM)',
+      timeFormatHelp: 'タイムラインの時間軸とイベントのツールチップでの時刻の表示方法です。',
     },
     landingPage: {
       title: '起動時のページ',
@@ -157,6 +161,7 @@ export default {
       help1: 'この正規表現に一致するアプリやタイトルは、AFK として扱われません。',
       help2:
         '会議やコントローラーを使うゲームなど、入力がなくてもアクティブな時間として扱いたい場合に使用できます。空の文字列を指定すると無効になります。',
+      caseSensitive: '大文字と小文字は区別されます。zoom は Zoom に一致しません。',
       example: '式の例:',
       invalid: '無効なパターン',
       tooBroad: 'パターンが広すぎます',
@@ -553,6 +558,8 @@ export default {
     scrollHint: 'スクロールでズーム、スワイプまたは横スクロールでパン、矢印キーで移動',
     loading: '読み込み中...',
     categorizedRow: '分類済み',
+    loadError: 'この範囲のイベントを読み込めませんでした。',
+    retry: '再試行',
   },
   stopwatch: {
     title: 'ストップウォッチ',
@@ -973,6 +980,8 @@ export default {
       descendantTaken:
         'サブカテゴリの移動先 {path} は既に存在します。先にそのカテゴリの名前を変更するか移動してください。',
       remove: 'カテゴリを削除',
+      removeWithSubcategories:
+        '「{name}」を削除しますか?「{name}」の下のサブカテゴリ {count} 件も削除されます。',
       noRule: 'ルールなし',
       none: 'なし',
       regularExpression: '正規表現',

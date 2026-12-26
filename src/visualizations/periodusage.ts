@@ -67,8 +67,8 @@ function update(
 
   const now = moment();
   let todayLabelX: number | null = null;
-  _.each(usage_arr, ({ period, events }, i: number) => {
-    const usage_time = get_usage_time(events);
+  _.each(usage_arr, ({ period }, i: number) => {
+    const usage_time = usage_times[i];
     const height = 85 * (usage_time / longest_usage);
     const [start, end] = timeperiodToStr(period)
       .split('/')

@@ -283,6 +283,95 @@ describe('CategoryEditModal rule priority', () => {
   });
 });
 
+describe('CategoryEditModal removeClass', () => {
+  // Mimic vue-i18n's two-form choice ("singular | plural") with the real en message.
+  const $tc = (key: string, count: number, params: Record<string, unknown>) => {
+    expect(key).toBe('ui.categoryEditor.removeWithSubcategories');
+    const forms = en.ui.categoryEditor.removeWithSubcategories.split(' | ');
+    return forms[count === 1 ? 0 : 1].replace(/\{(\w+)\}/g, (_m, k) =>
+      String({ count, ...params }[k])
+    );
+  };
+  const $t = (key: string) => key;
+
+  function setup() {
+    setActivePinia(createPinia());
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'none' } },
+      { name: ['Media'], rule: { type: 'none' } },
+    ]);
+    return store;
+  }
+
+  function vmFor(store, categoryId, answer?: boolean) {
+    return {
+      categoryStore: store,
+      categoryId,
+      $tc,
+      $t,
+      $bvModal: { msgBoxConfirm: jest.fn(async () => answer) },
+      $refs: { edit: { hide: jest.fn() } },
+      removeClass: CategoryEditModal.methods.removeClass,
+    };
+  }
+
+  test('asks before removing a parent and keeps the tree if cancelled', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Work']).id, false);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(false);
+    expect(vm.$bvModal.msgBoxConfirm).toHaveBeenCalledWith(
+      'Remove "Work" and its subcategory?',
+      expect.objectContaining({ okVariant: 'danger' })
+    );
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
+  });
+
+  test('a dismissed question (null) also keeps the tree', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Work']).id, null);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(false);
+    expect(store.classes).toHaveLength(3);
+  });
+
+  test('removes the subtree after a yes', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Work']).id, true);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(store.classes.map(c => c.name)).toEqual([['Media']]);
+  });
+
+  test('closes the editor only after a yes', async () => {
+    const store = setup();
+    const no = vmFor(store, store.get_category(['Work']).id, false);
+    await CategoryEditModal.methods.removeAndClose.call(no);
+    expect(no.$refs.edit.hide).not.toHaveBeenCalled();
+
+    const yes = vmFor(store, store.get_category(['Work']).id, true);
+    await CategoryEditModal.methods.removeAndClose.call(yes);
+    expect(yes.$refs.edit.hide).toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Media']]);
+  });
+
+  test('does not warn about subcategories while a same-named entry remains', async () => {
+    const store = setup();
+    const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
+    const vm = vmFor(store, draftId);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
+  });
+
+  test('removes a leaf without a question', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Work', 'Programming']).id);
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Media']]);
+  });
+});
+
 describe('CategoryEditModal score round trip', () => {
   test.each([0, 0.5, -0.5, 1000, null, undefined])('reopens and saves score %s', score => {
     const updateClass = jest.fn();
@@ -752,5 +841,70 @@ describe('CategoryEditModal collision feedback', () => {
 
   test('the descendant message names the conflicting path', () => {
     expect(en.ui.categoryEditor.descendantTaken).toContain('{path}');
+  });
+});
+
+describe('CategoryEditModal default priority placeholder', () => {
+  const placeholder = parent =>
+    CategoryEditModal.computed.priorityPlaceholder.call({
+      editing: { parent },
+      $t: key => (key === 'settings.categorization.priorityDefault' ? 'Default' : key),
+    });
+
+  test.each([
+    [[], 'Default (10)'],
+    [['Work'], 'Default (20)'],
+    [['Work', 'Programming'], 'Default (30)'],
+    [[null], 'Default (10)'],
+    [null, 'Default (10)'],
+  ])('with parent %j shows %s', (parent, expected) => {
+    expect(placeholder(parent)).toBe(expected);
+  });
+
+  test('follows the parent picker in the mounted modal', async () => {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([
+      { name: ['Work'], rule: { type: 'none' } },
+      { name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'vim' } },
+    ]);
+    const categoryId = store.get_category(['Work', 'Programming']).id;
+    const wrapper = mount(CategoryEditModal, {
+      localVue,
+      pinia,
+      propsData: { categoryId },
+      mocks: {
+        $t: key =>
+          key === 'settings.categorization.priorityDefault'
+            ? en.settings.categorization.priorityDefault
+            : key,
+      },
+      stubs: {
+        'color-picker': true,
+        icon: true,
+        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      },
+    });
+    try {
+      await localVue.nextTick();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const priorityInput = () =>
+        wrapper
+          .findAllComponents({ name: 'BInputGroup' })
+          .wrappers.find(group => group.text().includes('settings.categorization.priority'))
+          .find('input').element as HTMLInputElement;
+      expect(priorityInput().placeholder).toBe('Default (20)');
+      expect(priorityInput().value).toBe('');
+
+      (wrapper.vm as any).editing.parent = [];
+      await localVue.nextTick();
+      expect(priorityInput().placeholder).toBe('Default (10)');
+    } finally {
+      wrapper.destroy();
+    }
   });
 });
