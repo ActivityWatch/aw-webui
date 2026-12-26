@@ -1,11 +1,18 @@
 import { defineStore } from 'pinia';
 import moment, { Moment } from 'moment';
 import { getClient } from '~/util/awclient';
-import { Category, CategorySet, getDefaultClasses, cleanCategory } from '~/util/classes';
+import {
+  Category,
+  CategorySet,
+  getDefaultClasses,
+  cleanCategory,
+  repairCategorySettings,
+} from '~/util/classes';
 import { SavedQuery } from '~/util/savedQueries';
 import { AlertGoal, cleanAlertGoals } from '~/util/alerts';
 import { View, defaultViews } from '~/stores/views';
 import type { PrivacyFilterRule } from '~/util/privacyFilters';
+import type { TimelineTimeFormat } from '~/util/timelineTimeFormat';
 import { cloneDeep, isEqual } from 'lodash';
 import { AppLocale, i18n, isAppLocale, setAppLocale } from '~/i18n';
 
@@ -86,6 +93,7 @@ interface State {
   startOfWeek: string;
   durationDefault: number;
   timelineGroupGranularity: number;
+  timelineTimeFormat: TimelineTimeFormat;
   useColorFallback: boolean;
   landingpage: string;
   theme: 'light' | 'dark' | 'auto';
@@ -162,6 +170,7 @@ export const useSettingsStore = defineStore('settings', {
     startOfWeek: 'Monday',
     durationDefault: 4 * 60 * 60,
     timelineGroupGranularity: 0,
+    timelineTimeFormat: '24h',
     useColorFallback: false,
     landingpage: '/home',
 
@@ -348,7 +357,7 @@ export const useSettingsStore = defineStore('settings', {
       // an optimistic first-ever choice after a rejected POST.
       this.$patch({
         supporter: false,
-        ...storage,
+        ...repairCategorySettings(storage),
         ...pendingValues.get(this),
         _loaded: true,
         _storedKeys: Object.keys(storage),

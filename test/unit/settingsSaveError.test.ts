@@ -56,6 +56,11 @@ const cases: [string, any, (vm: any) => void][] = [
     TimelineDurationSettings,
     vm => (vm.durationDefault = 3600),
   ],
+  [
+    'TimelineDurationSettings time format',
+    TimelineDurationSettings,
+    vm => (vm.timelineTimeFormat = '12h'),
+  ],
   ['LandingPageSettings', LandingPageSettings, vm => (vm.landingpage = '/timeline')],
 ];
 

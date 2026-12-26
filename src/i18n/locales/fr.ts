@@ -113,6 +113,11 @@ export default {
       groupGranularity: 'Regrouper les événements courts (secondes)',
       groupGranularityHelp:
         'Regroupe les événements courts consécutifs en groupes de cette durée. La valeur 0 désactive le regroupement. Le filtre de durée de la chronologie reste indépendant et retire les événements avant le regroupement.',
+      timeFormat: 'Format de l’heure',
+      timeFormat24h: '24 heures (13:00)',
+      timeFormat12h: '12 heures (1:00 PM)',
+      timeFormatHelp:
+        'Comment les heures sont affichées sur l’axe de la chronologie et dans les infobulles des événements.',
     },
     landingPage: {
       title: 'Page d’accueil',
@@ -160,6 +165,8 @@ export default {
         'Les applications ou titres correspondant à cette expression régulière ne seront jamais comptés comme AFK.',
       help2:
         'Permet de compter le temps comme actif malgré l’absence d’entrée (réunions, jeux avec manette, etc.). Une chaîne vide désactive cette option.',
+      caseSensitive:
+        'Les majuscules et minuscules doivent correspondre : zoom ne correspond pas à Zoom.',
       example: 'Exemple d’expression :',
       invalid: 'Motif invalide',
       tooBroad: 'Motif trop large',
@@ -564,6 +571,8 @@ export default {
       'Faites défiler pour zoomer, balayez ou faites défiler horizontalement pour vous déplacer, utilisez les flèches pour naviguer',
     loading: 'Chargement…',
     categorizedRow: 'Catégorisé',
+    loadError: 'Impossible de charger les événements pour cette plage.',
+    retry: 'Réessayer',
   },
   stopwatch: {
     title: 'Chronomètre',

@@ -11,6 +11,20 @@ import { createLocalVue, mount, shallowMount } from '@vue/test-utils';
 import BootstrapVue from 'bootstrap-vue';
 import AwNotifySettings from '~/views/settings/AwNotifySettings.vue';
 
+// aw-notify's NotificationConfig::default() (aw-notify src/main.rs). These are the
+// alerts that fire while the setting has no `alerts` key, so the page must show them.
+const AW_NOTIFY_BUILTIN_ALERTS = [
+  { label: 'All', category: 'All', thresholdStr: '60, 120, 240, 360, 480', positive: false },
+  {
+    label: '🐦 Social Media',
+    category: 'Media > Social Media',
+    thresholdStr: '15, 30, 60',
+    positive: false,
+  },
+  { label: '📺 Media', category: 'Media', thresholdStr: '30, 60, 120, 240', positive: false },
+  { label: '💼 Work', category: 'Work', thresholdStr: '15, 30, 60, 120, 240', positive: true },
+];
+
 const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('AwNotifySettings', () => {
@@ -32,7 +46,7 @@ describe('AwNotifySettings', () => {
     await flushPromises();
 
     expect(wrapper.vm.error).toBe('');
-    expect(wrapper.vm.alerts.map(a => a.category)).toEqual(['All', 'Work']);
+    expect(wrapper.vm.alerts).toEqual(AW_NOTIFY_BUILTIN_ALERTS);
   });
 
   test('shows an error for a malformed saved setting', async () => {
@@ -43,6 +57,74 @@ describe('AwNotifySettings', () => {
     await flushPromises();
 
     expect(wrapper.vm.error).toBe('settings.notifications.loadFailed');
+  });
+
+  // The tray toggle stores only `enabled` when nothing was saved before
+  // (ActivityWatch/activitywatch#1649).
+  test('loads a setting that only has enabled, with the default alerts', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true } });
+    const wrapper: any = shallowMount(AwNotifySettings, {
+      mocks: { $t: key => key },
+    });
+    await flushPromises();
+
+    expect(wrapper.vm.error).toBe('');
+    expect(wrapper.vm.enabled).toBe(true);
+    expect(wrapper.vm.alerts).toEqual(AW_NOTIFY_BUILTIN_ALERTS);
+
+    // Disabling must not store alerts the user never saved: aw-notify uses its
+    // own built-in alerts only while the key is absent.
+    wrapper.vm.enabled = false;
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
+  });
+
+  test('enabling from an enabled-only setting saves aw-notify built-in alerts, not a subset', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true } });
+    const wrapper: any = shallowMount(AwNotifySettings, {
+      mocks: { $t: key => key },
+    });
+    await flushPromises();
+
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toEqual({
+      enabled: true,
+      alerts: [
+        {
+          label: 'All',
+          category: 'All',
+          thresholds_minutes: [60, 120, 240, 360, 480],
+          positive: false,
+        },
+        {
+          label: '🐦 Social Media',
+          category: 'Media > Social Media',
+          thresholds_minutes: [15, 30, 60],
+          positive: false,
+        },
+        {
+          label: '📺 Media',
+          category: 'Media',
+          thresholds_minutes: [30, 60, 120, 240],
+          positive: false,
+        },
+        {
+          label: '💼 Work',
+          category: 'Work',
+          thresholds_minutes: [15, 30, 60, 120, 240],
+          positive: true,
+        },
+      ],
+    });
+  });
+
+  test('save() while disabled stores no alerts when nothing was stored', async () => {
+    mockGet.mockResolvedValue({ data: null });
+    const wrapper: any = shallowMount(AwNotifySettings);
+    await flushPromises();
+
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1]).toEqual({ enabled: false });
   });
 
   test('reflects enabled: true from saved config', async () => {

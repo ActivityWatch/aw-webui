@@ -113,6 +113,11 @@ export default {
       groupGranularity: 'Agrupar eventos curtos (segundos)',
       groupGranularityHelp:
         'Combina eventos curtos consecutivos em grupos com esta duração. Defina 0 para desativar o agrupamento. O filtro de duração da linha do tempo permanece independente e remove eventos antes do agrupamento.',
+      timeFormat: 'Formato de hora',
+      timeFormat24h: '24 horas (13:00)',
+      timeFormat12h: '12 horas (1:00 PM)',
+      timeFormatHelp:
+        'Como os horários são exibidos no eixo da linha do tempo e nas dicas dos eventos.',
     },
     landingPage: {
       title: 'Página inicial',
@@ -160,6 +165,7 @@ export default {
         'Apps ou títulos que correspondam a esta expressão regular nunca serão contados como AFK.',
       help2:
         'Pode ser usado para contar o tempo como ativo mesmo sem entrada do usuário (como reuniões ou jogos com controle). Uma string vazia desativa o recurso.',
+      caseSensitive: 'Maiúsculas e minúsculas devem coincidir: zoom não corresponde a Zoom.',
       example: 'Exemplo de expressão:',
       invalid: 'Padrão inválido',
       tooBroad: 'Padrão muito abrangente',
@@ -560,6 +566,8 @@ export default {
       'Role para dar zoom, deslize/role na horizontal para mover, use as setas para navegar',
     loading: 'Carregando...',
     categorizedRow: 'Categorizado',
+    loadError: 'Não foi possível carregar os eventos deste intervalo.',
+    retry: 'Tentar novamente',
   },
   stopwatch: {
     title: 'Cronômetro',
@@ -983,6 +991,8 @@ export default {
       descendantTaken:
         'Uma subcategoria seria movida para {path}, que já existe. Renomeie ou mova essa categoria primeiro.',
       remove: 'Remover categoria',
+      removeWithSubcategories:
+        'Remover "{name}" e sua subcategoria? | Remover "{name}" e suas {count} subcategorias?',
       noRule: 'Sem regra',
       none: 'Nenhum',
       regularExpression: 'Expressão regular',

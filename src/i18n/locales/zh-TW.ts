@@ -116,6 +116,10 @@ export default {
       groupGranularity: '合併短事件（秒）',
       groupGranularityHelp:
         '將連續的短事件合併為此時長的群組。設為 0 可停用合併。時間軸時長篩選器獨立運作，會在合併前先移除事件。',
+      timeFormat: '時間格式',
+      timeFormat24h: '24 小時制（13:00）',
+      timeFormat12h: '12 小時制（1:00 PM）',
+      timeFormatHelp: '時間軸刻度與事件提示中的時間顯示方式。',
     },
     landingPage: {
       title: '起始頁',
@@ -178,6 +182,7 @@ export default {
       title: '一律計為使用中的比對樣式',
       help1: '符合此正規表示式的應用程式或視窗標題，在活動報告中不會計為閒置。',
       help2: '可用於在沒有鍵盤滑鼠輸入時仍計為使用中（例如開會或使用控制器玩遊戲）。留空即停用。',
+      caseSensitive: '區分大小寫：zoom 不符合 Zoom。',
       example: '範例表示式：',
       invalid: '無效的比對樣式',
       tooBroad: '比對樣式過於寬泛',
@@ -561,6 +566,8 @@ export default {
     noEvents: '沒有符合所選條件的事件，時間軸未更新。',
     scrollHint: '捲動縮放、滑動／水平捲動平移、方向鍵瀏覽',
     loading: '載入中…',
+    loadError: '無法載入此時間範圍的事件。',
+    retry: '重試',
   },
   stopwatch: {
     title: '碼錶',
@@ -980,6 +987,7 @@ export default {
         '請輸入有限數值，或選擇「繼承上層分類分數」。小數請輸入 1.125，整數請輸入 1125，請勿使用 1,125。',
       descendantTaken: '子分類將被移至 {path}，但該分類已存在。請先重新命名或移動該分類。',
       remove: '移除分類',
+      removeWithSubcategories: '移除「{name}」及其子分類？ | 移除「{name}」及其 {count} 個子分類？',
       noRule: '無規則',
       none: '無',
       regularExpression: '正規表示式',
