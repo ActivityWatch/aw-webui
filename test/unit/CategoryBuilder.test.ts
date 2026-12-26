@@ -625,6 +625,21 @@ describe('CategoryBuilder embedded in the category editor', () => {
     expect(names()).not.toContain('Games');
   });
 
+  test('New rule → Cancel keeps subcategories whose parent is not a category itself', async () => {
+    // Nothing but the draft is named 'Media' here, so a cascading remove would
+    // take 'Media>Films' along without a question (#1487).
+    categories.addClass({ name: ['Media', 'Films'], rule: { type: 'regex', regex: 'film' } });
+    wrapper.vm.createRule('Media');
+    await wrapper.vm.createRuleCancel();
+    expect(names()).toEqual(['Work', 'Media>Films']);
+  });
+
+  test('New rule tells the modal that it edits a draft', async () => {
+    wrapper.vm.createRule('Media');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findComponent({ name: 'CategoryEditModal' }).props('isDraft')).toBe(true);
+  });
+
   test('New rule opens the modal by putting the placeholder in the store', async () => {
     // CategoryEditModal renders only for a non-null id, so holding the draft
     // out of the store made New rule do nothing at all.

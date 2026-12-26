@@ -375,6 +375,17 @@ describe('CategoryEditModal removeClass', () => {
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
   });
 
+  test('removing a draft leaves real categories under its name alone', async () => {
+    const store = setup();
+    // 'Work' itself is gone, so nothing but the draft carries its name (#1487).
+    store.removeClass(store.get_category(['Work']).id, false);
+    const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
+    const vm = { ...vmFor(store, draftId), isDraft: true };
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Work', 'Programming'], ['Media']]);
+  });
+
   test('removes a leaf without a question', async () => {
     const store = setup();
     const vm = vmFor(store, store.get_category(['Work', 'Programming']).id);

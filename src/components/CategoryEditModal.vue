@@ -163,6 +163,9 @@ export default {
   },
   props: {
     categoryId: { type: Number, required: true },
+    // An entry that was never accepted: Remove drops it and nothing else, even
+    // if real categories live under its name.
+    isDraft: { type: Boolean, default: false },
   },
   data: function () {
     return {
@@ -360,7 +363,9 @@ export default {
       if (!removed) {
         return false;
       }
-      const childCount = this.categoryStore.removal_descendants(this.categoryId).length;
+      const childCount = this.isDraft
+        ? 0
+        : this.categoryStore.removal_descendants(this.categoryId).length;
       if (childCount > 0) {
         const name = removed.name.join(' > ');
         const confirmed = await this.$bvModal.msgBoxConfirm(
@@ -377,7 +382,7 @@ export default {
           return false;
         }
       }
-      this.categoryStore.removeClass(this.categoryId);
+      this.categoryStore.removeClass(this.categoryId, !this.isDraft);
       return true;
     },
     async removeAndClose() {
