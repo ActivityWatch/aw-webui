@@ -132,6 +132,14 @@ describe('CategoryBuilder loading', () => {
     expect(wrapper.vm.loading).toBe(false);
   });
 
+  test('queries the linked days from local midnight, not UTC midnight', async () => {
+    mountBuilder(false, { start: '2026-12-07', stop: '2026-12-08' });
+    await flush();
+    expect(query.mock.calls[0][0]).toEqual([
+      { start: new Date(2026, 11, 7), end: new Date(2026, 11, 8) },
+    ]);
+  });
+
   test.each(['buckets', 'categories', 'query'])(
     'recovers from a %s failure using Retry',
     async stage => {

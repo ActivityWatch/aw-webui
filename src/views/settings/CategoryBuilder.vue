@@ -425,7 +425,8 @@ export default {
             filter_categories: [this.category],
           }) + 'RETURN = limit_events(sort_by_duration(events), 1000);';
         const data = await getClient().query(
-          [{ start: new Date(options.start), end: new Date(options.stop) }],
+          // Days are the user's own, as in Report and Search: 'YYYY-MM-DD' alone reads as UTC.
+          [{ start: moment(options.start).toDate(), end: moment(options.stop).toDate() }],
           query.split('\n')
         );
         if (requestId !== this.requestId) return;
