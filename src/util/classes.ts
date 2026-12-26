@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import { IEvent } from './interfaces';
+import { RenameStep, saveRenamedPaths } from '~/util/categoryRenames';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { getPresetCategorySets } from '~/util/presetCategories';
@@ -104,7 +105,8 @@ export const defaultCategories: Category[] = [
     name: ['Work'],
     rule: {
       type: 'regex',
-      regex: 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian',
+      regex:
+        'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian|Microsoft Word|WINWORD|Microsoft Excel|EXCEL\\.EXE|PowerPoint|POWERPNT|Adobe Acrobat|^Acrobat( Reader|\\.exe)?$|AcroRd|Zotero|^Notion(\\.exe)?$',
     },
     data: { color: '#4ADE80', score: 10 },
   },
@@ -112,15 +114,23 @@ export const defaultCategories: Category[] = [
     name: ['Work', 'Programming'],
     rule: {
       type: 'regex',
+      // Word boundaries, so that vimeo.com is not Vim (and, below, "law-abiding" not ActivityWatch).
       regex:
-        'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc|diff|tutor)?\\b|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code|^(Windows)?Terminal(\\.exe)?$|^kitty$|Alacritty|alacritty|WezTerm|wezterm|JetBrains|jetbrains|PyCharm|pycharm|IntelliJ|^idea(64)?\\.exe$|WebStorm|webstorm|DBeaver|dbeaver|^[Pp]ostman(\\.exe)?$',
     },
   },
   {
     name: ['Work', 'Programming', 'ActivityWatch'],
-    rule: { type: 'regex', regex: 'ActivityWatch|aw-', ignore_case: true },
+    rule: { type: 'regex', regex: 'ActivityWatch|\\baw-', ignore_case: true },
   },
-  { name: ['Work', 'Image'], rule: { type: 'regex', regex: 'GIMP|Inkscape' } },
+  {
+    name: ['Work', 'Image'],
+    rule: {
+      type: 'regex',
+      regex:
+        'GIMP|Inkscape|^Figma(\\.exe)?$|– Figma|^(Adobe )?(Photoshop|Illustrator)( \\d+|\\.exe)?$',
+    },
+  },
   { name: ['Work', 'Video'], rule: { type: 'regex', regex: 'Kdenlive' } },
   { name: ['Work', 'Audio'], rule: { type: 'regex', regex: 'Audacity' } },
   { name: ['Work', '3D'], rule: { type: 'regex', regex: 'Blender' } },
@@ -136,7 +146,7 @@ export const defaultCategories: Category[] = [
   },
   {
     name: ['Media', 'Video'],
-    rule: { type: 'regex', regex: 'YouTube|Plex|VLC' },
+    rule: { type: 'regex', regex: 'YouTube|Plex|VLC|Netflix' },
     data: { color: '#F87171' },
   },
   {
@@ -167,7 +177,7 @@ export const defaultCategories: Category[] = [
     rule: {
       type: 'regex',
       regex:
-        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
+        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$|^(Zoom|zoom\\.us|Zoom\\.exe|zoom)$|Zoom Workplace|Microsoft Teams',
     },
   },
   {
@@ -176,6 +186,41 @@ export const defaultCategories: Category[] = [
   },
   { name: ['Uncategorized'], rule: { type: null }, data: { color: COLOR_UNCAT } },
 ];
+
+// The defaults as shipped before adding common office, design, terminal, and
+// meeting apps. Only used to recognize untouched saved defaults.
+const PRE_OFFICE_DESIGN_RULES = new Map<string, string>([
+  ['Work', 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian'],
+  [
+    'Work>Programming',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc|diff|tutor)?\\b|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+  ],
+  ['Work>Image', 'GIMP|Inkscape'],
+  ['Media>Video', 'YouTube|Plex|VLC'],
+  [
+    'Comms>IM',
+    'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
+  ],
+]);
+const preOfficeDesignDefaults = defaultCategories.map(cat => {
+  const regex = PRE_OFFICE_DESIGN_RULES.get(cat.name.join('>'));
+  return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
+});
+
+// The defaults as shipped before `vim` and `aw-` got word boundaries. Used to
+// recognize untouched saved defaults, and to repair saved copies of these two
+// rules (see migrateLegacyDefaults).
+const PRE_WORD_BOUNDARY_RULES = new Map<string, string>([
+  [
+    'Work>Programming',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+  ],
+  ['Work>Programming>ActivityWatch', 'ActivityWatch|aw-'],
+]);
+const preWordBoundaryDefaults = preOfficeDesignDefaults.map(cat => {
+  const regex = PRE_WORD_BOUNDARY_RULES.get(cat.name.join('>'));
+  return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
+});
 
 // First-run settings saves persisted these exact rules before #495. Recognize
 // the complete old taxonomy for preset activation, without rewriting user data
@@ -191,7 +236,7 @@ const PRE_COMMON_APP_RULES = new Map<string, string>([
   ],
   ['Comms>Email', 'Gmail|Thunderbird|mutt|alpine'],
 ]);
-const preCommonAppCategories = defaultCategories.map(cat => {
+const preCommonAppCategories = preWordBoundaryDefaults.map(cat => {
   const regex = PRE_COMMON_APP_RULES.get(cat.name.join('>'));
   return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
 });
@@ -327,17 +372,125 @@ export function cleanCategory(cat: Category): Category {
   return cat;
 }
 
+const isDamaged = (c: Category) => Array.isArray(c?.name) && c.name.some(s => s == null);
+const named = (path: string[]) => path.filter(s => s != null);
+// Neither a name of its own nor a pattern: nothing to keep
+const isEmpty = (c: Category) => c.name[c.name.length - 1] == null && !c.rule?.regex;
+
+// The new name for each damaged one, keyed by the old one
+function repairedNames(categories: Category[], hidden: string[]): Map<string, string[]> {
+  const taken = new Set([
+    ...categories.filter(c => !isDamaged(c)).map(c => JSON.stringify(c?.name)),
+    ...hidden,
+  ]);
+  const renames = new Map<string, string[]>();
+  // Parents first, so that their subcategories can follow them
+  const damaged = categories
+    .filter(c => isDamaged(c) && !isEmpty(c))
+    .sort((a, b) => a.name.length - b.name.length);
+
+  for (const { name } of damaged) {
+    const key = JSON.stringify(name);
+    if (renames.has(key)) continue;
+    let path = named(name);
+    for (let n = name.length - 1; n > 0; n--) {
+      const renamed = renames.get(JSON.stringify(name.slice(0, n)));
+      // A parent without a name of its own was not really a parent
+      if (renamed && name[n - 1] != null) {
+        path = [...renamed, ...named(name.slice(n))];
+        break;
+      }
+    }
+    if (name[name.length - 1] == null) path.push('Unnamed');
+    // Sets are merged by name and the first one wins, so a repaired name must
+    // not hide a category that the user has created again in the meantime.
+    const leaf = path[path.length - 1];
+    let unique = path;
+    for (let i = 2; taken.has(JSON.stringify(unique)); i++) {
+      unique = [...path.slice(0, -1), `${leaf} (${i})`];
+    }
+    taken.add(JSON.stringify(unique));
+    renames.set(key, unique);
+  }
+  return renames;
+}
+
+/**
+ * Repair what an earlier category editor saved (activitywatch#1355): names with
+ * `null` in them, such as `[null, "Programming"]`, and rules without a type.
+ * The servers read that `null` as an unknown variable, aw-server-rust also
+ * refuses the untyped rule, and either one fails the whole query, so a single
+ * such category empties Activity, Timeline and Trends.
+ *
+ * A category without a name of its own is dropped, unless it has a pattern to
+ * keep; then it is called "Unnamed".
+ * All sets are repaired together, so that they agree on the new names, and a
+ * category that was deleted from the merged view stays deleted. `classes` is a
+ * copy of that view, saved separately: it gets the names that the sets got, but
+ * its own names are not taken for the sets.
+ * Settings that are not there stay absent.
+ */
+export function repairCategorySettings<T extends Record<string, any>>(settings: T): T {
+  const classes: Category[] | undefined = Array.isArray(settings.classes)
+    ? settings.classes
+    : undefined;
+  const sets: CategorySet[] | undefined = Array.isArray(settings.category_sets)
+    ? settings.category_sets
+    : undefined;
+  const presets = getPresetCategorySets().flatMap(set => set.categories);
+
+  const repair = (categories: Category[], renames: Map<string, string[]>) =>
+    categories.flatMap(c => {
+      if (c?.rule && c.rule.type === undefined) {
+        c = { ...c, rule: { ...c.rule, type: c.rule.regex ? 'regex' : 'none' } };
+      }
+      if (!isDamaged(c)) return [c];
+      return isEmpty(c) ? [] : [{ ...c, name: renames.get(JSON.stringify(c.name)) }];
+    });
+
+  const repaired: Record<string, any> = { ...settings };
+  const setRenames = repairedNames(
+    [
+      ...(sets || []).flatMap(set => (Array.isArray(set.categories) ? set.categories : [])),
+      ...presets,
+    ],
+    (sets || []).flatMap(set => set.tombstones || [])
+  );
+  if (classes) {
+    const renames = new Map([...repairedNames([...classes, ...presets], []), ...setRenames]);
+    repaired.classes = repair(classes, renames);
+  }
+  if (sets) {
+    repaired.category_sets = sets.map(set => {
+      if (!Array.isArray(set.categories)) return set;
+      const fixed = { ...set, categories: repair(set.categories, setRenames) };
+      if (set.tombstones) {
+        fixed.tombstones = set.tombstones.map(key =>
+          setRenames.has(key) ? JSON.stringify(setRenames.get(key)) : key
+        );
+      }
+      return fixed;
+    });
+  }
+  return repaired as T;
+}
+
 export function loadClasses(): Category[] {
   const settingsStore = useSettingsStore();
   const classes = settingsStore.classes;
-  return classes ? migrateLegacyDefaultColors(classes) : classes;
+  return classes ? migrateLegacyDefaults(classes) : classes;
 }
 
 /**
  * Persist category sets and active set IDs to the settings store.
- * Also updates the legacy `classes` field for backwards compatibility with external readers.
+ * Also updates the legacy `classes` field for backwards compatibility with external readers,
+ * and then the settings that refer to a category in `renames` by its old path.
  */
-export async function saveCategories(sets: CategorySet[], activeIds: string[]) {
+export async function saveCategories(
+  sets: CategorySet[],
+  activeIds: string[],
+  renames: RenameStep[] = []
+) {
   if (areWeTesting()) {
     console.log('Not saving categories in test mode');
     return;
@@ -374,7 +527,7 @@ export async function saveCategories(sets: CategorySet[], activeIds: string[]) {
     const keys = ['category_sets', 'active_set_ids', 'classes'] as const;
     for (const key of keys) settingsStore[key] = confirmed[key];
     try {
-      const server = await getClient().get_settings();
+      const server = repairCategorySettings(await getClient().get_settings());
       for (const key of keys) {
         if (server[key] === undefined) continue;
         settingsStore[key] = server[key];
@@ -386,6 +539,7 @@ export async function saveCategories(sets: CategorySet[], activeIds: string[]) {
     }
     throw error;
   }
+  if (renames.length > 0) await saveRenamedPaths(renames);
 }
 
 /**
@@ -429,6 +583,36 @@ export function migrateLegacyDefaultColors(classes: Category[]): Category[] {
     const ref = defaultCategories.find(d => categoryNameKey(d) === categoryNameKey(c));
     const color = ref && categoryColor(ref);
     return color ? { ...c, data: { ...c.data, color } } : c;
+  });
+}
+
+// The programming rule as shipped before Kate became a whole-field match, and
+// before iTerm and Visual Studio Code were added.
+const OLDER_PROGRAMMING_RULES = [
+  'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code',
+  'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite',
+];
+// Stored regex -> the same regex with whole-word `vim` and `aw-`.
+const WORD_BOUNDARY_REPAIRS = new Map<string, string>(
+  [...PRE_WORD_BOUNDARY_RULES.values(), ...OLDER_PROGRAMMING_RULES].map(regex => [
+    regex,
+    regex.replace('|vim|', '|vim(rc|diff|tutor)?\\b|').replace('|aw-', '|\\baw-'),
+  ])
+);
+
+/**
+ * Bring stored copies of old install defaults up to date when they are loaded:
+ * the colors (see migrateLegacyDefaultColors), and the `vim` and `aw-` rules,
+ * which also matched inside other words (vimeo.com, "law-abiding").
+ *
+ * Saving any category stores all of them, so most people with categories of
+ * their own have these two rules stored without ever having touched them. Only
+ * an exact copy is replaced; a rule the user edited is kept as it is.
+ */
+export function migrateLegacyDefaults(classes: Category[]): Category[] {
+  return migrateLegacyDefaultColors(classes).map(c => {
+    const regex = c.rule?.type === 'regex' && WORD_BOUNDARY_REPAIRS.get(c.rule.regex);
+    return regex ? { ...c, rule: { ...c.rule, regex } } : c;
   });
 }
 
@@ -481,7 +665,7 @@ function matchesInstallDefault(
 
 // Retain the install-default signature from before the Kate whole-field fix.
 // This is only a detection reference; persisted rules are never rewritten.
-const preKateFixDefaults: Category[] = defaultCategories.map(c =>
+const preKateFixDefaults: Category[] = preWordBoundaryDefaults.map(c =>
   categoryNameKey(c) === 'Work>Programming'
     ? {
         ...c,
@@ -499,6 +683,8 @@ export function classesLookUnconfigured(classes: Category[] | undefined | null):
   if (classes == null) return true;
   if (classes.length === 0) return false;
   if (matchesInstallDefault(classes, defaultCategories, true)) return true;
+  if (matchesInstallDefault(classes, preOfficeDesignDefaults, true)) return true;
+  if (matchesInstallDefault(classes, preWordBoundaryDefaults, true)) return true;
   if (matchesInstallDefault(classes, preCommonAppCategories, true)) return true;
   if (matchesInstallDefault(classes, preKateFixDefaults, true)) return true;
   return getPresetCategorySets().some(p => matchesInstallDefault(classes, p.categories));
@@ -536,7 +722,7 @@ export function loadCategories(): { sets: CategorySet[]; activeIds: string[] } {
     !classesLookUnconfigured(settingsStore.classes);
 
   if (storedOwnSets) {
-    sets = storedSets.map(s => ({ ...s, categories: migrateLegacyDefaultColors(s.categories) }));
+    sets = storedSets.map(s => ({ ...s, categories: migrateLegacyDefaults(s.categories) }));
     activeIds =
       storedActiveIds && storedActiveIds.length > 0 ? [...storedActiveIds] : [storedSets[0].id];
   } else if (presets.length > 0 && !storedCustomClasses) {
@@ -555,7 +741,7 @@ export function loadCategories(): { sets: CategorySet[]; activeIds: string[] } {
   } else {
     // Migration path: no sets defined yet — wrap the existing flat classes into a "default" set
     const legacyClasses = settingsStore.classes || defaultCategories;
-    sets = [{ id: DEFAULT_SET_ID, categories: migrateLegacyDefaultColors(legacyClasses) }];
+    sets = [{ id: DEFAULT_SET_ID, categories: migrateLegacyDefaults(legacyClasses) }];
     activeIds = [DEFAULT_SET_ID];
   }
 
@@ -579,12 +765,17 @@ export function loadCategories(): { sets: CategorySet[]; activeIds: string[] } {
   return { sets, activeIds };
 }
 
+/** Rank of a category without an explicit priority: 10 per level of depth. */
+export function defaultCategoryRank(depth: number): number {
+  return depth * 10;
+}
+
 function categoryRank(category: Category): number {
   const explicit = category.rule.priority ?? category.rule.weight;
   if (typeof explicit === 'number' && Number.isInteger(explicit)) {
     return explicit;
   }
-  return category.name.length * 10;
+  return defaultCategoryRank(category.name.length);
 }
 
 /**

@@ -109,6 +109,11 @@ export default {
       groupGranularity: 'Kurze Ereignisse gruppieren (Sekunden)',
       groupGranularityHelp:
         'Fasst aufeinanderfolgende kurze Ereignisse in Gruppen dieser Dauer zusammen. 0 deaktiviert die Gruppierung. Der Dauerfilter der Zeitleiste bleibt unabhängig und entfernt Ereignisse vor der Gruppierung.',
+      timeFormat: 'Zeitformat',
+      timeFormat24h: '24-Stunden (13:00)',
+      timeFormat12h: '12-Stunden (1:00 PM)',
+      timeFormatHelp:
+        'Wie Uhrzeiten auf der Zeitachse und in den Ereignis-Tooltips angezeigt werden.',
     },
     landingPage: {
       title: 'Einstiegsseite',
@@ -235,6 +240,7 @@ export default {
       help1: 'Apps oder Titel, die diesem Regex entsprechen, werden nie als AFK gezählt.',
       help2:
         'Nützlich für Meetings oder Controller-Spiele ohne Tastatur/Maus-Eingabe. Leerer String deaktiviert die Regel.',
+      caseSensitive: 'Groß- und Kleinschreibung müssen übereinstimmen: zoom passt nicht auf Zoom.',
       example: 'Beispielausdruck:',
       invalid: 'Ungültiges Muster',
       tooBroad: 'Muster zu allgemein',
@@ -579,6 +585,8 @@ export default {
     scrollHint: 'Scrollen zum Zoomen, Wischen zum Schwenken, Pfeiltasten zur Navigation',
     loading: 'Laden…',
     categorizedRow: 'Kategorisiert',
+    loadError: 'Ereignisse für diesen Zeitraum konnten nicht geladen werden.',
+    retry: 'Erneut versuchen',
   },
   stopwatch: {
     title: 'Stoppuhr',
@@ -986,6 +994,8 @@ export default {
       rule: 'Regel',
       type: 'Typ',
       pattern: 'Muster',
+      addPattern: 'Muster hinzufügen',
+      removePattern: 'Muster {number} entfernen',
       caseInsensitive: 'Groß-/Kleinschreibung ignorieren',
       matchFields: 'Zu prüfende Felder',
       matchFieldsHelp: 'Leer lassen, um alle Textfelder zu prüfen (Standard).',
@@ -996,6 +1006,8 @@ export default {
       score: 'Score',
       invalidScore:
         'Gib eine endliche Zahl ein oder wähle „Score der übergeordneten Kategorie erben“. Verwende statt 1,125 die Schreibweise 1.125 für eine Dezimalzahl oder 1125 für eine ganze Zahl.',
+      scoreHint:
+        'Die Scores werden in der Visualisierung „{score}“ zusammengezählt. Um sie auf der Seite „{activity}“ anzuzeigen, klicke auf „{editView}“, dann auf „{addVisualization}“, und wähle im Einstellungsmenü des neuen Felds „{score}“. Klicke zum Schluss auf „{save}“, damit sie erhalten bleibt.',
       remove: 'Kategorie entfernen',
       noRule: 'Keine Regel',
       none: 'Keine',
@@ -1056,6 +1068,7 @@ export default {
       none: 'keine',
       groupByCategory: 'Nach Kategorie gruppieren',
       groupByBucketType: 'Nach Bucket-Typ gruppieren',
+      showCategorizedRow: 'Zeile „Kategorisiert“ anzeigen',
       groupedEvents: '{count} Ereignisse · {duration}',
       collapseGroups: 'Gruppen einklappen',
       groupBreakdown: 'Aktivitätsübersicht',

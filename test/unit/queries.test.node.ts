@@ -19,6 +19,8 @@
  *             (macOS bundle ID retained as exact: 'company.thebrowser.dia')
  *             Helium running the Chrome Web Store extension build (#898):
  *             'Helium', 'helium.exe'
+ *             Roar running the Chrome Web Store extension build:
+ *             'Roar', 'Roar.exe'
  *             Ungoogled Chromium, which also runs the Chrome Web Store extension
  *             build but whose process name does not start with 'chromium':
  *             'ungoogled-chromium', 'ungoogled_chromium', 'Ungoogled Chromium',
@@ -84,6 +86,10 @@ import {
 } from '~/queries';
 import type { DesktopQueryParams, MultiQueryParams } from '~/queries';
 import type { Rule } from '~/util/classes';
+import {
+  MERGE_SUBWATCHER_FIELDS_PROBE_QUERY,
+  setSupportsMergeSubwatcherFields,
+} from '~/util/serverCapabilities';
 
 // Convert ActivityWatch (?i) patterns to JS RegExp with i flag for testing.
 // AW server uses Python-style (?i) inline flag; JS uses RegExp 'i' flag instead.
@@ -120,6 +126,9 @@ describe('browser_appname_regex', () => {
       // Helium running the Chrome Web Store extension build (#898)
       'Helium',
       'helium.exe',
+      // Roar running the Chrome Web Store extension build
+      'Roar',
+      'Roar.exe',
       // Ungoogled Chromium via the Chrome Web Store extension build; its process
       // name does not start with 'chromium' so the base alternatives miss it.
       'ungoogled-chromium',
@@ -144,6 +153,7 @@ describe('browser_appname_regex', () => {
     expect(re.test('arcade')).toBe(false);
     expect(re.test('Dialog')).toBe(false);
     expect(re.test('Heliumburger')).toBe(false);
+    expect(re.test('Roaring')).toBe(false);
   });
 
   test('chrome exact list includes the Dia macOS bundle id', () => {
@@ -328,6 +338,15 @@ describe('browser_appname_regex', () => {
       expect(re.test(name)).toBe(true);
     }
   });
+
+  test('safari pattern matches known Safari app names', () => {
+    const re = toRegex(browser_appname_regex.safari);
+    expect(re.test('Safari')).toBe(true);
+    expect(re.test('safari')).toBe(true);
+    expect(re.test('Safari浏览器')).toBe(true); // macOS Chinese localization
+    // Should not match unrelated apps
+    expect(re.test('SafariBrowser')).toBe(false);
+  });
 });
 
 describe('Zen matching in generated query', () => {
@@ -410,6 +429,39 @@ describe('Zen matching in generated query', () => {
       expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
       expect(query).not.toContain('events_firefox_zen');
     }
+  });
+});
+
+describe('several buckets for one browser in generated query', () => {
+  const query = (...bid_browsers: string[]) =>
+    fullDesktopQuery({
+      bid_window: 'aw-watcher-window_testhost',
+      bid_afk: 'aw-watcher-afk_testhost',
+      filter_afk: true,
+      include_audible: false,
+      categories: [],
+      filter_categories: [],
+      bid_browsers,
+    }).join('\n');
+
+  test('every profile bucket is queried and overlapping time is counted once', () => {
+    const q = query(
+      'aw-watcher-web-chrome_testhost',
+      'aw-watcher-web-chrome_testhost_Work',
+      'aw-watcher-web-firefox_testhost',
+      'aw-watcher-web-chrome_testhost_Client A'
+    );
+    expect(q).toContain('events_chrome = flood(query_bucket("aw-watcher-web-chrome_testhost"));');
+    for (const profile of ['Work', 'Client A']) {
+      expect(q).toContain(
+        `events_chrome = union_no_overlap(events_chrome, flood(query_bucket("aw-watcher-web-chrome_testhost_${profile}")));`
+      );
+    }
+    expect(q.match(/browser_events = concat\(browser_events, events_chrome\);/g)).toHaveLength(1);
+  });
+
+  test('a single bucket needs no union', () => {
+    expect(query('aw-watcher-web-chrome_testhost')).not.toContain('union_no_overlap');
   });
 });
 
@@ -551,6 +603,70 @@ describe('browser regex escaping in generated query', () => {
   });
 });
 
+describe('browser names typed into the extension settings', () => {
+  const query = (...bid_browsers: string[]) =>
+    fullDesktopQuery({
+      bid_window: 'aw-watcher-window_testhost',
+      bid_afk: 'aw-watcher-afk_testhost',
+      filter_afk: true,
+      include_audible: false,
+      categories: [],
+      filter_categories: [],
+      bid_browsers,
+    }).join('\n');
+  const appRegex = (q: string, name: string) =>
+    toRegex(
+      q.match(
+        new RegExp(`window_${name} = filter_keyvals_regex\\(events, "app", "(.*)"\\);`)
+      )?.[1] ?? '(?!)'
+    );
+
+  test.each([
+    ['waterfox', ['waterfox', 'Waterfox.exe', 'waterfox-default', 'net.waterfox.waterfox']],
+    ['librewolf', ['LibreWolf', 'LibreWolf-Portable.exe', 'io.gitlab.librewolf-community']],
+    ['thorium', ['Thorium-browser', 'thorium.exe']],
+    ['mullvad', ['Mullvad Browser', 'mullvadbrowser.exe']],
+  ])('%s bucket is matched to its windows', (name, apps) => {
+    for (const bucketId of [
+      `aw-watcher-web-${name}`,
+      `aw-watcher-web-${name}_testhost`,
+      `aw-watcher-web-${name}-synced-from-testhost`,
+    ]) {
+      const q = query(bucketId);
+      expect(q).toContain(`events_${name} = flood(query_bucket("${bucketId}"));`);
+      const re = appRegex(q, name);
+      for (const app of apps) expect(re.test(app)).toBe(true);
+      for (const app of ['Firefox', 'konsole', `my${name}`, `${name}log`])
+        expect(re.test(app)).toBe(false);
+    }
+  });
+
+  test('time covered by the firefox bucket too is counted once', () => {
+    const q = query('aw-watcher-web-waterfox_testhost', 'aw-watcher-web-firefox_testhost');
+    const union = 'browser_events = union_no_overlap(events_waterfox, browser_events);';
+    expect(q).toContain(union);
+    expect(q).not.toContain('concat(browser_events, events_waterfox)');
+    expect(q.indexOf(union)).toBeGreaterThan(q.indexOf('concat(browser_events, events_firefox)'));
+  });
+
+  test('all buckets of a name are used, the first wins where they overlap', () => {
+    const q = query('aw-watcher-web-waterfox_testhost', 'aw-watcher-web-waterfox_testhost~Work');
+    expect(q).toContain(
+      'events_waterfox = flood(query_bucket("aw-watcher-web-waterfox_testhost"));'
+    );
+    expect(q).toContain(
+      'events_waterfox = union_no_overlap(events_waterfox, flood(query_bucket("aw-watcher-web-waterfox_testhost~Work")));'
+    );
+    expect(q.match(/window_waterfox = /g)).toHaveLength(1);
+  });
+
+  test('known and unidentified browsers are not treated as custom names', () => {
+    const q = query('aw-watcher-web-chrome_testhost', 'aw-watcher-web-unknown_testhost');
+    expect(q).not.toContain('union_no_overlap');
+    expect(q).not.toContain('aw-watcher-web-unknown_testhost');
+  });
+});
+
 describe('querystr_to_array', () => {
   test('splits simple multi-statement query correctly', () => {
     const query = 'events = query_bucket("aw-watcher-window_host"); RETURN = {"events": events};';
@@ -625,7 +741,11 @@ describe('generated AQL contains no JavaScript comments', () => {
     ['categoryQuery (desktop)', () => categoryQuery(desktop)],
     ['categoryQuery (multidevice)', () => categoryQuery(multi)],
     ['appQuery', () => appQuery('aw-watcher-android-test', categories, [])],
-    ['editorActivityQuery', () => editorActivityQuery(['aw-watcher-vim_testhost'])],
+    [
+      'editorActivityQuery',
+      () =>
+        editorActivityQuery([{ ...desktop, bid_editors: ['aw-watcher-vim_testhost'] }], desktop),
+    ],
     ['activityQuery', () => activityQuery(['aw-watcher-afk_testhost'])],
   ])('%s', (_name, build) => {
     const query = build().join('\n');
@@ -1365,5 +1485,140 @@ describe('exclude_categories', () => {
   test('appQuery passes the list to the Android path', () => {
     const q = appQuery('aw-watcher-android-test', categories, [], false, 100, [['Work']]);
     expect(q.join('\n')).toContain('exclude_keyvals(events, "$category", [["Work"]])');
+  });
+});
+
+describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
+  const baseParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    include_audible: false,
+    categories: [],
+    filter_categories: [],
+  };
+
+  beforeEach(() => setSupportsMergeSubwatcherFields(true));
+  afterEach(() => setSupportsMergeSubwatcherFields(false));
+
+  test('emits merge_subwatcher_fields when browser buckets are present', () => {
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+    });
+    expect(query).toContain(
+      'events = merge_subwatcher_fields(events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");'
+    );
+  });
+
+  test('merge call runs BEFORE the stopwatch union and before categorize', () => {
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+      bid_stopwatch: 'aw-stopwatch_testhost',
+      categories: [[['Work'], { type: 'regex', regex: 'github' }]],
+    });
+    const stopwatchIdx = query.indexOf('events = union_no_overlap(stopwatch_events, events);');
+    const mergeIdx = query.indexOf('events = merge_subwatcher_fields(');
+    const categorizeIdx = query.indexOf('events = categorize(');
+    const splitIdx = query.indexOf('events = split_url_events(events);');
+    expect(splitIdx).toBeGreaterThan(mergeIdx);
+    expect(splitIdx).toBeLessThan(stopwatchIdx);
+    expect(stopwatchIdx).toBeGreaterThan(0);
+    // merge must happen BEFORE the stopwatch union to avoid splitting user-tracked stopwatch time
+    expect(mergeIdx).toBeGreaterThan(0);
+    expect(mergeIdx).toBeLessThan(stopwatchIdx);
+    expect(categorizeIdx).toBeGreaterThan(mergeIdx);
+  });
+
+  test('enriches before hiding categories without cutting window time under hidden stopwatch sessions', () => {
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+      bid_stopwatch: 'aw-stopwatch_testhost',
+      categories: [[['Work'], { type: 'regex', regex: 'github', select_keys: ['url'] }]],
+      exclude_categories: [['Uncategorized']],
+    });
+    const mergeIdx = query.indexOf('events = merge_subwatcher_fields(');
+    const splitIdx = query.indexOf('events = split_url_events(events);');
+    const categorizeIdx = query.indexOf('events = categorize(');
+    const hideIdx = query.indexOf('events = exclude_keyvals(events, "$category",');
+    const clipIdx = query.indexOf(
+      'browser_events = filter_period_intersect(browser_events, events);'
+    );
+    const stopwatchHideIdx = query.indexOf('stopwatch_shown = exclude_keyvals(');
+    const unionIdx = query.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    expect(mergeIdx).toBeGreaterThan(-1);
+    expect(splitIdx).toBeGreaterThan(mergeIdx);
+    expect(categorizeIdx).toBeGreaterThan(splitIdx);
+    expect(hideIdx).toBeGreaterThan(categorizeIdx);
+    expect(clipIdx).toBeGreaterThan(hideIdx);
+    expect(stopwatchHideIdx).toBeGreaterThan(clipIdx);
+    expect(unionIdx).toBeGreaterThan(stopwatchHideIdx);
+    expect(query).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+  });
+
+  test('omits browser enrichment when categorization is disabled', () => {
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+      categories: null,
+    });
+    expect(query).not.toContain('merge_subwatcher_fields');
+    expect(query).not.toContain('events = categorize(');
+  });
+
+  // The bars per hour are drawn beside the totals from multideviceQuery: with
+  // browser data in only one of them, the same hour has two categories.
+  test('categoryQuery enriches every device, as multideviceQuery does', () => {
+    const host = (name: string) => ({
+      bid_window: `aw-watcher-window_${name}`,
+      bid_afk: `aw-watcher-afk_${name}`,
+      bid_browsers: [`aw-watcher-web-chrome_${name}`],
+    });
+    const params: MultiQueryParams = {
+      ...baseParams,
+      always_active_pattern: '',
+      hosts: ['pc', 'laptop'],
+      host_params: { pc: host('pc'), laptop: host('laptop') },
+    };
+    const merges = (query: string[]) => query.join('\n').match(/merge_subwatcher_fields\(/g);
+    expect(merges(categoryQuery(params))).toHaveLength(2);
+    expect(merges(multideviceQuery(params))).toHaveLength(2);
+
+    setSupportsMergeSubwatcherFields(false);
+    expect(categoryQuery(params).join('\n')).not.toContain('aw-watcher-web-chrome');
+  });
+
+  test('omits merge_subwatcher_fields when the server lacks the function', () => {
+    setSupportsMergeSubwatcherFields(false);
+    const query = canonicalEvents({
+      ...baseParams,
+      bid_browsers: ['aw-watcher-web-chrome_testhost'],
+    });
+    expect(query).not.toContain('merge_subwatcher_fields');
+  });
+
+  test('omits merge_subwatcher_fields when no browser buckets configured', () => {
+    const query = canonicalEvents(baseParams);
+    expect(query).not.toContain('merge_subwatcher_fields');
+  });
+
+  test('omits merge_subwatcher_fields for Android queries', () => {
+    const query = canonicalEvents({
+      bid_android: 'aw-watcher-android_device',
+      categories: [],
+      filter_categories: [],
+    });
+    expect(query).not.toContain('merge_subwatcher_fields');
+  });
+
+  // aw-server answers any program without a `RETURN` statement with
+  // `EmptyQuery` (HTTP 400), whether or not the called function exists. A probe
+  // missing the RETURN therefore reports "unsupported" on every server and
+  // silently disables the enrichment this PR adds.
+  test('capability probe query returns a value', () => {
+    expect(MERGE_SUBWATCHER_FIELDS_PROBE_QUERY).toMatch(/RETURN\s*=/);
+    expect(MERGE_SUBWATCHER_FIELDS_PROBE_QUERY).toContain('merge_subwatcher_fields');
   });
 });
