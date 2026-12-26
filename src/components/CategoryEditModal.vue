@@ -299,13 +299,13 @@ export default {
   },
   watch: {
     categoryId: function (new_value) {
-      if (new_value !== null) {
+      if (new_value !== null && new_value !== undefined) {
         this.showModal();
       }
     },
   },
   mounted: function () {
-    if (this.categoryId !== null) {
+    if (this.categoryId !== null && this.categoryId !== undefined) {
       this.showModal();
     }
   },
@@ -343,6 +343,13 @@ export default {
       return this.editing.rule.regex || '';
     },
     showModal() {
+      if (
+        this.categoryId === null ||
+        this.categoryId === undefined ||
+        !this.categoryStore.classes.some(c => c.id === this.categoryId)
+      ) {
+        return;
+      }
       this.$refs.edit?.show();
     },
     hidden() {

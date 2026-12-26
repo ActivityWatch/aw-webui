@@ -3,6 +3,7 @@ import { createLocalVue, mount } from '@vue/test-utils';
 import BootstrapVue, { BModal } from 'bootstrap-vue';
 import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
 import CategoryEditModalComponent from '~/components/CategoryEditModal.vue';
+import CategoryEditTree from '~/components/CategoryEditTree.vue';
 import { useCategoryStore } from '~/stores/categories';
 import { splitRegexPipe } from '~/util/validate';
 
@@ -1365,6 +1366,81 @@ describe('CategoryEditModal default priority placeholder', () => {
       (wrapper.vm as any).editing.parent = [];
       await localVue.nextTick();
       expect(priorityInput().placeholder).toBe('Default (10)');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+});
+
+describe('CategoryEditModal implicit / missing categoryId guard (#1486)', () => {
+  test.each([undefined, 999])(
+    'refuses to open when categoryId=%s is not a stored category',
+    async missingId => {
+      const localVue = createLocalVue();
+      localVue.use(BootstrapVue);
+      localVue.use(PiniaVuePlugin);
+      const pinia = createPinia();
+      setActivePinia(pinia);
+      const store = useCategoryStore();
+      store.load([]);
+      store.addClass({ name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'vim' } });
+
+      const showSpy = jest.fn();
+      const wrapper = mount(CategoryEditModal, {
+        localVue,
+        pinia,
+        propsData: { categoryId: missingId as any },
+        stubs: {
+          'color-picker': true,
+          icon: true,
+          'b-modal': {
+            template: '<div />',
+            methods: { show: showSpy, hide: jest.fn() },
+          },
+        },
+      });
+      try {
+        await localVue.nextTick();
+        expect(showSpy).not.toHaveBeenCalled();
+        (wrapper.vm as any).showModal();
+        expect(showSpy).not.toHaveBeenCalled();
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
+
+  test('CategoryEditTree disables Edit and does not open modal for an implicit parent node', async () => {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([]);
+    store.addClass({ name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'vim' } });
+
+    const implicitRoot = store.classes_hierarchy.find(c => c.name[0] === 'Work');
+    expect(implicitRoot).toBeDefined();
+    expect(implicitRoot.id).toBeUndefined();
+
+    const wrapper = mount(CategoryEditTree, {
+      localVue,
+      pinia,
+      propsData: { _class: implicitRoot, depth: 0 },
+      mocks: { $t: key => key },
+      stubs: {
+        icon: true,
+        CategoryEditModal: true,
+      },
+    });
+    try {
+      const editBtn = wrapper.findAll('button').at(0);
+      expect(editBtn.attributes('disabled')).toBeDefined();
+      (wrapper.vm as any).showEditModal();
+      await localVue.nextTick();
+      expect((wrapper.vm as any).editingId).toBeNull();
+      expect(wrapper.findComponent({ name: 'CategoryEditModal' }).exists()).toBe(false);
     } finally {
       wrapper.destroy();
     }
