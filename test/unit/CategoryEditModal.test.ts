@@ -483,6 +483,106 @@ describe('CategoryEditModal mounted score round trip', () => {
   });
 });
 
+// The score only shows up in the Score visualization, which is not part of the
+// default views, so the editor says where to find it.
+// See https://github.com/ActivityWatch/aw-webui/issues/1364
+describe('CategoryEditModal score hint', () => {
+  // Resolves keys against a locale and fills {named} placeholders, like vue-i18n.
+  function translator(messages) {
+    return (key: string, params: Record<string, string> = {}) => {
+      const message = key.split('.').reduce((node, part) => node && node[part], messages);
+      if (typeof message !== 'string') return key;
+      return message.replace(/\{(\w+)\}/g, (match, name) => params[name] ?? match);
+    };
+  }
+
+  async function openModal({ score = undefined as any, messages = en as any } = {}) {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([{ name: ['Work'], rule: { type: 'none' }, data: { score } }]);
+    const categoryId = store.get_category(['Work']).id;
+    const wrapper = mount(CategoryEditModal, {
+      localVue,
+      pinia,
+      propsData: { categoryId },
+      mocks: { $t: translator(messages) },
+      stubs: {
+        'color-picker': true,
+        icon: true,
+        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      },
+    });
+    await localVue.nextTick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return { wrapper, categoryId };
+  }
+
+  const hintOf = (wrapper, categoryId) => wrapper.find(`#category-score-hint-${categoryId}`);
+
+  test('names the Score visualization and the buttons that add it', async () => {
+    const { wrapper, categoryId } = await openModal();
+    try {
+      expect(hintOf(wrapper, categoryId).text()).toBe(
+        'Scores add up in the Score visualization. To show it on the Activity page, ' +
+          'click Edit view, then Add visualization, and choose Score from the new ' +
+          'panel’s settings menu. Click Save to keep it.'
+      );
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('is shown while the score is inherited, when there is no score input', async () => {
+    const { wrapper, categoryId } = await openModal();
+    try {
+      expect((wrapper.vm as any).editing.inherit_score).toBe(true);
+      expect(hintOf(wrapper, categoryId).exists()).toBe(true);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('describes the score input, next to the error when the score is invalid', async () => {
+    const { wrapper, categoryId } = await openModal({ score: 3 });
+    try {
+      const input = () => wrapper.find('input[aria-describedby]');
+      expect(input().attributes('aria-describedby')).toBe(`category-score-hint-${categoryId}`);
+
+      await input().setValue('abc');
+      expect(input().attributes('aria-describedby')).toBe(
+        `category-score-error-${categoryId} category-score-hint-${categoryId}`
+      );
+      expect(wrapper.find(`#category-score-error-${categoryId}`).exists()).toBe(true);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('uses the translated button labels of the current locale', async () => {
+    const de = (await import('~/i18n/locales/de')).default as any;
+    const { wrapper, categoryId } = await openModal({ messages: de });
+    try {
+      const hint = hintOf(wrapper, categoryId).text();
+      for (const label of [
+        de.visualizations.score,
+        de.nav.activity,
+        de.activityView.editView,
+        de.activityView.addVisualization,
+        de.activityView.save,
+      ]) {
+        expect(hint).toContain(`„${label}“`);
+      }
+      expect(hint).not.toMatch(/\{\w+\}/);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+});
+
 describe('CategoryEditModal parent picker', () => {
   const parentChoices = (editing: string[]) => {
     setActivePinia(createPinia());
