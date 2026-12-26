@@ -39,21 +39,9 @@ div
             ).d-none
             label(:for="'duration-' + _uid + '-dur' + idx" v-html="dur.label").btn.btn-light.btn-sm
       div.d-flex.flex-wrap.align-items-center(v-else)
-        input-date.mr-1(
-          v-model="start", :max="end || undefined"
-          :aria-label="$t('ui.timeInterval.startDate')"
-        )
-        input.form-control.form-control-sm.mr-1(
-          v-if="allowTime", type="time", v-model="startTime", style="width: auto"
-          :aria-label="$t('ui.timeInterval.startTime')"
-        )
-        input-date.mr-1(
-          v-model="end", :min="start || undefined", :placeholder="$t('ui.timeInterval.optional')", reset-button
-          :aria-label="$t('ui.timeInterval.endDate')"
-        )
-        input.form-control.form-control-sm.mr-1(
-          v-if="allowTime", type="time", v-model="endTime", style="width: auto"
-          :aria-label="$t('ui.timeInterval.endTime')"
+        input-date-range(
+          :start.sync="start", :end.sync="end",
+          :start-time.sync="startTime", :end-time.sync="endTime", :allow-time="allowTime"
         )
         b-button(
           size="sm" variant="outline-dark"
@@ -138,10 +126,10 @@ div
 import moment from 'moment';
 import { wallTimeInstants } from '~/util/timeperiod';
 import 'vue-awesome/icons/sync';
-import InputDate from '~/components/InputDate.vue';
+import InputDateRange from '~/components/InputDateRange.vue';
 export default {
   name: 'input-timeinterval',
-  components: { InputDate },
+  components: { InputDateRange },
   props: {
     defaultDuration: {
       type: Number,
@@ -160,6 +148,16 @@ export default {
     allowTime: {
       type: Boolean,
       default: false,
+    },
+    // Range to open on (ISO 8601 instants, e.g. from the URL), filled into the
+    // inputs. Its times need allowTime, and it is ignored when unreadable.
+    initialStart: {
+      type: String,
+      default: null,
+    },
+    initialEnd: {
+      type: String,
+      default: null,
     },
   },
   data() {
@@ -251,6 +249,9 @@ export default {
       if (start === null || end === null) return false;
       return !start.isBefore(end);
     },
+    initialRange() {
+      return [this.initialStart, this.initialEnd];
+    },
     daterangeTooLong() {
       if (!this.start || this.maxDuration === null) return false;
       const [start, end] = this.dateRange;
@@ -258,8 +259,20 @@ export default {
       return end.diff(start, 'seconds', true) > this.maxDuration;
     },
   },
+  watch: {
+    initialRange() {
+      if (!this.applyInitialRange()) {
+        // Removed or unreadable (e.g. by navigating without it): open like a fresh page.
+        this.mode = 'last_duration';
+        this.duration = this.defaultDuration;
+        this.start = this.end = this.startTime = this.endTime = null;
+      }
+      this.valueChanged();
+    },
+  },
   mounted() {
     this.duration = this.defaultDuration;
+    this.applyInitialRange();
     this.valueChanged();
 
     // We want our lastUpdated text to update every ~500ms
@@ -300,6 +313,27 @@ export default {
     applyRange() {
       this.mode = 'range';
       this.valueChanged();
+    },
+    applyInitialRange() {
+      if (!this.initialStart || !this.initialEnd) return false;
+      const start = moment(this.initialStart, moment.ISO_8601, true);
+      const end = moment(this.initialEnd, moment.ISO_8601, true);
+      if (!start.isValid() || !end.isValid()) return false;
+      // The time inputs hold whole seconds: round outwards to keep the whole range.
+      // An empty or reversed range is only rounded down, which keeps it that way.
+      const roundEndUp = end.isAfter(start) && end.milliseconds() > 0;
+      start.startOf('second');
+      end.startOf('second');
+      if (roundEndUp) end.add(1, 'second');
+      // A range the inputs can't show (reversed, too long, or in a repeated DST
+      // hour) gets their usual warning.
+      const wallTime = (time: moment.Moment) => time.format(time.seconds() ? 'HH:mm:ss' : 'HH:mm');
+      this.mode = 'range';
+      this.start = start.format('YYYY-MM-DD');
+      this.startTime = wallTime(start);
+      this.end = end.format('YYYY-MM-DD');
+      this.endTime = wallTime(end);
+      return true;
     },
     applyLastDuration() {
       this.mode = 'last_duration';

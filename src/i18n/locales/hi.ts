@@ -26,6 +26,8 @@ export default {
     syncSettings: 'सिंक सेटिंग्स',
     apiAuthentication: 'API प्रमाणीकरण',
     openInBrowser: 'ब्राउज़र में खोलें',
+    pauseLogging: 'वेब और मीडिया लॉगिंग रोकें',
+    resumeLogging: 'वेब और मीडिया लॉगिंग फिर शुरू करें',
     app: 'ऐप',
   },
   footer: {
@@ -113,6 +115,10 @@ export default {
       groupGranularity: 'छोटे इवेंट समूहित करें (सेकंड)',
       groupGranularityHelp:
         'लगातार छोटे इवेंट को इस अवधि के समूहों में जोड़ता है। समूह बनाना बंद करने के लिए 0 सेट करें। टाइमलाइन का अवधि फ़िल्टर स्वतंत्र रहता है और समूह बनाने से पहले इवेंट हटाता है।',
+      timeFormat: 'समय प्रारूप',
+      timeFormat24h: '24-घंटे (13:00)',
+      timeFormat12h: '12-घंटे (1:00 PM)',
+      timeFormatHelp: 'टाइमलाइन के अक्ष और इवेंट टूलटिप में समय कैसे दिखाया जाए।',
     },
     landingPage: {
       title: 'लैंडिंग पेज',
@@ -159,6 +165,7 @@ export default {
       help1: 'इस रेगुलर एक्सप्रेशन से मेल खाने वाले ऐप या शीर्षकों को कभी AFK नहीं गिना जाएगा।',
       help2:
         'इनपुट न होने पर भी समय को सक्रिय गिनने के लिए उपयोगी (जैसे मीटिंग, या कंट्रोलर वाले गेम)। खाली स्ट्रिंग इसे अक्षम कर देती है।',
+      caseSensitive: 'बड़े और छोटे अक्षर मेल खाने चाहिए: zoom, Zoom से मेल नहीं खाता।',
       example: 'उदाहरण एक्सप्रेशन:',
       invalid: 'अमान्य पैटर्न',
       tooBroad: 'पैटर्न बहुत व्यापक है',
@@ -268,6 +275,11 @@ export default {
       loadFailed: 'सेटिंग्स लोड करने में विफल: {error}',
       saveFailed: 'सेटिंग्स सहेजने में विफल: {error}',
       thresholdsInvalid: 'सीमाएँ कॉमा से अलग किए गए धनात्मक पूर्ण मिनट होनी चाहिए।',
+      livenessRunning: 'aw-notify चल रहा है।',
+      livenessStopped:
+        'aw-notify ने पिछले 30 सेकंड में कोई संकेत नहीं भेजा। सूचनाएँ सक्षम रहने पर यह ActivityWatch के साथ शुरू होता है; अगर यह रुका रहे, तो ActivityWatch को फिर से शुरू करें।',
+      livenessNever:
+        'aw-notify ने अभी तक इस सर्वर को कोई संकेत नहीं भेजा है। ActivityWatch को फिर से शुरू करें, या इसके ट्रे मेनू में Enable notifications चालू करें।',
     },
     privacyFilters: {
       title: 'गोपनीयता फ़िल्टर',
@@ -359,10 +371,9 @@ export default {
     importing: 'इंपोर्ट हो रहा है...',
     importSuccess: 'इंपोर्ट सफलतापूर्वक पूरा हुआ!',
     importFailedGeneric: 'इंपोर्ट विफल रहा, अधिक जानकारी के लिए aw-server लॉग देखें',
-    importHelpNew:
-      'किसी एक bucket या कई bucket से एक्सपोर्ट की गई JSON फ़ाइल दें। अगर उसी ID वाला bucket पहले से मौजूद है, तो इंपोर्ट विफल हो जाता है।',
+    importHelpNew: 'किसी एक bucket या कई bucket से एक्सपोर्ट की गई JSON फ़ाइल दें।',
     exportHelp:
-      'इस सर्वर के सभी bucket को एक JSON फ़ाइल के रूप में डाउनलोड करें। इसे बैकअप के लिए इस्तेमाल करें।',
+      'इस सर्वर के सभी bucket को एक JSON फ़ाइल के रूप में डाउनलोड करें। इसे बैकअप के लिए इस्तेमाल करें। इसमें श्रेणियाँ और सेटिंग्स शामिल नहीं हैं। श्रेणियाँ सेटिंग्स > वर्गीकरण से एक्सपोर्ट करें।',
     currentDevice: '(मौजूदा डिवाइस)',
     lastUpdated: 'आखिरी अपडेट:',
     firstSeen: 'पहली बार देखा गया:',
@@ -381,6 +392,14 @@ export default {
     exportBuckets: 'Bucket एक्सपोर्ट करें',
     exportAllJson: 'सभी bucket को JSON के रूप में एक्सपोर्ट करें',
     exporting: 'एक्सपोर्ट हो रहा है...',
+    exportBucket: 'एक्सपोर्ट करें…',
+    exportAll: 'सभी bucket एक्सपोर्ट करें…',
+    exportBucketTitle: '{bucket} एक्सपोर्ट करें',
+    exportAllTitle: 'सभी bucket एक्सपोर्ट करें',
+    exportFormat: 'फ़ॉर्मेट',
+    exportRangeHelp:
+      'समय आपके स्थानीय समय क्षेत्र में हैं। संबंधित सीमा न रखने के लिए कोई भी फ़ील्ड खाली छोड़ें; सब कुछ एक्सपोर्ट करने के लिए दोनों खाली छोड़ें।',
+    exportTimeNeedsDate: 'समय के लिए एक तारीख चुनें, या समय हटा दें।',
     tools: 'टूल',
     deleteFailed: 'हटाना विफल रहा। हो सकता है कुछ bucket न हटे हों।',
     exportFailed: 'एक्सपोर्ट विफल रहा: {error}',
@@ -422,6 +441,12 @@ export default {
     includeStopwatch: 'मैन्युअल रूप से लॉग किए गए इवेंट शामिल करें (स्टॉपवॉच)',
     newView: 'नया व्यू',
     loadDemo: 'डेमो डेटा लोड करें',
+    colorPeriodCategories: 'बार को श्रेणी के अनुसार रंगें',
+    periodCategoryHint:
+      'बार की ऊँचाई डिवाइस का सक्रिय समय ही रहती है। धूसर रंग अवर्गीकृत या अनुपलब्ध हिस्से को दिखाता है। सक्रिय समय से अधिक श्रेणी-कुल को घटाकर फिट किया जाता है।',
+    periodCategoryNormalized: 'श्रेणी के हिस्से डिवाइस के सक्रिय समय के अनुसार घटाए गए',
+    periodCategoryError:
+      'श्रेणी के रंग लोड नहीं हो सके। दोबारा कोशिश करने के लिए विकल्प बंद करके फिर चालू करें।',
     periodDay: 'दिन',
     periodWeek: 'सप्ताह',
     periodMonth: 'महीना',
@@ -520,6 +545,11 @@ export default {
     unsupportedPeriod: 'यह सुविधा मौजूदा समय अवधि के लिए समर्थित नहीं है।',
     missingWatcher: 'इस सुविधा के लिए ज़रूरी watcher का डेटा उपलब्ध नहीं है।',
     docLink: 'दस्तावेज़',
+    width: 'चौड़ाई',
+    widthAuto: 'स्वचालित',
+    widthFull: 'पूरी चौड़ाई',
+    widthHalf: 'आधी चौड़ाई',
+    widthThird: 'एक तिहाई',
     allCategories: 'सभी',
     topApps: 'शीर्ष ऐप्लिकेशन',
     topTitles: 'शीर्ष विंडो शीर्षक',
@@ -551,6 +581,8 @@ export default {
       'ज़ूम के लिए स्क्रॉल करें, पैन के लिए स्वाइप/क्षैतिज स्क्रॉल करें, नेविगेट करने के लिए तीर कुंजियाँ दबाएँ',
     loading: 'लोड हो रहा है...',
     categorizedRow: 'वर्गीकृत',
+    loadError: 'इस समय सीमा के इवेंट लोड नहीं किए जा सके।',
+    retry: 'पुनः प्रयास करें',
   },
   stopwatch: {
     title: 'स्टॉपवॉच',
@@ -958,7 +990,11 @@ export default {
       rule: 'नियम',
       type: 'प्रकार',
       pattern: 'पैटर्न',
+      addPattern: 'पैटर्न जोड़ें',
+      removePattern: 'पैटर्न {number} हटाएँ',
       caseInsensitive: 'अक्षर-भेद अनदेखा करें',
+      byField: 'हर फ़ील्ड के लिए एक पैटर्न, सभी का मिलान ज़रूरी',
+      byFieldHelp: 'उदाहरण: app "mstsc" और title "office"। खाली छोड़ा गया फ़ील्ड जाँचा नहीं जाता।',
       matchFields: 'मिलान फ़ील्ड',
       matchFieldsHelp: 'सभी स्ट्रिंग फ़ील्ड से मिलान के लिए खाली छोड़ें (डिफ़ॉल्ट)।',
       color: 'रंग',
@@ -968,6 +1004,8 @@ export default {
       score: 'स्कोर',
       invalidScore:
         'एक परिमित संख्या दर्ज करें या “मूल श्रेणी का स्कोर अपनाएँ” चुनें। 1,125 के बजाय दशमलव संख्या के लिए 1.125 या पूर्णांक के लिए 1125 लिखें।',
+      scoreHint:
+        'स्कोर “{score}” विज़ुअलाइज़ेशन में जुड़ते हैं। इसे “{activity}” पेज पर दिखाने के लिए “{editView}”, फिर “{addVisualization}” पर क्लिक करें, और नए पैनल के सेटिंग्स मेनू से “{score}” चुनें। इसे बनाए रखने के लिए “{save}” पर क्लिक करें।',
       remove: 'श्रेणी हटाएँ',
       noRule: 'कोई नियम नहीं',
       none: 'कोई नहीं',
@@ -1027,6 +1065,7 @@ export default {
       none: 'कोई नहीं',
       groupByCategory: 'श्रेणी के अनुसार समूहित करें',
       groupByBucketType: 'bucket प्रकार के अनुसार समूहित करें',
+      showCategorizedRow: '"वर्गीकृत" पंक्ति दिखाएँ',
       groupedEvents: '{count} इवेंट · {duration}',
       collapseGroups: 'समूह समेटें',
       groupBreakdown: 'गतिविधि विवरण',
@@ -1040,14 +1079,10 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'नमस्ते! आप कुछ समय से ActivityWatch का उपयोग कर रहे हैं। 1-10 के पैमाने पर, आप इसे किसी मित्र/सहकर्मी को कितना सुझाएँगे? (10 का अर्थ है सबसे अधिक संभावना)',
       dontShowAgain: 'दोबारा न दिखाएँ',
-      submit: 'सबमिट करें',
       positiveIntro:
         'यह जानकर खुशी हुई कि आपको ActivityWatch पसंद है, लेकिन हम और बेहतर कर सकते हैं!',
-      positiveHelp: 'हमारी मदद करने के लिए, आप ये कर सकते हैं:',
-      support: 'हमें सपोर्ट करें:',
+      supportLink: 'ActivityWatch का समर्थन करें',
       tellFriends: 'अपने दोस्तों और सहकर्मियों को बताएँ!',
       social: 'सोशल मीडिया पर इसके बारे में पोस्ट करें; हम यहाँ हैं:',
       rate: 'हमें रेट करें:',
@@ -1057,7 +1092,6 @@ export default {
         'यह जानकर दुख हुआ कि आपको ActivityWatch पसंद नहीं आया, लेकिन हम सुधार करना चाहते हैं! इन तरीकों से मदद करेंगे तो हम बहुत आभारी होंगे:',
       feedback: 'भरें:',
       vote: 'नई सुविधाओं के लिए वोट करें:',
-      feedbackPrefix: 'भरें:',
       feedbackForm: 'फ़ीडबैक फ़ॉर्म',
     },
   },

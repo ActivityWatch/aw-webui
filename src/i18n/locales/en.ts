@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Sync settings',
     apiAuthentication: 'API authentication',
     openInBrowser: 'Open in browser',
+    pauseLogging: 'Pause web and media logging',
+    resumeLogging: 'Resume web and media logging',
     app: 'App',
   },
   footer: {
@@ -126,6 +128,10 @@ export default {
       groupGranularity: 'Group short events (seconds)',
       groupGranularityHelp:
         'Combines consecutive short events into groups of this duration. Set to 0 to turn grouping off. The timeline duration filter remains independent and removes events before grouping.',
+      timeFormat: 'Time format',
+      timeFormat24h: '24-hour (13:00)',
+      timeFormat12h: '12-hour (1:00 PM)',
+      timeFormatHelp: 'How clock times are shown on the timeline axis and in event tooltips.',
     },
     landingPage: {
       title: 'Landing page',
@@ -193,6 +199,7 @@ export default {
         'Apps or window titles matching this regular expression will not be counted as inactive in activity reports.',
       help2:
         'Can be used to count time as active, despite no input (like meetings, or games with controllers). An empty string disables it.',
+      caseSensitive: 'Upper and lower case must match: zoom does not match Zoom.',
       example: 'Example expression:',
       invalid: 'Invalid pattern',
       tooBroad: 'Pattern too broad',
@@ -276,6 +283,17 @@ export default {
       title: 'Notifications',
       help: 'Configure shared aw-notify alert thresholds for Android and desktop.',
       activityTitle: 'Activity Notifications',
+      desktopOptions: 'Desktop notifications',
+      desktopOptionsHelp: 'These options control the desktop aw-notify module.',
+      hourly_checkins: 'Hourly check-ins',
+      new_day_greetings: 'New-day greetings',
+      server_monitoring: 'Server status notifications',
+      productivity_score: 'Productivity scores',
+      httpPort: 'Module notification HTTP port',
+      httpPortHelp:
+        'Use 0 to disable the local HTTP notification server, or a port from 1 to 65535 (for example, 5667).',
+      httpPortInvalid: 'Enter a whole number from 0 to 65535.',
+      restartHelp: 'Restart aw-notify after saving changes to these desktop options.',
       activityHelp: 'Configure aw-notify alerts for Android and desktop',
       saving: 'Saving…',
       saved: 'Settings saved.',
@@ -301,6 +319,11 @@ export default {
       loadFailed: 'Failed to load settings: {error}',
       saveFailed: 'Failed to save settings: {error}',
       thresholdsInvalid: 'Thresholds must be comma-separated positive whole minutes.',
+      livenessRunning: 'aw-notify is running.',
+      livenessStopped:
+        'aw-notify has not reported in the last 30 seconds. It starts with ActivityWatch while notifications are enabled; if it stays stopped, restart ActivityWatch.',
+      livenessNever:
+        'aw-notify has not reported to this server yet. Restart ActivityWatch, or switch Enable notifications on in its tray menu.',
     },
     privacyFilters: {
       title: 'Privacy filters',
@@ -397,9 +420,9 @@ export default {
     importing: 'Importing...',
     importSuccess: 'Import completed successfully!',
     importFailedGeneric: 'Import failed, see aw-server logs for more info',
-    importHelpNew:
-      'Provide a JSON file exported from a single bucket or from multiple buckets. Import fails if a bucket with the same ID already exists.',
-    exportHelp: 'Download every bucket on this server as a single JSON file. Use this for backups.',
+    importHelpNew: 'Provide a JSON file exported from a single bucket or from multiple buckets.',
+    exportHelp:
+      'Download every bucket on this server as a single JSON file. Use this for backups. Categories and settings are not included. Export your categories under Settings > Categorization.',
     currentDevice: '(the current device)',
     lastUpdated: 'Last updated:',
     firstSeen: 'First seen:',
@@ -418,6 +441,14 @@ export default {
     exportBuckets: 'Export buckets',
     exportAllJson: 'Export all buckets as JSON',
     exporting: 'Exporting...',
+    exportBucket: 'Export…',
+    exportAll: 'Export all buckets…',
+    exportBucketTitle: 'Export {bucket}',
+    exportAllTitle: 'Export all buckets',
+    exportFormat: 'Format',
+    exportRangeHelp:
+      'Times use your local timezone. Leave either field blank for no limit; leave both blank to export everything.',
+    exportTimeNeedsDate: 'Pick a date for the time, or clear the time.',
     tools: 'Tools',
     deleteFailed: 'Deletion failed. Some buckets may not have been deleted.',
     exportFailed: 'Export failed: {error}',
@@ -430,6 +461,12 @@ export default {
       restart: 'restart the watcher',
     },
     title: 'Activity',
+    colorPeriodCategories: 'Color bars by category',
+    periodCategoryHint:
+      'Bar heights remain device active time. Gray shows unclassified or unavailable coverage. Category totals above active time are scaled to fit.',
+    periodCategoryNormalized: 'Category shares scaled to fit device active time',
+    periodCategoryError:
+      'Could not load category colors. Turn the option off and on again to retry.',
     browserAllowlistMiss:
       'No matching browser window for this period. If you were browsing in a Chromium/Firefox fork, its app name may not be recognized yet.',
     for: 'for',
@@ -558,6 +595,11 @@ export default {
     unsupportedPeriod: "This feature doesn't support the current time period.",
     missingWatcher: 'This feature is missing data from a required tracking component (watcher).',
     docLink: 'documentation',
+    width: 'Width',
+    widthAuto: 'Automatic',
+    widthFull: 'Full width',
+    widthHalf: 'Half width',
+    widthThird: 'One third',
     allCategories: 'All',
     topApps: 'Top Applications',
     topTitles: 'Top Window Titles',
@@ -590,6 +632,8 @@ export default {
     scrollHint: 'Scroll to zoom, swipe/horizontal-scroll to pan, arrow keys to navigate',
     loading: 'Loading...',
     categorizedRow: 'Categorized',
+    loadError: 'Could not load events for this range.',
+    retry: 'Retry',
   },
   stopwatch: {
     title: 'Stopwatch',
@@ -887,6 +931,7 @@ export default {
       noHost: 'No host with both window and AFK buckets is available, so alerts cannot run yet.',
       goalName: 'Goal name',
       category: 'Category',
+      categoryMissing: 'This category no longer exists. Delete this goal and add it again.',
       current: 'Current',
       minutes: 'minutes',
       check: 'Check',
@@ -995,7 +1040,11 @@ export default {
       rule: 'Rule',
       type: 'Type',
       pattern: 'Pattern',
+      addPattern: 'Add pattern',
+      removePattern: 'Remove pattern {number}',
       caseInsensitive: 'Case insensitive',
+      byField: 'A pattern for each field, all have to match',
+      byFieldHelp: 'For example app "mstsc" and title "office". A field left blank is not checked.',
       matchFields: 'Match fields',
       matchFieldsHelp: 'Leave blank to match every string field (default).',
       color: 'Color',
@@ -1005,10 +1054,14 @@ export default {
       score: 'Score',
       invalidScore:
         'Enter a finite number or choose Inherit parent score. Use 1.125 for a decimal or 1125 for a whole number instead of 1,125.',
+      scoreHint:
+        'Scores add up in the {score} visualization. To show it on the {activity} page, click {editView}, then {addVisualization}, and choose {score} from the new panel’s settings menu. Click {save} to keep it.',
       nameTaken: 'Another category already has this name under this parent.',
       descendantTaken:
         'A subcategory would move to {path}, which already exists. Rename or move that category first.',
       remove: 'Remove category',
+      removeWithSubcategories:
+        'Remove "{name}" and its subcategory? | Remove "{name}" and its {count} subcategories?',
       noRule: 'No rule',
       none: 'None',
       regularExpression: 'Regular Expression',
@@ -1067,6 +1120,7 @@ export default {
       none: 'none',
       groupByCategory: 'Group by category',
       groupByBucketType: 'Group by bucket type',
+      showCategorizedRow: 'Show Categorized row',
       groupedEvents: '{count} events · {duration}',
       collapseGroups: 'Collapse groups',
       groupBreakdown: 'Activity breakdown',
@@ -1080,13 +1134,9 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        "Hey there! You've been using ActivityWatch for a while. How likely are you to recommend it to a friend/colleague on a scale 1-10? (with 10 being the most likely)",
-      dontShowAgain: "Don't show again",
-      submit: 'Submit',
+      dontShowAgain: "Don't ask again",
       positiveIntro: 'We are happy to hear you enjoy using ActivityWatch, but we can do better!',
-      positiveHelp: 'To help us help you, here are a few things you can do:',
-      support: 'Support us on',
+      supportLink: 'Support ActivityWatch',
       tellFriends: 'Tell your friends and colleagues!',
       social: 'Post about it on social media; we are on',
       rate: 'Rate us on',
@@ -1096,8 +1146,11 @@ export default {
         'We are sorry to hear that you did not like ActivityWatch, but we want to improve! We would be very thankful if you helped us by:',
       feedback: 'Fill out the',
       vote: 'Vote for new features on the',
-      feedbackPrefix: 'Fill out the',
       feedbackForm: 'feedback form',
+      askQuestion: 'How is ActivityWatch working for you?',
+      workingWell: 'Working well',
+      couldBeBetter: 'Could be better',
+      forum: 'forum',
     },
   },
   extraViews: {

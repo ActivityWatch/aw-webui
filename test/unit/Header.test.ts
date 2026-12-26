@@ -374,6 +374,22 @@ describe('Header native Android actions', () => {
     wrapper.destroy();
   });
 
+  test('the logging entry follows what the app reports after a toggle', async () => {
+    installBridge({ actions: ['pause-logging'] });
+    const wrapper = mountWithDrawer();
+    await wrapper.setData({ drawerOpen: true });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="navbar-native-pause-logging"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="navbar-native-resume-logging"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="navbar-native-pause-logging"]').trigger('click');
+    bridge.emit(JSON.stringify({ type: 'capabilities', version: 1, actions: ['resume-logging'] }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="navbar-native-pause-logging"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="navbar-native-resume-logging"]').exists()).toBe(true);
+    wrapper.destroy();
+  });
+
   test('reports drawer state and closes on a native close-menu request', async () => {
     installBridge({ actions: ['sync-settings'] });
     const wrapper = mountWithDrawer();

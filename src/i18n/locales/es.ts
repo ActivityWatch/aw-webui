@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Configuración de sincronización',
     apiAuthentication: 'Autenticación de API',
     openInBrowser: 'Abrir en el navegador',
+    pauseLogging: 'Pausar el registro de web y multimedia',
+    resumeLogging: 'Reanudar el registro de web y multimedia',
     app: 'Aplicación',
   },
   footer: {
@@ -112,6 +114,11 @@ export default {
       groupGranularity: 'Agrupar eventos cortos (segundos)',
       groupGranularityHelp:
         'Combina eventos cortos consecutivos en grupos de esta duración. Usa 0 para desactivar la agrupación. El filtro de duración de la línea de tiempo es independiente y elimina eventos antes de agruparlos.',
+      timeFormat: 'Formato de hora',
+      timeFormat24h: '24 horas (13:00)',
+      timeFormat12h: '12 horas (1:00 PM)',
+      timeFormatHelp:
+        'Cómo se muestran las horas en el eje de la línea de tiempo y en la información emergente de los eventos.',
     },
     landingPage: {
       title: 'Página de inicio',
@@ -159,6 +166,7 @@ export default {
         'Las aplicaciones o títulos que coincidan con esta expresión regular nunca se contarán como AFK.',
       help2:
         'Sirve para contar tiempo como activo aunque no haya entrada (como reuniones o juegos con mando). Una cadena vacía lo desactiva.',
+      caseSensitive: 'Las mayúsculas y minúsculas deben coincidir: zoom no coincide con Zoom.',
       example: 'Expresión de ejemplo:',
       invalid: 'Patrón no válido',
       tooBroad: 'Patrón demasiado amplio',
@@ -273,6 +281,11 @@ export default {
       loadFailed: 'No se pudo cargar la configuración: {error}',
       saveFailed: 'No se pudo guardar la configuración: {error}',
       thresholdsInvalid: 'Los umbrales deben ser minutos enteros positivos separados por comas.',
+      livenessRunning: 'aw-notify está en ejecución.',
+      livenessStopped:
+        'aw-notify no ha dado señales en los últimos 30 segundos. Se inicia con ActivityWatch mientras las notificaciones estén activadas; si sigue detenido, reinicia ActivityWatch.',
+      livenessNever:
+        'aw-notify aún no ha dado señales a este servidor. Reinicia ActivityWatch o activa Enable notifications en el menú de la bandeja.',
     },
     privacyFilters: {
       title: 'Filtros de privacidad',
@@ -364,10 +377,9 @@ export default {
     importSuccess: '¡Importación completada correctamente!',
     importFailedGeneric:
       'La importación falló; consulte los registros de aw-server para más información',
-    importHelpNew:
-      'Proporcione un archivo JSON exportado de un solo bucket o de varios buckets. La importación falla si ya existe un bucket con el mismo ID.',
+    importHelpNew: 'Proporcione un archivo JSON exportado de un solo bucket o de varios buckets.',
     exportHelp:
-      'Descargue todos los buckets de este servidor en un único archivo JSON. Úselo para copias de seguridad.',
+      'Descargue todos los buckets de este servidor en un único archivo JSON. Úselo para copias de seguridad. No incluye las categorías ni la configuración. Exporte las categorías en Configuración > Categorización.',
     currentDevice: '(el dispositivo actual)',
     lastUpdated: 'Última actualización:',
     firstSeen: 'Visto por primera vez:',
@@ -386,6 +398,14 @@ export default {
     exportBuckets: 'Exportar buckets',
     exportAllJson: 'Exportar todos los buckets como JSON',
     exporting: 'Exportando...',
+    exportBucket: 'Exportar…',
+    exportAll: 'Exportar todos los buckets…',
+    exportBucketTitle: 'Exportar {bucket}',
+    exportAllTitle: 'Exportar todos los buckets',
+    exportFormat: 'Formato',
+    exportRangeHelp:
+      'Las horas usan tu zona horaria local. Deja un campo vacío para no limitar ese extremo; deja ambos vacíos para exportarlo todo.',
+    exportTimeNeedsDate: 'Elige una fecha para la hora o borra la hora.',
     tools: 'Herramientas',
     deleteFailed: 'La eliminación falló. Es posible que algunos buckets no se hayan eliminado.',
     exportFailed: 'La exportación falló: {error}',
@@ -427,6 +447,12 @@ export default {
     includeStopwatch: 'Incluir eventos registrados manualmente (cronómetro)',
     newView: 'Nueva vista',
     loadDemo: 'Cargar datos de demostración',
+    colorPeriodCategories: 'Colorear las barras por categoría',
+    periodCategoryHint:
+      'La altura de las barras sigue siendo el tiempo activo del dispositivo. El gris indica cobertura sin clasificar o no disponible. Los totales de categoría que superan el tiempo activo se reducen para ajustarse.',
+    periodCategoryNormalized: 'Partes de categoría ajustadas al tiempo activo del dispositivo',
+    periodCategoryError:
+      'No se pudieron cargar los colores de categoría. Desactiva la opción y vuelve a activarla para reintentar.',
     periodDay: 'día',
     periodWeek: 'semana',
     periodMonth: 'mes',
@@ -525,6 +551,11 @@ export default {
     unsupportedPeriod: 'Esta función no admite el período de tiempo actual.',
     missingWatcher: 'A esta función le faltan datos de un watcher necesario.',
     docLink: 'documentación',
+    width: 'Ancho',
+    widthAuto: 'Automático',
+    widthFull: 'Ancho completo',
+    widthHalf: 'Medio ancho',
+    widthThird: 'Un tercio',
     allCategories: 'Todas',
     topApps: 'Aplicaciones principales',
     topTitles: 'Títulos de ventana principales',
@@ -557,6 +588,8 @@ export default {
       'Desplácese para hacer zoom, deslice o desplácese horizontalmente para moverse, use las flechas para navegar',
     loading: 'Cargando...',
     categorizedRow: 'Categorizado',
+    loadError: 'No se pudieron cargar los eventos de este rango.',
+    retry: 'Reintentar',
   },
   stopwatch: {
     title: 'Cronómetro',
@@ -969,7 +1002,11 @@ export default {
       rule: 'Regla',
       type: 'Tipo',
       pattern: 'Patrón',
+      addPattern: 'Añadir patrón',
+      removePattern: 'Eliminar patrón {number}',
       caseInsensitive: 'No distinguir mayúsculas y minúsculas',
+      byField: 'Un patrón por campo, todos deben coincidir',
+      byFieldHelp: 'Por ejemplo, app «mstsc» y title «office». Un campo vacío no se comprueba.',
       matchFields: 'Campos de coincidencia',
       matchFieldsHelp:
         'Déjelo en blanco para buscar coincidencias en todos los campos de texto (predeterminado).',
@@ -980,6 +1017,8 @@ export default {
       score: 'Puntuación',
       invalidScore:
         'Introduce un número finito o elige Heredar la puntuación de la categoría principal. En lugar de 1,125, escribe 1.125 para un decimal o 1125 para un número entero.',
+      scoreHint:
+        'Las puntuaciones se suman en la visualización {score}. Para mostrarla en la página {activity}, haz clic en {editView}, luego en {addVisualization}, y elige {score} en el menú de ajustes del nuevo panel. Haz clic en {save} para conservarla.',
       remove: 'Eliminar categoría',
       noRule: 'Sin regla',
       none: 'Ninguna',
@@ -1039,6 +1078,7 @@ export default {
       none: 'ninguna',
       groupByCategory: 'Agrupar por categoría',
       groupByBucketType: 'Agrupar por tipo de bucket',
+      showCategorizedRow: 'Mostrar la fila «Categorizado»',
       groupedEvents: '{count} eventos · {duration}',
       collapseGroups: 'Contraer grupos',
       groupBreakdown: 'Desglose de actividades',
@@ -1052,14 +1092,10 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        '¡Hola! Lleva un tiempo usando ActivityWatch. En una escala del 1 al 10, ¿qué probabilidad hay de que lo recomiende a un amigo o colega? (siendo 10 la máxima probabilidad)',
       dontShowAgain: 'No volver a mostrar',
-      submit: 'Enviar',
       positiveIntro:
         'Nos alegra saber que disfruta usando ActivityWatch, ¡pero podemos hacerlo mejor!',
-      positiveHelp: 'Para ayudarnos a ayudarle, esto es lo que puede hacer:',
-      support: 'Apóyenos en',
+      supportLink: 'Apoyar a ActivityWatch',
       tellFriends: '¡Cuénteselo a sus amigos y colegas!',
       social: 'Publique sobre nosotros en redes sociales; estamos en',
       rate: 'Califíquenos en',
@@ -1069,7 +1105,6 @@ export default {
         'Lamentamos que ActivityWatch no le haya gustado, ¡pero queremos mejorar! Le agradeceríamos mucho que nos ayudara:',
       feedback: 'Complete el',
       vote: 'Vote por nuevas funciones en el',
-      feedbackPrefix: 'Complete el',
       feedbackForm: 'formulario de comentarios',
     },
   },

@@ -26,6 +26,8 @@ export default {
     syncSettings: '同步设置',
     apiAuthentication: 'API 认证',
     openInBrowser: '在浏览器中打开',
+    pauseLogging: '暂停网页和媒体记录',
+    resumeLogging: '恢复网页和媒体记录',
     app: '应用',
   },
   footer: {
@@ -48,6 +50,8 @@ export default {
     rejected: '服务器拒绝了此密钥，请检查后重试。',
     storageNote: '密钥仅保存在当前浏览器标签页中。',
     connect: '连接',
+    cancelled: '没有 API 密钥将无法加载仪表板。',
+    enterKey: '输入 API 密钥',
   },
   common: {
     loading: '加载中...',
@@ -79,6 +83,10 @@ export default {
     uncategorized: '未分类',
     requiresAfk: '需要 aw-watcher-afk',
     unknown: '未知',
+    retry: '重试',
+    moreInformation: '更多信息',
+    active: '活跃',
+    inactive: '非活跃',
   },
   categoryNames: {
     work: '工作',
@@ -130,6 +138,25 @@ export default {
     language: {
       title: '语言',
       help: '选择 ActivityWatch 的界面显示语言。',
+      machineTranslatedNote: '部分翻译由 AI 生成，可能存在误差。',
+      contributeTranslation: '欢迎母语使用者协助改进翻译。',
+    },
+    layout: {
+      title: '文字与内容布局',
+      help: '独立于窗口缩放调整文字大小和内容宽度。部分图表和 SVG 标签使用固定字号，可能不会随文字缩放。',
+      textSize: '文字大小（%）',
+      textHelp: '80–150%，取整数百分比。默认值：100%。',
+      automaticWidth: '自动内容宽度（使用各页面默认值）',
+      contentWidth: '最大内容宽度（像素）',
+      widthHelp: '600–2400 像素，始终适配窗口宽度。选择自动则保留各页面的默认宽度。',
+      save: '保存布局',
+      saving: '保存中…',
+      reset: '重置文字与宽度',
+      saved: '布局已保存。',
+      changedElsewhere: '保存期间布局已在别处修改。当前显示的是已保存的最新数值，请确认后重试。',
+      invalid: '请输入 80 至 150 的整数文字大小以及 600 至 2400 的宽度，或选择自动。',
+      saveFailed:
+        '无法保存布局，已恢复之前的设置。部分设置可能已发送到服务器，请重试保存以确认两项数值。',
     },
     timelineDuration: {
       title: '默认时长',
@@ -137,6 +164,10 @@ export default {
       groupGranularity: '合并短事件（秒）',
       groupGranularityHelp:
         '将连续的短事件合并为此时长的组。设为 0 可关闭分组。时间线的时长过滤器独立生效，并在分组前移除事件。',
+      timeFormat: '时间格式',
+      timeFormat24h: '24 小时制 (13:00)',
+      timeFormat12h: '12 小时制 (1:00 PM)',
+      timeFormatHelp: '时间线坐标轴和事件提示中时间的显示方式。',
     },
     releaseNotification: {
       title: '新版本通知',
@@ -151,6 +182,7 @@ export default {
       help1: '匹配此正则表达式的应用或窗口标题不会被计为离开键盘（AFK）。',
       help2:
         '参加会议或使用手柄玩游戏时，即使没有键鼠输入，也可以将时间计为活跃。留空表示关闭此设置。',
+      caseSensitive: '区分大小写：zoom 不匹配 Zoom。',
       example: '示例表达式：',
       invalid: '模式无效',
       tooBroad: '模式过宽',
@@ -222,7 +254,7 @@ export default {
       general: '常规',
       generalHelp: '影响时间范围、时间线和打开页面的默认设置。',
       appearance: '外观',
-      appearanceHelp: '主题和可视化颜色。',
+      appearanceHelp: '主题、文字大小、内容宽度和可视化颜色。',
       categorization: '分类',
       categorizationHelp: '将事件归入分类的规则，以及离开/活跃模式覆盖设置。',
       privacy: '隐私',
@@ -264,6 +296,11 @@ export default {
       loadFailed: '加载设置失败：{error}',
       saveFailed: '保存设置失败：{error}',
       thresholdsInvalid: '阈值必须是用逗号分隔的正整数分钟数。',
+      livenessRunning: 'aw-notify 正在运行。',
+      livenessStopped:
+        'aw-notify 在过去 30 秒内没有发出心跳。启用通知后，它会随 ActivityWatch 一起启动；如果一直处于停止状态，请重启 ActivityWatch。',
+      livenessNever:
+        'aw-notify 尚未向此服务器发出心跳。请重启 ActivityWatch，或在其托盘菜单中开启 Enable notifications。',
     },
     privacyFilters: {
       title: '隐私过滤器',
@@ -286,6 +323,8 @@ export default {
     androidNote:
       'ActivityWatch Android 版仍在积极开发中。此处展示的电脑使用数据完全独立于你的 Android 设备。',
     greeting: '欢迎使用 ActivityWatch',
+    trackingIntro:
+      '监控器会记录窗口和浏览器标签页等活动。空闲检测会将无输入操作的时段标记为非活跃；报告也可能将已配置的应用或播放声音的标签页计为活跃。',
     intro1:
       '我们已经走了很远{android}，但仍然需要用户（比如你！）提供反馈，帮助我们把 ActivityWatch 做成一个成功的项目。我们很想听听你的改进想法。',
     introAndroid: '（尤其是在 Android 上！）',
@@ -332,6 +371,7 @@ export default {
   },
   buckets: {
     title: '存储桶',
+    intro: '按设备浏览记录，或进行导入和导出。每个监控器都会将其事件保存在一个存储桶中。',
     moreWatchers: '想要收集更多数据？查看',
     docsLink: '文档',
     thisDevice: '此设备',
@@ -354,7 +394,8 @@ export default {
     importSuccess: '导入成功完成！',
     importFailedGeneric: '导入失败，详情请查看 aw-server 日志',
     importHelpNew: '请提供从单个或多个存储桶导出的 JSON 文件。',
-    exportHelp: '将此服务器上的每个存储桶下载为单个 JSON 文件。',
+    exportHelp:
+      '将此服务器上的每个存储桶下载为单个 JSON 文件。其中不含分类和设置。请在“设置 > 分类”中导出分类。',
     currentDevice: '（当前设备）',
     lastUpdated: '最后更新：',
     firstSeen: '首次出现：',
@@ -372,6 +413,14 @@ export default {
     exportBuckets: '导出存储桶',
     exportAllJson: '导出所有存储桶为 JSON',
     exporting: '正在导出...',
+    exportBucket: '导出…',
+    exportAll: '导出所有存储桶…',
+    exportBucketTitle: '导出 {bucket}',
+    exportAllTitle: '导出所有存储桶',
+    exportFormat: '格式',
+    exportRangeHelp:
+      '时间使用您的本地时区。将任一字段留空表示不限制对应边界；将两者都留空可导出全部事件。',
+    exportTimeNeedsDate: '请为时间选择日期，或清除时间。',
     tools: '工具',
     deleteFailed: '删除失败，部分存储桶可能未被删除。',
     exportFailed: '导出失败：{error}',
@@ -412,6 +461,11 @@ export default {
     includeStopwatch: '包含手动记录的事件（秒表）',
     newView: '新建视图',
     loadDemo: '加载演示数据',
+    colorPeriodCategories: '按类别给柱条着色',
+    periodCategoryHint:
+      '柱条高度仍然是设备的活跃时间。灰色表示未分类或不可用的部分。超过活跃时间的类别总计会按比例缩小。',
+    periodCategoryNormalized: '类别占比已缩小以匹配设备活跃时间',
+    periodCategoryError: '无法加载类别颜色。关闭该选项后再打开即可重试。',
     periodDay: '天',
     periodWeek: '周',
     periodMonth: '月',
@@ -503,6 +557,11 @@ export default {
     unsupportedPeriod: '此功能不支持当前时间段。',
     missingWatcher: '此功能需要相关监控组件提供数据，目前未找到所需数据。',
     docLink: '文档',
+    width: '宽度',
+    widthAuto: '自动',
+    widthFull: '全宽',
+    widthHalf: '半宽',
+    widthThird: '三分之一',
     allCategories: '全部',
     topApps: '常用应用',
     topTitles: '常用窗口标题',
@@ -525,6 +584,8 @@ export default {
   },
   timeline: {
     title: '时间线',
+    intro:
+      '浏览各个追踪组件（监控器）记录的事件。“活跃”和“非活跃”反映的是检测到的输入操作，而非生产力。缺少空闲检测数据并不代表处于非活跃状态。',
     eventsShown: '显示事件：',
     swimlanes: '泳道：',
     filterAfk: '过滤离开键盘（AFK）时段',
@@ -533,6 +594,8 @@ export default {
     scrollHint: '滚动缩放，滑动/水平滚动平移，方向键导航',
     loading: '加载中...',
     categorizedRow: '已分类',
+    loadError: '无法加载此范围内的事件。',
+    retry: '重试',
   },
   stopwatch: {
     title: '秒表',
@@ -635,6 +698,7 @@ export default {
       firstLastEvent: '第一个/最后一个事件：',
       eventCount: '事件数：',
       data: '数据：',
+      help: '“类型”表示事件格式，“客户端”为记录程序，“设备”为其主机名。“事件数”涵盖整个存储桶，而不仅限于所选日期。',
     },
     sunburstClock: { hoverToInspect: '悬停查看详情' },
     search: {
@@ -927,7 +991,11 @@ export default {
       rule: '规则',
       type: '类型',
       pattern: '模式',
+      addPattern: '添加模式',
+      removePattern: '删除模式 {number}',
       caseInsensitive: '忽略大小写',
+      byField: '每个字段一个模式，必须全部匹配',
+      byFieldHelp: '例如 app 为“mstsc”且 title 为“office”。留空的字段不检查。',
       matchFields: '匹配字段',
       matchFieldsHelp: '留空则匹配所有字符串字段（默认）。',
       color: '颜色',
@@ -937,12 +1005,16 @@ export default {
       score: '得分',
       invalidScore:
         '请输入一个有限的数字，或选择“继承父分类得分”。 不要输入 1,125；如果是小数，请输入 1.125；如果是整数，请输入 1125。',
+      scoreHint:
+        '得分会在“{score}”可视化中汇总。要在“{activity}”页面显示它，请点击“{editView}”，再点击“{addVisualization}”，然后在新面板的设置菜单中选择“{score}”。点击“{save}”即可保留。',
       remove: '移除分类',
       noRule: '无规则',
       none: '无',
       regularExpression: '正则表达式',
       newClass: '新分类',
       regexPlaceholder: '请填写',
+      nameTaken: '该父分类下已存在同名分类。',
+      descendantTaken: '某个子分类将被移动到 {path}，但该路径已存在。请先重命名或移动该分类。',
     },
     colorPicker: { randomize: '随机颜色' },
     devOnly: {
@@ -996,6 +1068,7 @@ export default {
       none: '无',
       groupByCategory: '按分类分组',
       groupByBucketType: '按存储桶类型分组',
+      showCategorizedRow: '显示“已分类”行',
       groupedEvents: '{count} 个事件 · {duration}',
       collapseGroups: '折叠分组',
       groupBreakdown: '活动明细',
@@ -1009,13 +1082,9 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        '你好！你已经使用 ActivityWatch 一段时间了。在 1-10 分的范围内，你有多大可能向朋友或同事推荐它？（10 分表示最有可能）',
       dontShowAgain: '不再显示',
-      submit: '提交',
       positiveIntro: '很高兴你喜欢 ActivityWatch，不过我们还可以做得更好！',
-      positiveHelp: '为了帮助我们继续改进，你可以：',
-      support: '支持我们：',
+      supportLink: '支持 ActivityWatch',
       tellFriends: '告诉你的朋友和同事！',
       social: '在社交媒体上分享我们：',
       rate: '给我们评分：',
@@ -1025,7 +1094,6 @@ export default {
         '很遗憾这次没有让你喜欢 ActivityWatch，但我们想继续改进！如果你愿意帮助我们，我们将非常感谢：',
       feedback: '填写',
       vote: '为新功能投票：',
-      feedbackPrefix: '填写',
       feedbackForm: '反馈表单',
     },
   },

@@ -23,6 +23,8 @@ export default {
     syncSettings: 'Synchronisierungseinstellungen',
     apiAuthentication: 'API-Authentifizierung',
     openInBrowser: 'Im Browser öffnen',
+    pauseLogging: 'Web- und Medienaufzeichnung pausieren',
+    resumeLogging: 'Web- und Medienaufzeichnung fortsetzen',
     app: 'App',
   },
   footer: {
@@ -109,6 +111,11 @@ export default {
       groupGranularity: 'Kurze Ereignisse gruppieren (Sekunden)',
       groupGranularityHelp:
         'Fasst aufeinanderfolgende kurze Ereignisse in Gruppen dieser Dauer zusammen. 0 deaktiviert die Gruppierung. Der Dauerfilter der Zeitleiste bleibt unabhängig und entfernt Ereignisse vor der Gruppierung.',
+      timeFormat: 'Zeitformat',
+      timeFormat24h: '24-Stunden (13:00)',
+      timeFormat12h: '12-Stunden (1:00 PM)',
+      timeFormatHelp:
+        'Wie Uhrzeiten auf der Zeitachse und in den Ereignis-Tooltips angezeigt werden.',
     },
     landingPage: {
       title: 'Einstiegsseite',
@@ -185,6 +192,11 @@ export default {
       saveFailed: 'Einstellungen konnten nicht gespeichert werden: {error}',
       thresholdsInvalid:
         'Schwellenwerte müssen durch Kommas getrennte, positive ganze Minuten sein.',
+      livenessRunning: 'aw-notify läuft.',
+      livenessStopped:
+        'aw-notify hat sich in den letzten 30 Sekunden nicht gemeldet. Es startet mit ActivityWatch, solange Benachrichtigungen aktiviert sind; bleibt es gestoppt, starte ActivityWatch neu.',
+      livenessNever:
+        'aw-notify hat sich bei diesem Server noch nicht gemeldet. Starte ActivityWatch neu oder schalte im Tray-Menü Enable notifications ein.',
     },
     privacyFilters: {
       title: 'Datenschutzfilter',
@@ -235,6 +247,7 @@ export default {
       help1: 'Apps oder Titel, die diesem Regex entsprechen, werden nie als AFK gezählt.',
       help2:
         'Nützlich für Meetings oder Controller-Spiele ohne Tastatur/Maus-Eingabe. Leerer String deaktiviert die Regel.',
+      caseSensitive: 'Groß- und Kleinschreibung müssen übereinstimmen: zoom passt nicht auf Zoom.',
       example: 'Beispielausdruck:',
       invalid: 'Ungültiges Muster',
       tooBroad: 'Muster zu allgemein',
@@ -382,9 +395,9 @@ export default {
     importing: 'Importiere…',
     importSuccess: 'Import erfolgreich abgeschlossen!',
     importFailedGeneric: 'Import fehlgeschlagen, siehe aw-server-Logs für weitere Informationen',
-    importHelpNew:
-      'JSON-Datei aus einem oder mehreren Buckets. Der Import schlägt fehl, wenn bereits ein Bucket mit derselben ID existiert.',
-    exportHelp: 'Alle Buckets auf diesem Server als eine JSON-Datei herunterladen. Für Backups.',
+    importHelpNew: 'JSON-Datei aus einem oder mehreren Buckets.',
+    exportHelp:
+      'Alle Buckets auf diesem Server als eine JSON-Datei herunterladen. Für Backups. Kategorien und Einstellungen sind nicht enthalten. Kategorien unter Einstellungen > Kategorisierung exportieren.',
     currentDevice: '(aktuelles Gerät)',
     lastUpdated: 'Zuletzt aktualisiert:',
     firstSeen: 'Zuerst gesehen:',
@@ -403,6 +416,14 @@ export default {
     exportBuckets: 'Buckets exportieren',
     exportAllJson: 'Alle Buckets als JSON exportieren',
     exporting: 'Exportieren...',
+    exportBucket: 'Exportieren…',
+    exportAll: 'Alle Buckets exportieren…',
+    exportBucketTitle: '{bucket} exportieren',
+    exportAllTitle: 'Alle Buckets exportieren',
+    exportFormat: 'Dateiformat',
+    exportRangeHelp:
+      'Die Zeiten verwenden Ihre lokale Zeitzone. Lassen Sie ein Feld für keine Begrenzung leer; lassen Sie beide leer, um alles zu exportieren.',
+    exportTimeNeedsDate: 'Wähle ein Datum für die Uhrzeit oder lösche die Uhrzeit.',
     tools: 'Werkzeuge',
     deleteFailed: 'Löschen fehlgeschlagen. Möglicherweise wurden einige Buckets nicht gelöscht.',
     exportFailed: 'Export fehlgeschlagen: {error}',
@@ -444,6 +465,12 @@ export default {
     includeStopwatch: 'Manuell erfasste Ereignisse (Stoppuhr) einbeziehen',
     newView: 'Neue Ansicht',
     loadDemo: 'Demo-Daten laden',
+    colorPeriodCategories: 'Balken nach Kategorie einfärben',
+    periodCategoryHint:
+      'Die Balkenhöhe bleibt die aktive Zeit des Geräts. Grau steht für nicht kategorisierte oder nicht verfügbare Anteile. Kategoriesummen über der aktiven Zeit werden angepasst.',
+    periodCategoryNormalized: 'Kategorieanteile an die aktive Gerätezeit angepasst',
+    periodCategoryError:
+      'Kategoriefarben konnten nicht geladen werden. Zum erneuten Versuch die Option aus- und wieder einschalten.',
     periodDay: 'Tag',
     periodWeek: 'Woche',
     periodMonth: 'Monat',
@@ -544,6 +571,11 @@ export default {
     unsupportedPeriod: 'Diese Funktion unterstützt den gewählten Zeitraum nicht.',
     missingWatcher: 'Daten eines erforderlichen Watchers fehlen.',
     docLink: 'Dokumentation',
+    width: 'Breite',
+    widthAuto: 'Automatisch',
+    widthFull: 'Volle Breite',
+    widthHalf: 'Halbe Breite',
+    widthThird: 'Ein Drittel',
     allCategories: 'Alle',
     topApps: 'Top-Anwendungen',
     topTitles: 'Top-Fenstertitel',
@@ -574,6 +606,8 @@ export default {
     scrollHint: 'Scrollen zum Zoomen, Wischen zum Schwenken, Pfeiltasten zur Navigation',
     loading: 'Laden…',
     categorizedRow: 'Kategorisiert',
+    loadError: 'Ereignisse für diesen Zeitraum konnten nicht geladen werden.',
+    retry: 'Erneut versuchen',
   },
   stopwatch: {
     title: 'Stoppuhr',
@@ -981,7 +1015,12 @@ export default {
       rule: 'Regel',
       type: 'Typ',
       pattern: 'Muster',
+      addPattern: 'Muster hinzufügen',
+      removePattern: 'Muster {number} entfernen',
       caseInsensitive: 'Groß-/Kleinschreibung ignorieren',
+      byField: 'Ein Muster je Feld, alle müssen zutreffen',
+      byFieldHelp:
+        'Zum Beispiel app „mstsc“ und title „office“. Ein leeres Feld wird nicht geprüft.',
       matchFields: 'Zu prüfende Felder',
       matchFieldsHelp: 'Leer lassen, um alle Textfelder zu prüfen (Standard).',
       color: 'Farbe',
@@ -991,6 +1030,8 @@ export default {
       score: 'Score',
       invalidScore:
         'Gib eine endliche Zahl ein oder wähle „Score der übergeordneten Kategorie erben“. Verwende statt 1,125 die Schreibweise 1.125 für eine Dezimalzahl oder 1125 für eine ganze Zahl.',
+      scoreHint:
+        'Die Scores werden in der Visualisierung „{score}“ zusammengezählt. Um sie auf der Seite „{activity}“ anzuzeigen, klicke auf „{editView}“, dann auf „{addVisualization}“, und wähle im Einstellungsmenü des neuen Felds „{score}“. Klicke zum Schluss auf „{save}“, damit sie erhalten bleibt.',
       remove: 'Kategorie entfernen',
       noRule: 'Keine Regel',
       none: 'Keine',
@@ -1051,6 +1092,7 @@ export default {
       none: 'keine',
       groupByCategory: 'Nach Kategorie gruppieren',
       groupByBucketType: 'Nach Bucket-Typ gruppieren',
+      showCategorizedRow: 'Zeile „Kategorisiert“ anzeigen',
       groupedEvents: '{count} Ereignisse · {duration}',
       collapseGroups: 'Gruppen einklappen',
       groupBreakdown: 'Aktivitätsübersicht',
@@ -1065,15 +1107,10 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'Hallo! Sie nutzen ActivityWatch schon eine Weile. Wie wahrscheinlich ist es, dass Sie es einem Freund oder Kollegen weiterempfehlen, auf einer Skala von 1 bis 10? (10 bedeutet am wahrscheinlichsten)',
       dontShowAgain: 'Nicht mehr anzeigen',
-      submit: 'Absenden',
       positiveIntro:
         'Wir freuen uns, dass Ihnen ActivityWatch gefällt, aber wir können es noch besser machen!',
-      positiveHelp:
-        'Damit wir Ihnen besser helfen können, hier ein paar Dinge, die Sie tun können:',
-      support: 'Unterstützen Sie uns auf',
+      supportLink: 'ActivityWatch unterstützen',
       tellFriends: 'Erzählen Sie Freunden und Kollegen davon!',
       social: 'Schreiben Sie in sozialen Medien darüber; Sie finden uns auf',
       rate: 'Bewerten Sie uns auf',
@@ -1083,7 +1120,6 @@ export default {
         'Es tut uns leid, dass Ihnen ActivityWatch nicht gefallen hat, aber wir möchten uns verbessern! Wir wären Ihnen sehr dankbar, wenn Sie uns helfen würden durch:',
       feedback: 'Nutzen Sie das',
       vote: 'Abstimmung über neue Funktionen im',
-      feedbackPrefix: 'Nutzen Sie das',
       feedbackForm: 'Feedback-Formular',
     },
   },

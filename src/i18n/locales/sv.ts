@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Synkinställningar',
     apiAuthentication: 'API-autentisering',
     openInBrowser: 'Öppna i webbläsare',
+    pauseLogging: 'Pausa loggning av webb och media',
+    resumeLogging: 'Återuppta loggning av webb och media',
     app: 'App',
   },
   footer: {
@@ -113,6 +115,10 @@ export default {
       groupGranularity: 'Gruppera korta händelser (sekunder)',
       groupGranularityHelp:
         'Samlar korta händelser i följd i grupper med denna längd. Ange 0 för att stänga av grupperingen. Tidslinjens längdfilter är oberoende och tar bort händelser före grupperingen.',
+      timeFormat: 'Tidsformat',
+      timeFormat24h: '24-timmars (13:00)',
+      timeFormat12h: '12-timmars (1:00 PM)',
+      timeFormatHelp: 'Hur klockslag visas på tidslinjens axel och i händelsernas inforutor.',
     },
     landingPage: {
       title: 'Startsida',
@@ -157,6 +163,7 @@ export default {
       help1: 'Appar eller titlar som matchar detta reguljära uttryck räknas aldrig som AFK.',
       help2:
         'Kan användas för att räkna tid som aktiv trots avsaknad av inmatning (t.ex. möten eller spel med handkontroll). En tom sträng inaktiverar funktionen.',
+      caseSensitive: 'Stora och små bokstäver måste stämma: zoom matchar inte Zoom.',
       example: 'Exempel på uttryck:',
       invalid: 'Ogiltigt mönster',
       tooBroad: 'Mönstret är för brett',
@@ -270,6 +277,11 @@ export default {
       loadFailed: 'Det gick inte att läsa in inställningarna: {error}',
       saveFailed: 'Det gick inte att spara inställningarna: {error}',
       thresholdsInvalid: 'Tröskelvärden måste vara kommaseparerade positiva heltal i minuter.',
+      livenessRunning: 'aw-notify körs.',
+      livenessStopped:
+        'aw-notify har inte hörts av de senaste 30 sekunderna. Det startar med ActivityWatch så länge aviseringar är aktiverade; om det förblir stoppat, starta om ActivityWatch.',
+      livenessNever:
+        'aw-notify har inte hörts av till den här servern ännu. Starta om ActivityWatch eller slå på Enable notifications i dess meny i aktivitetsfältet.',
     },
     privacyFilters: {
       title: 'Integritetsfilter',
@@ -363,9 +375,9 @@ export default {
     importSuccess: 'Importen slutfördes!',
     importFailedGeneric: 'Importen misslyckades, se aw-server-loggen för mer information',
     importHelpNew:
-      'Ange en JSON-fil som exporterats från en enskild bucket eller från flera buckets. Importen misslyckas om en bucket med samma ID redan finns.',
+      'Ange en JSON-fil som exporterats från en enskild bucket eller från flera buckets.',
     exportHelp:
-      'Hämta alla buckets på den här servern som en enda JSON-fil. Använd detta för säkerhetskopior.',
+      'Hämta alla buckets på den här servern som en enda JSON-fil. Använd detta för säkerhetskopior. Kategorier och inställningar ingår inte. Exportera dina kategorier under Inställningar > Kategorisering.',
     currentDevice: '(den aktuella enheten)',
     lastUpdated: 'Senast uppdaterad:',
     firstSeen: 'Först sedd:',
@@ -384,6 +396,14 @@ export default {
     exportBuckets: 'Exportera buckets',
     exportAllJson: 'Exportera alla buckets som JSON',
     exporting: 'Exporterar...',
+    exportBucket: 'Exportera…',
+    exportAll: 'Exportera alla buckets…',
+    exportBucketTitle: 'Exportera {bucket}',
+    exportAllTitle: 'Exportera alla buckets',
+    exportFormat: 'Filformat',
+    exportRangeHelp:
+      'Tiderna använder din lokala tidszon. Lämna ett fält tomt för ingen gräns; lämna båda tomma för att exportera allt.',
+    exportTimeNeedsDate: 'Välj ett datum för tiden eller rensa tiden.',
     tools: 'Verktyg',
     deleteFailed: 'Borttagningen misslyckades. Vissa buckets kanske inte har tagits bort.',
     exportFailed: 'Exporten misslyckades: {error}',
@@ -425,6 +445,12 @@ export default {
     includeStopwatch: 'Inkludera manuellt loggade händelser (stoppur)',
     newView: 'Ny vy',
     loadDemo: 'Läs in demodata',
+    colorPeriodCategories: 'Färglägg staplarna efter kategori',
+    periodCategoryHint:
+      'Stapelhöjden är fortfarande enhetens aktiva tid. Grått visar oklassificerad eller otillgänglig del. Kategorisummor över den aktiva tiden skalas ned så att de ryms.',
+    periodCategoryNormalized: 'Kategoriandelarna har skalats ned till enhetens aktiva tid',
+    periodCategoryError:
+      'Det gick inte att läsa in kategorifärgerna. Stäng av och slå på alternativet igen för att försöka på nytt.',
     periodDay: 'dag',
     periodWeek: 'vecka',
     periodMonth: 'månad',
@@ -524,6 +550,11 @@ export default {
     unsupportedPeriod: 'Den här funktionen stöder inte den aktuella tidsperioden.',
     missingWatcher: 'Den här funktionen saknar data från en nödvändig bevakare.',
     docLink: 'dokumentation',
+    width: 'Bredd',
+    widthAuto: 'Automatisk',
+    widthFull: 'Full bredd',
+    widthHalf: 'Halv bredd',
+    widthThird: 'En tredjedel',
     allCategories: 'Alla',
     topApps: 'Vanligaste programmen',
     topTitles: 'Vanligaste fönstertitlarna',
@@ -555,6 +586,8 @@ export default {
       'Rulla för att zooma, svep/rulla horisontellt för att panorera, använd piltangenterna för att navigera',
     loading: 'Läser in...',
     categorizedRow: 'Kategoriserat',
+    loadError: 'Det gick inte att läsa in händelser för det här intervallet.',
+    retry: 'Försök igen',
   },
   stopwatch: {
     title: 'Stoppur',
@@ -971,7 +1004,11 @@ export default {
       rule: 'Regel',
       type: 'Typ',
       pattern: 'Mönster',
+      addPattern: 'Lägg till mönster',
+      removePattern: 'Ta bort mönster {number}',
       caseInsensitive: 'Skiftlägesokänslig',
+      byField: 'Ett mönster per fält, alla måste matcha',
+      byFieldHelp: 'Till exempel app ”mstsc” och title ”office”. Ett tomt fält kontrolleras inte.',
       matchFields: 'Matchningsfält',
       matchFieldsHelp: 'Lämna tomt för att matcha alla strängfält (standard).',
       color: 'Färg',
@@ -981,6 +1018,8 @@ export default {
       score: 'Poäng',
       invalidScore:
         'Ange ett ändligt tal eller välj Ärv överordnads poäng. Skriv 1.125 för ett decimaltal eller 1125 för ett heltal i stället för 1,125.',
+      scoreHint:
+        'Poängen summeras i visualiseringen {score}. Visa den på sidan {activity} genom att klicka på {editView} och sedan {addVisualization}, och välj {score} i den nya panelens inställningsmeny. Klicka på {save} för att behålla den.',
       remove: 'Ta bort kategori',
       noRule: 'Ingen regel',
       none: 'Ingen',
@@ -1042,6 +1081,7 @@ export default {
       none: 'ingen',
       groupByCategory: 'Gruppera efter kategori',
       groupByBucketType: 'Gruppera efter buckettyp',
+      showCategorizedRow: 'Visa raden ”Kategoriserat”',
       groupedEvents: '{count} händelser · {duration}',
       collapseGroups: 'Fäll ihop grupper',
       groupBreakdown: 'Aktivitetsfördelning',
@@ -1057,13 +1097,9 @@ export default {
       id: 'ID',
     },
     userPoll: {
-      question:
-        'Hej! Du har använt ActivityWatch ett tag nu. Hur sannolikt är det att du skulle rekommendera det till en vän eller kollega på en skala från 1 till 10? (där 10 är mest sannolikt)',
       dontShowAgain: 'Visa inte igen',
-      submit: 'Skicka',
       positiveIntro: 'Vad kul att höra att du gillar ActivityWatch, men vi kan bli bättre!',
-      positiveHelp: 'För att hjälpa oss att hjälpa dig finns det några saker du kan göra:',
-      support: 'Stöd oss på',
+      supportLink: 'Stöd ActivityWatch',
       tellFriends: 'Berätta för dina vänner och kollegor!',
       social: 'Skriv om det i sociala medier, vi finns på',
       rate: 'Betygsätt oss på',
@@ -1073,7 +1109,6 @@ export default {
         'Vi är ledsna att höra att du inte gillade ActivityWatch, men vi vill bli bättre! Vi vore mycket tacksamma om du hjälpte oss genom att:',
       feedback: 'Fyll i vårt',
       vote: 'Rösta på nya funktioner i vårt',
-      feedbackPrefix: 'Fyll i vårt',
       feedbackForm: 'feedbackformulär',
     },
   },

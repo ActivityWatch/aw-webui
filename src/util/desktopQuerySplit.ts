@@ -117,28 +117,57 @@ export function periodsForFullDesktopQuery(
   return periods.filter(period => new Date(period.split('/')[0]) < now);
 }
 
-export function mergeEventsByKeys(events: IEvent[], keys: string[], limit?: number): IEvent[] {
-  const groups = new Map<string, IEvent>();
-  for (const event of events) {
-    if (!event) continue;
-    const groupKey = keys.map(k => JSON.stringify(event.data?.[k])).join('\0');
-    const existing = groups.get(groupKey);
-    const duration = event.duration || 0;
-    if (!existing) {
-      groups.set(groupKey, {
-        timestamp: event.timestamp,
-        duration,
-        data: { ...event.data },
-      });
-    } else {
-      existing.duration += duration;
-      if (event.timestamp && existing.timestamp && event.timestamp < existing.timestamp) {
-        existing.timestamp = event.timestamp;
+// A Map key with the same grouping as JSON.stringify(value). Most values are
+// strings, which are used as they are instead of being serialized.
+function groupKey(value: unknown): string {
+  if (typeof value === 'string' && value[0] !== '\0') return value;
+  return '\0' + JSON.stringify(value);
+}
+
+// Merges events by `keys` as lists of them are added. `result` sorts the
+// merged events by duration and applies the limit.
+function eventMerger(keys: string[], limit?: number) {
+  // One level of Map per key: the last level holds the merged events
+  const root = new Map<string, any>();
+  const lastKey = keys[keys.length - 1];
+  const merged: IEvent[] = [];
+  return {
+    add(events?: IEvent[]) {
+      for (const event of events || []) {
+        if (!event) continue;
+        let groups = root;
+        for (let i = 0; i < keys.length - 1; i++) {
+          const key = groupKey(event.data?.[keys[i]]);
+          let next = groups.get(key);
+          if (!next) groups.set(key, (next = new Map()));
+          groups = next;
+        }
+        const key = groupKey(event.data?.[lastKey]);
+        const existing: IEvent | undefined = groups.get(key);
+        const duration = event.duration || 0;
+        if (!existing) {
+          const group = { timestamp: event.timestamp, duration, data: { ...event.data } };
+          groups.set(key, group);
+          merged.push(group);
+        } else {
+          existing.duration += duration;
+          if (event.timestamp && existing.timestamp && event.timestamp < existing.timestamp) {
+            existing.timestamp = event.timestamp;
+          }
+        }
       }
-    }
-  }
-  const merged = Array.from(groups.values()).sort((a, b) => b.duration - a.duration);
-  return limit === undefined ? merged : merged.slice(0, limit);
+    },
+    result(): IEvent[] {
+      merged.sort((a, b) => b.duration - a.duration);
+      return limit === undefined ? merged : merged.slice(0, limit);
+    },
+  };
+}
+
+export function mergeEventsByKeys(events: IEvent[], keys: string[], limit?: number): IEvent[] {
+  const merger = eventMerger(keys, limit);
+  merger.add(events);
+  return merger.result();
 }
 
 /**
@@ -187,59 +216,73 @@ function sumDurations(values: Array<number | undefined>): number {
   return values.reduce((acc: number, value) => acc + (value || 0), 0);
 }
 
-export function mergeFullDesktopResults(results: FullDesktopQueryResult[]): FullDesktopQueryResult {
-  const windows = results.map(r => r.window).filter(Boolean) as WindowQueryResult[];
-  const browsers = results.map(r => r.browser).filter(Boolean) as BrowserQueryResult[];
-  const stopwatches = results.map(r => r.stopwatch).filter(Boolean) as StopwatchQueryResult[];
+/**
+ * Merges the results of the period chunks one at a time, so that a long range
+ * doesn't block the page by merging everything after the last response.
+ */
+export function fullDesktopMerger() {
+  const appEvents = eventMerger(['app'], DESKTOP_QUERY_EVENT_LIMIT);
+  const appCatEvents = eventMerger(['app', '$category']);
+  const titleEvents = eventMerger(['app', 'title'], DESKTOP_QUERY_EVENT_LIMIT);
+  // cat_events is not limit_events'd in fullDesktopQuery
+  const catEvents = eventMerger(['$category']);
+  const domains = eventMerger(['$domain'], DESKTOP_QUERY_EVENT_LIMIT);
+  const urls = eventMerger(['url'], DESKTOP_QUERY_EVENT_LIMIT);
+  const titles = eventMerger(['title'], DESKTOP_QUERY_EVENT_LIMIT);
+  const stopwatchEvents = eventMerger(['label'], DESKTOP_QUERY_EVENT_LIMIT);
+
+  const windows: WindowQueryResult[] = [];
+  const browsers: BrowserQueryResult[] = [];
 
   return {
-    window: {
-      app_events: mergeEventsByKeys(
-        concatEvents(windows.map(w => w.app_events)),
-        ['app'],
-        DESKTOP_QUERY_EVENT_LIMIT
-      ),
-      app_cat_events: mergeEventsByKeys(concatEvents(windows.map(w => w.app_cat_events)), [
-        'app',
-        '$category',
-      ]),
-      title_events: mergeEventsByKeys(
-        concatEvents(windows.map(w => w.title_events)),
-        ['app', 'title'],
-        DESKTOP_QUERY_EVENT_LIMIT
-      ),
-      // cat_events is not limit_events'd in fullDesktopQuery
-      cat_events: mergeEventsByKeys(concatEvents(windows.map(w => w.cat_events)), ['$category']),
-      active_events: concatEvents(windows.map(w => w.active_events)),
-      duration: sumDurations(windows.map(w => w.duration)),
-      raw_duration: sumDurations(windows.map(w => w.raw_duration)),
-      host_cumulative_durations: sumDurationLists(windows.map(w => w.host_cumulative_durations)),
-      host_raw_durations: sumDurationLists(windows.map(w => w.host_raw_durations)),
+    add({ window: win, browser, stopwatch }: FullDesktopQueryResult) {
+      if (win) {
+        windows.push(win);
+        appEvents.add(win.app_events);
+        appCatEvents.add(win.app_cat_events);
+        titleEvents.add(win.title_events);
+        catEvents.add(win.cat_events);
+      }
+      if (browser) {
+        browsers.push(browser);
+        domains.add(browser.domains);
+        urls.add(browser.urls);
+        titles.add(browser.titles);
+      }
+      if (stopwatch) stopwatchEvents.add(stopwatch.stopwatch_events);
     },
-    browser: {
-      domains: mergeEventsByKeys(
-        concatEvents(browsers.map(b => b.domains)),
-        ['$domain'],
-        DESKTOP_QUERY_EVENT_LIMIT
-      ),
-      urls: mergeEventsByKeys(
-        concatEvents(browsers.map(b => b.urls)),
-        ['url'],
-        DESKTOP_QUERY_EVENT_LIMIT
-      ),
-      titles: mergeEventsByKeys(
-        concatEvents(browsers.map(b => b.titles)),
-        ['title'],
-        DESKTOP_QUERY_EVENT_LIMIT
-      ),
-      duration: sumDurations(browsers.map(b => b.duration)),
-    },
-    stopwatch: {
-      stopwatch_events: mergeEventsByKeys(
-        concatEvents(stopwatches.map(s => s.stopwatch_events)),
-        ['label'],
-        DESKTOP_QUERY_EVENT_LIMIT
-      ),
+
+    result(): FullDesktopQueryResult {
+      return {
+        window: {
+          app_events: appEvents.result(),
+          app_cat_events: appCatEvents.result(),
+          title_events: titleEvents.result(),
+          cat_events: catEvents.result(),
+          active_events: concatEvents(windows.map(w => w.active_events)),
+          duration: sumDurations(windows.map(w => w.duration)),
+          raw_duration: sumDurations(windows.map(w => w.raw_duration)),
+          host_cumulative_durations: sumDurationLists(
+            windows.map(w => w.host_cumulative_durations)
+          ),
+          host_raw_durations: sumDurationLists(windows.map(w => w.host_raw_durations)),
+        },
+        browser: {
+          domains: domains.result(),
+          urls: urls.result(),
+          titles: titles.result(),
+          duration: sumDurations(browsers.map(b => b.duration)),
+        },
+        stopwatch: {
+          stopwatch_events: stopwatchEvents.result(),
+        },
+      };
     },
   };
+}
+
+export function mergeFullDesktopResults(results: FullDesktopQueryResult[]): FullDesktopQueryResult {
+  const merger = fullDesktopMerger();
+  results.forEach(result => merger.add(result));
+  return merger.result();
 }
