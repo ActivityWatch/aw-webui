@@ -34,7 +34,8 @@ div
 
     div {{ $t('ui.alerts.goalName') }}: {{ alert.name }}
     div {{ $t('ui.alerts.category') }}: {{ alert.category.join(" > ") }}
-    div {{ $t('ui.alerts.current') }}: {{ alertTime(alert.category) | friendlyduration }} / {{alert.goal}} {{ $t('ui.alerts.minutes') }}
+    div.text-danger(v-if="categoryMissing(alert.category)") {{ $t('ui.alerts.categoryMissing') }}
+    div(v-else) {{ $t('ui.alerts.current') }}: {{ alertTime(alert.category) | friendlyduration }} / {{alert.goal}} {{ $t('ui.alerts.minutes') }}
       span(v-if="alertTime(alert.category) >= alert.goal * 60")
         icon.text-success(name="check")
       span(v-else)
@@ -125,6 +126,20 @@ export default {
   computed: {
     categories: function () {
       return this.categoryStore.category_select(true, key => this.$t(key) as string);
+    },
+    categoryMissing: function () {
+      // Only once categories are loaded, or every goal would be flagged first.
+      return cat =>
+        this.categoryStore.saved_snapshot !== null &&
+        !_.isEqual(cat, ['Uncategorized']) &&
+        !this.categoryStore.all_categories.some(c => _.isEqual(c, cat)) &&
+        // A category in an inactive set comes back when that set is active again.
+        // Active sets are in all_categories, without the names their tombstones hide.
+        !this.categoryStore.category_sets.some(
+          s =>
+            !this.categoryStore.active_set_ids.includes(s.id) &&
+            s.categories.some(c => _.isEqual(c.name.slice(0, cat.length), cat))
+        );
     },
     alertTime: function () {
       return cat => {
