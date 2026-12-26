@@ -79,6 +79,12 @@ function escape_doublequote(s: string) {
   return s.replace(/"/g, '\\"');
 }
 
+// A string literal in the query language cannot end in a backslash: it escapes
+// the closing quote. An empty group ends the pattern without changing its match.
+function querySafePattern(pattern: string) {
+  return pattern.endsWith('\\') ? `${pattern}(?:)` : pattern;
+}
+
 // Hostname safe for using as a variable name
 export function safeHostname(hostname: string): string {
   return hostname.replace(/[^a-zA-Z0-9_]/g, '');
@@ -196,7 +202,8 @@ function get_params(
       }
       const value = overrides[key];
       if (typeof value === 'string' && value.length > 0) {
-        target[key] = escape_doublequote(value);
+        // canonicalEvents escapes always_active_pattern itself.
+        target[key] = key === 'always_active_pattern' ? value : escape_doublequote(value);
       } else if (Array.isArray(value) && value.length > 0) {
         target[key] = value.map(item =>
           typeof item === 'string' ? escape_doublequote(item) : item
@@ -243,11 +250,17 @@ export function canonicalEvents(
 ): string {
   // Needs escaping for regex patterns like '\w' to work (JSON.stringify adds extra unnecessary escaping)
   const categories_str = params.categories
-    ? JSON.stringify(params.categories).replace(/\\\\/g, '\\')
+    ? JSON.stringify(params.categories, (key, value) => {
+        if (key === 'regex' && value) return querySafePattern(value);
+        if (key === 'fields' && value) return _.mapValues(value, querySafePattern);
+        return value;
+      }).replace(/\\\\/g, '\\')
     : '';
-  const always_active_pattern_str = isDesktopParams(params)
-    ? params.always_active_pattern
-    : undefined;
+  // Escaped here, so callers pass the pattern as the user wrote it.
+  const always_active_pattern_str =
+    isDesktopParams(params) && params.always_active_pattern
+      ? escape_doublequote(querySafePattern(params.always_active_pattern))
+      : undefined;
   const cat_filter_str = JSON.stringify(params.filter_categories);
   const hide_str =
     params.exclude_categories && params.exclude_categories.length > 0
@@ -1076,9 +1089,7 @@ function editorNotAfk(source: EditorQuerySource, options: ActivityQueryOptions):
       bid_window: escape_doublequote(source.bid_window),
       bid_afk,
       bid_browsers: audible ? source.bid_browsers.map(escape_doublequote) : undefined,
-      always_active_pattern: options.always_active_pattern
-        ? escape_doublequote(options.always_active_pattern)
-        : undefined,
+      always_active_pattern: options.always_active_pattern,
       categories: null,
       filter_categories: null,
     });
@@ -1143,7 +1154,7 @@ export function activeDurationQuery(
 ): string[] {
   const filterAfk = options.filter_afk !== false;
   const alwaysActivePattern = options.always_active_pattern
-    ? escape_doublequote(options.always_active_pattern)
+    ? escape_doublequote(querySafePattern(options.always_active_pattern))
     : undefined;
   let code = 'history_events = [];';
   for (const source of sources) {

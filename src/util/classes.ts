@@ -807,6 +807,131 @@ export function hasMatchableRegex(c: Category): boolean {
   return c.rule.type == 'regex' && (!!c.rule.regex || !!normalizeRuleFields(c.rule.fields));
 }
 
+/**
+ * True if the regex rule's pattern, or each of its `fields`, can be compiled at all (#1482).
+ *
+ * aw-server rejects the whole categorize query with HTTP 400 when one rule's
+ * regex does not compile, so a single malformed rule that an import or an old
+ * save left behind breaks every categorized view. The servers (Rust `regex`,
+ * Python `re`) accept some syntax JS does not, and those rules must keep
+ * reaching the server. Before compiling, the pattern is rewritten into JS
+ * syntax for this check only (the stored rule is never changed):
+ *  - comment groups `(?#...)` are dropped;
+ *  - standalone flag groups anywhere, e.g. `(?i)`, `(?-i)`, `(?i-s)`, `(?i)(?m)`;
+ *  - scoped flag groups `(?i:x)` become `(?:x)`;
+ *  - Python named groups `(?P<n>x)` and `(?P=n)` become `(?<n>x)` and `\k<n>`;
+ *  - atomic groups `(?>x)` become `(?:x)`;
+ *  - possessive quantifiers such as `++` and `*+` become greedy ones.
+ * A pattern that turns on verbose mode (`x`) cannot be checked this way, since
+ * its comments and whitespace are ignored by the server but not by JS, so it is
+ * left for the server to judge. Other differences (e.g. Rust rejecting
+ * lookahead that JS accepts) are not detected.
+ */
+function rewriteRegexForJs(pattern: string): string | null {
+  let out = '';
+  let inCharClass = false;
+  let classStart = -1;
+  let i = 0;
+
+  while (i < pattern.length) {
+    const ch = pattern[i];
+    if (ch === '\\') {
+      // Preserve escape pairs verbatim so escaped `(` or quantifiers are not
+      // mistaken for server-only group openers or possessive quantifiers.
+      out += pattern.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+
+    if (inCharClass) {
+      out += ch;
+      if (ch === ']' && i > classStart) {
+        inCharClass = false;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (ch === '[') {
+      inCharClass = true;
+      classStart = pattern[i + 1] === '^' ? i + 2 : i + 1;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '(' && pattern[i + 1] === '?') {
+      const rest = pattern.slice(i);
+      // Verbose mode (`x`) and conditional groups have no JS equivalent: let the server decide.
+      if (/^\(\?[a-wyzA-Z]*x[a-zA-Z-]*[:)]/.test(rest) || rest.startsWith('(?(')) {
+        return null;
+      }
+      const comment = rest.match(/^\(\?#[^)]*\)/);
+      if (comment) {
+        i += comment[0].length;
+        continue;
+      }
+      const standaloneFlags = rest.match(/^\(\?(?:[a-zA-Z]+(?:-[a-zA-Z]+)?|-[a-zA-Z]+)\)/);
+      if (standaloneFlags) {
+        i += standaloneFlags[0].length;
+        continue;
+      }
+      const scopedFlags = rest.match(/^\(\?[a-zA-Z]*(?:-[a-zA-Z]+)?:/);
+      if (scopedFlags) {
+        out += '(?:';
+        i += scopedFlags[0].length;
+        continue;
+      }
+      const pyNamedGroup = rest.match(/^\(\?P<([A-Za-z_]\w*)>/);
+      if (pyNamedGroup) {
+        out += `(?<${pyNamedGroup[1]}>`;
+        i += pyNamedGroup[0].length;
+        continue;
+      }
+      const pyBackref = rest.match(/^\(\?P=([A-Za-z_]\w*)\)/);
+      if (pyBackref) {
+        out += `\\k<${pyBackref[1]}>`;
+        i += pyBackref[0].length;
+        continue;
+      }
+      if (rest.startsWith('(?>')) {
+        out += '(?:';
+        i += 3;
+        continue;
+      }
+    }
+
+    if ((ch === '*' || ch === '+' || ch === '?' || ch === '}') && pattern[i + 1] === '+') {
+      out += ch;
+      i += 2;
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
+export function hasCompilableRegex(c: Category): boolean {
+  if (c.rule.type != 'regex') return true;
+  return [c.rule.regex, ...Object.values(normalizeRuleFields(c.rule.fields) ?? {})].every(
+    pattern => !pattern || compiles(pattern)
+  );
+}
+
+function compiles(pattern: string): boolean {
+  const jsPattern = rewriteRegexForJs(pattern);
+  if (jsPattern === null) return true;
+  try {
+    new RegExp(jsPattern);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function pickHighestRanked(categories: Category[]) {
   return _.maxBy(categories, categoryRank);
 }
