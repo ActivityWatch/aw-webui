@@ -71,6 +71,12 @@ export default Vue.extend({
         this.$emit('input', rules);
       },
     },
+    mode: {
+      immediate: true,
+      handler(mode) {
+        this.$emit('update:mode', mode);
+      },
+    },
   },
   async mounted() {
     await useCategoryStore().load();

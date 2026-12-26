@@ -5,6 +5,13 @@ import { PiniaVuePlugin } from 'pinia';
 import Theme from '~/views/settings/Theme.vue';
 import LanguageSettings from '~/views/settings/LanguageSettings.vue';
 import DaystartSettings from '~/views/settings/DaystartSettings.vue';
+import ActivePatternSettings from '~/views/settings/ActivePatternSettings.vue';
+import ReleaseNotificationSettings from '~/views/settings/ReleaseNotificationSettings.vue';
+import ColorSettings from '~/views/settings/ColorSettings.vue';
+import DeveloperSettings from '~/views/settings/DeveloperSettings.vue';
+import UncategorizedHintSettings from '~/views/settings/UncategorizedHintSettings.vue';
+import TimelineDurationSettings from '~/views/settings/TimelineDurationSettings.vue';
+import LandingPageSettings from '~/views/settings/LandingPageSettings.vue';
 import { useSettingsStore } from '~/stores/settings';
 
 const localVue = createLocalVue();
@@ -18,6 +25,43 @@ const cases: [string, any, (vm: any) => void][] = [
   ['LanguageSettings', LanguageSettings, vm => (vm.locale = 'en')],
   ['DaystartSettings start of day', DaystartSettings, vm => (vm.startOfDay = '05:00')],
   ['DaystartSettings start of week', DaystartSettings, vm => (vm.startOfWeek = 'Sunday')],
+  ['ActivePatternSettings', ActivePatternSettings, vm => (vm.always_active_pattern = 'Zoom')],
+  ['ReleaseNotificationSettings', ReleaseNotificationSettings, vm => (vm.isEnabled = false)],
+  ['ColorSettings', ColorSettings, vm => (vm.useColorFallback = true)],
+  ['DeveloperSettings devmode', DeveloperSettings, vm => (vm.devmode = true)],
+  ['DeveloperSettings request timeout', DeveloperSettings, vm => (vm.requestTimeout = 60)],
+  [
+    'DeveloperSettings hide unsupported',
+    DeveloperSettings,
+    vm => (vm.hideUnsupportedVisualizations = false),
+  ],
+  ['UncategorizedHintSettings enabled', UncategorizedHintSettings, vm => (vm.isEnabled = false)],
+  [
+    'UncategorizedHintSettings minimum time',
+    UncategorizedHintSettings,
+    vm => (vm.minTotalMinutes = 5),
+  ],
+  [
+    'UncategorizedHintSettings minimum share',
+    UncategorizedHintSettings,
+    vm => (vm.minRatioPct = 5),
+  ],
+  [
+    'TimelineDurationSettings group granularity',
+    TimelineDurationSettings,
+    vm => (vm.timelineGroupGranularity = 5),
+  ],
+  [
+    'TimelineDurationSettings duration',
+    TimelineDurationSettings,
+    vm => (vm.durationDefault = 3600),
+  ],
+  [
+    'TimelineDurationSettings time format',
+    TimelineDurationSettings,
+    vm => (vm.timelineTimeFormat = '12h'),
+  ],
+  ['LandingPageSettings', LandingPageSettings, vm => (vm.landingpage = '/timeline')],
 ];
 
 describe.each(cases)('%s save error', (_name, component, change) => {

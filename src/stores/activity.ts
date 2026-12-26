@@ -5,7 +5,7 @@ import { map, filter, values, groupBy, sortBy, flow, reverse } from 'lodash/fp';
 import { IEvent } from '~/util/interfaces';
 
 import { window_events } from '~/util/fakedata';
-import queries, { ActivityQuerySource, MultiQueryParams } from '~/queries';
+import queries, { ActivityQuerySource, EditorQuerySource, MultiQueryParams } from '~/queries';
 import { get_day_start_with_offset, get_offset_duration } from '~/util/time';
 import {
   TimePeriod,
@@ -39,6 +39,7 @@ import {
   FullDesktopQueryResult,
   categoryByPeriodFromChunks,
   mergeEventsByKeys,
+  fullDesktopMerger,
   mergeFullDesktopResults,
   periodsForFullDesktopQuery,
 } from '~/util/desktopQuerySplit';
@@ -123,6 +124,7 @@ async function queryDesktopPeriods(
   const client = getClient();
   const signal = client.controller.signal;
   const chunks: [string, FullDesktopQueryResult][] = [];
+  const merger = fullDesktopMerger();
   for (const period of periods) {
     if (signal.aborted) {
       throw signal['reason'] || 'unknown reason';
@@ -130,10 +132,11 @@ async function queryDesktopPeriods(
     const data = await client.query([period], query, { name, verbose: true });
     if (data && data[0]) {
       chunks.push([period, data[0]]);
+      merger.add(data[0]);
     }
     if (onProgress) onProgress();
   }
-  return { merged: mergeFullDesktopResults(chunks.map(([, r]) => r)), chunks };
+  return { merged: merger.result(), chunks };
 }
 
 /**
@@ -1078,10 +1081,42 @@ export const useActivityStore = defineStore('activity', {
       }
     },
 
-    async query_editor({ timeperiod }) {
-      const periods = splitTimeperiodStrs(timeperiod, EDITOR_MAX_DAYS_PER_REQUEST);
+    // Each selected device's editor buckets, with the buckets that tell when
+    // the user was there.
+    editor_sources(query_options: QueryOptions): EditorQuerySource[] {
+      if (this.query_hosts.length > 1) {
+        const { host_params } = this.multidevice_params(query_options, this.query_hosts);
+        return this.query_hosts.map(host => ({
+          ...(host_params[host] as ActivityQuerySource),
+          bid_editors: useBucketsStore().bucketsEditor(host),
+        }));
+      }
+      return [
+        {
+          bid_window: this.buckets.window[0],
+          bid_afk: this.buckets.afk[0],
+          bid_browsers: this.buckets.browser,
+          bid_editors: this.buckets.editor,
+        },
+      ];
+    },
+
+    async query_editor(query_options: QueryOptions) {
+      const { timeperiod, filter_afk, include_audible, always_active_pattern } = query_options;
+      const sources = this.editor_sources(query_options);
+      const options = {
+        filter_afk,
+        // Like the combined window query, which doesn't count audible tabs
+        include_audible: include_audible && this.query_hosts.length <= 1,
+        always_active_pattern,
+      };
+      // Reading window events is slow, so then split like the window query does.
+      const periods = sources.some(source => queries.editorQueryReadsWindows(source, options))
+        ? periodsForFullDesktopQuery(timeperiod)
+        : splitTimeperiodStrs(timeperiod, EDITOR_MAX_DAYS_PER_REQUEST);
       const q = queries.editorActivityQuery(
-        this.buckets.editor,
+        sources,
+        options,
         periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined
       );
       this.progress_add(periods.length);
@@ -1092,7 +1127,12 @@ export const useActivityStore = defineStore('activity', {
           verbose: true,
         });
         this.progress_tick();
-        if (data && data[0]) chunks.push(data[0]);
+        if (!(data && data[0])) {
+          // Don't show some days' totals as if they covered the whole period
+          this.query_editor_completed();
+          return;
+        }
+        chunks.push(data[0]);
       }
       this.query_editor_completed(chunks.length === 1 ? chunks[0] : mergeEditorResults(chunks));
     },
@@ -1183,7 +1223,7 @@ export const useActivityStore = defineStore('activity', {
       const query = queries.activeDurationQuery(sources, query_options);
       const client = getClient();
       const signal = client.controller.signal;
-      const data: IEvent[][] = [];
+      const data: number[] = [];
       const chunks = chunkPeriodsBySpan(periods);
       this.progress_add(chunks.length);
       for (const chunk of chunks) {
@@ -1199,7 +1239,13 @@ export const useActivityStore = defineStore('activity', {
       if (this.active.history_generation !== generation) return;
       const active_history = _.zipObject(
         periods,
-        data.map(events => events.map(e => ({ ...e, data: { ...e.data, status: 'not-afk' } })))
+        periods.map((period, i) => [
+          {
+            timestamp: period.split('/')[0],
+            duration: data[i] || 0,
+            data: { status: 'not-afk' },
+          },
+        ])
       );
       this.query_active_history_completed({ active_history, fetched_at: queried_at });
     },
@@ -1352,7 +1398,7 @@ export const useActivityStore = defineStore('activity', {
       });
       const client = getClient();
       const signal = client.controller.signal;
-      const data: IEvent[][] = [];
+      const data: number[] = [];
       const chunks = chunkPeriodsBySpan(periods);
       this.progress_add(chunks.length);
       for (const chunk of chunks) {
@@ -1368,7 +1414,13 @@ export const useActivityStore = defineStore('activity', {
       if (this.active.history_generation !== generation) return;
       const active_history = _.zipObject(
         periods,
-        data.map(events => events.map(e => ({ ...e, data: { ...e.data, status: 'not-afk' } })))
+        periods.map((period, i) => [
+          {
+            timestamp: period.split('/')[0],
+            duration: data[i] || 0,
+            data: { status: 'not-afk' },
+          },
+        ])
       );
       this.query_active_history_completed({ active_history, fetched_at: queried_at });
     },

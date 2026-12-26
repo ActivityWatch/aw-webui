@@ -269,6 +269,8 @@ describe('Alerts goal progress', () => {
       [{ duration: seconds, data: { $category: ['Work', 'Code'] } }],
       stored
     );
+    useCategoryStore().load([{ name: ['Work', 'Code'], rule: { type: 'none' } }]);
+    await wrapper.vm.$nextTick();
 
     expect(wrapper.find('.text-success').exists()).toBe(complete);
     expect(wrapper.find('.text-muted[name="times"]').exists()).toBe(!complete);
@@ -410,6 +412,19 @@ describe('Alerts goal persistence', () => {
     expect(wrapper.vm.editing_alert.name).toBe('Everything');
   });
 
+  test('rejects a cleared minutes field without persisting a zero-minute goal', async () => {
+    const { wrapper, update } = mountAlerts({ storedAlerts: [] });
+    await settle();
+
+    wrapper.vm.editing_alert = { name: 'Work', category: ['Work'], goal: '' };
+    await wrapper.vm.addAlert();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(wrapper.vm.alerts).toEqual([]);
+    expect(wrapper.vm.error).not.toBe('');
+    expect(wrapper.vm.editing_alert.goal).toBe('');
+  });
+
   test('restores the previous list and surfaces an error when the save fails', async () => {
     const stored = [{ name: 'Work', category: ['Work'], goal: 100 }];
     const { wrapper, update } = mountAlerts({ storedAlerts: stored });
@@ -522,4 +537,147 @@ describe('Alerts auto-refresh', () => {
     expect(query).toHaveBeenCalledTimes(callsWhileMounted);
     expect(wrapper.vm.running_interval).toBeNull();
   });
+});
+
+describe('Alerts goal on a deleted category', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  test('says the category is gone instead of showing no time', async () => {
+    const { wrapper } = mountAlerts({
+      full: true,
+      storedAlerts: [
+        { name: 'kept', category: ['Work'], goal: 10 },
+        { name: 'gone', category: ['Work', 'Deleted'], goal: 10 },
+        { name: 'rest', category: ['Uncategorized'], goal: 10 },
+      ],
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    useCategoryStore().load([{ name: ['Work', 'Code'], rule: { type: 'none' } }]);
+    await wrapper.vm.$nextTick();
+
+    const cards = wrapper.findAll('.card').wrappers.map(card => card.text());
+    expect(cards.map(text => text.includes('no longer exists'))).toEqual([false, true, false]);
+    expect(cards.map(text => text.includes('Current'))).toEqual([true, false, true]);
+
+    // A category kept in an inactive set comes back with that set: don't ask to delete it.
+    useCategoryStore().category_sets = [
+      { id: 'other', categories: [{ name: ['Work', 'Deleted'], rule: { type: 'none' } }] },
+    ];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    // Not when that set is active: a category deleted there is hidden by a tombstone.
+    useCategoryStore().active_set_ids = ['default', 'other'];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    useCategoryStore().category_sets = [];
+
+    // An empty list is loaded too: then every goal on a category is orphaned.
+    useCategoryStore().load([]);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+});
+
+describe('Alerts device', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  const settle = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+
+  const bucketsFor = (...hosts) =>
+    hosts.flatMap(h => [
+      { id: `aw-watcher-window_${h}`, type: 'currentwindow', hostname: h, data: {} },
+      { id: `aw-watcher-afk_${h}`, type: 'afkstatus', hostname: h, data: {} },
+    ]);
+
+  async function mountWithHosts(...hosts) {
+    const mounted = mountAlerts({ full: true, storedAlerts: [] });
+    useBucketsStore().update_buckets(<any[]>bucketsFor(...hosts));
+    await settle();
+    // mountAlerts() presets a hostname that these buckets do not have.
+    await mounted.wrapper.setData({ hostname: mounted.wrapper.vm.hostnames[0] });
+    return mounted;
+  }
+
+  const work = duration => [[{ duration, data: { $category: ['Work'] } }]];
+
+  test('names the only device without offering a choice', async () => {
+    const { wrapper } = await mountWithHosts('laptop');
+    expect(wrapper.find('b#alerts-device').text()).toBe('laptop');
+    expect(wrapper.find('select#alerts-device').exists()).toBe(false);
+    wrapper.destroy();
+  });
+
+  test('counts another device once it is chosen', async () => {
+    const { wrapper, query } = await mountWithHosts('desktop', 'laptop', 'unknown');
+    const select = wrapper.find('select#alerts-device');
+    expect(select.element.value).toBe('desktop');
+    expect(select.findAll('option').wrappers.map(o => o.text())).toEqual(['desktop', 'laptop']);
+
+    query.mockResolvedValueOnce(work(60));
+    await wrapper.vm.check();
+    expect(query.mock.calls[0][1].join()).toContain('aw-watcher-window_desktop');
+    expect(wrapper.vm.alertTime(['Work'])).toBe(60);
+
+    let finish;
+    query.mockReturnValueOnce(new Promise(resolve => (finish = () => resolve(work(600)))));
+    await select.setValue('laptop');
+    // The desktop's time must not stay on screen under the laptop's name.
+    expect(wrapper.vm.alertTime(['Work'])).toBe(0);
+    finish();
+    await settle();
+    expect(query.mock.calls[1][1].join()).toContain('aw-watcher-window_laptop');
+    expect(wrapper.vm.alertTime(['Work'])).toBe(600);
+    wrapper.destroy();
+  });
+
+  test.each(['resolves', 'rejects'])(
+    'ignores a check from before the device was changed that %s late',
+    async outcome => {
+      const { wrapper, query } = await mountWithHosts('desktop', 'laptop');
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      let finish;
+      query.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          finish = () =>
+            outcome === 'resolves' ? resolve(work(60)) : reject(new Error('desktop'));
+        })
+      );
+      const desktopCheck = wrapper.vm.check();
+
+      query.mockResolvedValueOnce(work(600));
+      await wrapper.find('select#alerts-device').setValue('laptop');
+      await settle();
+      expect(wrapper.vm.alertTime(['Work'])).toBe(600);
+
+      // Back on the desktop, the first desktop check is still out of date.
+      query.mockResolvedValueOnce(work(120));
+      await wrapper.find('select#alerts-device').setValue('desktop');
+      await settle();
+      finish();
+      await desktopCheck;
+
+      expect(wrapper.vm.alertTime(['Work'])).toBe(120);
+      expect(wrapper.vm.error).toBe('');
+      logged.mockRestore();
+      wrapper.destroy();
+    }
+  );
 });
