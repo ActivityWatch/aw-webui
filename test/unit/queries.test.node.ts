@@ -328,6 +328,15 @@ describe('browser_appname_regex', () => {
       expect(re.test(name)).toBe(true);
     }
   });
+
+  test('safari pattern matches known Safari app names', () => {
+    const re = toRegex(browser_appname_regex.safari);
+    expect(re.test('Safari')).toBe(true);
+    expect(re.test('safari')).toBe(true);
+    expect(re.test('Safari浏览器')).toBe(true); // macOS Chinese localization
+    // Should not match unrelated apps
+    expect(re.test('SafariBrowser')).toBe(false);
+  });
 });
 
 describe('Zen matching in generated query', () => {
@@ -410,6 +419,39 @@ describe('Zen matching in generated query', () => {
       expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
       expect(query).not.toContain('events_firefox_zen');
     }
+  });
+});
+
+describe('several buckets for one browser in generated query', () => {
+  const query = (...bid_browsers: string[]) =>
+    fullDesktopQuery({
+      bid_window: 'aw-watcher-window_testhost',
+      bid_afk: 'aw-watcher-afk_testhost',
+      filter_afk: true,
+      include_audible: false,
+      categories: [],
+      filter_categories: [],
+      bid_browsers,
+    }).join('\n');
+
+  test('every profile bucket is queried and overlapping time is counted once', () => {
+    const q = query(
+      'aw-watcher-web-chrome_testhost',
+      'aw-watcher-web-chrome_testhost_Work',
+      'aw-watcher-web-firefox_testhost',
+      'aw-watcher-web-chrome_testhost_Client A'
+    );
+    expect(q).toContain('events_chrome = flood(query_bucket("aw-watcher-web-chrome_testhost"));');
+    for (const profile of ['Work', 'Client A']) {
+      expect(q).toContain(
+        `events_chrome = union_no_overlap(events_chrome, flood(query_bucket("aw-watcher-web-chrome_testhost_${profile}")));`
+      );
+    }
+    expect(q.match(/browser_events = concat\(browser_events, events_chrome\);/g)).toHaveLength(1);
+  });
+
+  test('a single bucket needs no union', () => {
+    expect(query('aw-watcher-web-chrome_testhost')).not.toContain('union_no_overlap');
   });
 });
 
@@ -625,7 +667,11 @@ describe('generated AQL contains no JavaScript comments', () => {
     ['categoryQuery (desktop)', () => categoryQuery(desktop)],
     ['categoryQuery (multidevice)', () => categoryQuery(multi)],
     ['appQuery', () => appQuery('aw-watcher-android-test', categories, [])],
-    ['editorActivityQuery', () => editorActivityQuery(['aw-watcher-vim_testhost'])],
+    [
+      'editorActivityQuery',
+      () =>
+        editorActivityQuery([{ ...desktop, bid_editors: ['aw-watcher-vim_testhost'] }], desktop),
+    ],
     ['activityQuery', () => activityQuery(['aw-watcher-afk_testhost'])],
   ])('%s', (_name, build) => {
     const query = build().join('\n');

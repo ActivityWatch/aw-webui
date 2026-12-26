@@ -126,6 +126,10 @@ export default {
       groupGranularity: 'Group short events (seconds)',
       groupGranularityHelp:
         'Combines consecutive short events into groups of this duration. Set to 0 to turn grouping off. The timeline duration filter remains independent and removes events before grouping.',
+      timeFormat: 'Time format',
+      timeFormat24h: '24-hour (13:00)',
+      timeFormat12h: '12-hour (1:00 PM)',
+      timeFormatHelp: 'How clock times are shown on the timeline axis and in event tooltips.',
     },
     landingPage: {
       title: 'Landing page',
@@ -193,6 +197,7 @@ export default {
         'Apps or window titles matching this regular expression will not be counted as inactive in activity reports.',
       help2:
         'Can be used to count time as active, despite no input (like meetings, or games with controllers). An empty string disables it.',
+      caseSensitive: 'Upper and lower case must match: zoom does not match Zoom.',
       example: 'Example expression:',
       invalid: 'Invalid pattern',
       tooBroad: 'Pattern too broad',
@@ -590,6 +595,8 @@ export default {
     scrollHint: 'Scroll to zoom, swipe/horizontal-scroll to pan, arrow keys to navigate',
     loading: 'Loading...',
     categorizedRow: 'Categorized',
+    loadError: 'Could not load events for this range.',
+    retry: 'Retry',
   },
   stopwatch: {
     title: 'Stopwatch',
@@ -1009,6 +1016,8 @@ export default {
       descendantTaken:
         'A subcategory would move to {path}, which already exists. Rename or move that category first.',
       remove: 'Remove category',
+      removeWithSubcategories:
+        'Remove "{name}" and its subcategory? | Remove "{name}" and its {count} subcategories?',
       noRule: 'No rule',
       none: 'None',
       regularExpression: 'Regular Expression',

@@ -113,6 +113,10 @@ export default {
       groupGranularity: 'Kelompokkan event singkat (detik)',
       groupGranularityHelp:
         'Menggabungkan event singkat berturut-turut menjadi kelompok dengan durasi ini. Atur ke 0 untuk menonaktifkan pengelompokan. Filter durasi linimasa tetap terpisah dan menghapus event sebelum pengelompokan.',
+      timeFormat: 'Format waktu',
+      timeFormat24h: '24 jam (13:00)',
+      timeFormat12h: '12 jam (1:00 PM)',
+      timeFormatHelp: 'Cara waktu ditampilkan pada sumbu linimasa dan tooltip event.',
     },
     landingPage: {
       title: 'Halaman awal',
@@ -159,6 +163,7 @@ export default {
         'Aplikasi atau judul yang cocok dengan ekspresi reguler ini tidak akan pernah dihitung sebagai AFK.',
       help2:
         'Dapat digunakan untuk menghitung waktu sebagai aktif meski tanpa input (seperti rapat, atau permainan dengan kontroler). String kosong menonaktifkannya.',
+      caseSensitive: 'Huruf besar dan kecil harus sama: zoom tidak cocok dengan Zoom.',
       example: 'Contoh ekspresi:',
       invalid: 'Pola tidak valid',
       tooBroad: 'Pola terlalu luas',
@@ -553,6 +558,8 @@ export default {
       'Gulir untuk zoom, geser/gulir horizontal untuk menggeser, tombol panah untuk bernavigasi',
     loading: 'Memuat...',
     categorizedRow: 'Terkategori',
+    loadError: 'Tidak dapat memuat peristiwa untuk rentang ini.',
+    retry: 'Coba lagi',
   },
   stopwatch: {
     title: 'Stopwatch',

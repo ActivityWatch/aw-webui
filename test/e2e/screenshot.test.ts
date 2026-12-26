@@ -337,6 +337,30 @@ test.clientScripts({
   await checkActivityRefresh(t, true);
 });
 
+// A day the fake data doesn't reach: a new install, or just after midnight.
+// The "no window events" notice above the tabs must stay put on refresh too.
+const emptyDay = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+
+fixture(`Activity view: empty day`)
+  .page(`${baseURL}/#/activity/fakedata/day/${emptyDay}`)
+  .requestHooks(HTTPLogger);
+
+test.clientScripts({
+  content: logJsErrorCode,
+})('Screenshot activity: empty day', async t => {
+  await applyTheme(t, 'light');
+  await hide_devonly(t);
+  await waitForLoading(t);
+  await t
+    .expect(Selector('[data-testid="activity-diagnostic"]').visible)
+    .ok('Empty day shows no notice', { timeout: 10000 });
+  await t.takeScreenshot({
+    path: 'activity-empty-day.png',
+    fullPage: true,
+  });
+  await checkActivityRefresh(t, false);
+});
+
 // ─── Timeline view ──────────────────────────────────────────────────────────
 // Kept as a single fixture; the mobile-overflow test already covers the mobile
 // layout assertion, and timeline-initial.png captures the loading state.
