@@ -15,6 +15,7 @@ import {
   hasMatchableRegex,
 } from '~/util/classes';
 import { categoryPathLabel } from '~/util/categoryLabels';
+import { RenameStep } from '~/util/categoryRenames';
 import { getColorFromCategory } from '~/util/color';
 import { defineStore } from 'pinia';
 
@@ -200,12 +201,44 @@ function syncToPrimarySet(state: State) {
 // reject its caller without preventing a later explicit save from retrying.
 const pendingSaves = new WeakMap<State, Promise<void>>();
 
+// Renames and moves since the last save. Settings that store a category path
+// (goals, hidden categories, notification alerts) follow them once they are saved.
+const pendingRenames = new WeakMap<State, RenameStep[]>();
+
+// After a change of sets, a rename may belong to a set that is deleted or inactive now.
+// Record which categories are left: a path that leads to none of them keeps its old name.
+function checkPendingRenames(state: State) {
+  const steps = pendingRenames.get(state);
+  if (steps?.length) {
+    const categories = state.classes.map(c => [...c.name]);
+    pendingRenames.set(state, [...steps, { categories }]);
+  }
+}
+
 function saveSnapshot(state: State) {
   return _.cloneDeep({
     classes: state.classes.map(cleanCategory),
     category_sets: state.category_sets,
     active_set_ids: state.active_set_ids,
   });
+}
+
+// Entries that removeClass(id) would also drop: the descendants of `id`.
+// Empty when another entry with the same name remains, because that entry
+// keeps the subtree's parent alive (no id-less implicit parent appears).
+function removalDescendants(classes: Category[], id: number): Category[] {
+  const removed = classes.find((c: Category) => c.id === id);
+  if (!removed) {
+    return [];
+  }
+  const depth = removed.name.length;
+  if (classes.some((c: Category) => c.id !== id && _.isEqual(c.name, removed.name))) {
+    return [];
+  }
+  return classes.filter(
+    (c: Category) =>
+      c.id !== id && c.name.length > depth && _.isEqual(removed.name, c.name.slice(0, depth))
+  );
 }
 
 export const useCategoryStore = defineStore('categories', {
@@ -283,9 +316,22 @@ export const useCategoryStore = defineStore('categories', {
         return annotate(_.cloneDeep(match));
       };
     },
+    // See removalDescendants().
+    removal_descendants(this: State) {
+      return (id: number): Category[] => removalDescendants(this.classes, id);
+    },
     get_category_by_id(this: State) {
       return (id: number) => {
-        return annotate(_.cloneDeep(this.classes.find((c: Category) => c.id == id)));
+        // Missing id: an implicit hierarchy node, or a category just removed.
+        // annotate(_.cloneDeep(undefined)) throws (ActivityWatch/aw-webui#1483).
+        const match =
+          id === undefined || id === null
+            ? undefined
+            : this.classes.find((c: Category) => c.id == id);
+        if (!match) {
+          return annotate({ name: ['Uncategorized'], rule: { type: 'none' } });
+        }
+        return annotate(_.cloneDeep(match));
       };
     },
     get_category_color() {
@@ -347,6 +393,7 @@ export const useCategoryStore = defineStore('categories', {
     load(this: State, classes?: Category[]) {
       // A reload replaces the sets, so a previewed restore must not leak into it.
       pendingRestoredPrimary.delete(this);
+      pendingRenames.delete(this);
       if (classes !== undefined) {
         // Explicit categories provided (test / programmatic path)
         classes = createMissingParents(classes);
@@ -371,6 +418,8 @@ export const useCategoryStore = defineStore('categories', {
       // Capture intent now, not when an earlier write eventually completes.
       syncToPrimarySet(this);
       const snapshot = saveSnapshot(this);
+      // Stay pending until written, so a save queued behind a failed one has them too.
+      const renames = pendingRenames.get(this) ?? [];
       const previous = pendingSaves.get(this);
       this.saves_pending++;
       this.classes_unsaved_changes = true;
@@ -378,7 +427,7 @@ export const useCategoryStore = defineStore('categories', {
         if (previous) await previous.catch(() => undefined);
         // saveCategories already writes legacy `classes`. A second saveClasses
         // call would race this update (ActivityWatch/aw-android#247).
-        await saveCategories(snapshot.category_sets, snapshot.active_set_ids);
+        await saveCategories(snapshot.category_sets, snapshot.active_set_ids, renames);
       })();
       pendingSaves.set(this, write);
       try {
@@ -386,6 +435,7 @@ export const useCategoryStore = defineStore('categories', {
         // Writes are serialized, so each success is now what the server holds,
         // even if a later queued write then fails before writing.
         this.saved_snapshot = snapshot;
+        pendingRenames.set(this, _.difference(pendingRenames.get(this) ?? [], renames));
         // Another queued snapshot may differ even if current data matches this
         // one again. Only the last write can acknowledge the current contents.
         if (pendingSaves.get(this) === write) {
@@ -433,6 +483,7 @@ export const useCategoryStore = defineStore('categories', {
         this.active_set_ids = [this.category_sets[0].id];
       }
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
+      checkPendingRenames(this);
       this.classes_unsaved_changes = true;
     },
 
@@ -452,6 +503,7 @@ export const useCategoryStore = defineStore('categories', {
       syncToPrimarySet(this);
       this.active_set_ids = [id];
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
+      checkPendingRenames(this);
       // When the active set changed, mark unsaved so the Save button activates
       // and the user can persist the new active_set_ids to storage.
       this.classes_unsaved_changes = changed;
@@ -466,6 +518,7 @@ export const useCategoryStore = defineStore('categories', {
      */
     discardChanges(this: State) {
       pendingRestoredPrimary.delete(this);
+      pendingRenames.delete(this);
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
       this.classes_unsaved_changes = false;
     },
@@ -478,6 +531,7 @@ export const useCategoryStore = defineStore('categories', {
       syncToPrimarySet(this);
       this.active_set_ids = ids;
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
+      checkPendingRenames(this);
       this.classes_unsaved_changes = true;
     },
 
@@ -497,6 +551,7 @@ export const useCategoryStore = defineStore('categories', {
       if (!this.active_set_ids.includes(id)) this.active_set_ids.push(id);
       // Do not call setActiveSets: it would sync the stale pre-import view again.
       this.classes = computeEffectiveClasses(this.category_sets, this.active_set_ids);
+      checkPendingRenames(this);
       this.classes_unsaved_changes = true;
     },
 
@@ -525,6 +580,7 @@ export const useCategoryStore = defineStore('categories', {
     import(this: State, classes: Category[]) {
       // Unlike a named import, this replaces the preview instead of committing it.
       pendingRestoredPrimary.delete(this);
+      pendingRenames.delete(this);
       this.classes = assignIds(createMissingParents(classes));
       if (this.category_sets.length === 0) {
         const setId = this.active_set_ids[0] || 'default';
@@ -540,6 +596,11 @@ export const useCategoryStore = defineStore('categories', {
       const old_class = this.classes.find((c: Category) => c.id === new_class.id);
       const old_name = old_class.name;
       const parent_depth = old_class.name.length;
+
+      if (!_.isEqual(old_name, new_class.name)) {
+        const rename = { from: [...old_name], to: [...new_class.name] };
+        pendingRenames.set(this, [...(pendingRenames.get(this) ?? []), rename]);
+      }
 
       // A legal move may land on generated parents. Drop only the destination
       // placeholders, not their children or any entries in the moving subtree;
@@ -588,8 +649,20 @@ export const useCategoryStore = defineStore('categories', {
       this.classes_unsaved_changes = true;
       return new_class.id;
     },
-    removeClass(this: State, classId: number) {
-      this.classes = this.classes.filter((c: Category) => c.id !== classId);
+    removeClass(this: State, classId: number, cascade = true) {
+      const removed = this.classes.find((c: Category) => c.id === classId);
+      if (!removed) {
+        return;
+      }
+      // Drop descendants too. Leaving them recreates an id-less parent in the
+      // tree, and editing that node throws (ActivityWatch/aw-webui#1483).
+      // Pass cascade=false to drop only this entry (e.g. a draft rule whose name
+      // is also the parent of existing categories).
+      const dropped = new Set<number>(
+        cascade ? removalDescendants(this.classes, classId).map((c: Category) => c.id) : []
+      );
+      dropped.add(classId);
+      this.classes = this.classes.filter((c: Category) => !dropped.has(c.id));
       this.classes_unsaved_changes = true;
     },
     appendClassRule(this: State, classId: number, pattern: string) {
@@ -624,9 +697,11 @@ export const useCategoryStore = defineStore('categories', {
       // Preview only: the primary set is rewritten on the next sync, and a
       // discard must still drop the reset.
       pendingRestoredPrimary.set(this, defaults);
+      pendingRenames.delete(this);
       this.classes_unsaved_changes = true;
     },
     clearAll(this: State) {
+      pendingRenames.delete(this);
       this.classes = [];
       this.classes_unsaved_changes = true;
     },

@@ -19,6 +19,17 @@ const LOCALES = fs
   .sort((a, b) => a.localeCompare(b, 'en'));
 // These new messages intentionally use English fallback until translated.
 const ENGLISH_FALLBACK_KEYS = new Set([
+  'settings.notifications.desktopOptions',
+  'settings.notifications.desktopOptionsHelp',
+  'settings.notifications.hourly_checkins',
+  'settings.notifications.new_day_greetings',
+  'settings.notifications.server_monitoring',
+  'settings.notifications.productivity_score',
+  'settings.notifications.httpPort',
+  'settings.notifications.httpPortHelp',
+  'settings.notifications.httpPortInvalid',
+  'settings.notifications.restartHelp',
+  'ui.alerts.categoryMissing',
   'apiToken.title',
   'apiToken.help',
   'apiToken.label',
@@ -53,6 +64,7 @@ const ENGLISH_FALLBACK_KEYS = new Set([
   'ui.bucketDetail.help',
   'ui.categoryEditor.nameTaken',
   'ui.categoryEditor.descendantTaken',
+  'ui.categoryEditor.removeWithSubcategories',
   'ui.userPoll.askQuestion',
   'ui.userPoll.workingWell',
   'ui.userPoll.couldBeBetter',
@@ -166,6 +178,7 @@ const IDENTICAL_OK = {
     'Media',
   ],
   ja: ['Raw JSON'],
+  ko: ['Raw JSON'],
   'pt-BR': ['App', 'h', 's', 'Buckets', 'Hosts', 'Total', 'Prompt', 'download'],
   sv: [
     'App',

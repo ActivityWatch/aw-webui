@@ -111,3 +111,22 @@ describe('SelectableEventView summary key', () => {
     }
   });
 });
+
+test('labels on a see-through bar keep their color after the chart is drawn', async () => {
+  setActivePinia(createPinia());
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  try {
+    summary.create(container);
+    const seeThrough = { ...event, data: { ...event.data, $color: 'rgba(0, 0, 0, 0.1)' } };
+    const title = (e: any) => e.data.title;
+    summary.updateSummedEvents(container, [seeThrough] as any, title, title, title);
+    const label = container.querySelector('text[clip-path*="-in-"]') as SVGTextElement;
+    const drawn = label.style.fill;
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(drawn).toMatch(/#333|rgb\(51, 51, 51\)/);
+    expect(label.style.fill).toBe(drawn);
+  } finally {
+    container.remove();
+  }
+});

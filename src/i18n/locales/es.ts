@@ -112,6 +112,11 @@ export default {
       groupGranularity: 'Agrupar eventos cortos (segundos)',
       groupGranularityHelp:
         'Combina eventos cortos consecutivos en grupos de esta duración. Usa 0 para desactivar la agrupación. El filtro de duración de la línea de tiempo es independiente y elimina eventos antes de agruparlos.',
+      timeFormat: 'Formato de hora',
+      timeFormat24h: '24 horas (13:00)',
+      timeFormat12h: '12 horas (1:00 PM)',
+      timeFormatHelp:
+        'Cómo se muestran las horas en el eje de la línea de tiempo y en la información emergente de los eventos.',
     },
     landingPage: {
       title: 'Página de inicio',
@@ -159,6 +164,7 @@ export default {
         'Las aplicaciones o títulos que coincidan con esta expresión regular nunca se contarán como AFK.',
       help2:
         'Sirve para contar tiempo como activo aunque no haya entrada (como reuniones o juegos con mando). Una cadena vacía lo desactiva.',
+      caseSensitive: 'Las mayúsculas y minúsculas deben coincidir: zoom no coincide con Zoom.',
       example: 'Expresión de ejemplo:',
       invalid: 'Patrón no válido',
       tooBroad: 'Patrón demasiado amplio',
@@ -557,6 +563,8 @@ export default {
       'Desplácese para hacer zoom, deslice o desplácese horizontalmente para moverse, use las flechas para navegar',
     loading: 'Cargando...',
     categorizedRow: 'Categorizado',
+    loadError: 'No se pudieron cargar los eventos de este rango.',
+    retry: 'Reintentar',
   },
   stopwatch: {
     title: 'Cronómetro',
@@ -969,6 +977,8 @@ export default {
       rule: 'Regla',
       type: 'Tipo',
       pattern: 'Patrón',
+      addPattern: 'Añadir patrón',
+      removePattern: 'Eliminar patrón {number}',
       caseInsensitive: 'No distinguir mayúsculas y minúsculas',
       matchFields: 'Campos de coincidencia',
       matchFieldsHelp:
@@ -980,6 +990,8 @@ export default {
       score: 'Puntuación',
       invalidScore:
         'Introduce un número finito o elige Heredar la puntuación de la categoría principal. En lugar de 1,125, escribe 1.125 para un decimal o 1125 para un número entero.',
+      scoreHint:
+        'Las puntuaciones se suman en la visualización {score}. Para mostrarla en la página {activity}, haz clic en {editView}, luego en {addVisualization}, y elige {score} en el menú de ajustes del nuevo panel. Haz clic en {save} para conservarla.',
       remove: 'Eliminar categoría',
       noRule: 'Sin regla',
       none: 'Ninguna',
@@ -1039,6 +1051,7 @@ export default {
       none: 'ninguna',
       groupByCategory: 'Agrupar por categoría',
       groupByBucketType: 'Agrupar por tipo de bucket',
+      showCategorizedRow: 'Mostrar la fila «Categorizado»',
       groupedEvents: '{count} eventos · {duration}',
       collapseGroups: 'Contraer grupos',
       groupBreakdown: 'Desglose de actividades',

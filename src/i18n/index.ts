@@ -9,6 +9,7 @@ import 'moment/locale/fr';
 import 'moment/locale/hi';
 import 'moment/locale/id';
 import 'moment/locale/ja';
+import 'moment/locale/ko';
 import 'moment/locale/pt-br';
 import 'moment/locale/ru';
 import 'moment/locale/sv';
@@ -32,6 +33,7 @@ export type AppLocale =
   | 'hi'
   | 'id'
   | 'ja'
+  | 'ko'
   | 'pt-BR'
   | 'ru'
   | 'sv'
@@ -51,6 +53,7 @@ export const SUPPORTED: AppLocale[] = [
   'hi',
   'id',
   'ja',
+  'ko',
   'pt-BR',
   'ru',
   'sv',
@@ -76,6 +79,7 @@ export const LANGUAGE_NAMES: Record<AppLocale, string> = {
   hi: 'हिन्दी',
   id: 'Bahasa Indonesia',
   ja: '日本語',
+  ko: '한국어',
   'pt-BR': 'Português (Brasil)',
   ru: 'Русский',
   sv: 'Svenska',
@@ -100,6 +104,7 @@ const HTML_LANG: Record<AppLocale, string> = {
   hi: 'hi',
   id: 'id',
   ja: 'ja',
+  ko: 'ko',
   'pt-BR': 'pt-BR',
   ru: 'ru',
   sv: 'sv',
@@ -139,6 +144,7 @@ function detectBrowserLocale(): AppLocale | null {
   // 'in' is the legacy ISO 639 code that Java (and older Android WebViews) report.
   if (lang.startsWith('id') || lang === 'in' || lang.startsWith('in-')) return 'id';
   if (lang.startsWith('ja')) return 'ja';
+  if (lang.startsWith('ko')) return 'ko';
   // Brazilian Portuguese is the only Portuguese variant; pt-PT users get it too.
   if (lang.startsWith('pt')) return 'pt-BR';
   if (lang.startsWith('ru')) return 'ru';
@@ -172,6 +178,7 @@ const MOMENT_LOCALE: Record<AppLocale, string> = {
   hi: 'hi',
   id: 'id',
   ja: 'ja',
+  ko: 'ko',
   'pt-BR': 'pt-br',
   ru: 'ru',
   sv: 'sv',
@@ -204,6 +211,7 @@ const LOADERS: Record<Exclude<AppLocale, 'en'>, () => Promise<{ default: LocaleM
   hi: () => import('./locales/hi'),
   id: () => import('./locales/id'),
   ja: () => import('./locales/ja'),
+  ko: () => import('./locales/ko'),
   'pt-BR': () => import('./locales/pt-BR'),
   ru: () => import('./locales/ru'),
   sv: () => import('./locales/sv'),
