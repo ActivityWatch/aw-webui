@@ -44,7 +44,7 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
           type="number"
           min="0"
           step="1"
-          :placeholder="$t('settings.categorization.priorityDefault')"
+          :placeholder="priorityPlaceholder"
           :state="priorityState"
         )
       small.text-danger(v-if="!validPriority")
@@ -89,7 +89,12 @@ import ColorPicker from '~/components/ColorPicker.vue';
 import { parseCategoryScore } from '~/util/categoryScore';
 import { useCategoryStore } from '~/stores/categories';
 import { validateRegex, isRegexBroad } from '~/util/validate';
-import { CANONICAL_SELECT_KEYS, normalizeSelectKeys, isEmptyCategoryParent } from '~/util/classes';
+import {
+  CANONICAL_SELECT_KEYS,
+  defaultCategoryRank,
+  normalizeSelectKeys,
+  isEmptyCategoryParent,
+} from '~/util/classes';
 
 import 'vue-awesome/icons/trash';
 
@@ -204,6 +209,15 @@ export default {
         return true;
       }
       return this.priorityFromInput(this.editing.priority) !== undefined;
+    },
+    // Show the rank a blank priority falls back to, which depends on the depth
+    // the category is saved at. The field itself stays blank, so the saved rule
+    // still follows the depth if the category is moved later.
+    priorityPlaceholder: function () {
+      const isValid = s => s !== null && s !== undefined && s !== '';
+      const parent = Array.isArray(this.editing.parent) ? this.editing.parent.filter(isValid) : [];
+      const rank = defaultCategoryRank(parent.length + 1);
+      return `${this.$t('settings.categorization.priorityDefault')} (${rank})`;
     },
     priorityState: function () {
       if (
