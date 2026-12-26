@@ -1021,6 +1021,7 @@ export default {
       none: 'нет',
       groupByCategory: 'Группировать по категории',
       groupByBucketType: 'Группировать по типу bucket-а',
+      showCategorizedRow: 'Показывать строку «По категориям»',
       groupedEvents: '{count} событий · {duration}',
       collapseGroups: 'Свернуть группы',
       groupBreakdown: 'Распределение активности',

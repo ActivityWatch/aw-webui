@@ -1019,6 +1019,7 @@ export default {
       none: 'немає',
       groupByCategory: 'Групувати за категорією',
       groupByBucketType: 'Групувати за типом bucket',
+      showCategorizedRow: 'Показувати рядок «За категоріями»',
       groupedEvents: '{count} подій · {duration}',
       collapseGroups: 'Згорнути групи',
       groupBreakdown: 'Розподіл активності',
