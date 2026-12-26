@@ -48,6 +48,8 @@ export default {
     rejected: '服务器拒绝了此密钥，请检查后重试。',
     storageNote: '密钥仅保存在当前浏览器标签页中。',
     connect: '连接',
+    cancelled: '没有 API 密钥将无法加载仪表板。',
+    enterKey: '输入 API 密钥',
   },
   common: {
     loading: '加载中...',
@@ -79,6 +81,10 @@ export default {
     uncategorized: '未分类',
     requiresAfk: '需要 aw-watcher-afk',
     unknown: '未知',
+    retry: '重试',
+    moreInformation: '更多信息',
+    active: '活跃',
+    inactive: '非活跃',
   },
   categoryNames: {
     work: '工作',
@@ -130,6 +136,25 @@ export default {
     language: {
       title: '语言',
       help: '选择 ActivityWatch 的界面显示语言。',
+      machineTranslatedNote: '部分翻译由 AI 生成，可能存在误差。',
+      contributeTranslation: '欢迎母语使用者协助改进翻译。',
+    },
+    layout: {
+      title: '文字与内容布局',
+      help: '独立于窗口缩放调整文字大小和内容宽度。部分图表和 SVG 标签使用固定字号，可能不会随文字缩放。',
+      textSize: '文字大小（%）',
+      textHelp: '80–150%，取整数百分比。默认值：100%。',
+      automaticWidth: '自动内容宽度（使用各页面默认值）',
+      contentWidth: '最大内容宽度（像素）',
+      widthHelp: '600–2400 像素，始终适配窗口宽度。选择自动则保留各页面的默认宽度。',
+      save: '保存布局',
+      saving: '保存中…',
+      reset: '重置文字与宽度',
+      saved: '布局已保存。',
+      changedElsewhere: '保存期间布局已在别处修改。当前显示的是已保存的最新数值，请确认后重试。',
+      invalid: '请输入 80 至 150 的整数文字大小以及 600 至 2400 的宽度，或选择自动。',
+      saveFailed:
+        '无法保存布局，已恢复之前的设置。部分设置可能已发送到服务器，请重试保存以确认两项数值。',
     },
     timelineDuration: {
       title: '默认时长',
@@ -222,7 +247,7 @@ export default {
       general: '常规',
       generalHelp: '影响时间范围、时间线和打开页面的默认设置。',
       appearance: '外观',
-      appearanceHelp: '主题和可视化颜色。',
+      appearanceHelp: '主题、文字大小、内容宽度和可视化颜色。',
       categorization: '分类',
       categorizationHelp: '将事件归入分类的规则，以及离开/活跃模式覆盖设置。',
       privacy: '隐私',
@@ -286,6 +311,8 @@ export default {
     androidNote:
       'ActivityWatch Android 版仍在积极开发中。此处展示的电脑使用数据完全独立于你的 Android 设备。',
     greeting: '欢迎使用 ActivityWatch',
+    trackingIntro:
+      '监控器会记录窗口和浏览器标签页等活动。空闲检测会将无输入操作的时段标记为非活跃；报告也可能将已配置的应用或播放声音的标签页计为活跃。',
     intro1:
       '我们已经走了很远{android}，但仍然需要用户（比如你！）提供反馈，帮助我们把 ActivityWatch 做成一个成功的项目。我们很想听听你的改进想法。',
     introAndroid: '（尤其是在 Android 上！）',
@@ -332,6 +359,7 @@ export default {
   },
   buckets: {
     title: '存储桶',
+    intro: '按设备浏览记录，或进行导入和导出。每个监控器都会将其事件保存在一个存储桶中。',
     moreWatchers: '想要收集更多数据？查看',
     docsLink: '文档',
     thisDevice: '此设备',
@@ -525,6 +553,8 @@ export default {
   },
   timeline: {
     title: '时间线',
+    intro:
+      '浏览各个追踪组件（监控器）记录的事件。“活跃”和“非活跃”反映的是检测到的输入操作，而非生产力。缺少空闲检测数据并不代表处于非活跃状态。',
     eventsShown: '显示事件：',
     swimlanes: '泳道：',
     filterAfk: '过滤离开键盘（AFK）时段',
@@ -635,6 +665,7 @@ export default {
       firstLastEvent: '第一个/最后一个事件：',
       eventCount: '事件数：',
       data: '数据：',
+      help: '“类型”表示事件格式，“客户端”为记录程序，“设备”为其主机名。“事件数”涵盖整个存储桶，而不仅限于所选日期。',
     },
     sunburstClock: { hoverToInspect: '悬停查看详情' },
     search: {
@@ -943,6 +974,8 @@ export default {
       regularExpression: '正则表达式',
       newClass: '新分类',
       regexPlaceholder: '请填写',
+      nameTaken: '该父分类下已存在同名分类。',
+      descendantTaken: '某个子分类将被移动到 {path}，但该路径已存在。请先重命名或移动该分类。',
     },
     colorPicker: { randomize: '随机颜色' },
     devOnly: {
