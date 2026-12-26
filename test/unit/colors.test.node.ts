@@ -36,3 +36,27 @@ test('valid color formats are kept', () => {
     expect(color.isValidColor(valid)).toBe(true);
   }
 });
+
+// ActivityWatch/aw-webui#1411: one event without url/file threw out of
+// VisTimeline.update() and stopped the whole Timeline rendering.
+describe('getTitleAttr with missing fields', () => {
+  test.each([
+    ['web.tab.current', {}],
+    ['web.tab.current', { url: 5 }],
+    ['app.editor.activity', {}],
+    ['app.editor.activity', { file: null }],
+  ])('%s with data %j returns an empty title', (type, data) => {
+    expect(color.getTitleAttr({ type }, { data } as any)).toEqual('');
+  });
+
+  test('present fields still resolve', () => {
+    expect(
+      color.getTitleAttr({ type: 'web.tab.current' }, {
+        data: { url: 'https://www.example.com/a' },
+      } as any)
+    ).toEqual('example.com');
+    expect(
+      color.getTitleAttr({ type: 'app.editor.activity' }, { data: { file: '/a/b/c.py' } } as any)
+    ).toEqual('c.py');
+  });
+});

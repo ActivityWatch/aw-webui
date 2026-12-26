@@ -41,6 +41,16 @@ export default {
     reddit: 'Reddit',
     donate: 'Donate',
   },
+  apiToken: {
+    title: 'API key required',
+    help: 'This ActivityWatch server requires an API key. Enter the api_key from the [auth] section of the server config.',
+    label: 'API key',
+    rejected: 'The server rejected that key. Check it and try again.',
+    storageNote: 'The key is kept for this browser tab only.',
+    connect: 'Connect',
+    cancelled: 'The dashboard cannot load without the API key.',
+    enterKey: 'Enter API key',
+  },
   common: {
     retry: 'Retry',
     loading: 'Loading...',
@@ -277,7 +287,7 @@ export default {
       category: 'Category',
       all: 'All',
       categoryHelp:
-        'Match the category name in your AW categorization rules, or use All for total time.',
+        'Match the category name in your AW categorization rules (use "Parent > Child" for a subcategory), or use "All" for total time.',
       thresholds: 'Thresholds',
       thresholdsPlaceholder: 'e.g. 60, 120, 240',
       thresholdsHelp:
@@ -413,6 +423,12 @@ export default {
     exportFailed: 'Export failed: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher stopped:',
+      lastReported: '{name} last reported {ago}.',
+      hint: 'Check the tray icon or {link}.',
+      restart: 'restart the watcher',
+    },
     title: 'Activity',
     browserAllowlistMiss:
       'No matching browser window for this period. If you were browsing in a Chromium/Firefox fork, its app name may not be recognized yet.',
@@ -485,6 +501,10 @@ export default {
     filterAudibleTooltip:
       'If the active window is an audible browser tab, count as active. Requires a browser watcher.',
     showCategory: 'Show category',
+    hideCategories: 'Hide categories',
+    hideCategoriesHelp:
+      'Hidden categories and their subcategories are left out of the activity totals and the app and ' +
+      'category lists. On Android the browser domain and URL lists are not filtered. Saved as your default.',
     newViewTitle: 'New view',
     viewId: 'ID',
     viewName: 'Name',
@@ -493,6 +513,7 @@ export default {
     invalidForm: 'Invalid form input: {errors}',
     errIdNotUnique: 'ID is not unique',
     errMissingId: 'Missing ID',
+    errIdReserved: '"default" is reserved',
     errMissingName: 'Missing name',
   },
   activityView: {
@@ -522,6 +543,10 @@ export default {
     periodThisWeek: 'this week',
     periodThisMonth: 'this month',
     periodThisYear: 'this year',
+    periodSelectedDay: 'on the selected day',
+    periodSelectedWeek: 'in the selected week',
+    periodSelectedMonth: 'in the selected month',
+    periodSelectedYear: 'in the selected year',
     periodLast7d: 'the last 7 days',
     periodLast30d: 'the last 30 days',
     periodCustomRange: 'in the selected range',
@@ -564,6 +589,7 @@ export default {
     noEvents: 'No events match selected criteria. Timeline is not updated.',
     scrollHint: 'Scroll to zoom, swipe/horizontal-scroll to pan, arrow keys to navigate',
     loading: 'Loading...',
+    categorizedRow: 'Categorized',
   },
   stopwatch: {
     title: 'Stopwatch',
@@ -632,6 +658,7 @@ export default {
     nextMonth: 'Next month',
     nextYear: 'Next year',
     today: 'Today',
+    selected: 'Selected date',
   },
   ui: {
     activity: {
@@ -654,7 +681,7 @@ export default {
     },
     categoryTree: { showPercent: 'Show percent' },
     selectCategories: {
-      chooseTag: 'Choose a tag...',
+      chooseTag: 'Choose a category...',
       customRegex: 'Custom regex',
       useExisting: 'Use existing categories',
     },
@@ -725,6 +752,7 @@ export default {
       duration: 'Duration',
       key: 'Key',
       value: 'Value',
+      endBeforeStart: 'The end is before the start. Fix the times to save.',
     },
     visualizations: { bundleIds: 'Bundle IDs' },
     eventList: {
@@ -977,6 +1005,9 @@ export default {
       score: 'Score',
       invalidScore:
         'Enter a finite number or choose Inherit parent score. Use 1.125 for a decimal or 1125 for a whole number instead of 1,125.',
+      nameTaken: 'Another category already has this name under this parent.',
+      descendantTaken:
+        'A subcategory would move to {path}, which already exists. Rename or move that category first.',
       remove: 'Remove category',
       noRule: 'No rule',
       none: 'None',

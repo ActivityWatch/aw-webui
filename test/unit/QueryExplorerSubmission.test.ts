@@ -176,6 +176,133 @@ describe('Query Explorer submission ownership', () => {
     }
   );
 
+  describe('loading a saved query', () => {
+    const preset = { id: 'p', name: 'Preset', query_code: 'RETURN = "preset";' };
+
+    beforeEach(() => {
+      mockSettings.saved_queries = [preset];
+    });
+
+    afterEach(() => {
+      mockSettings.saved_queries = [];
+    });
+
+    async function loadPreset(wrapper) {
+      await wrapper.setData({ selected_saved_query_id: preset.id });
+      wrapper.vm.loadSelectedQuery();
+      expect(wrapper.vm.query_code).toBe(preset.query_code);
+    }
+
+    test('clears the previous run so its result is not shown for the new query', async () => {
+      const wrapper = mountExplorer();
+      await wrapper.setData({ events: oldEvents, error: 'Old failure' });
+      await loadPreset(wrapper);
+      expect(wrapper.vm.events).toEqual([]);
+      expect(wrapper.vm.error).toBe('');
+    });
+
+    test.each(['success', 'failure'])(
+      'a run still pending from the previous query cannot publish its %s',
+      async outcome => {
+        const request = deferred();
+        const wrapper = mountExplorer(jest.fn().mockReturnValue(request.promise));
+        const run = wrapper.vm.query();
+        await loadPreset(wrapper);
+        if (outcome === 'success') request.resolve([oldEvents]);
+        else request.reject({ response: { data: { message: 'Old failure' } } });
+        await run;
+        expect(wrapper.vm.events).toEqual([]);
+        expect(wrapper.vm.error).toBe('');
+      }
+    );
+  });
+
+  // ActivityWatch/aw-webui#1413: a native date input ignores a max that is not YYYY-MM-DD.
+  // Local time, not UTC: the view works in local dates (same pin as ActivityUrlValidation).
+  test('the start and end date inputs have a YYYY-MM-DD max', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 18, 0, 0));
+    try {
+      const wrapper = mountExplorer();
+      const max = wrapper
+        .findAll('input[type="date"]')
+        .wrappers.map(input => input.attributes('max'));
+      expect(max).toEqual(['2026-10-20', '2026-10-21']);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('remounting after midnight refreshes today and tomorrow', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 18, 0, 0));
+    try {
+      const first = mountExplorer();
+      expect(first.vm.today).toBe('2026-10-20');
+      expect(first.vm.tomorrow).toBe('2026-10-21');
+      jest.setSystemTime(new Date(2026, 9, 21, 1, 0, 0));
+      const second = mountExplorer();
+      expect(second.vm.today).toBe('2026-10-21');
+      expect(second.vm.tomorrow).toBe('2026-10-22');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('refreshes date caps overnight without remounting or changing the selected dates', async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 23, 59, 30));
+    const wrapper = mountExplorer();
+    try {
+      await wrapper.setData({ startdate: '2026-10-01', enddate: '2026-10-03' });
+      jest.advanceTimersByTime(60000);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.findAll('input[type="date"]').wrappers.map(i => i.attributes('max'))).toEqual([
+        '2026-10-21',
+        '2026-10-22',
+      ]);
+      expect(wrapper.vm.startdate).toBe('2026-10-01');
+      expect(wrapper.vm.enddate).toBe('2026-10-03');
+    } finally {
+      wrapper.destroy();
+      jest.useRealTimers();
+    }
+  });
+
+  test.each(['focus', 'visibilitychange', 'focusin'])(
+    'refreshes date caps on %s after a suspended clock',
+    async event => {
+      jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 18));
+      const wrapper = mountExplorer();
+      try {
+        expect(wrapper.vm.today).toBe('2026-10-20');
+        jest.setSystemTime(new Date(2026, 9, 22, 9));
+        (event === 'focus' ? window : document).dispatchEvent(new Event(event));
+        await wrapper.vm.$nextTick();
+        expect(wrapper.vm.today).toBe('2026-10-22');
+        expect(wrapper.vm.tomorrow).toBe('2026-10-23');
+      } finally {
+        wrapper.destroy();
+        jest.useRealTimers();
+      }
+    }
+  );
+
+  test('destroying the explorer removes its clock timer and event listeners', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 18));
+    const wrapper = mountExplorer();
+    const vm = wrapper.vm;
+    try {
+      wrapper.destroy();
+      const stoppedAt = vm.dateClock;
+      jest.setSystemTime(new Date(2026, 9, 22, 9));
+      jest.advanceTimersByTime(60000);
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event('focusin'));
+      expect(vm.dateClock).toBe(stoppedAt);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test('preserves category expansion, quoted semicolons, dates and non-event results', async () => {
     mockCategories.classes_for_query = [['Work', { type: 'regex', regex: 'Code' }]];
     const query = jest.fn().mockResolvedValue([42]);

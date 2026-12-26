@@ -6,7 +6,14 @@ import fr from '~/i18n/locales/fr';
 
 const DatepickerStub = {
   name: 'b-form-datepicker',
-  props: ['value', 'startWeekday', 'labelNoDateSelected', 'labelResetButton', 'labelNav'],
+  props: [
+    'value',
+    'startWeekday',
+    'labelNoDateSelected',
+    'labelResetButton',
+    'labelNav',
+    'labelSelected',
+  ],
   render(h) {
     return h('div');
   },
@@ -70,6 +77,8 @@ test('passes translated labels instead of bootstrap-vue English defaults', () =>
     expect(picker.props('labelNoDateSelected')).toBe('No date selected');
     expect(picker.props('labelResetButton')).toBe('Reset');
     expect(picker.props('labelNav')).toBe('Calendar navigation');
+    // Screen-reader text inside the toggle button.
+    expect(picker.props('labelSelected')).toBe('Selected date');
   } finally {
     wrapper.destroy();
   }
@@ -87,6 +96,7 @@ test('takes the labels from the active locale, not English', () => {
     expect(picker.props('labelResetButton')).toBe('Réinitialiser');
     expect(picker.props('labelNav')).toBe('Navigation du calendrier');
     expect(picker.props('labelNoDateSelected')).toBe('Aucune date sélectionnée');
+    expect(picker.props('labelSelected')).toBe('Date sélectionnée');
   } finally {
     wrapper.destroy();
   }

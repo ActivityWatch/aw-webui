@@ -334,6 +334,21 @@ describe('Alerts goal persistence', () => {
     expect(wrapper.vm.error).toBe('');
   });
 
+  test('refuses a goal whose name is already taken, so a delete cannot remove both', async () => {
+    const stored = [{ name: 'Focus', category: ['Work'], goal: 60 }];
+    const { wrapper, update } = mountAlerts({ storedAlerts: stored });
+    await settle();
+
+    wrapper.vm.editing_alert = { name: ' Focus ', category: ['Media'], goal: 30 };
+    await wrapper.vm.addAlert();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(wrapper.vm.alerts).toEqual(stored);
+    expect(wrapper.vm.error).toContain('"Focus" already exists');
+    // The form keeps the user's input so the name can be corrected.
+    expect(wrapper.vm.editing_alert.category).toEqual(['Media']);
+  });
+
   test('an added goal survives a remount', async () => {
     const { wrapper, settingsStore } = mountAlerts({ storedAlerts: [] });
     await settle();

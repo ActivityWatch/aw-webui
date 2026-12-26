@@ -125,8 +125,8 @@ test('gaps, overlaps and events at least as long as the threshold split runs', (
       events: [
         event(1, 0, 2),
         event(2, 2000, 2),
-        event(3, 4001, 2), // A one-millisecond gap must stay real.
-        event(4, 6000, 2), // A one-millisecond overlap must split too.
+        event(3, 4002, 2), // A two-millisecond gap stays real.
+        event(4, 6001, 2), // A one-millisecond overlap must split too.
         event(5, 8000, 5), // Exactly the threshold: retain this event.
         event(6, 13000, 2),
         event(7, 15000, 2),
@@ -249,4 +249,18 @@ test('tolerates only submillisecond adjacency differences without adding to trac
     expect(memberIds(index)).toEqual([[1, 2]]);
     expect(index.entries[0].event.duration).toBe(duration + 1);
   }
+});
+
+test('groups across the 1 ms closing-heartbeat gap that watchers leave between events', () => {
+  // aw-watcher-web, aw-watcher-window (macOS) and aw-watcher-afk end the previous
+  // event 1 ms before the next starts (ActivityWatch/aw-webui#1445).
+  const events = [
+    { ...event(1, 0, 8.668), timestamp: '2026-12-13T16:03:17.249000+00:00' },
+    { ...event(2, 0, 1.9039), timestamp: '2026-12-13T16:03:25.918000+00:00' },
+    { ...event(3, 0, 1.0002), timestamp: '2026-12-13T16:03:27.822900+00:00' },
+    // Event 3 starts at .9 ms, which Date truncates, so this 1 ms gap reads as 1.8 ms.
+    { ...event(4, 0, 1), timestamp: '2026-12-13T16:03:28.824100+00:00' },
+  ];
+  const index = groupedIndex([{ id: 'a', events }], 30);
+  expect(memberIds(index)).toEqual([[1, 2, 3, 4]]);
 });

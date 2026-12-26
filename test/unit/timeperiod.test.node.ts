@@ -3,12 +3,14 @@ import moment from 'moment';
 import 'moment/locale/de';
 
 import {
+  timeperiodContains,
   MAX_DAILY_BUCKETS,
   dateRangeDays,
   dateRangeToTimeperiod,
   formatDateRange,
   hourlyLabels,
   parseDateRange,
+  periodReadable,
   periodStartDate,
   shiftDateRange,
   splitTimeperiodStrs,
@@ -245,5 +247,39 @@ describe('splitTimeperiodStrs', () => {
     }
     const end = moment(tp.start).add(1000, 'days').format();
     expect(chunks[chunks.length - 1].split('/')[1]).toBe(end);
+  });
+});
+
+describe('timeperiodContains', () => {
+  const day = { start: '2026-11-28T00:00:00+00:00', length: [1, 'day'] as [number, string] };
+
+  test('a past day does not contain now', () => {
+    expect(timeperiodContains(day, '2026-12-01T12:00:00+00:00')).toBe(false);
+  });
+
+  test('the selected day contains an instant inside it, end-exclusive', () => {
+    expect(timeperiodContains(day, '2026-11-28T23:59:59+00:00')).toBe(true);
+    expect(timeperiodContains(day, '2026-11-29T00:00:00+00:00')).toBe(false);
+  });
+});
+
+describe('periodReadable week labels (#1406)', () => {
+  const week = (start: string, count = 1) =>
+    periodReadable({ start, length: [count, 'week'], offset: '00:00' } as any);
+
+  test.each([
+    // Monday-start weeks carry their real ISO year and week.
+    ['2024-12-30T00:00:00+00:00', '2025 W01'],
+    ['2026-09-28T00:00:00+00:00', '2026 W40'],
+    ['2021-01-04T00:00:00+00:00', '2021 W01'],
+    // Sunday-start weeks are named after the ISO week most of their days fall in.
+    ['2023-01-01T00:00:00+00:00', '2023 W01'],
+    ['2026-12-06T00:00:00+00:00', '2026 W50'],
+  ])('a week starting %s is labelled %s', (start, label) => {
+    expect(week(start)).toBe(label);
+  });
+
+  test('a multi-week range labels the last week by the same scheme', () => {
+    expect(week('2024-12-16T00:00:00+00:00', 3)).toBe('2024 W51 to 2025 W01');
   });
 });

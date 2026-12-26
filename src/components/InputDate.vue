@@ -26,6 +26,7 @@ b-form-datepicker.input-date(
   :label-next-month="$t('datepicker.nextMonth')",
   :label-next-year="$t('datepicker.nextYear')",
   :label-today="$t('datepicker.today')",
+  :label-selected="$t('datepicker.selected')",
   @input="onInput"
 )
 </template>

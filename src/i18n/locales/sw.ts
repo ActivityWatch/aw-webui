@@ -257,7 +257,7 @@ export default {
       category: 'Kategoria',
       all: 'Yote',
       categoryHelp:
-        'Oanisha jina la kategoria katika sheria zako za upangaji wa AW, au tumia Yote kwa wakati wote.',
+        'Oanisha jina la kategoria katika sheria zako za upangaji wa AW, au tumia "All" kwa wakati wote.',
       thresholds: 'Vizingiti',
       thresholdsPlaceholder: 'mfano 60, 120, 240',
       thresholdsHelp:
@@ -390,6 +390,12 @@ export default {
     exportFailed: 'Usafirishaji umeshindwa: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher imesimama:',
+      lastReported: '{name} iliripoti mara ya mwisho {ago}.',
+      hint: 'Angalia ikoni ya trei ya mfumo au {link}.',
+      restart: 'anzisha upya watcher',
+    },
     title: 'Shughuli',
     browserAllowlistMiss:
       'Hakuna dirisha la kivinjari linalolingana kwa kipindi hiki. Ikiwa ulikuwa unavinjari kwenye uma wa Chromium/Firefox, jina lake la programu linaweza bado kutambuliwa.',
@@ -462,6 +468,9 @@ export default {
     filterAudibleTooltip:
       'Ikiwa dirisha linalofanya kazi ni kichupo cha kivinjari kinachosikika, hesabu kama kinachofanya kazi. Inahitaji watcher wa kivinjari.',
     showCategory: 'Onyesha kategoria',
+    hideCategories: 'Ficha kategoria',
+    hideCategoriesHelp:
+      'Kategoria zilizofichwa na kategoria zake ndogo hazijumuishwi katika jumla za shughuli na orodha za programu na kategoria. Kwenye Android, orodha za vikoa na URL za kivinjari hazichujwi. Huhifadhiwa kama chaguo-msingi.',
     newViewTitle: 'Mwonekano mpya',
     viewId: 'Kitambulisho',
     viewName: 'Jina',
@@ -470,6 +479,7 @@ export default {
     invalidForm: 'Ingizo batili la fomu: {errors}',
     errIdNotUnique: 'Kitambulisho si cha kipekee',
     errMissingId: 'Kitambulisho kinakosekana',
+    errIdReserved: '"default" imehifadhiwa',
     errMissingName: 'Jina linakosekana',
   },
   activityView: {
@@ -499,6 +509,10 @@ export default {
     periodThisWeek: 'wiki hii',
     periodThisMonth: 'mwezi huu',
     periodThisYear: 'mwaka huu',
+    periodSelectedDay: 'katika siku iliyochaguliwa',
+    periodSelectedWeek: 'katika wiki iliyochaguliwa',
+    periodSelectedMonth: 'katika mwezi uliochaguliwa',
+    periodSelectedYear: 'katika mwaka uliochaguliwa',
     periodLast7d: 'siku 7 zilizopita',
     periodLast30d: 'siku 30 zilizopita',
     periodCustomRange: 'katika kipindi kilichochaguliwa',
@@ -540,6 +554,7 @@ export default {
       'Hakuna matukio yanayolingana na vigezo vilivyochaguliwa. Mstari wa wakati haujasasishwa.',
     scrollHint: 'Tembeza kukuza, swipe/tembeza kwa usawa kupanua, vitufe vya mshale kuelekeza',
     loading: 'Inapakia...',
+    categorizedRow: 'Iliyopangwa',
   },
   stopwatch: {
     title: 'Saa ya Kuhesabu',
@@ -609,6 +624,7 @@ export default {
     nextMonth: 'Mwezi ujao',
     nextYear: 'Mwaka ujao',
     today: 'Leo',
+    selected: 'Tarehe iliyochaguliwa',
   },
   ui: {
     activity: {
@@ -631,7 +647,7 @@ export default {
     },
     categoryTree: { showPercent: 'Onyesha asilimia' },
     selectCategories: {
-      chooseTag: 'Chagua lebo...',
+      chooseTag: 'Chagua kategoria...',
       customRegex: 'Regex maalum',
       useExisting: 'Tumia kategoria zilizopo',
     },
@@ -703,6 +719,7 @@ export default {
       duration: 'Muda',
       key: 'Ufunguo',
       value: 'Thamani',
+      endBeforeStart: 'Mwisho uko kabla ya mwanzo. Rekebisha nyakati ili kuhifadhi.',
     },
     visualizations: { bundleIds: 'Vitambulisho vya Bundle' },
     eventList: {

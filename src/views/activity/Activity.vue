@@ -243,7 +243,7 @@ div
       input-date.activity-dateinput(
         v-else
         :value="_date"
-        :max="today"
+        :max="todayDate"
         :title="periodIsBrowseable ? periodReadableRange : ''"
         @input="setDate($event, periodLength)"
       )
@@ -288,18 +288,27 @@ div
     div.col-md-6.mt-2.mt-md-0
       b-form-group(:label="$t('activity.showCategory')" label-cols="5" label-cols-lg="4" style="font-size: 0.88em")
         b-form-select(v-model="filter_category", :options="categoryOptions" size="sm")
+      b-form-group(
+        :label="$t('activity.hideCategories')"
+        :description="$t('activity.hideCategoriesHelp')"
+        label-cols="5"
+        label-cols-lg="4"
+        style="font-size: 0.88em"
+      )
+        aw-select-categories(v-model="hidden_categories" include-uncategorized)
 
 
   // Multi-request loads (Year, All time, long custom ranges, and the
   // day-split week/month views) report their progress; show it for all of
   // them, not only for All time. Kept outside the v-if/v-else-if chain
   // below so the period-usage chart stays mounted while loading.
-  b-progress.mb-2(
-    v-if="activityStore.progress && activityStore.progress.total > 1"
-    :value="activityStore.progress.done"
-    :max="activityStore.progress.total"
-    height="0.5rem"
-  )
+  .activity-progress-slot
+    b-progress(
+      v-if="activityStore.progress && activityStore.progress.total > 1"
+      :value="activityStore.progress.done"
+      :max="activityStore.progress.total"
+      height="0.25rem"
+    )
   div.mb-2.small.text-muted(v-if="periodLength === 'all'")
     span(:title="$t('activity.allTimeSlowHint')") 🐌 {{ $t('activity.allTimeSlowHint') }}
   // Neighbouring periods of a custom range aren't meaningful, and 31 of
@@ -307,7 +316,7 @@ div
   aw-periodusage(v-else-if="periodLength !== 'range' && periodLength !== 'interval'", :periodusage_arr="periodusage", @update="setUsagePeriod")
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
-  aw-uncategorized-notification(:periodLength="periodLength")
+  aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
 
   div.row.mt-4.activity-view-navigation
     ul.nav.nav-tabs.activity-view-tabs
@@ -409,7 +418,16 @@ div
   // row-gap kicks in only when items wrap to a second line, so the
   // single-row case stays compact without piling mb-2 on every child.
   row-gap: 0.5rem;
-  margin-bottom: 0.5rem;
+}
+
+// Reuse the toolbar's half-rem gap while the query is in flight.
+.activity-progress-slot {
+  height: 0.5rem;
+  padding-block: 0.125rem;
+
+  .progress {
+    background-color: rgba(128, 128, 128, 0.2);
+  }
 }
 
 .device-breakdown-toggle {
@@ -533,6 +551,7 @@ import {
   periodStartDate,
   shiftDateRange,
   timeperiodEnd,
+  periodReadable,
 } from '~/util/timeperiod';
 import _ from 'lodash';
 
@@ -612,6 +631,10 @@ export default {
       settingsStore: useSettingsStore(),
       priorityDisposed: false,
       prioritySaving: false,
+      // Hidden-category saves in flight (see saveHiddenCategories).
+      hiddenCategorySaves: 0,
+      // The last hidden-categories choice known to be saved.
+      hiddenCategoriesConfirmed: [] as string[][],
       priorityRefreshPending: false,
       priorityRefreshForce: false,
       // A host switch on All time during a save; its abort runs once the save settles.
@@ -619,7 +642,12 @@ export default {
       priorityError: false,
       bucketsStore: useBucketsStore(),
 
-      today: null,
+      // Bumped only when the reporting day really changes (see syncDayClock), so
+      // computeds that read it are invalidated at the day boundary and nowhere else.
+      dayClock: 0,
+      // Force flag handed from a refresh() that deferred to the timeperiod watcher.
+      deferredRolloverForce: false,
+      navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
       multideviceNoteDismissed: isMultideviceNoteDismissed(),
       showDeviceBreakdown: false,
@@ -648,6 +676,10 @@ export default {
     };
   },
   computed: {
+    hostPriorityKey(): string {
+      // Settings reloads replace the array even when its contents are identical.
+      return JSON.stringify(this.settingsStore.multideviceHostOrder);
+    },
     viewSavePending() {
       return this.newViewSaving || this.viewsStore.saving;
     },
@@ -663,7 +695,11 @@ export default {
 
     // number of filters currently set (different from defaults)
     filters_set() {
-      return (this.filter_category ? 1 : 0) + (!this.filter_afk ? 1 : 0);
+      return (
+        (this.filter_category ? 1 : 0) +
+        (!this.filter_afk ? 1 : 0) +
+        (this.hidden_categories.length > 0 ? 1 : 0)
+      );
     },
 
     // getter and setter for filter_category, getting and setting $route.query
@@ -678,6 +714,17 @@ export default {
         } else {
           this.$router.push({ query: { ...this.$route.query, category: value.join('>') } });
         }
+      },
+    },
+
+    // Categories hidden by default, persisted in settings (not the URL) so
+    // that e.g. Uncategorized stays hidden across sessions.
+    hidden_categories: {
+      get(): string[][] {
+        return this.settingsStore.activityHiddenCategories || [];
+      },
+      set(value: string[][]) {
+        this.saveHiddenCategories(value);
       },
     },
 
@@ -707,6 +754,11 @@ export default {
       }
       if (this.periodLength === 'all') {
         return this.$t('activity.periodAllTime');
+      }
+      // An unknown period falls back to a single day; name that day instead of
+      // leaving the heading as a bare "Activity for".
+      if (this.unknownUrlPeriod && this.timeperiod) {
+        return periodReadable(this.timeperiod);
       }
       return '';
     },
@@ -752,6 +804,7 @@ export default {
     // All time is the range from the host's first day with data to today
     allTimeRange: function (): DateRange | null {
       if (this.periodLength !== 'all' || !this.earliestDate) return null;
+      void this.dayClock;
       const today = get_today_with_offset(this.settingsStore.startOfDay);
       return { start: this.earliestDate < today ? this.earliestDate : today, end: today };
     },
@@ -807,25 +860,29 @@ export default {
       return this.$t(`activity.${key}`, params).toString();
     },
     _date: function () {
-      const offset = this.settingsStore.startOfDay;
+      // Only implicit Today selections depend on the clock; explicit historical
+      // dates must not invalidate timeperiod and restart their loads overnight.
       if (this.periodLength === 'range') {
-        return this.dateRange ? this.dateRange.start : get_today_with_offset(offset);
+        return this.dateRange ? this.dateRange.start : this.todayDate;
       }
       if (this.periodLength === 'interval') {
         return this.exactInterval
           ? moment(this.exactInterval.start).format('YYYY-MM-DD')
-          : get_today_with_offset(offset);
+          : this.todayDate;
       }
       // A valid day in the URL still applies when the period segment is unknown,
       // so the date picker changes what is shown while the warning is up.
       const urlDateIsDay = !!this.date && moment(this.date, 'YYYY-MM-DD', true).isValid();
-      const baseDate = urlDateIsDay ? this.date : get_today_with_offset(offset);
+      const baseDate = urlDateIsDay ? this.date : this.todayDate;
       if (['week', 'month', 'year'].includes(this.periodLength)) {
         return periodStartDate(baseDate, this.periodLength);
       }
       return baseDate;
     },
     todayDate: function () {
+      // dayClock invalidates this cache only when the reporting day changes,
+      // not on every clock tick (which would also invalidate timeperiod).
+      void this.dayClock;
       return get_today_with_offset(this.settingsStore.startOfDay);
     },
     nextDisabled: function () {
@@ -852,6 +909,16 @@ export default {
       } else {
         return null;
       }
+    },
+    // exclude_keyvals matches exact paths, so hiding a category must also
+    // list its subcategories.
+    exclude_categories: function (): string[][] {
+      const hidden = this.hidden_categories;
+      if (hidden.length === 0) return [];
+      const cats = this.categoryStore.all_categories;
+      const isChild = p => c => c.length > p.length && _.isEqual(p, c.slice(0, p.length));
+      const children = _.flatMap(hidden, p => _.filter(cats, isChild(p)));
+      return _.uniqWith([...hidden, ...children], _.isEqual);
     },
     // The device selection encoded in the :host route param
     hostSelection(): HostSelection {
@@ -1020,13 +1087,10 @@ export default {
     },
   },
   watch: {
-    'settingsStore.multideviceHostOrder': {
-      deep: true,
-      handler() {
-        // moveHost refreshes after save: an early refresh aborts the shared
-        // client's in-flight settings request, losing persistence on reload.
-        if (this.isMultidevice && !this.prioritySaving) this.refresh();
-      },
+    hostPriorityKey() {
+      // moveHost refreshes after save: an early refresh aborts the shared
+      // client's in-flight settings request, losing persistence on reload.
+      if (this.isMultidevice && !this.prioritySaving) this.refresh();
     },
     async needsCategoryHistory(needed) {
       // Switched to a view with the timeline barchart after a load that skipped it
@@ -1042,7 +1106,8 @@ export default {
       // read that has not written yet), so a pending save defers the abort to
       // flushDeferredRefresh(), which runs it as soon as the save settles.
       if (this.periodLength === 'all') {
-        if (this.prioritySaving || this.viewSavePending) this.deferredHostAbort = true;
+        if (this.prioritySaving || this.viewSavePending || this.hiddenCategorySaves > 0)
+          this.deferredHostAbort = true;
         else getClient().abort();
       }
       this.earliestDate = null;
@@ -1062,12 +1127,22 @@ export default {
     filter_category: function () {
       this.refresh();
     },
+    exclude_categories: function (value, old) {
+      if (!_.isEqual(value, old)) this.refresh();
+    },
     filter_afk: function () {
       this.refresh();
     },
     include_audible: function () {
       this.refresh();
     },
+  },
+
+  created: function () {
+    this.navigationTimer = setInterval(this.updateNavigationClock, 60000);
+    window.addEventListener('focus', this.updateNavigationClock);
+    document.addEventListener('visibilitychange', this.updateNavigationClock);
+    document.addEventListener('focusin', this.updateNavigationClock);
   },
 
   mounted: async function () {
@@ -1085,12 +1160,27 @@ export default {
   },
 
   beforeDestroy: async function () {
+    if (this.navigationTimer !== null) clearInterval(this.navigationTimer);
+    window.removeEventListener('focus', this.updateNavigationClock);
+    document.removeEventListener('visibilitychange', this.updateNavigationClock);
+    document.removeEventListener('focusin', this.updateNavigationClock);
     this.priorityDisposed = true;
     // Cancels pending requests and resets store
     await this.activityStore.reset();
   },
 
   methods: {
+    // Compares against the cached todayDate, which tracks startOfDay reactively,
+    // so a settings change never counts as a day change. Returns true on a change.
+    syncDayClock: function (): boolean {
+      if (get_today_with_offset(this.settingsStore.startOfDay) === this.todayDate) return false;
+      this.dayClock++;
+      return true;
+    },
+    updateNavigationClock: function () {
+      this.navigationNow = Date.now();
+      this.syncDayClock();
+    },
     secondsToDuration(seconds: number): string {
       return seconds_to_duration(seconds);
     },
@@ -1368,13 +1458,24 @@ export default {
       // Activity loads abort the shared client, including an in-flight settings
       // read. Coalesce navigation and manual refreshes until the save settles
       // (a device priority save or a layout save).
-      if (this.prioritySaving || this.viewSavePending) {
+      if (this.prioritySaving || this.viewSavePending || this.hiddenCategorySaves > 0) {
         this.priorityRefreshPending = true;
         this.priorityRefreshForce = this.priorityRefreshForce || !!force;
         return;
       }
       // Invalidate the cached navigation boundary when refreshing newly recorded activity.
       this.navigationNow = Date.now();
+      if (this.deferredRolloverForce) {
+        force = true;
+        this.deferredRolloverForce = false;
+      }
+      const periodBefore = this.timeperiod;
+      if (this.syncDayClock() && this.timeperiod !== periodBefore) {
+        // The new day changed the timeperiod; its watcher refreshes. Loading here
+        // as well would start a second, competing load, so hand over the force flag.
+        this.deferredRolloverForce = !!force;
+        return;
+      }
       if (force && this.periodLength === 'all') {
         // Cancel the running All time query now rather than after the lookup
         getClient().abort();
@@ -1386,7 +1487,7 @@ export default {
       }
       // A save may have started while the All time lookup was awaiting.
       if (this.priorityDisposed) return;
-      if (this.prioritySaving || this.viewSavePending) {
+      if (this.prioritySaving || this.viewSavePending || this.hiddenCategorySaves > 0) {
         this.priorityRefreshPending = true;
         this.priorityRefreshForce = this.priorityRefreshForce || !!force;
         return;
@@ -1404,6 +1505,7 @@ export default {
         include_stopwatch: this.include_stopwatch,
         include_category_history: this.needsCategoryHistory,
         filter_categories: this.filter_categories,
+        exclude_categories: this.exclude_categories,
         always_active_pattern: this.always_active_pattern,
         skip_active_history:
           this.periodLength === 'range' ||
@@ -1414,11 +1516,23 @@ export default {
       const generation = ++this.refreshGeneration;
       this.refreshing = true;
       try {
-        await this.activityStore.ensure_loaded(queryOptions);
-        // The view may have changed to one that shows it while loading.
-        if (generation === this.refreshGeneration && this.needsCategoryHistory) {
-          await this.activityStore.ensure_category_history();
+        let loadError = null;
+        try {
+          await this.activityStore.ensure_loaded(queryOptions);
+        } catch (e) {
+          if (e.message === 'canceled') throw e;
+          loadError = e;
         }
+        // The view may have changed to one that shows it while loading. Fetch
+        // it even after a failed section, or Timebars stays on "Loading...".
+        if (generation === this.refreshGeneration && this.needsCategoryHistory) {
+          try {
+            await this.activityStore.ensure_category_history();
+          } catch (e) {
+            if (!loadError) throw e;
+          }
+        }
+        if (loadError) throw loadError;
       } catch (e) {
         if (e.message !== 'canceled') throw e;
       } finally {
@@ -1497,10 +1611,58 @@ export default {
       }
     },
 
+    // The store patches the value before saving, so the exclude_categories
+    // watcher refreshes at once, and a refresh aborts the shared client,
+    // cancelling this save's settings request. Count the save as pending so
+    // refresh() defers, and refresh once it settles.
+    async saveHiddenCategories(value: string[][]) {
+      if (this.hiddenCategorySaves === 0) {
+        this.hiddenCategoriesConfirmed = this.settingsStore.activityHiddenCategories || [];
+      }
+      this.hiddenCategorySaves++;
+      try {
+        await this.settingsStore.update({ activityHiddenCategories: value });
+        this.hiddenCategoriesConfirmed = value;
+      } catch (error) {
+        // Show that the change did not stick, unless a newer choice replaced
+        // it. Restore the last saved choice, not another edit still pending.
+        // This runs even after dispose: the store outlives the component, so
+        // skipping it would leave the unpersisted value as the default the
+        // next visit displays (settingsStore.update only rolls back the
+        // appearance keys).
+        // Only roll back when this is the last save in flight: a newer edit
+        // that has not patched the store yet still owns the displayed value,
+        // and its own failure restores the same baseline.
+        if (
+          this.hiddenCategorySaves === 1 &&
+          _.isEqual(this.settingsStore.activityHiddenCategories, value)
+        ) {
+          // The rejection may come from the reload after the POST landed (a
+          // refresh or reset aborts the shared client), so the server may hold
+          // this value after all. Mark settings stale so the next load shows
+          // what the server stores, as moveHost does.
+          this.settingsStore.$patch({
+            activityHiddenCategories: this.hiddenCategoriesConfirmed,
+            _loaded: false,
+          });
+        }
+        if (!this.priorityDisposed) console.error('Failed to save hidden categories', error);
+      } finally {
+        this.hiddenCategorySaves--;
+        await this.flushDeferredRefresh();
+      }
+    },
+
     // Replays the abort and refresh that a save deferred. A no-op while any
     // save is still pending: the last save to settle runs it.
     flushDeferredRefresh: async function () {
-      if (this.priorityDisposed || this.prioritySaving || this.viewSavePending) return;
+      if (
+        this.priorityDisposed ||
+        this.prioritySaving ||
+        this.viewSavePending ||
+        this.hiddenCategorySaves > 0
+      )
+        return;
       if (this.deferredHostAbort) {
         this.deferredHostAbort = false;
         if (this.periodLength === 'all') {
@@ -1537,6 +1699,8 @@ export default {
           this.viewsStore.isViewIdTaken(this.new_view.id),
         ],
         [this.$t('activity.errMissingId').toString(), this.new_view.id === ''],
+        // The view route treats "default" as an alias for the first view
+        [this.$t('activity.errIdReserved').toString(), this.new_view.id === 'default'],
         [this.$t('activity.errMissingName').toString(), this.new_view.name === ''],
       ];
       const errors = checks.filter(([, v]) => v).map(([k]) => k);

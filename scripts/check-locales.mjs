@@ -19,6 +19,14 @@ const LOCALES = fs
   .sort((a, b) => a.localeCompare(b, 'en'));
 // These new messages intentionally use English fallback until translated.
 const ENGLISH_FALLBACK_KEYS = new Set([
+  'apiToken.title',
+  'apiToken.help',
+  'apiToken.label',
+  'apiToken.rejected',
+  'apiToken.storageNote',
+  'apiToken.connect',
+  'apiToken.cancelled',
+  'apiToken.enterKey',
   'common.retry',
   'settings.language.machineTranslatedNote',
   'settings.language.contributeTranslation',
@@ -43,6 +51,8 @@ const ENGLISH_FALLBACK_KEYS = new Set([
   'timeline.intro',
   'buckets.intro',
   'ui.bucketDetail.help',
+  'ui.categoryEditor.nameTaken',
+  'ui.categoryEditor.descendantTaken',
 ]);
 const SRC_DIR = path.join(__dirname, '../src');
 const INDEX_PATH = path.join(SRC_DIR, 'i18n/index.ts');
@@ -245,7 +255,7 @@ function localeOrderErrors() {
   const keys = /^\s*'?([\w-]+)'?\s*[:,]/gm;
   const lists = {
     'moment locale imports': codes(source, /^import 'moment\/locale\/([\w-]+)';/gm),
-    'locale imports': codes(source, /^import \w+ from '\.\/locales\/([\w-]+)';/gm),
+    'locale loaders': codes(block('const LOADERS', '};'), /import\('\.\/locales\/([\w-]+)'\)/g),
     AppLocale: codes(block('export type AppLocale =', ';'), quoted),
     SUPPORTED: codes(block('const SUPPORTED: AppLocale[] = [', '];'), quoted),
     HTML_LANG: codes(block('const HTML_LANG: Record<AppLocale, string> = {', '};'), keys),
@@ -255,7 +265,6 @@ function localeOrderErrors() {
     ),
     MOMENT_LOCALE: codes(block('const MOMENT_LOCALE: Record<AppLocale, string> = {', '};'), keys),
     LANGUAGE_NAMES: codes(block('const LANGUAGE_NAMES: Record<AppLocale, string> = {', '};'), keys),
-    messages: codes(block('messages: {', '},'), keys),
     RTL_LOCALES: codes(block('const RTL_LOCALES: AppLocale[] = [', '];'), quoted),
     'IDENTICAL_OK in check-locales.mjs': Object.keys(IDENTICAL_OK),
   };

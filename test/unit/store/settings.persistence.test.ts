@@ -181,7 +181,8 @@ describe('settings persistence scope', () => {
     releaseFirst();
     await first;
     expect(server).toMatchObject({ theme: 'dark', startOfWeek: 'Monday' });
-    expect(store.startOfWeek).toBe('Monday'); // First save's reload has completed.
+    // The first save's reload must not hide the second edit from auto-save callers.
+    expect(store.startOfWeek).toBe('Sunday');
     releaseSecond();
     await second;
 

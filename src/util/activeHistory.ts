@@ -77,11 +77,16 @@ function periodBounds(period_str: string): { start: number; end: number } {
  *  - periods starting at or after `now`, which cannot have data yet. This is
  *    the existing desktop policy, now applied to Android/iOS as well so both
  *    platforms behave the same.
+ *
+ * `fetched_at` maps a cached period to when its query was issued. A period that
+ * was fetched before it ended holds a partial total, so once it has closed it is
+ * fetched again; a period with no recorded time is trusted as complete.
  */
 export function selectPeriodsToQuery(
   period_strs: string[],
   cached: Record<string, unknown>,
-  now: Date = new Date()
+  now: Date = new Date(),
+  fetched_at: Record<string, number> = {}
 ): string[] {
   const now_ms = now.getTime();
 
@@ -97,6 +102,10 @@ export function selectPeriodsToQuery(
     // The open period is always refreshed so its duration can grow.
     if (now_ms < end) return true;
 
-    return !Object.prototype.hasOwnProperty.call(cached, period_str);
+    if (!Object.prototype.hasOwnProperty.call(cached, period_str)) return true;
+
+    // Cached while still open: the stored total stops at the fetch time.
+    const fetched = fetched_at[period_str];
+    return fetched !== undefined && fetched < end;
   });
 }

@@ -21,6 +21,11 @@ import { mapState } from 'pinia';
 import { useActivityStore } from '~/stores/activity';
 import { useSettingsStore } from '~/stores/settings';
 import { seconds_to_duration } from '~/util/time';
+import moment from 'moment';
+import { timeperiodContains, timeperiodEnd } from '~/util/timeperiod';
+
+// setTimeout overflows past 2^31-1 ms (~24.8 days) and fires at once.
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 export default {
   name: 'aw-uncategorized-notification',
@@ -29,6 +34,15 @@ export default {
       type: String,
       default: 'day',
     },
+    timeperiod: {
+      type: Object,
+      default: null,
+    },
+  },
+  data() {
+    // Reactive clock, bumped when the current period ends, so the notice stops
+    // saying "today" after midnight without waiting for a refresh.
+    return { clockNow: Date.now(), clockTimer: null as ReturnType<typeof setTimeout> | null };
   },
   computed: {
     ...mapState(useActivityStore, ['uncategorizedDuration']),
@@ -53,7 +67,20 @@ export default {
         interval: 'uncategorized.periodExactInterval',
         all: 'uncategorized.periodAllTime',
       };
-      const key = periodMap[this.periodLength] || 'uncategorized.periodToday';
+      // A past (or future) day/week/month/year is not "today"/"this week" (activitywatch#1585)
+      const selectedMap: Record<string, string> = {
+        day: 'uncategorized.periodSelectedDay',
+        week: 'uncategorized.periodSelectedWeek',
+        month: 'uncategorized.periodSelectedMonth',
+        year: 'uncategorized.periodSelectedYear',
+      };
+      const isPast =
+        this.periodLength in selectedMap &&
+        this.timeperiod &&
+        !timeperiodContains(this.timeperiod, this.clockNow);
+      const key = isPast
+        ? selectedMap[this.periodLength]
+        : periodMap[this.periodLength] || 'uncategorized.periodToday';
       return this.$t(key);
     },
     uncategorizedBody() {
@@ -82,7 +109,55 @@ export default {
       return overTotal && overRatio && !hasCategoryFilter;
     },
   },
+  watch: {
+    timeperiod: {
+      handler() {
+        this.clockNow = Date.now();
+        this.scheduleClock();
+      },
+      immediate: true,
+    },
+  },
+  mounted() {
+    // A browser timer counts down on a monotonic clock that pauses while the
+    // machine is suspended, so a sleeping laptop can wake with the boundary
+    // timer still hours away. Re-sync the wall clock whenever the tab becomes
+    // visible again or the window regains focus.
+    document.addEventListener('visibilitychange', this.resyncClock);
+    window.addEventListener('focus', this.resyncClock);
+  },
+  beforeDestroy() {
+    if (this.clockTimer) clearTimeout(this.clockTimer);
+    document.removeEventListener('visibilitychange', this.resyncClock);
+    window.removeEventListener('focus', this.resyncClock);
+  },
   methods: {
+    resyncClock() {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now === this.clockNow) return;
+      this.clockNow = now;
+      this.scheduleClock();
+    },
+    scheduleClock() {
+      if (this.clockTimer) clearTimeout(this.clockTimer);
+      this.clockTimer = null;
+      if (!this.timeperiod) return;
+      const now = this.clockNow;
+      const end = timeperiodEnd(this.timeperiod).valueOf();
+      // A period that has already ended stays in the past, so no further label
+      // change can happen while it is selected.
+      if (now >= end) return;
+      // A future period becomes "current" at its start. Wake on whichever
+      // boundary comes next, so the future→current transition is handled too,
+      // not just the current→past one.
+      const start = moment(this.timeperiod.start).valueOf();
+      const delay = (now < start ? start : end) - now;
+      this.clockTimer = setTimeout(() => {
+        this.clockNow = Date.now();
+        this.scheduleClock();
+      }, Math.min(Math.max(delay, 0), MAX_TIMEOUT_MS));
+    },
     onDismiss() {
       const settingsStore = useSettingsStore();
       settingsStore.update({

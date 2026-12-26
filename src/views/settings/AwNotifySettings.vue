@@ -159,7 +159,7 @@ export default {
         }
         this.config = config;
         this.enabled = config.enabled ?? false;
-        this.alerts = config.alerts.map(dtoToRow);
+        this.alerts = config.alerts?.map(dtoToRow) ?? this.defaultAlerts();
       } catch (e: any) {
         if (e?.response?.status === 404) {
           this.useDefaults();
@@ -172,7 +172,7 @@ export default {
       }
     },
     useDefaults() {
-      this.config = {} as AwNotifyConfig;
+      this.config = {};
       this.enabled = false;
       this.alerts = this.defaultAlerts();
     },
@@ -183,28 +183,21 @@ export default {
       }
       this.error = '';
       this.success = false;
-      // When disabling, skip form validation and use the last-saved alerts so a
-      // pending invalid edit in a hidden field cannot block the toggle.
-      let alertDtos: AwNotifyAlert[];
+      // Spread config first to preserve unknown keys (e.g. http_port, future fields).
+      const payload: AwNotifyConfig = { ...this.config, enabled: this.enabled };
+      // When disabling, skip form validation and leave the last-saved alerts as they
+      // are, so a pending invalid edit in a hidden field cannot block the toggle. If
+      // none were saved, none are written and aw-notify keeps its built-in alerts.
       if (this.enabled) {
         if (this.alerts.some(row => parseThresholds(row.thresholdStr) === null)) {
           this.error = 'Thresholds must be comma-separated positive whole minutes.';
           return;
         }
-        alertDtos = this.alerts.map(rowToDto);
-      } else {
-        alertDtos = this.config.alerts ?? [];
+        payload.alerts = this.alerts.map(rowToDto);
       }
       this.saving = true;
       try {
         const client = getClient();
-        // Spread config first to preserve unknown keys (e.g. http_port, future fields),
-        // then override enabled and alerts with the form values.
-        const payload: AwNotifyConfig = {
-          ...this.config,
-          enabled: this.enabled,
-          alerts: alertDtos,
-        };
         await client.req.post(`/0/settings/${SETTINGS_KEY}`, payload, {
           headers: { 'Content-Type': 'application/json' },
         });
@@ -235,10 +228,25 @@ export default {
     removeAlert(idx: number) {
       this.alerts.splice(idx, 1);
     },
+    // Mirrors NotificationConfig::default() in aw-notify (src/main.rs), which is what
+    // actually fires while the setting has no `alerts` key. Keep the two in sync:
+    // test/unit/AwNotifySettings.test.ts pins this list.
     defaultAlerts(): AlertRow[] {
       return [
-        { label: 'All', category: 'All', thresholdStr: '60, 240, 480', positive: false },
-        { label: '💼 Work', category: 'Work', thresholdStr: '60, 120, 240', positive: true },
+        { label: 'All', category: 'All', thresholdStr: '60, 120, 240, 360, 480', positive: false },
+        {
+          label: '🐦 Social Media',
+          category: 'Media > Social Media',
+          thresholdStr: '15, 30, 60',
+          positive: false,
+        },
+        { label: '📺 Media', category: 'Media', thresholdStr: '30, 60, 120, 240', positive: false },
+        {
+          label: '💼 Work',
+          category: 'Work',
+          thresholdStr: '15, 30, 60, 120, 240',
+          positive: true,
+        },
       ];
     },
   },
