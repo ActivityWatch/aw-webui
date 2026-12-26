@@ -1,4 +1,5 @@
-import { browserSearchQuery, fullDesktopQuery } from '~/queries';
+import { browserSearchQuery, fullDesktopQuery, serializeCategories } from '~/queries';
+import { buildWorkReportQuery } from '~/util/workReport';
 
 // CI runs this against both supported servers; local unit runs need no server.
 const server = process.env.AW_QUERY_TEST_SERVER_URL;
@@ -73,6 +74,7 @@ describeWithServer('browser regex matching through the server', () => {
     const suffix = `backslash-${process.pid}-${Date.now()}`;
     const windowBucket = `aw-watcher-window_${suffix}`;
     const afkBucket = `aw-watcher-afk_${suffix}`;
+    const activeBucket = `aw-watcher-afk_active_${suffix}`;
     const browserBucket = `aw-watcher-web-firefox_${suffix}`;
     const created: string[] = [];
     const at = (second: number) => `2026-01-01T12:00:${second}Z`;
@@ -91,6 +93,11 @@ describeWithServer('browser regex matching through the server', () => {
         ],
         // The user is away the whole time, so only the always-active pattern counts.
         [afkBucket, 'afkstatus', [{ timestamp: at(10), duration: 40, data: { status: 'afk' } }]],
+        [
+          activeBucket,
+          'afkstatus',
+          [{ timestamp: at(10), duration: 40, data: { status: 'not-afk' } }],
+        ],
         [
           browserBucket,
           'web.tab.current',
@@ -131,6 +138,16 @@ describeWithServer('browser regex matching through the server', () => {
         all.window.cat_events.map((e: any) => [e.data.$category.join(' > '), e.duration])
       );
       expect(seconds).toEqual({ C: 10, D: 10, Draft: 10, Uncategorized: 10 });
+
+      const [report] = await request('/query/', 'POST', {
+        timeperiods,
+        query: buildWorkReportQuery(
+          [{ host: suffix, window: windowBucket, afk: activeBucket }],
+          serializeCategories(params.categories),
+          [['C'], ['Draft']]
+        ).split('\n'),
+      });
+      expect(report.duration).toBe(20);
 
       const [active] = await request('/query/', 'POST', {
         timeperiods,

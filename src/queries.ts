@@ -84,6 +84,17 @@ function closeTrailingBackslash(regex: string): string {
   return regex.endsWith('\\') ? regex + '(?:)' : regex;
 }
 
+// Category rules as a query literal. JSON.stringify doubles backslashes, but the
+// servers don't un-double them, so undo that for regexes like '\w' to work.
+export function serializeCategories(categories: [string[], Rule][]): string {
+  return JSON.stringify(
+    categories.map(([name, rule]) => [
+      name,
+      rule?.regex ? { ...rule, regex: closeTrailingBackslash(rule.regex) } : rule,
+    ])
+  ).replace(/\\\\/g, '\\');
+}
+
 // Hostname safe for using as a variable name
 export function safeHostname(hostname: string): string {
   return hostname.replace(/[^a-zA-Z0-9_]/g, '');
@@ -245,15 +256,7 @@ export function canonicalEvents(
   params: DesktopQueryParams | AndroidQueryParams,
   stopwatchExcludeCategories = params.exclude_categories
 ): string {
-  // Needs escaping for regex patterns like '\w' to work (JSON.stringify adds extra unnecessary escaping)
-  const categories_str = params.categories
-    ? JSON.stringify(
-        params.categories.map(([name, rule]) => [
-          name,
-          rule?.regex ? { ...rule, regex: closeTrailingBackslash(rule.regex) } : rule,
-        ])
-      ).replace(/\\\\/g, '\\')
-    : '';
+  const categories_str = params.categories ? serializeCategories(params.categories) : '';
   const always_active_pattern_str = isDesktopParams(params)
     ? closeTrailingBackslash(params.always_active_pattern ?? '')
     : undefined;
