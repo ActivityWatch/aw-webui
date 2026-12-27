@@ -396,6 +396,22 @@ describe('field after a bucket change', () => {
     expect(vm.selectedField).toBe('__custom');
     expect(fieldMissing(vm)).toBe(true);
   });
+
+  test('a key with a dot, as the box lists it, counts as present and is grouped', async () => {
+    const dotted = [
+      { duration: 30, data: { 'a.b': 'x', file: 'main.py' } },
+      { duration: 10, data: { 'a.b': 'y', file: 'notes.md' } },
+    ];
+    mockGetEvents.mockResolvedValueOnce(dotted);
+    const vm = withLiveField(instance());
+    vm.selectedField = 'a.b';
+    vm.refitField = true;
+    await vm.loadEvents();
+    expect(vm.fieldOptions).toContain('a.b');
+    expect(vm.selectedField).toBe('a.b');
+    expect(fieldMissing(vm)).toBe(false);
+    expect(vm.aggregated.map(e => e.data.display)).toEqual(['x', 'y']);
+  });
 });
 
 test('a saved field the bucket lacks stays selectable in the field box', () => {

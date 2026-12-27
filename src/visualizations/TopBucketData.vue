@@ -317,9 +317,18 @@ export default {
       });
       return Array.from(keys).sort();
     },
+    // A key the box offers is a raw key of `data`, and may itself contain a dot
+    // ("a.b"). Try it as a plain key first, then as the path a user typed.
     hasField(field: string): boolean {
-      const path = field.startsWith('data.') ? field : `data.${field}`;
-      return this.events.some(e => _.has(e, path));
+      return this.events.some(e => this.fieldPresent(e, field));
+    },
+    fieldPresent(e: any, field: string): boolean {
+      if (e.data && Object.prototype.hasOwnProperty.call(e.data, field)) return true;
+      return _.has(e, field.startsWith('data.') ? field : `data.${field}`);
+    },
+    fieldValue(e: any, field: string): any {
+      if (e.data && Object.prototype.hasOwnProperty.call(e.data, field)) return e.data[field];
+      return _.get(e, field.startsWith('data.') ? field : `data.${field}`);
     },
     aggregate() {
       const fieldValue = (this.selectedFieldValue || '').trim();
@@ -329,10 +338,9 @@ export default {
       }
       // Even though the user should start the manual data fields with "data", we want
       // to gracefully let it pass. Chances are there are no nested data.data.title.
-      const path = fieldValue.startsWith('data.') ? fieldValue : `data.${fieldValue}`;
       const grouped = new Map<string, AggregatedEvent>();
       this.events.forEach(e => {
-        const value = _.get(e, path);
+        const value = this.fieldValue(e, fieldValue);
         const display = formatValue(value);
         const key = JSON.stringify(valueIdentity(value));
         if (!grouped.has(key)) {
