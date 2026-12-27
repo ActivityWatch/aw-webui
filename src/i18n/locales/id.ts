@@ -1109,6 +1109,7 @@ export default {
       duration: 'Durasi',
       title: 'Judul',
       noResults: 'Tidak ada hasil.',
+      showInTimeline: 'Tampilkan di Garis Waktu',
     },
     trends: { toUse: 'untuk menggunakan tampilan ini.' },
     workReport: {

@@ -1145,6 +1145,7 @@ export default {
       duration: '지속 시간',
       title: '제목',
       noResults: '결과가 없습니다.',
+      showInTimeline: '타임라인에서 보기',
     },
     trends: {
       toUse: '설치가 필요합니다.',

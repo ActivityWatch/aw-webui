@@ -1108,6 +1108,7 @@ export default {
       duration: 'अवधि',
       title: 'शीर्षक',
       noResults: 'कोई परिणाम नहीं मिला।',
+      showInTimeline: 'टाइमलाइन में दिखाएँ',
     },
     trends: { toUse: 'इस व्यू का उपयोग करने के लिए।' },
     workReport: {

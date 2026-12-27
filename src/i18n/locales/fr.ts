@@ -1133,6 +1133,7 @@ export default {
       duration: 'Durée',
       title: 'Titre',
       noResults: 'Aucun résultat trouvé.',
+      showInTimeline: 'Afficher dans la chronologie',
     },
     trends: { toUse: 'pour utiliser cette vue.' },
     workReport: {

@@ -1100,6 +1100,7 @@ export default {
       duration: 'Тривалість',
       title: 'Заголовок',
       noResults: 'Результатів не знайдено.',
+      showInTimeline: 'Показати в хронології',
     },
     trends: { toUse: '— потрібні для цього перегляду.' },
     workReport: {

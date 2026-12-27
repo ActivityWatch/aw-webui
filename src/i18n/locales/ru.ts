@@ -1103,6 +1103,7 @@ export default {
       duration: 'Длительность',
       title: 'Заголовок',
       noResults: 'Ничего не найдено.',
+      showInTimeline: 'Показать в хронологии',
     },
     trends: { toUse: 'нужны, чтобы использовать этот вид.' },
     workReport: {

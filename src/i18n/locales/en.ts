@@ -1166,6 +1166,7 @@ export default {
       duration: 'Duration',
       title: 'Title',
       noResults: 'No results found.',
+      showInTimeline: 'Show in Timeline',
     },
     trends: { toUse: 'to use this view.' },
     workReport: {

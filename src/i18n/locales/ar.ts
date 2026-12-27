@@ -1094,6 +1094,7 @@ export default {
       duration: 'المدة',
       title: 'العنوان',
       noResults: 'لم يُعثر على نتائج.',
+      showInTimeline: 'عرض في الجدول الزمني',
     },
     trends: { toUse: 'لاستخدام هذا العرض.' },
     workReport: {
