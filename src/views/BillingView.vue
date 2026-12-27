@@ -173,9 +173,8 @@ export default {
       return this.categoryRows.reduce((sum, row) => sum + this.getAmount(row), 0);
     },
     periodLabel() {
-      const tp = this.queriedPeriod || this.getTimeperiod();
-      const [start, end] = tp.split('/');
-      return `${moment(start).format('MMM D')} – ${moment(end).format('MMM D, YYYY')}`;
+      const [first, last] = this.billedDays();
+      return `${first.format('MMM D')} – ${last.format('MMM D, YYYY')}`;
     },
   },
   async mounted() {
@@ -204,6 +203,16 @@ export default {
       const start = get_day_start_with_offset(startDate, offset);
       const end = get_day_end_with_offset(today, offset);
       return `${start}/${end}`;
+    },
+
+    // First and last day of the billed period. The period ends where the next day
+    // starts (04:00 by default), so its last day is the calendar day before that.
+    // Calendar dates in UTC, so a clock change can't move them.
+    billedDays(): [moment.Moment, moment.Moment] {
+      const [start, end] = (this.queriedPeriod || this.getTimeperiod())
+        .split('/')
+        .map(time => moment.utc(moment(time).format('YYYY-MM-DD')));
+      return [start, end.subtract(1, 'day')];
     },
 
     async loadData() {
@@ -304,11 +313,10 @@ export default {
     },
 
     exportCSV() {
-      const tp = this.queriedPeriod || this.getTimeperiod();
-      const [start, end] = tp.split('/');
+      const [first, last] = this.billedDays();
       const header = [
         `# Billable Hours Export`,
-        `# Period: ${moment(start).format('YYYY-MM-DD')} to ${moment(end).format('YYYY-MM-DD')}`,
+        `# Period: ${first.format('YYYY-MM-DD')} to ${last.format('YYYY-MM-DD')}`,
         `# Generated: ${moment().format('YYYY-MM-DD HH:mm')}`,
         '',
       ].join('\n');
@@ -334,7 +342,7 @@ export default {
       ].join(',');
 
       const csv = header + [cols.join(','), ...rows, '', totalsRow].join('\n');
-      this.downloadFile(csv, `billable-hours-${moment(start).format('YYYY-MM')}.csv`, 'text/csv');
+      this.downloadFile(csv, `billable-hours-${first.format('YYYY-MM')}.csv`, 'text/csv');
     },
 
     downloadFile(content: string, filename: string, mimeType: string) {
