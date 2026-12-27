@@ -42,6 +42,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Поддержать',
   },
+  startError: {
+    title: 'Не удалось загрузить панель',
+    help: 'Сервер ActivityWatch не ответил или вернул ошибку. Проверьте, что ActivityWatch запущен, и повторите попытку.',
+  },
   common: {
     loading: 'Загрузка…',
     save: 'Сохранить',

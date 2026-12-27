@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Changia',
   },
+  startError: {
+    title: 'Dashibodi haikuweza kupakiwa',
+    help: 'Seva ya ActivityWatch haikujibu au ilirudisha hitilafu. Hakikisha ActivityWatch inaendeshwa, kisha ujaribu tena.',
+  },
   common: {
     loading: 'Inapakia...',
     save: 'Hifadhi',

@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Donasi',
   },
+  startError: {
+    title: 'Dasbor tidak dapat dimuat',
+    help: 'Server ActivityWatch tidak merespons atau mengembalikan kesalahan. Pastikan ActivityWatch sedang berjalan, lalu coba lagi.',
+  },
   common: {
     loading: 'Memuat...',
     save: 'Simpan',

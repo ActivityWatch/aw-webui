@@ -44,6 +44,10 @@ export default {
     reddit: 'Reddit',
     donate: '贊助',
   },
+  startError: {
+    title: '無法載入儀表板',
+    help: 'ActivityWatch 伺服器沒有回應或傳回錯誤。請確認 ActivityWatch 正在執行，然後重試。',
+  },
   common: {
     retry: '重試',
     loading: '載入中…',

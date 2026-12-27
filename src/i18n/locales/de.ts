@@ -40,6 +40,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Spenden',
   },
+  startError: {
+    title: 'Das Dashboard konnte nicht geladen werden',
+    help: 'Der ActivityWatch-Server hat nicht oder mit einem Fehler geantwortet. Prüfe, ob ActivityWatch läuft, und versuche es erneut.',
+  },
   common: {
     loading: 'Laden…',
     save: 'Speichern',

@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'تبرع',
   },
+  startError: {
+    title: 'تعذّر تحميل لوحة المعلومات',
+    help: 'لم يستجب خادم ActivityWatch أو أرجع خطأً. تأكد من أن ActivityWatch قيد التشغيل، ثم أعد المحاولة.',
+  },
   common: {
     loading: 'جارٍ التحميل...',
     save: 'حفظ',

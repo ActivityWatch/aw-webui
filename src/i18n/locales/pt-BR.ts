@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Doar',
   },
+  startError: {
+    title: 'Não foi possível carregar o painel',
+    help: 'O servidor do ActivityWatch não respondeu ou retornou um erro. Verifique se o ActivityWatch está em execução e tente novamente.',
+  },
   common: {
     loading: 'Carregando...',
     save: 'Salvar',

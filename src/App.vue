@@ -19,6 +19,11 @@ div.container.my-5.text-center(v-else-if="authRequired")
   h4 {{ $t('apiToken.title') }}
   p {{ $t('apiToken.cancelled') }}
   b-button(variant="primary" @click="loadApp") {{ $t('apiToken.enterKey') }}
+
+div.container.my-5.text-center(v-else-if="loadFailed" role="alert")
+  h4 {{ $t('startError.title') }}
+  p {{ $t('startError.help') }}
+  b-button(variant="primary" @click="loadApp") {{ $t('common.retry') }}
 </template>
 
 <script lang="ts">
@@ -33,6 +38,7 @@ import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
 // swallows rejections before Vue's lifecycle/event error handler can see them.
 async function loadApp(vm) {
   vm.authRequired = false;
+  vm.loadFailed = false;
   // Get Theme From LocalStorage
   const settingsStore = useSettingsStore();
   try {
@@ -43,6 +49,7 @@ async function loadApp(vm) {
       vm.authRequired = true;
       return;
     }
+    vm.loadFailed = true;
     throw error;
   }
   vm.applyTheme(settingsStore.theme);
@@ -50,6 +57,13 @@ async function loadApp(vm) {
   // the server as soon as they mount — so fetch it before rendering them.
   const serverStore = useServerStore();
   await serverStore.getInfo();
+  // The start page was picked from this browser's copy of the setting, which is
+  // missing or old if the page was chosen elsewhere. Nothing is drawn yet.
+  const { landingpage } = settingsStore;
+  if (vm.$route.redirectedFrom === '/' && landingpage && landingpage !== vm.$route.fullPath) {
+    // A rejected navigation (e.g. a duplicate) keeps the page that is already open.
+    await vm.$router.replace(landingpage).catch(() => undefined);
+  }
   vm.loaded = true;
 }
 
@@ -60,6 +74,7 @@ export default {
       isNewReleaseCheckEnabled: !process.env.VUE_APP_ON_ANDROID,
       loaded: false,
       authRequired: false,
+      loadFailed: false,
       loadApp: () => loadApp(this),
     };
   },

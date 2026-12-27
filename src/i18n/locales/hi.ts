@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'दान करें',
   },
+  startError: {
+    title: 'डैशबोर्ड लोड नहीं हो सका',
+    help: 'ActivityWatch सर्वर ने जवाब नहीं दिया या त्रुटि लौटाई। जाँचें कि ActivityWatch चल रहा है, फिर पुनः प्रयास करें।',
+  },
   common: {
     loading: 'लोड हो रहा है...',
     save: 'सहेजें',

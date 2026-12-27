@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: '후원하기',
   },
+  startError: {
+    title: '대시보드를 불러오지 못했습니다',
+    help: 'ActivityWatch 서버가 응답하지 않거나 오류를 반환했습니다. ActivityWatch가 실행 중인지 확인한 후 다시 시도하세요.',
+  },
   common: {
     retry: '다시 시도',
     loading: '불러오는 중...',
