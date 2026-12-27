@@ -801,6 +801,37 @@ describe('AwNotifySettings', () => {
       expect(savedAlerts()).toEqual([storedAlert('Job > Code'), storedAlert('All')]);
     });
 
+    test('a rename during a save is not undone by it', async () => {
+      const wrapper = await openForm(true);
+      let finishSave: (value: unknown) => void = () => undefined;
+      mockPost.mockReturnValueOnce(new Promise(resolve => (finishSave = resolve)));
+      const saving = wrapper.vm.save();
+      await rename();
+      finishSave({});
+      await saving;
+
+      // The form's write, the rename's, and the form's again.
+      expect(mockPost).toHaveBeenCalledTimes(3);
+      expect(savedAlerts()).toEqual([storedAlert('Job > Code'), storedAlert('All')]);
+      expect(wrapper.vm.config.alerts[0].category).toBe('Job > Code');
+    });
+
+    test('a rename while the form loads is read again', async () => {
+      const wrapper = await openForm(true);
+      const answer = (category: string) => ({
+        data: { enabled: true, alerts: [storedAlert(category)] },
+      });
+      let finishLoad: (value: unknown) => void = () => undefined;
+      mockGet.mockReturnValueOnce(new Promise(resolve => (finishLoad = resolve)));
+      mockGet.mockResolvedValueOnce(answer('Job'));
+      const loading = wrapper.vm.load();
+      await rename();
+      finishLoad(answer('Work'));
+      await loading;
+
+      expect(wrapper.vm.alerts.map(row => row.category)).toEqual(['Job']);
+    });
+
     test('a rename that could not be stored leaves the form alone', async () => {
       const wrapper = await openForm(true);
       mockPost.mockRejectedValueOnce(new Error('offline'));

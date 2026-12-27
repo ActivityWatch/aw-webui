@@ -155,6 +155,10 @@ function rowToDto(row: AlertRow): AwNotifyAlert {
   };
 }
 
+function moveCategories<T extends { category: string }>(alerts: T[], steps: RenameStep[]): T[] {
+  return alerts.map(a => ({ ...a, category: moveNotifyCategory(a.category.trim(), steps) }));
+}
+
 // aw-notify-rs heartbeats every few seconds; poll often enough that starting or
 // stopping it (e.g. from the tray) shows up without a page reload.
 const LIVENESS_POLL_MS = 15_000;
@@ -189,6 +193,8 @@ export default {
       livenessTimer: null as ReturnType<typeof setInterval> | null,
       destroyed: false,
       stopFollowingRenames: null as (() => void) | null,
+      // Every step received, so a request can tell what arrived while it was under way.
+      renameSteps: [] as RenameStep[],
       goalOptions: [
         { text: this.$t('settings.notifications.goalWarning'), value: false },
         { text: this.$t('settings.notifications.goalReached'), value: true },
@@ -232,14 +238,11 @@ export default {
     // The stored alerts were moved along with renamed categories: do the same here, so
     // that the next save keeps the new names. Other edits in the form stay as they are.
     followRenames(steps: RenameStep[]) {
-      const move = <T extends { category: string }>(row: T): T => ({
-        ...row,
-        category: moveNotifyCategory(row.category.trim(), steps),
-      });
-      this.alerts = this.alerts.map(move);
+      this.renameSteps.push(...steps);
+      this.alerts = moveCategories(this.alerts, steps);
       // Saving while notifications are off writes these back.
       if (this.config.alerts) {
-        this.config = { ...this.config, alerts: this.config.alerts.map(move) };
+        this.config = { ...this.config, alerts: moveCategories(this.config.alerts, steps) };
       }
     },
     // Poll only while the saved config is enabled (the status line is hidden
@@ -310,7 +313,13 @@ export default {
       this.error = '';
       try {
         const client = getClient();
-        const resp = await client.req.get(`/0/settings/${SETTINGS_KEY}`);
+        let resp: any;
+        let seen: number;
+        do {
+          // Read again after a rename: this answer may be from before it.
+          seen = this.renameSteps.length;
+          resp = await client.req.get(`/0/settings/${SETTINGS_KEY}`);
+        } while (this.renameSteps.length > seen);
         // aw-server-rust answers 200 with an empty body (null) for a key that was
         // never set, rather than 404; treat both the same.
         if (resp.data === null || resp.data === undefined || resp.data === '') {
@@ -366,7 +375,7 @@ export default {
       this.error = '';
       this.success = false;
       // Spread config first to preserve unknown future fields.
-      const payload: AwNotifyConfig = { ...this.config, enabled: this.enabled };
+      let payload: AwNotifyConfig = { ...this.config, enabled: this.enabled };
       // When disabling, skip form validation and leave the last-saved alerts as they
       // are, so a pending invalid edit in a hidden field cannot block the toggle. If
       // none were saved, none are written and aw-notify keeps using its own config file.
@@ -388,9 +397,18 @@ export default {
       this.saving = true;
       try {
         const client = getClient();
-        await client.req.post(`/0/settings/${SETTINGS_KEY}`, payload, {
-          headers: { 'Content-Type': 'application/json' },
-        });
+        let missed: RenameStep[];
+        do {
+          const seen = this.renameSteps.length;
+          await client.req.post(`/0/settings/${SETTINGS_KEY}`, payload, {
+            headers: { 'Content-Type': 'application/json' },
+          });
+          // This write may have undone a rename that was stored meanwhile: write it again.
+          missed = this.renameSteps.slice(seen);
+          if (payload.alerts) {
+            payload = { ...payload, alerts: moveCategories(payload.alerts, missed) };
+          }
+        } while (missed.length > 0);
         // The line was hidden until now, so its last reading may be old: show
         // nothing until the refresh below answers.
         if (!this.config.enabled) this.liveness = null;
