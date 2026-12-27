@@ -32,12 +32,20 @@ const bucket = (host: string, type: string) => ({
 const today = moment().hour() < 4 ? moment().subtract(1, 'day') : moment();
 const day = today.format('YYYY-MM-DD');
 
-async function mountView(hosts: string[], query: jest.Mock, path = '/time-of-day') {
+async function mountView(
+  hosts: string[],
+  query: jest.Mock,
+  path = '/time-of-day',
+  more: any[] = []
+) {
   getClient.mockReturnValue({ query });
   const router = new VueRouter({ routes: [{ path: '/time-of-day' }, { path: '*' }] });
   await router.push(path).catch(() => undefined);
   const pinia = createTestingPinia();
-  useBucketsStore(pinia).buckets = hosts.flatMap(h => [bucket(h, 'window'), bucket(h, 'afk')]);
+  useBucketsStore(pinia).buckets = [
+    ...hosts.flatMap(h => [bucket(h, 'window'), bucket(h, 'afk')]),
+    ...more,
+  ];
   useSettingsStore(pinia).startOfDay = '04:00';
   const wrapper: any = mount(TimeOfDay, {
     localVue,
@@ -118,9 +126,10 @@ describe('Time of day view', () => {
 
   test('a slow answer for the old period does not overwrite the new one', async () => {
     let finishOld;
+    const old = { ...editor, timestamp: moment('2026-03-10T10:00').toISOString() };
     const query = jest.fn(([period]) =>
       period.startsWith('2026-03-10')
-        ? new Promise(resolve => (finishOld = () => resolve([[editor]])))
+        ? new Promise(resolve => (finishOld = () => resolve([[old]])))
         : Promise.resolve([[]])
     );
     const { wrapper } = await mountView(['laptop'], query, '/time-of-day?days=7&end=2026-03-10');
@@ -128,8 +137,46 @@ describe('Time of day view', () => {
     await flush();
     finishOld();
     await flush();
-    expect(Object.keys(wrapper.vm.activity).sort()[6]).toBe('2026-03-03');
+    expect(Object.keys(wrapper.vm.activity)).toHaveLength(7);
+    expect(Object.keys(wrapper.vm.activity)).not.toContain('2026-03-10');
     expect(wrapper.vm.loading).toBe(false);
+  });
+
+  test('the details of a slot open with the keyboard and with a tap', async () => {
+    const later = { ...editor, timestamp: moment(`${day}T12:00`).toISOString() };
+    const query = jest.fn(([period]) => answer(period, [editor, later]));
+    const { wrapper } = await mountView(['laptop'], query);
+    // Only the day with activity is a tab stop.
+    expect(wrapper.findAll('.slots[tabindex]')).toHaveLength(1);
+    const row = wrapper.find('.slots[tabindex]');
+    const details = () => wrapper.find('.details').text();
+    expect(details()).toBe('');
+
+    // trigger('focus') calls focus(), which does nothing outside a document.
+    row.element.dispatchEvent(new FocusEvent('focus'));
+    await Vue.nextTick();
+    expect(details()).toMatch(/10:00–10:15: 10.* · Editor: 10/);
+    await row.trigger('keydown.right');
+    expect(details()).toContain('12:00–12:15');
+    expect(row.attributes('aria-valuetext')).toContain('12:00–12:15');
+    await row.trigger('keydown.right'); // nothing later
+    expect(details()).toContain('12:00–12:15');
+    await row.trigger('keydown.left');
+    expect(details()).toContain('10:00–10:15');
+
+    await wrapper.findAll('.slot[title]').at(1).trigger('click');
+    expect(details()).toContain('12:00–12:15');
+    expect(wrapper.findAll('.slot.selected')).toHaveLength(1);
+  });
+
+  test('prefers a ScreenTime import over the Android watcher, like the Activity view', async () => {
+    const query = jest.fn((_period: string[], _query: string[]) => Promise.resolve([[]]));
+    await mountView([], query, '/time-of-day', [
+      { ...bucket('phone', 'window'), id: 'aw-watcher-android-test_phone' },
+      { ...bucket('phone', 'window'), id: 'aw-import-screentime_phone', type: 'app' },
+    ]);
+    expect(query.mock.calls[0][1].join()).toContain('aw-import-screentime_phone');
+    expect(query.mock.calls[0][1].join()).not.toContain('aw-watcher-android');
   });
 
   test('offers a retry when a query fails, and keeps the days it has', async () => {

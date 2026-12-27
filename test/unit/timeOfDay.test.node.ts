@@ -3,6 +3,7 @@ import {
   dayActivity,
   daySlots,
   mergeIntervals,
+  slotTime,
   SLOTS_PER_DAY,
   totalSeconds,
 } from '~/util/timeOfDay';
@@ -49,7 +50,7 @@ describe('time of day', () => {
     expect(filled(slots)).toEqual({ 0: 900, 1: 300 });
   });
 
-  test('counts time on two devices at once a single time, and adds up their apps', () => {
+  test('counts time on two devices at once a single time, also for each app', () => {
     const laptop = dayActivity([event(`${DAY}T10:00`, 10, 'Browser')], DAY, START);
     const desktop = dayActivity(
       [event(`${DAY}T10:05`, 5, 'Browser'), event(`${DAY}T10:10`, 2, 'Editor')],
@@ -59,7 +60,7 @@ describe('time of day', () => {
     const slot = daySlots([laptop, desktop], DAY, START)[slotAt(10)];
     expect(slot.seconds).toBe(12 * 60);
     expect(slot.apps).toEqual([
-      { name: 'Browser', seconds: 15 * 60 },
+      { name: 'Browser', seconds: 10 * 60 },
       { name: 'Editor', seconds: 2 * 60 },
     ]);
   });
@@ -78,6 +79,25 @@ describe('time of day', () => {
     ]);
     expect(totalSeconds(merged)).toBe(5.5);
   });
+
+  test('labels follow the clock whatever the date', () => {
+    expect(slotTime(0, '04:00')).toBe('04:00');
+    expect(slotTime(slotAt(2), '04:00')).toBe('02:00');
+    expect(slotTime(SLOTS_PER_DAY, '04:10')).toBe('04:10');
+  });
+
+  // Run with TZ=Europe/Stockholm to see a day whose 02:00 does not exist (29 March).
+  test.each(['00:00', '02:00', '02:30'])(
+    'an event at 14:00 is under 14:00 all year when the day starts at %s',
+    start => {
+      for (let i = 0; i < 365; i++) {
+        const day = moment('2026-01-01').add(i, 'days').format('YYYY-MM-DD');
+        const slots = daySlots([dayActivity([event(`${day}T14:00`, 15)], day, start)], day, start);
+        const used = Object.keys(filled(slots)).map(slot => slotTime(Number(slot), start));
+        expect(used).toEqual(['14:00']);
+      }
+    }
+  );
 
   test('keeps the time and column of an event on days when the clocks change', () => {
     // Every day of a year, so it covers the changes of whichever zone the tests run in.

@@ -34,9 +34,22 @@ export function totalSeconds(merged: Interval[]): number {
   return merged.reduce((sum, [start, end]) => sum + (end - start), 0) / 1000;
 }
 
+const minuteOfDay = (time: string) => {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+};
+
+/** Clock time (HH:mm) at the start of a slot. No date, so a clock change can't shift it. */
+export function slotTime(slot: number, startOfDay: string): string {
+  const minute = (minuteOfDay(startOfDay) + slot * SLOT_MINUTES) % (24 * 60);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
 /**
  * Splits intervals at the slot borders and calls `add` with the slot number and seconds
- * of each piece. Slot 0 starts at the start of the day.
+ * of each piece. Slot 0 starts at the configured start of the day, also on a day when
+ * the clocks skip that time and the day really starts later.
  *
  * The slot follows the wall clock, so 14:00 stays in the same column when the clocks
  * change. The hour that happens twice then holds up to double the time.
@@ -44,10 +57,11 @@ export function totalSeconds(merged: Interval[]): number {
 function forEachSlot(
   intervals: Interval[],
   dayStart: moment.Moment,
+  startOfDay: string,
   add: (slot: number, seconds: number) => void
 ) {
   const dayStartMs = dayStart.valueOf();
-  const startMinute = dayStart.hours() * 60 + dayStart.minutes();
+  const startMinute = minuteOfDay(startOfDay);
   for (const [start, end] of intervals) {
     let from = start;
     while (from < end) {
@@ -65,8 +79,8 @@ function forEachSlot(
 
 export interface DayActivity {
   intervals: Interval[];
-  // Only the time in each app, by slot
-  apps: Map<string, number>[];
+  // When each app was in use
+  apps: Map<string, Interval[]>;
 }
 
 /** Reduces one day's events to what the heatmap needs. Events outside the day are clipped. */
@@ -74,7 +88,7 @@ export function dayActivity(events: TimedEvent[], day: string, startOfDay: strin
   const [dayStart, dayEnd] = get_day_period(day, startOfDay)
     .split('/')
     .map(t => moment(t));
-  const apps: Map<string, number>[] = Array.from({ length: SLOTS_PER_DAY }, () => new Map());
+  const apps = new Map<string, Interval[]>();
   const intervals: Interval[] = [];
   for (const event of events) {
     const eventStart = moment(event.timestamp).valueOf();
@@ -84,30 +98,36 @@ export function dayActivity(events: TimedEvent[], day: string, startOfDay: strin
     intervals.push([start, end]);
     const app = event.data.app;
     if (!app) continue;
-    forEachSlot([[start, end]], dayStart, (slot, seconds) => {
-      apps[slot].set(app, (apps[slot].get(app) || 0) + seconds);
-    });
+    if (!apps.has(app)) apps.set(app, []);
+    apps.get(app).push([start, end]);
   }
   return { intervals: mergeIntervals(intervals), apps };
 }
 
-/** The slots of one day. With several devices, time when two were in use counts once. */
+/**
+ * The slots of one day. With several devices, time when two were in use counts once,
+ * for the total and for each app.
+ */
 export function daySlots(devices: DayActivity[], day: string, startOfDay: string): Slot[] {
   const dayStart = moment(get_day_period(day, startOfDay).split('/')[0]);
-  const seconds: number[] = new Array(SLOTS_PER_DAY).fill(0);
-  forEachSlot(mergeIntervals(devices.flatMap(d => d.intervals)), dayStart, (slot, s) => {
-    seconds[slot] += s;
-  });
-  return seconds.map((s, slot) => {
-    const apps = new Map<string, number>();
-    for (const device of devices) {
-      for (const [name, time] of device.apps[slot]) apps.set(name, (apps.get(name) || 0) + time);
+  const slots: Slot[] = Array.from({ length: SLOTS_PER_DAY }, () => ({ seconds: 0, apps: [] }));
+  forEachSlot(
+    mergeIntervals(devices.flatMap(d => d.intervals)),
+    dayStart,
+    startOfDay,
+    (slot, seconds) => {
+      slots[slot].seconds += seconds;
     }
-    return {
-      seconds: s,
-      apps: [...apps]
-        .map(([name, time]) => ({ name, seconds: time }))
-        .sort((a, b) => b.seconds - a.seconds),
-    };
-  });
+  );
+  for (const name of new Set(devices.flatMap(d => [...d.apps.keys()]))) {
+    const intervals = mergeIntervals(devices.flatMap(d => d.apps.get(name) || []));
+    forEachSlot(intervals, dayStart, startOfDay, (slot, seconds) => {
+      const { apps } = slots[slot];
+      const last = apps[apps.length - 1];
+      if (last?.name === name) last.seconds += seconds;
+      else apps.push({ name, seconds });
+    });
+  }
+  for (const slot of slots) slot.apps.sort((a, b) => b.seconds - a.seconds);
+  return slots;
 }
