@@ -285,6 +285,9 @@ export const useViewsStore = defineStore('views', {
       if (added) this.views.push({ ...view, elements: [] });
       try {
         const settingsStore = useSettingsStore();
+        const known = migrateStoredViews(settingsStore.views).map(v => v.id);
+        // Another tab may have added views since this one loaded the settings.
+        await settingsStore.load();
         const confirmed = JSON.parse(JSON.stringify(settingsStore.views));
         const stored = migrateStoredViews(confirmed);
         // Restore defaults drops custom views from the draft but not from
@@ -299,6 +302,11 @@ export const useViewsStore = defineStore('views', {
           settingsStore.$patch({ views: confirmed });
           throw error;
         }
+        // Show those views here too, or the next layout save would drop them.
+        const elsewhere = stored.filter(
+          v => !known.includes(v.id) && !this.views.some(shown => shown.id === v.id)
+        );
+        this.views.splice(-1, 0, ...JSON.parse(JSON.stringify(elsewhere)));
       } catch (error) {
         if (added) {
           const idx = this.views.findIndex(v => v.id === view.id);

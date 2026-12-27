@@ -29,6 +29,7 @@ beforeEach(() => {
   const settings = useSettingsStore();
   settings.$patch({ views: copy(initial) });
   jest.spyOn(settings, 'ensureLoaded').mockResolvedValue(undefined);
+  jest.spyOn(settings, 'load').mockResolvedValue(undefined);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -98,6 +99,8 @@ test('navigation during creation does not undo a confirmed view when the modal u
   const vm = form();
   const submission = Activity.methods.handleSubmit.call(vm);
   vm.$refs = {};
+  // The write starts once the stored views have been read.
+  await new Promise(done => setTimeout(done, 0));
   resolve();
   await submission;
   expect(useViewsStore().views.map(v => v.id)).toEqual(['summary', 'custom']);
@@ -115,6 +118,22 @@ test('New view persists the stored layout, not unsaved ActivityView edits, and k
   expect(persisted.map(v => v.name)).toEqual(['Summary', 'Custom']);
   expect(useSettingsStore().views[0].name).toBe('Summary');
   expect(useViewsStore().views.map(v => v.name)).toEqual(['Unsaved edit', 'Custom']);
+});
+
+test('a view added in another tab is kept, and shown here too', async () => {
+  const settings = useSettingsStore();
+  const other = { id: 'other', name: 'Other', elements: [{ type: 'top_titles' }] };
+  jest.spyOn(settings, 'load').mockImplementationOnce(async () => {
+    settings.$patch({ views: [...copy(initial), other] });
+  });
+  jest.spyOn(settings, 'update').mockImplementation(async ({ views }) => {
+    settings.$patch({ views: copy(views) });
+  });
+  await useViewsStore().saveNewView({ id: 'custom', name: 'Custom', elements: [] });
+
+  expect(settings.views.map(v => v.id)).toEqual(['summary', 'other', 'custom']);
+  // Otherwise the next layout save from this tab would drop it.
+  expect(useViewsStore().views).toEqual(settings.views);
 });
 
 test('an id kept only in saved settings (after Restore defaults) cannot be reused', async () => {

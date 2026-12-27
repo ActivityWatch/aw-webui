@@ -46,6 +46,12 @@ function context() {
 
 const event = () => ({ preventDefault: jest.fn() });
 
+// The list the last persistSavedQueries() call makes of what is stored.
+const persistedList = (vm: any) => {
+  const [edit] = vm.persistSavedQueries.mock.calls[vm.persistSavedQueries.mock.calls.length - 1];
+  return edit([a, b]).sort((x, y) => x.id.localeCompare(y.id));
+};
+
 describe('saved-query invocation ownership', () => {
   test.each([true, false])(
     'delete confirmation keeps A target (confirmation=%s)',
@@ -56,7 +62,7 @@ describe('saved-query invocation ownership', () => {
       confirmation.resolve(accepted);
       await Promise.resolve();
       if (accepted) {
-        expect(vm.persistSavedQueries).toHaveBeenCalledWith([b]);
+        expect(persistedList(vm)).toEqual([b]);
         persistence.resolve(true);
       }
       await operation;
@@ -99,7 +105,7 @@ describe('saved-query invocation ownership', () => {
       }
       confirmation.resolve(true);
       await Promise.resolve();
-      expect(vm.persistSavedQueries).toHaveBeenCalledWith([expected, b]);
+      expect(persistedList(vm)).toEqual([expected, b]);
       vm.selected_saved_query_id = 'b';
       persistence.resolve(true);
       await operation;
@@ -126,7 +132,7 @@ describe('saved-query invocation ownership', () => {
     vm.selected_saved_query_id = 'b';
     vm.renameQueryName = 'Renamed A';
     const operation = vm.onRenameQueryConfirm(event());
-    expect(vm.persistSavedQueries).toHaveBeenCalledWith([{ ...a, name: 'Renamed A' }, b]);
+    expect(persistedList(vm)).toEqual([{ ...a, name: 'Renamed A' }, b]);
     persistence.resolve(true);
     await operation;
     expect(vm.selected_saved_query_id).toBe('b');
@@ -158,7 +164,7 @@ describe('saved-query invocation ownership', () => {
     vm.selected_saved_query_id = 'b';
     vm.saveQueryName = 'New';
     const operation = vm.onSaveQueryConfirm(event());
-    expect(vm.persistSavedQueries).toHaveBeenCalledWith([a, b, expected]);
+    expect(persistedList(vm)).toEqual([a, b, expected]);
     persistence.resolve(true);
     await operation;
     expect(vm.selected_saved_query_id).toBe('b');
@@ -217,6 +223,7 @@ describe('mounted saved-query modal', () => {
     setActivePinia(createPinia());
     const settings = useSettingsStore();
     settings.$patch({ _loaded: true, saved_queries: [a, b] });
+    jest.spyOn(settings, 'load').mockResolvedValue(undefined);
     jest.spyOn(settings, 'ensureLoaded').mockResolvedValue(undefined);
     jest.spyOn(useCategoryStore(), 'load').mockResolvedValue(undefined);
   });
@@ -263,7 +270,7 @@ describe('mounted saved-query modal', () => {
       jest.spyOn(settings, 'update').mockReturnValueOnce(persistence.promise);
       const first = QueryExplorer.methods.persistSavedQueries.call(
         { settingsStore: settings, saved_query_error: '' },
-        [a, b]
+        () => [a, b]
       );
       wrapper = mount(QueryExplorer, {
         localVue,

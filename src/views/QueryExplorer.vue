@@ -187,22 +187,32 @@ RETURN = sort_by_duration(merged_events);
     useCategoryStore().load();
   },
   methods: {
-    persistSavedQueries: async function (savedQueries: SavedQuery[]) {
+    // Applies `edit` to the list on the server at this moment, not to the one this
+    // page loaded: another tab may have saved or deleted queries since.
+    persistSavedQueries: async function (edit: (current: SavedQuery[]) => SavedQuery[]) {
       if (pendingSavedQueryStores.has(this.settingsStore)) {
         this.saved_query_error =
           'Another query preset save is in progress. Please retry after it finishes.';
         return false;
       }
       pendingSavedQueryStores.add(this.settingsStore);
-      // No earlier preset write can still own this optimistic settings state.
-      const previous = _.cloneDeep(this.settingsStore.saved_queries || []);
-      const attempted = sortSavedQueries(savedQueries);
+      let previous: SavedQuery[] = [];
+      let attempted: SavedQuery[] | null = null;
       try {
         this.saved_query_error = '';
+        await this.settingsStore.load();
+        // No earlier preset write can still own this optimistic settings state.
+        previous = _.cloneDeep(this.settingsStore.saved_queries || []);
+        attempted = sortSavedQueries(edit(previous));
         await this.settingsStore.update({ saved_queries: attempted });
         return true;
       } catch (e) {
         console.error('Failed to save query presets', e);
+        if (!attempted) {
+          // The current list could not be read, so nothing was changed or sent.
+          this.saved_query_error = 'Failed to save query presets.';
+          return false;
+        }
         // The write may have landed before the follow-up reload failed, so ask
         // the server what it holds; the old list is only the offline fallback.
         let confirmed: SavedQuery[] | undefined;
@@ -269,9 +279,11 @@ RETURN = sort_by_duration(merged_events);
             { title: 'Update Query', okTitle: 'Update', cancelTitle: 'Cancel', centered: true }
           );
           if (!confirmed) return;
-          await this.persistSavedQueries(
-            this.savedQueries.map(savedQuery => (savedQuery.id === draft.id ? draft : savedQuery))
-          );
+          // Saved again if another tab deleted it in the meantime.
+          await this.persistSavedQueries(current => [
+            ...current.filter(savedQuery => savedQuery.id !== draft.id),
+            draft,
+          ]);
         } finally {
           this.saved_query_pending = false;
         }
@@ -296,14 +308,16 @@ RETURN = sort_by_duration(merged_events);
       }
 
       if (!draft) return;
-      const newId = buildSavedQueryId(
-        trimmedName,
-        this.savedQueries.map(savedQuery => savedQuery.id)
-      );
-      const newQuery = { ...draft, id: newId, name: trimmedName };
+      let newId = '';
       this.saved_query_pending = true;
       try {
-        const didPersist = await this.persistSavedQueries([...this.savedQueries, newQuery]);
+        const didPersist = await this.persistSavedQueries(current => {
+          newId = buildSavedQueryId(
+            trimmedName,
+            current.map(savedQuery => savedQuery.id)
+          );
+          return [...current, { ...draft, id: newId, name: trimmedName }];
+        });
         if (didPersist && this.saveQueryDraft === draft) {
           if (!this.selected_saved_query_id) this.selected_saved_query_id = newId;
           this.showSaveQueryModal = false;
@@ -336,11 +350,13 @@ RETURN = sort_by_duration(merged_events);
       if (!target) return;
       this.saved_query_pending = true;
       try {
-        const didPersist = await this.persistSavedQueries(
-          this.savedQueries.map(savedQuery =>
-            savedQuery.id === target.id ? { ...savedQuery, name: trimmedName } : savedQuery
-          )
-        );
+        const didPersist = await this.persistSavedQueries(current => [
+          ...current.filter(savedQuery => savedQuery.id !== target.id),
+          {
+            ...(current.find(savedQuery => savedQuery.id === target.id) || target),
+            name: trimmedName,
+          },
+        ]);
         if (didPersist && this.renameQueryTarget === target) {
           this.showRenameQueryModal = false;
         }
@@ -365,8 +381,8 @@ RETURN = sort_by_duration(merged_events);
           }
         );
         if (!confirmed) return;
-        const didPersist = await this.persistSavedQueries(
-          this.savedQueries.filter(savedQuery => savedQuery.id !== targetId)
+        const didPersist = await this.persistSavedQueries(current =>
+          current.filter(savedQuery => savedQuery.id !== targetId)
         );
         if (didPersist && this.selected_saved_query_id === targetId) {
           this.selected_saved_query_id = '';
