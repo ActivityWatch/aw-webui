@@ -150,7 +150,7 @@ jobs:
       if: ${{ matrix.aw-version != 'master' }}
       run: |
         # wget gives up on a 5xx at once unless told to retry it.
-        wget --no-verbose --tries=8 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -O activitywatch.zip https://github.com/ActivityWatch/activitywatch/releases/download/${{ matrix.aw-version }}/activitywatch-${{ matrix.aw-version }}-linux-x86_64.zip
+        wget --no-verbose --retry-on-http-error=429,500,502,503,504 -O activitywatch.zip https://github.com/ActivityWatch/activitywatch/releases/download/${{ matrix.aw-version }}/activitywatch-${{ matrix.aw-version }}-linux-x86_64.zip
         unzip activitywatch.zip
         ./.github/configure_server.sh
         ./activitywatch/${{ matrix.aw-server }}/${{ matrix.aw-server }} --testing &
@@ -187,7 +187,7 @@ jobs:
     - name: Insert fake data into aw-server
       run: |
         pip install click git+https://github.com/ActivityWatch/aw-client.git
-        wget --no-verbose --tries=8 --waitretry=10 --retry-on-http-error=429,500,502,503,504 -O fakedata.py https://raw.githubusercontent.com/ActivityWatch/aw-fakedata/master/aw_fakedata.py
+        wget --no-verbose --retry-on-http-error=429,500,502,503,504 -O fakedata.py https://raw.githubusercontent.com/ActivityWatch/aw-fakedata/master/aw_fakedata.py
         # The page opens on today, so the data must reach today, not the commit date.
         TODAY=$(date +%Y-%m-%d)
         STARTDATE=$(date --date="${TODAY} -30 day" +%Y-%m-%d)
