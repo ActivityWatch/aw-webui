@@ -60,13 +60,13 @@ div
                 option(:value='2 * 60 * 60') {{ $t('ui.timeline.hours', { count: 2 }) }}
           tr
             th.pt-2.pr-3
-              label {{ $t('activity.excludeAfk') }}：
+              label {{ $t('activity.excludeAfk') }}:
             td
               b-form-checkbox(v-model="filter_afk" size="sm" switch)
                 | {{ $t('timeline.filterAfk') }}
           tr
             th.pt-2.pr-3
-              label {{ $t('ui.timeline.merge') }}：
+              label {{ $t('ui.timeline.merge') }}
             td
               b-form-checkbox(v-model="filter_merge_similar" size="sm" switch)
                 | {{ $t('timeline.mergeByApp') }}
