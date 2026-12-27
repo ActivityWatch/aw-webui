@@ -322,8 +322,9 @@ export default {
     },
     // Whether the query behind this card failed, leaving it without data.
     load_failed() {
-      if (!this.has_prerequisites) return false;
       const store = this.activityStore;
+      // Which watchers there are isn't known before the buckets are loaded.
+      if (store.buckets.loaded && !this.has_prerequisites) return false;
       const [section, data] =
         {
           top_apps: ['main', store.window.top_apps],

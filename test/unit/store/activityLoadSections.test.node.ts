@@ -122,13 +122,13 @@ describe('activity load sections', () => {
     expect(store.failed_sections).toEqual(['main', 'category_history']);
   });
 
-  test('failing to load the buckets counts as a failed main query', async () => {
+  test('failing to load the buckets fails every section', async () => {
     const store = useActivityStore();
     stubDesktopLoad(store, 'aw-watcher-afk_a');
     jest.spyOn(useBucketsStore(), 'ensureLoaded').mockRejectedValue(new Error('offline'));
 
     await expect(store.load({ host: 'a', timeperiod: day } as any)).rejects.toThrow('offline');
-    expect(store.failed_sections).toContain('main');
+    expect(store.failed_sections).toEqual(['main', 'active_history', 'editor', 'category_history']);
   });
 
   test('retrying the category history clears its failure until it fails again', async () => {

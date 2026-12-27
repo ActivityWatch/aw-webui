@@ -69,6 +69,28 @@ describe('a card whose query failed', () => {
     wrapper.destroy();
   });
 
+  test.each(['top_apps', 'top_editor_files', 'timeline_barchart'])(
+    '%s says so when the buckets could not be loaded',
+    type => {
+      setActivePinia(createPinia());
+      store = useActivityStore();
+      store.start_loading({ host: 'a', timeperiod: period } as any);
+      store.failed_sections = ['main', 'active_history', 'editor', 'category_history'];
+      const wrapper = mountCard(type);
+      expect(wrapper.find(FAILED).exists()).toBe(true);
+      wrapper.destroy();
+    }
+  );
+
+  test('a card without its watcher asks for the watcher instead', () => {
+    store.browser.available = false;
+    store.failed_sections = ['main'];
+    const wrapper = mountCard('top_domains');
+    expect(wrapper.find(FAILED).exists()).toBe(false);
+    expect(wrapper.find('.alert').exists()).toBe(true);
+    wrapper.destroy();
+  });
+
   test('data that did arrive is shown', () => {
     // Android: the browser query can fail after the app query answered.
     store.query_window_completed();

@@ -603,7 +603,8 @@ export const useActivityStore = defineStore('activity', {
       try {
         await bucketsStore.ensureLoaded();
       } catch (e) {
-        if (isCurrent()) this.section_failed('main');
+        // Nothing can be queried without the buckets.
+        if (isCurrent()) this.failed_sections = [...LOAD_SECTIONS];
         throw e;
       }
       // A newer load may have started while the buckets loaded: change no
