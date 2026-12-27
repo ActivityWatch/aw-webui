@@ -42,17 +42,20 @@ test.each([
 describe('going back to a search', () => {
   const found = { ...Search.data(), pattern: 'example', events: [event] };
   const leave = to => Search.beforeRouteLeave.call(found, to, {}, jest.fn());
-  const enter = path => Search.beforeRouteEnter({}, { path }, jest.fn());
+  const enter = fullPath =>
+    Search.beforeRouteEnter({}, { fullPath, path: fullPath.split('?')[0] }, jest.fn());
+  const linked = { ...link, fullPath: '/timeline?start=a&end=b' };
 
   test('shows its results again after a link to the Timeline', () => {
-    leave(link);
-    enter('/timeline');
+    leave(linked);
+    enter(linked.fullPath);
     expect(Search.data()).toMatchObject({ pattern: 'example', events: [event], status: null });
   });
 
   test.each([
-    ['another page came in between', link, '/home'],
-    ['it was left for another page', { path: '/home', query: {} }, '/timeline'],
+    ['another page came in between', linked, '/home'],
+    ['the Timeline was opened again from the menu', linked, '/timeline'],
+    ['it was left for another page', { path: '/home', query: {}, fullPath: '/home' }, '/timeline'],
   ])('starts empty when %s', (_case, to, from) => {
     leave(to);
     enter(from);

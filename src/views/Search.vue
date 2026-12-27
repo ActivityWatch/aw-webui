@@ -76,25 +76,28 @@ import 'vue-awesome/icons/angle-double-up';
 
 // The search a "Show in Timeline" link left, so that going back shows its results again.
 let leftSearch = null;
+// The Timeline page that link opened.
+let leftFor = null;
 
 export default {
   name: 'Search',
   beforeRouteEnter(_to, from, next) {
-    if (from.path !== '/timeline') leftSearch = null;
+    if (from.fullPath !== leftFor) leftSearch = null;
     next();
   },
   beforeRouteLeave(to, _from, next) {
-    leftSearch =
-      to.path === '/timeline' && to.query.start
-        ? _.pick(this, [
-            'pattern',
-            'events',
-            'browserEvents',
-            'error',
-            'show_options',
-            'queryOptions',
-          ])
-        : null;
+    const byLink = to.path === '/timeline' && to.query.start;
+    leftFor = byLink ? to.fullPath : null;
+    leftSearch = byLink
+      ? _.pick(this, [
+          'pattern',
+          'events',
+          'browserEvents',
+          'error',
+          'show_options',
+          'queryOptions',
+        ])
+      : null;
     next();
   },
   data() {
