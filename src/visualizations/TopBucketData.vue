@@ -318,16 +318,24 @@ export default {
       return Array.from(keys).sort();
     },
     // A key the box offers is a raw key of `data`, and may itself contain a dot
-    // ("a.b"). Try it as a plain key first, then as the path a user typed.
+    // ("a.b"). Try it as a plain key first. A custom field is a path the user
+    // typed, so it keeps lodash path semantics ("data.title" is `title`).
     hasField(field: string): boolean {
       return this.events.some(e => this.fieldPresent(e, field));
     },
+    rawKey(e: any, field: string): boolean {
+      return (
+        this.selectedField !== '__custom' &&
+        !!e.data &&
+        Object.prototype.hasOwnProperty.call(e.data, field)
+      );
+    },
     fieldPresent(e: any, field: string): boolean {
-      if (e.data && Object.prototype.hasOwnProperty.call(e.data, field)) return true;
+      if (this.rawKey(e, field)) return true;
       return _.has(e, field.startsWith('data.') ? field : `data.${field}`);
     },
     fieldValue(e: any, field: string): any {
-      if (e.data && Object.prototype.hasOwnProperty.call(e.data, field)) return e.data[field];
+      if (this.rawKey(e, field)) return e.data[field];
       return _.get(e, field.startsWith('data.') ? field : `data.${field}`);
     },
     aggregate() {

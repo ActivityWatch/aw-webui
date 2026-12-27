@@ -412,6 +412,17 @@ describe('field after a bucket change', () => {
     expect(fieldMissing(vm)).toBe(false);
     expect(vm.aggregated.map(e => e.data.display)).toEqual(['x', 'y']);
   });
+
+  test('a custom "data.title" still addresses the title property, not a flat "data.title" key', async () => {
+    mockGetEvents.mockResolvedValueOnce([
+      { duration: 10, data: { 'data.title': 'flat', title: 'nested' } },
+    ]);
+    const vm = withLiveField(instance());
+    vm.selectedField = '__custom';
+    vm.customField = 'data.title';
+    await vm.loadEvents();
+    expect(vm.aggregated.map(e => e.data.display)).toEqual(['nested']);
+  });
 });
 
 test('a saved field the bucket lacks stays selectable in the field box', () => {
