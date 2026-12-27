@@ -212,7 +212,10 @@ export default {
       set: function (dt) {
         if (typeof dt !== 'string' || !moment(dt, moment.ISO_8601, true).isValid()) return;
         if (moment(dt).isSame(this.end)) return;
-        const start = moment(this.editedEvent.timestamp).valueOf();
+        // The raw timestamp carries microseconds a Date drops; keep them so the
+        // end the user picked is stored exactly instead of 1 ms late.
+        const start =
+          moment(this.editedEvent.timestamp).valueOf() + subMs(this.editedEvent.timestamp);
         this.editedEvent.duration = (moment(dt).valueOf() - start) / 1000;
       },
     },

@@ -167,6 +167,28 @@ describe('EventEditor keeps what the user did not edit', () => {
     wrapper.destroy();
   });
 
+  test('the end the user picks is stored exactly, when the start rounds up', async () => {
+    // 0.856 ms of sub-millisecond time: endOf() rounds this up, so an end set
+    // without carrying it would be stored 1 ms after the time the user picked.
+    const event = {
+      id: 1,
+      timestamp: '2026-09-10T12:00:00.123856+00:00',
+      duration: 60.876144, // ends at 12:01:01.000
+      data: { title: 'original', url: 'a' },
+    };
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest.fn().mockResolvedValueOnce(event).mockResolvedValueOnce(event),
+    });
+    await flush();
+    wrapper.vm.end = '2026-09-10T12:01:00Z';
+    await wrapper.vm.save();
+    const saved = $aw.replaceEvent.mock.calls[0][1];
+    expect(saved.timestamp).toBe(event.timestamp);
+    expect(exactEnd(saved)).toBe(moment('2026-09-10T12:01:00Z').valueOf());
+    wrapper.destroy();
+  });
+
   test('the stored end keeps its sub-millisecond part, when only the start was changed', async () => {
     const { saved, wrapper } = await saveMicroseconds(vm => (vm.start = '2026-09-10T12:01:00Z'));
     const end = moment(saved.timestamp).valueOf() + saved.duration * 1000;
