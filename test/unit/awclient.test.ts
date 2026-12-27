@@ -104,11 +104,11 @@ describe('awclient auth bootstrap', () => {
     expect(window.location.hash).toBe('');
   });
 
-  test('a refused code leaves the client without a key and the address clean', async () => {
+  test('an unreachable server leaves the client without a key and the address clean', async () => {
     const { redeemOneTimeCode } = require('~/util/awclient');
-    window.history.replaceState({}, '', '/#code=used');
+    window.history.replaceState({}, '', '/#code=abc123');
     const client = createClient(true);
-    client.req.post = jest.fn().mockRejectedValue(new Error('401'));
+    client.req.post = jest.fn().mockRejectedValue(new Error('Network Error'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     await expect(redeemOneTimeCode(client)).resolves.toBeNull();
