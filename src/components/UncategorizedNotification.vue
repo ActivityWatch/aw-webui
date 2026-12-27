@@ -22,6 +22,7 @@ import { useActivityStore } from '~/stores/activity';
 import { useSettingsStore } from '~/stores/settings';
 import { seconds_to_duration } from '~/util/time';
 import moment from 'moment';
+import { readCategoryFilter } from '~/util/categoryFilter';
 import { timeperiodContains, timeperiodEnd } from '~/util/timeperiod';
 
 // setTimeout overflows past 2^31-1 ms (~24.8 days) and fires at once.
@@ -114,7 +115,7 @@ export default {
       const minRatio = typeof cfg.minRatio === 'number' ? cfg.minRatio : 0.3;
       const overTotal = this.total > minTotalSeconds;
       const overRatio = this.ratio > minRatio;
-      const hasCategoryFilter = this.$route.query.category;
+      const hasCategoryFilter = readCategoryFilter(this.$route.query);
       return overTotal && overRatio && !hasCategoryFilter;
     },
   },

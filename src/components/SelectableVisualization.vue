@@ -88,7 +88,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
       aw-summary(:fields="activityStore.category.top",
                  :namefunc="e => categoryPathLabel(e.data['$category'])",
                  :colorfunc="e => e.data['$category']",
-                 :linkfunc="e => '#' + $route.path + '?category=' + encodeURIComponent(e.data['$category'].join('>'))",
+                 :linkfunc="e => categoryLink(e.data['$category'])",
                  with_limit)
     div(v-if="type == 'category_tree'")
       aw-categorytree(:events="activityStore.category.top")
@@ -389,6 +389,9 @@ export default {
   },
   methods: {
     categoryPathLabel,
+    categoryLink(path: string[]) {
+      return this.$router.resolve({ path: this.$route.path, query: { categoryPath: path } }).href;
+    },
     onWatcherPropsChange(newProps) {
       if (!this.viewId || this.disabled) return;
       const mergedProps = { ...(this.props || {}), ...newProps };
