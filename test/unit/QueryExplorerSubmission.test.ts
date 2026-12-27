@@ -137,6 +137,38 @@ describe('Query Explorer submission ownership', () => {
     expect(wrapper.vm.error).toBe('Current failure');
   });
 
+  test('hides previous query results after a failure and shows results after a successful rerun', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([oldEvents])
+      .mockRejectedValueOnce({ response: { data: { message: 'Invalid query' } } })
+      .mockResolvedValueOnce([[...newEvents, ...initialEvents]]);
+    const wrapper = mountExplorer(query);
+
+    await wrapper.vm.query();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findComponent({ name: 'EventResults' }).isVisible()).toBe(true);
+    expect(wrapper.text()).toContain('Number of events: 1');
+
+    await wrapper.setData({ query_code: 'RETURN = nope(;' });
+    await wrapper.vm.query();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.alert-danger').text()).toBe('Invalid query');
+    expect(wrapper.vm.events).toEqual(oldEvents);
+    expect(wrapper.findComponent({ name: 'EventResults' }).isVisible()).toBe(false);
+    expect(wrapper.text()).not.toContain('Number of events:');
+
+    await wrapper.setData({ query_code: 'RETURN = "new";' });
+    await wrapper.vm.query();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.error).toBe('');
+    expect(wrapper.findComponent({ name: 'EventResults' }).props('events')).toEqual([
+      ...newEvents,
+      ...initialEvents,
+    ]);
+    expect(wrapper.text()).toContain('Number of events: 2');
+  });
+
   test.each([
     [
       { response: { data: { message: 'Invalid query' } }, message: 'Request failed' },
