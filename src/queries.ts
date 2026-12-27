@@ -365,7 +365,10 @@ export function canonicalEvents(
         // With hidden categories, the union moves below: a stopwatch session
         // is usually Uncategorized, and union_no_overlap would cut the
         // window time under it out before the hide step could keep it.
-        (stopwatch_hide_str ? '' : 'events = union_no_overlap(stopwatch_events, events);')
+        // Two timers can run at once, and union_no_overlap leaves overlap within
+        // a list alone. flood with no pulsetime cuts it: the later timer wins.
+        // stopwatch_events keeps the full time of each timer for its own list.
+        (stopwatch_hide_str ? '' : 'events = union_no_overlap(flood(stopwatch_events, 0), events);')
       : 'stopwatch_events = [];',
     // Categorize
     params.categories ? `events = categorize(events, ${categories_str});` : '',
@@ -401,7 +404,7 @@ export function canonicalEvents(
           ? `stopwatch_shown = categorize(stopwatch_events, ${categories_str});`
           : 'stopwatch_shown = stopwatch_events;') +
         `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${stopwatch_hide_str});` +
-        'events = union_no_overlap(stopwatch_shown, events);' +
+        'events = union_no_overlap(flood(stopwatch_shown, 0), events);' +
         'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
       : '',
     // Filter out selected categories. Only emit when the list is non-empty: an

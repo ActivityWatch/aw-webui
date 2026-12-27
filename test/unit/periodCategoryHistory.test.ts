@@ -61,6 +61,25 @@ test('an incomplete desktop pair falls back to available Android category data',
   expect(code).not.toContain('window_host');
 });
 
+test('leaves stopwatch time out for Android, as the total does', async () => {
+  const { client, store, opts } = setup();
+  store.buckets.window = [];
+  store.buckets.afk = [];
+  store.buckets.android = ['aw-watcher-android_host'];
+  store.buckets.stopwatch = ['stopwatch_host'];
+  store.active.events = [];
+  opts.include_stopwatch = true;
+  const query = jest.spyOn(client, 'query').mockResolvedValue([{ cat_events: [] }]);
+  await store.ensure_period_category_history(opts.timeperiod);
+  await store.query_category_time_by_period({ ...opts, dontQueryInactive: false });
+  const codes = query.mock.calls.map(call => (call[1] as string[]).join('\n'));
+  expect(codes.length).toBeGreaterThan(1);
+  for (const code of codes) {
+    expect(code).toContain('aw-watcher-android_host');
+    expect(code).not.toContain('stopwatch_host');
+  }
+});
+
 test.each([true, false])(
   'stopwatch category queries respect include_stopwatch=%s',
   async include => {

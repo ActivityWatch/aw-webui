@@ -500,7 +500,9 @@ export const useActivityStore = defineStore('activity', {
               ...unfiltered,
               categories: useCategoryStore().classes_for_query,
               bid_browsers: this.buckets.browser,
-              bid_stopwatch: options.include_stopwatch ? this.buckets.stopwatch[0] : undefined,
+              // The Android total (query_android) has no stopwatch time either.
+              bid_stopwatch:
+                options.include_stopwatch && !mobile ? this.buckets.stopwatch[0] : undefined,
               ...(mobile
                 ? { bid_android: mobile, isIos: mobile.startsWith('aw-import-screentime') }
                 : { bid_window: this.buckets.window[0], bid_afk: this.buckets.afk[0] }),
@@ -1396,8 +1398,9 @@ export const useActivityStore = defineStore('activity', {
           ? queries.categoryQuery(multideviceParams)
           : queries.categoryQuery({
               bid_browsers: this.buckets.browser,
+              // The Android total (query_android) has no stopwatch time either.
               bid_stopwatch:
-                include_stopwatch && this.buckets.stopwatch.length > 0
+                include_stopwatch && !isAndroid && this.buckets.stopwatch.length > 0
                   ? this.buckets.stopwatch[0]
                   : undefined,
               categories,
