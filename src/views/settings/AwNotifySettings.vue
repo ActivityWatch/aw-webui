@@ -247,13 +247,15 @@ export default {
         this.config = { ...this.config, alerts: moveCategories(this.config.alerts, steps) };
       }
     },
-    // Poll only while the saved config is enabled (the status line is hidden
-    // otherwise). mounted() is async, so guard against starting a timer after
-    // the component was destroyed mid-load.
+    // Keep checking settings while disabled too: the tray can enable notifications.
+    // Only the saved enabled flag is reconciled; pending form edits stay local.
     syncLivenessPolling() {
       this.stopLivenessPolling();
-      if (this.destroyed || this.$isAndroid || !this.config.enabled) return;
-      this.livenessTimer = setInterval(() => this.refreshLiveness(), LIVENESS_POLL_MS);
+      if (this.destroyed || this.$isAndroid || this.loadFailed) return;
+      this.livenessTimer = setInterval(
+        () => this.refreshLiveness({ syncSettings: true }),
+        LIVENESS_POLL_MS
+      );
     },
     stopLivenessPolling() {
       if (this.livenessTimer !== null) {
@@ -261,10 +263,11 @@ export default {
         this.livenessTimer = null;
       }
     },
-    async refreshLiveness(opts: { preempt?: boolean } = {}) {
+    async refreshLiveness(opts: { preempt?: boolean; syncSettings?: boolean } = {}) {
       // On Android the app posts notifications itself; there is no aw-notify
       // heartbeat to read.
-      if (this.$isAndroid) return;
+      if (this.$isAndroid || this.destroyed || this.loadFailed) return;
+      if (opts.syncSettings && (this.loading || this.saving)) return;
       // Poll ticks skip while a read is in flight. Otherwise a 15 s interval
       // overlapping a 15–30 s getBuckets/getEvents pair increments
       // livenessRequest forever and every completion is discarded, so the
@@ -280,6 +283,27 @@ export default {
       // Best effort: liveness is informational and must never block the form.
       try {
         const client = getClient();
+        if (opts.syncSettings) {
+          const resp = await client.req.get(`/0/settings/${SETTINGS_KEY}`).catch(e => {
+            if (e?.response?.status === 404) return { data: null };
+            throw e;
+          });
+          // A save's immediate refresh invalidates older polling reads. A poll
+          // completing during the POST must also leave the submitted toggle alone.
+          if (this.destroyed || request !== this.livenessRequest || this.saving) return;
+          const data = resp.data;
+          const config = parseAwNotifyConfig(
+            data === null || data === undefined || data === '' ? {} : data
+          );
+          if (!config) throw new Error('The saved aw-notify setting has an unsupported format.');
+          const enabled = config.enabled ?? false;
+          if (this.enabled === (this.config.enabled ?? false)) this.enabled = enabled;
+          this.config = { ...this.config, enabled };
+          if (!enabled) {
+            this.liveness = null;
+            return;
+          }
+        }
         const ids = Object.keys(await client.getBuckets()).filter(id =>
           id.startsWith(AW_NOTIFY_BUCKET_PREFIX)
         );

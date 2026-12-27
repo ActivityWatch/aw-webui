@@ -640,17 +640,19 @@ describe('AwNotifySettings', () => {
       expect(mockGetBuckets.mock.calls.length).toBe(calls);
     });
 
-    test('does not poll while disabled, and starts polling after enabling and saving', async () => {
+    test('polls settings but not heartbeats while disabled, then reads both after saving', async () => {
       mockGet.mockResolvedValue({ data: { enabled: false, alerts: [] } });
       const wrapper: any = shallowMount(AwNotifySettings, {
         mocks: { $t: key => key },
       });
       await flushPromises();
-      expect(wrapper.vm.livenessTimer).toBeNull();
+      expect(wrapper.vm.livenessTimer).not.toBeNull();
+      const settingsCalls = mockGet.mock.calls.length;
       const calls = mockGetBuckets.mock.calls.length;
       jest.advanceTimersByTime(60_000);
       await flushPromises();
       expect(mockGetBuckets.mock.calls.length).toBe(calls);
+      expect(mockGet.mock.calls.length).toBeGreaterThan(settingsCalls);
 
       wrapper.vm.enabled = true;
       await wrapper.vm.save();
@@ -658,11 +660,121 @@ describe('AwNotifySettings', () => {
       // Saving refreshes immediately, then keeps polling.
       expect(mockGetBuckets.mock.calls.length).toBe(calls + 1);
       expect(wrapper.vm.livenessTimer).not.toBeNull();
+      // The server now answers with the value saved above.
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
       jest.advanceTimersByTime(15_000);
       await flushPromises();
       expect(mockGetBuckets.mock.calls.length).toBe(calls + 2);
       wrapper.destroy();
     });
+
+    test.each([false, true])(
+      'follows a tray toggle from enabled=%s without losing pending form edits',
+      async enabled => {
+        const savedAlert = {
+          label: 'Work',
+          category: 'Work',
+          thresholds_minutes: [60],
+          positive: true,
+        };
+        mockGet.mockResolvedValue({ data: { enabled, alerts: [savedAlert] } });
+        mockGetBuckets.mockResolvedValue({ 'aw-notify_host': {} });
+        mockGetEvents.mockResolvedValue([{ timestamp: new Date().toISOString(), duration: 5 }]);
+        const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+        await flushPromises();
+        wrapper.vm.alerts[0].thresholdStr = '45';
+        wrapper.vm.notificationSwitches.hourly_checkins = false;
+        wrapper.vm.httpPort = '5667';
+
+        mockGet.mockResolvedValue({ data: { enabled: !enabled, alerts: [savedAlert] } });
+        jest.advanceTimersByTime(15_000);
+        await flushPromises();
+
+        expect(wrapper.vm.config.enabled).toBe(!enabled);
+        expect(wrapper.vm.enabled).toBe(!enabled);
+        expect(wrapper.vm.alerts[0].thresholdStr).toBe('45');
+        expect(wrapper.vm.notificationSwitches.hourly_checkins).toBe(false);
+        expect(wrapper.vm.httpPort).toBe('5667');
+        expect(wrapper.find('[data-test="aw-notify-liveness"]').exists()).toBe(!enabled);
+        expect(mockPost).not.toHaveBeenCalled();
+      }
+    );
+
+    test.each([
+      ['a failed read', () => mockGet.mockRejectedValue(new Error('offline'))],
+      ['invalid settings', () => mockGet.mockResolvedValue({ data: { enabled: 'yes' } })],
+    ])('keeps form edits and saved enabled state after %s', async (_name, failRead) => {
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      await flushPromises();
+      wrapper.vm.httpPort = '5667';
+      failRead();
+      jest.advanceTimersByTime(15_000);
+      await flushPromises();
+      expect(wrapper.vm.enabled).toBe(true);
+      expect(wrapper.vm.config.enabled).toBe(true);
+      expect(wrapper.vm.httpPort).toBe('5667');
+      expect(wrapper.vm.error).toBe('');
+      expect(wrapper.vm.liveness).toBeNull();
+    });
+
+    test.each([
+      ['an empty setting', () => mockGet.mockResolvedValue({ data: null })],
+      ['a missing setting', () => mockGet.mockRejectedValue({ response: { status: 404 } })],
+    ])('reconciles %s as disabled without resetting the editor', async (_name, unset) => {
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      await flushPromises();
+      wrapper.vm.httpPort = '5667';
+      unset();
+      jest.advanceTimersByTime(15_000);
+      await flushPromises();
+      expect(wrapper.vm.enabled).toBe(false);
+      expect(wrapper.vm.config.enabled).toBe(false);
+      expect(wrapper.vm.httpPort).toBe('5667');
+      expect(wrapper.vm.error).toBe('');
+    });
+
+    test('a poll leaves an unsaved enabled toggle alone', async () => {
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      await flushPromises();
+      wrapper.vm.enabled = false;
+      jest.advanceTimersByTime(15_000);
+      await flushPromises();
+      expect(wrapper.vm.enabled).toBe(false);
+      expect(wrapper.vm.config.enabled).toBe(true);
+    });
+
+    test.each(['during', 'after'])(
+      'an old settings response %s a save cannot undo the saved toggle',
+      async timing => {
+        mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+        const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+        await flushPromises();
+        let answer!: (value: any) => void;
+        mockGet.mockReturnValueOnce(new Promise(resolve => (answer = resolve)));
+        jest.advanceTimersByTime(15_000);
+        await flushPromises();
+        let finishSave!: (value: any) => void;
+        mockPost.mockReturnValueOnce(new Promise(resolve => (finishSave = resolve)));
+        wrapper.vm.enabled = false;
+        const saving = wrapper.vm.save();
+        await flushPromises();
+        if (timing === 'during') {
+          answer({ data: { enabled: true, alerts: [] } });
+          await flushPromises();
+          expect(wrapper.vm.enabled).toBe(false);
+        }
+        finishSave({});
+        await saving;
+        if (timing === 'after') answer({ data: { enabled: true, alerts: [] } });
+        await flushPromises();
+        expect(mockGet).toHaveBeenCalledTimes(2);
+        expect(wrapper.vm.enabled).toBe(false);
+        expect(wrapper.vm.config.enabled).toBe(false);
+      }
+    );
 
     test('a slow poll still applies when the next tick fires before it finishes', async () => {
       mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
