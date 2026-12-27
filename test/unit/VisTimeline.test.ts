@@ -137,6 +137,37 @@ describe('timeline event editing (#984)', () => {
     expect(emit.mock.calls).toEqual([['saved', snapshot, 'aw-stopwatch_test']]);
   });
 
+  test('saves the draft as it was on save, not as changed while the event is read again', async () => {
+    const loadedEvent = {
+      id: 7,
+      timestamp: new Date('2026-10-16T10:00:00Z'),
+      duration: 60,
+      data: { label: 'original' },
+    };
+    const editedEvent = { ...cloneDeep(loadedEvent), data: { label: 'edited' } };
+    let finishRead;
+    const replaceEvent = jest.fn().mockResolvedValue(undefined);
+    const saving = EventEditor.methods.save.call(
+      editorVm({
+        bucket_id: 'aw-stopwatch_test',
+        editedEvent,
+        loadedEvent,
+        readAgain: () => new Promise(resolve => (finishRead = resolve)),
+        $aw: { replaceEvent },
+        $emit: jest.fn(),
+      })
+    );
+    editedEvent.data.label = 'changed later';
+    editedEvent.timestamp.setTime(0);
+    finishRead(cloneDeep(loadedEvent));
+    await saving;
+
+    expect(replaceEvent).toHaveBeenCalledWith('aw-stopwatch_test', {
+      ...loadedEvent,
+      data: { label: 'edited' },
+    });
+  });
+
   test('does not report a saved event when the server rejects the update', async () => {
     const editedEvent = {
       id: 7,
