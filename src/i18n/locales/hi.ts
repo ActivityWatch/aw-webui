@@ -768,6 +768,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'चुने गए डिवाइस',
       field: 'इवेंट डेटा में फ़ील्ड',
       fieldHelp: 'फ़ील्ड के नाम इवेंट डेटा से आते हैं। डॉट नोटेशन समर्थित है (जैसे, data.title)।',
       fieldPlaceholder: 'जैसे data.title',

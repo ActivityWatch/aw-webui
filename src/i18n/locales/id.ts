@@ -770,6 +770,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'Perangkat yang dipilih',
       field: 'Field pada data event',
       fieldHelp: 'Nama field berasal dari data event. Notasi titik didukung (mis., data.title).',
       fieldPlaceholder: 'mis. data.title',

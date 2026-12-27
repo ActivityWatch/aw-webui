@@ -770,6 +770,7 @@ export default {
     },
     topBucket: {
       bucket: 'بکٹ',
+      pageDevices: 'منتخب ڈیوائسز',
       field: 'ایونٹ ڈیٹا میں فیلڈ',
       fieldHelp: 'فیلڈ کے نام ایونٹ ڈیٹا سے آتے ہیں۔ ڈاٹ نوٹیشن سپورٹڈ ہے (مثلاً data.title)۔',
       fieldPlaceholder: 'مثلاً data.title',

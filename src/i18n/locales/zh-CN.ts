@@ -777,6 +777,7 @@ export default {
     },
     topBucket: {
       bucket: '存储桶',
+      pageDevices: '所选设备',
       field: '事件数据字段',
       fieldHelp: '字段名称来自事件数据，支持点号表示法（例如 data.title）。',
       fieldPlaceholder: '例如 data.title',

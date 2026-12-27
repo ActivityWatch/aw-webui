@@ -779,6 +779,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'Valda enheter',
       field: 'Fält i händelsedata',
       fieldHelp: 'Fältnamn hämtas från händelsedata. Punktnotation stöds (t.ex. data.title).',
       fieldPlaceholder: 't.ex. data.title',

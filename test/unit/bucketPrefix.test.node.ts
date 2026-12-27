@@ -85,3 +85,11 @@ describe('bucketPrefixChoices', () => {
     expect(bucketPrefixChoices([media('new')], 'aw-watcher-media-player_new')).toEqual([]);
   });
 });
+
+test('a device selection narrows what a prefix covers, not which prefixes are offered', () => {
+  const buckets = [media('laptop'), media('phone')];
+  const prefix = 'aw-watcher-media-player_';
+  expect(bucketsForSelection(prefix, buckets, ['phone'])).toEqual([`${prefix}phone`]);
+  expect(bucketPrefixChoices(buckets, '', ['phone'])).toEqual([{ prefix, count: 1 }]);
+  expect(bucketPrefixChoices(buckets, '', null)).toEqual([{ prefix, count: 2 }]);
+});

@@ -759,6 +759,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'الأجهزة المحددة',
       field: 'الحقل في بيانات الحدث',
       fieldHelp: 'تأتي أسماء الحقول من بيانات الحدث. الترميز بالنقطة مدعوم (مثل data.title).',
       fieldPlaceholder: 'مثل data.title',
