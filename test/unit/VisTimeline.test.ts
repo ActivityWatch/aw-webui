@@ -74,6 +74,7 @@ describe('timeline event editing (#984)', () => {
       editorVm({
         bucket_id: 'aw-watcher-window_test',
         editedEvent,
+        loadedEvent: { ...editedEvent, data: { title: 'original' } },
         $aw: { replaceEvent },
         $emit: emit,
       })
