@@ -239,6 +239,11 @@ export default {
           .format('YYYY-MM-DD')
       );
     },
+    // Which events belong to which day depends on both the days shown and the
+    // start of the day, so a change to either reloads.
+    periodKey(): string {
+      return `${this.days.join()}|${this.settingsStore.startOfDay}`;
+    },
     hosts(): string[] {
       return this.bucketsStore.knownHosts.filter(
         (host: string) => this.bucketsStore.available(host).category
@@ -274,8 +279,8 @@ export default {
     },
   },
   watch: {
-    days(now: string[], before: string[]) {
-      if (now.join() !== before.join()) this.load();
+    periodKey() {
+      this.load();
     },
     selectedCategory() {
       this.load();

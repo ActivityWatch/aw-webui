@@ -62,7 +62,7 @@ async function mountView(
     },
   });
   await flush();
-  return { wrapper, router };
+  return { wrapper, router, pinia };
 }
 
 const answer = (period: string, events: unknown[]) =>
@@ -122,6 +122,19 @@ describe('Time of day view', () => {
     await flush();
     expect(router.currentRoute.query).toEqual({ days: '7', end: '2026-03-03' });
     expect(query).toHaveBeenCalledTimes(14);
+  });
+
+  test('a new start of the day reloads the days, since it decides what belongs to one', async () => {
+    const query = jest.fn(([period]) => answer(period, []));
+    const { pinia } = await mountView(['laptop'], query, '/time-of-day?days=7&end=2026-03-10');
+    expect(query.mock.calls[0][0][0]).toContain('2026-03-10T04:00');
+
+    query.mockClear();
+    useSettingsStore(pinia).startOfDay = '06:00';
+    await flush();
+
+    expect(query).toHaveBeenCalledTimes(7);
+    expect(query.mock.calls[0][0][0]).toContain('2026-03-10T06:00');
   });
 
   test('a slow answer for the old period does not overwrite the new one', async () => {
