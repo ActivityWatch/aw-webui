@@ -88,11 +88,25 @@ export function moveSettingsPaths(
 // same rename, must not move a path twice: after a swap that would undo it.
 const applied = new WeakMap<RenameStep, Set<string>>();
 
+let notifyQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Run `work` once everything before it is done with the stored aw-notify setting. A rename
+ * reads, changes and writes it, and so does the settings form: neither may do so halfway
+ * through the other.
+ */
+export function withNotifySetting<T>(work: () => Promise<T>): Promise<T> {
+  const run = notifyQueue.then(work);
+  notifyQueue = run.catch(() => undefined);
+  return run;
+}
+
 type RenameListener = (steps: RenameStep[]) => void;
 const notifyListeners = new Set<RenameListener>();
 
 /**
- * Call `listener` with the steps that were just applied to the stored aw-notify setting.
+ * Call `listener` with the steps that were just applied to the stored aw-notify setting,
+ * before anything queued behind them runs.
  * An open form holds its own copy, and saving that would bring the old names back.
  * Returns a function that stops it.
  */
@@ -110,28 +124,38 @@ export async function saveRenamedPaths(renames: RenameStep[]): Promise<void> {
   // Read from the server: the notification settings are saved without the settings store.
   const client = getClient();
   const settings = await client.get_settings();
+  const markApplied = (key: string, steps: RenameStep[]) => {
+    for (const r of steps) applied.set(r, (applied.get(r) ?? new Set()).add(key));
+  };
   // One write per setting, so a failure leaves a clear record of what was moved.
-  for (const key of keys) {
+  for (const key of keys.filter(k => k !== AW_NOTIFY_KEY)) {
     const todo = remaining(key);
     const moved = moveSettingsPaths({ [key]: settings[key] }, todo);
     if (key in moved) {
-      if (key === AW_NOTIFY_KEY) {
-        await client.req.post(`/0/settings/${key}`, moved[key], {
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } else {
-        const store = useSettingsStore();
-        const previous = _.cloneDeep({ [key]: store[key] });
-        try {
-          await store.update(moved);
-        } catch (error) {
-          // update() patches the store before persisting: undo that, as persistAlerts does.
-          store.$patch(previous);
-          throw error;
-        }
+      const store = useSettingsStore();
+      const previous = _.cloneDeep({ [key]: store[key] });
+      try {
+        await store.update(moved);
+      } catch (error) {
+        // update() patches the store before persisting: undo that, as persistAlerts does.
+        store.$patch(previous);
+        throw error;
       }
     }
-    for (const r of todo) applied.set(r, (applied.get(r) ?? new Set()).add(key));
-    if (key === AW_NOTIFY_KEY && todo.length > 0) notifyListeners.forEach(l => l(todo));
+    markApplied(key, todo);
   }
+  await withNotifySetting(async () => {
+    const key = AW_NOTIFY_KEY;
+    const todo = remaining(key);
+    if (todo.length === 0) return;
+    // Read again: the form may have saved since.
+    const moved = moveSettingsPaths({ [key]: (await client.get_settings())[key] }, todo);
+    if (key in moved) {
+      await client.req.post(`/0/settings/${key}`, moved[key], {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    markApplied(key, todo);
+    notifyListeners.forEach(l => l(todo));
+  });
 }

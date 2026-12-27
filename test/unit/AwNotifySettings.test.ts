@@ -801,34 +801,41 @@ describe('AwNotifySettings', () => {
       expect(savedAlerts()).toEqual([storedAlert('Job > Code'), storedAlert('All')]);
     });
 
-    test('a rename during a save is not undone by it', async () => {
-      const wrapper = await openForm(true);
-      let finishSave: (value: unknown) => void = () => undefined;
-      mockPost.mockReturnValueOnce(new Promise(resolve => (finishSave = resolve)));
-      const saving = wrapper.vm.save();
-      await rename();
-      finishSave({});
-      await saving;
+    // A small server, so that the order of reads and writes decides what is stored.
+    const serve = () => {
+      const server = { stored: { enabled: true, alerts: [storedAlert('Work')] } as any };
+      const later = <T>(answer: () => T) =>
+        new Promise<T>(resolve => setTimeout(() => resolve(answer()), 5));
+      mockGet.mockImplementation(() => later(() => ({ data: server.stored })));
+      mockGetSettings.mockImplementation(() => later(() => ({ 'aw-notify': server.stored })));
+      mockPost.mockImplementation((_url, data) => later(() => (server.stored = data)));
+      return server;
+    };
 
-      // The form's write, the rename's, and the form's again.
-      expect(mockPost).toHaveBeenCalledTimes(3);
-      expect(savedAlerts()).toEqual([storedAlert('Job > Code'), storedAlert('All')]);
-      expect(wrapper.vm.config.alerts[0].category).toBe('Job > Code');
+    test.each([
+      ['save first', (w: any) => [w.vm.save(), rename()]],
+      ['rename first', (w: any) => [rename(), w.vm.save()]],
+      [
+        'save while the rename is under way',
+        (w: any) => [rename(), new Promise(r => setTimeout(r, 12)).then(() => w.vm.save())],
+      ],
+    ])('a rename and a save at the same time both last: %s', async (_name, start) => {
+      const wrapper = await openForm(true);
+      const server = serve();
+      await wrapper.vm.load();
+      wrapper.vm.alerts[0].thresholdStr = '45';
+
+      await Promise.all(start(wrapper));
+
+      const expected = [{ ...storedAlert('Job'), thresholds_minutes: [45] }];
+      expect(server.stored.alerts).toEqual(expected);
+      expect(wrapper.vm.config.alerts).toEqual(expected);
     });
 
-    test('a rename while the form loads is read again', async () => {
+    test('a rename while the form loads shows the new name', async () => {
       const wrapper = await openForm(true);
-      const answer = (category: string) => ({
-        data: { enabled: true, alerts: [storedAlert(category)] },
-      });
-      let finishLoad: (value: unknown) => void = () => undefined;
-      mockGet.mockReturnValueOnce(new Promise(resolve => (finishLoad = resolve)));
-      mockGet.mockResolvedValueOnce(answer('Job'));
-      const loading = wrapper.vm.load();
-      await rename();
-      finishLoad(answer('Work'));
-      await loading;
-
+      serve();
+      await Promise.all([wrapper.vm.load(), rename()]);
       expect(wrapper.vm.alerts.map(row => row.category)).toEqual(['Job']);
     });
 
