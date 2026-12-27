@@ -90,6 +90,35 @@ import 'vue-awesome/icons/times';
 import 'vue-awesome/icons/save';
 import 'vue-awesome/icons/trash';
 
+function endOf(event) {
+  // Whole milliseconds: start + duration in seconds isn't exact.
+  return Math.round(moment(event.timestamp).valueOf() + event.duration * 1000);
+}
+
+function setTimes(event, startMs, endMs) {
+  event.timestamp = new Date(startMs);
+  event.duration = (endMs - startMs) / 1000;
+}
+
+// `fresh` with what the user changed between `loaded` and `edited`. An event
+// that is still being recorded has grown since the editor opened.
+function applyEdits(fresh, loaded, edited) {
+  const result = _.cloneDeep(fresh);
+  _.forEach(edited.data, (value, key) => {
+    if (!_.isEqual(value, loaded.data[key])) result.data[key] = value;
+  });
+  const startChanged = !moment(edited.timestamp).isSame(loaded.timestamp);
+  const endChanged = endOf(edited) !== endOf(loaded);
+  if (startChanged || endChanged) {
+    setTimes(
+      result,
+      moment((startChanged ? edited : fresh).timestamp).valueOf(),
+      endOf(endChanged ? edited : fresh)
+    );
+  }
+  return result;
+}
+
 export default {
   name: 'EventEditor',
   props: {
@@ -100,6 +129,8 @@ export default {
   data() {
     return {
       editedEvent: null,
+      // As read when the editor opened, to tell what the user changed.
+      loadedEvent: null,
       draftIdentity: null,
       draftSource: null,
       loadSequence: 0,
@@ -146,19 +177,21 @@ export default {
       set: function (dt) {
         // vue-datetime can emit empty values or forward native input events.
         if (typeof dt !== 'string' || !moment(dt, moment.ISO_8601, true).isValid()) return;
-        // Duration needs to be set first since otherwise the computed for end will use the new timestamp
-        this.editedEvent.duration = moment(this.end).diff(dt, 'seconds');
-        this.editedEvent.timestamp = new Date(dt);
+        // vue-datetime also emits when it is created, with the text it was given.
+        // That text has no fractions of a second, so it is not an edit.
+        if (moment(dt).isSame(this.start)) return;
+        setTimes(this.editedEvent, moment(dt).valueOf(), endOf(this.editedEvent));
       },
     },
     end: {
       get: function () {
-        const end = moment(this.editedEvent.timestamp).add(this.editedEvent.duration, 'seconds');
-        return end.format();
+        return moment(endOf(this.editedEvent)).format();
       },
       set: function (dt) {
         if (typeof dt !== 'string' || !moment(dt, moment.ISO_8601, true).isValid()) return;
-        this.editedEvent.duration = moment(dt).diff(this.editedEvent.timestamp, 'seconds');
+        if (moment(dt).isSame(this.end)) return;
+        const start = moment(this.editedEvent.timestamp).valueOf();
+        this.editedEvent.duration = (moment(dt).valueOf() - start) / 1000;
       },
     },
   },
@@ -178,7 +211,7 @@ export default {
     async save() {
       if (!this.draftReady || this.disposed || this.endBeforeStart) return;
       // Capture before any async suspension: another selection can change
-      // this.editedEvent or this.bucket_id while replaceEvent is in-flight.
+      // this.editedEvent or this.bucket_id while a request is in-flight.
       const savedEvent = _.cloneDeep(this.editedEvent);
       // Edit the array directly: joining and reparsing would split existing
       // tag names containing commas when an unrelated tag is added or removed.
@@ -190,27 +223,36 @@ export default {
       if (this.editableTags && (Array.isArray(originalTags) || !_.isEqual(this.tags, legacyTags))) {
         savedEvent.data.tags = [...this.tags];
       }
+      const loadedEvent = this.loadedEvent;
       const bucketId = this.bucket_id;
-      await this.runMutation('save', savedEvent, bucketId, () =>
-        this.$aw.replaceEvent(bucketId, savedEvent)
-      );
+      await this.runMutation('save', bucketId, async () => {
+        const fresh = await this.readAgain(bucketId, loadedEvent);
+        const merged = applyEdits(fresh, loadedEvent, savedEvent);
+        await this.$aw.replaceEvent(bucketId, merged);
+        return merged;
+      });
+    },
+    readAgain(bucketId, loadedEvent) {
+      return this.$aw.getEvent(bucketId, loadedEvent.id);
     },
     async delete_() {
       if (!this.draftReady || this.disposed) return;
       const event = this.event;
       const bucketId = this.bucket_id;
-      await this.runMutation('delete', event, bucketId, () =>
-        this.$aw.deleteEvent(bucketId, event.id)
-      );
+      await this.runMutation('delete', bucketId, async () => {
+        await this.$aw.deleteEvent(bucketId, event.id);
+        return event;
+      });
     },
-    // Runs one mutation against the server. Parents are told it succeeded only
+    // Runs one mutation against the server; `request` resolves to the event that
+    // parents are given. Parents are told it succeeded only
     // once the request actually has, so a failure leaves the editor open with
     // the user's input intact and retryable.
     //
     // The modal is hidden before the success event is emitted: a parent
     // reacting to it may destroy this component (it is usually rendered behind
     // a v-if on the event being edited), and the ref would be gone by then.
-    async runMutation(name, payload, bucketId, request) {
+    async runMutation(name, bucketId, request) {
       if (this.pending) return;
       const identity = this.selectionIdentity;
       const source = this.selectionSource;
@@ -222,8 +264,9 @@ export default {
         this.loadSequence === sequence;
       this.pending = name;
       this.error = '';
+      let payload;
       try {
-        await request();
+        payload = await request();
       } catch (e) {
         console.error(e);
         if (stillSelected()) this.error = this.requestErrorMessage(e, name);
@@ -276,6 +319,7 @@ export default {
       try {
         const event = await this.$aw.getEvent(bucketId, eventId);
         if (stillSelected()) {
+          this.loadedEvent = _.cloneDeep(event);
           this.editedEvent = event;
           const tags = this.editedEvent.data.tags;
           this.tags = Array.isArray(tags)

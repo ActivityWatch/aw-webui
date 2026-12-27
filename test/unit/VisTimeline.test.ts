@@ -13,6 +13,7 @@
 import VisTimelineComponent from '~/visualizations/VisTimeline.vue';
 import EventEditorComponent from '~/components/EventEditor.vue';
 import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
+import cloneDeep from 'lodash/cloneDeep';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
@@ -53,11 +54,19 @@ describe('timeline event editing (#984)', () => {
     },
     event: { id: 7 },
     $refs: {},
+    // Nothing changed on the server while the editor was open.
+    loadedEvent: cloneDeep(overrides.editedEvent),
+    readAgain: async (_bucketId, loaded) => cloneDeep(loaded),
     ...overrides,
   });
 
   test('EventEditor reports a saved event only after the server accepts it', async () => {
-    const editedEvent = { id: 7, data: { title: 'updated' } };
+    const editedEvent = {
+      id: 7,
+      timestamp: new Date('2026-10-16T10:00:00Z'),
+      duration: 60,
+      data: { title: 'updated' },
+    };
     const replaceEvent = jest.fn().mockResolvedValue(undefined);
     const emit = jest.fn();
 
@@ -100,6 +109,7 @@ describe('timeline event editing (#984)', () => {
       $emit: emit,
     });
     const saving = EventEditor.methods.save.call(vm);
+    await new Promise(resolve => setTimeout(resolve));
     const snapshot = replaceEvent.mock.calls[0][1];
 
     expect(emit).not.toHaveBeenCalled();
@@ -128,7 +138,12 @@ describe('timeline event editing (#984)', () => {
   });
 
   test('does not report a saved event when the server rejects the update', async () => {
-    const editedEvent = { id: 7, data: { title: 'updated' } };
+    const editedEvent = {
+      id: 7,
+      timestamp: new Date('2026-10-16T10:00:00Z'),
+      duration: 60,
+      data: { title: 'updated' },
+    };
     const emit = jest.fn();
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const vm = editorVm({

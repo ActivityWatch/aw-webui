@@ -368,7 +368,7 @@ describe('Stopwatch tags editor', () => {
     expect(aw.replaceEvent).not.toHaveBeenCalled();
 
     const nextEvent = { ...timer(['second']), id: 2 };
-    aw.getEvent.mockResolvedValueOnce(nextEvent);
+    aw.getEvent.mockResolvedValue(nextEvent);
     await wrapper.setProps({ event: nextEvent });
     await flush();
     resolveOld(timer(['obsolete']));
@@ -384,7 +384,7 @@ describe('Stopwatch tags editor', () => {
     await flush();
     await wrapper.setData({ tags: ['unsaved'] });
     const nextEvent = timer(['other bucket']);
-    aw.getEvent.mockResolvedValueOnce(nextEvent);
+    aw.getEvent.mockResolvedValue(nextEvent);
     await wrapper.setProps({ bucket_id: 'other-stopwatch' });
     await flush();
     expect(wrapper.vm.tags).toEqual(['other bucket']);

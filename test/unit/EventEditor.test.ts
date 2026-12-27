@@ -43,8 +43,16 @@ function makeEvent(id = 1) {
 }
 
 // Mounts the editor with a stubbed client. getEvent resolves immediately with a
-// copy, mirroring the real flow where the editor re-fetches the event.
-function mountEditor({ event = makeEvent(), getEvent, replaceEvent, deleteEvent }: any = {}) {
+// copy, mirroring the real flow where the editor re-fetches the event. Saving
+// reads the event once more; unless `readsAgain`, nothing changed meanwhile and
+// getEvent only sees the loads of the editor itself.
+function mountEditor({
+  event = makeEvent(),
+  getEvent,
+  replaceEvent,
+  deleteEvent,
+  readsAgain = false,
+}: any = {}) {
   const $aw = {
     getEvent:
       getEvent || jest.fn().mockImplementation(async () => JSON.parse(JSON.stringify(event))),
@@ -59,9 +67,69 @@ function mountEditor({ event = makeEvent(), getEvent, replaceEvent, deleteEvent 
     stubs: { datetime: true, icon: true },
     attachTo: document.body,
   });
+  if (!readsAgain) {
+    wrapper.vm.readAgain = async (_bucketId, loaded) => JSON.parse(JSON.stringify(loaded));
+  }
 
   return { wrapper, $aw };
 }
+
+describe('EventEditor keeps what the user did not edit', () => {
+  // 12:00:00.200 to 12:02:30.150
+  const loaded = () => ({
+    id: 1,
+    timestamp: new Date('2026-09-10T12:00:00.200Z'),
+    duration: 149.95,
+    data: { title: 'original', url: 'a' },
+  });
+
+  async function saveAfter(edit, onServer: any = loaded()) {
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest.fn().mockResolvedValueOnce(loaded()).mockResolvedValueOnce(onServer),
+    });
+    await flush();
+    // vue-datetime emits the text it was given when it is created.
+    wrapper.vm.start = new Date(wrapper.vm.start).toISOString();
+    wrapper.vm.end = new Date(wrapper.vm.end).toISOString();
+    edit(wrapper.vm);
+    await wrapper.vm.save();
+    expect(wrapper.vm.error).toBe('');
+    const saved = $aw.replaceEvent.mock.calls[0][1];
+    expect(wrapper.emitted('saved')[0][0]).toEqual(saved);
+    wrapper.destroy();
+    return saved;
+  }
+
+  test('the exact times, when only the title was changed', async () => {
+    const saved = await saveAfter(vm => (vm.editedEvent.data.title = 'new'));
+    expect(saved).toEqual({ ...loaded(), data: { title: 'new', url: 'a' } });
+  });
+
+  test('the time and data recorded while the editor was open', async () => {
+    const grown = { ...loaded(), duration: 270.5, data: { title: 'original', url: 'b' } };
+    const saved = await saveAfter(vm => (vm.editedEvent.data.title = 'new'), grown);
+    expect(saved).toEqual({ ...grown, data: { title: 'new', url: 'b' } });
+  });
+
+  test('a grown end, when only the start was changed', async () => {
+    const saved = await saveAfter(vm => (vm.start = '2026-09-10T12:01:00Z'), {
+      ...loaded(),
+      duration: 269.8, // to 12:04:30.000
+    });
+    expect(saved.timestamp).toEqual(new Date('2026-09-10T12:01:00Z'));
+    expect(saved.duration).toBe(210);
+  });
+
+  test('the exact start, when only the end was changed', async () => {
+    const saved = await saveAfter(vm => (vm.end = '2026-09-10T12:01:00Z'), {
+      ...loaded(),
+      duration: 269.8,
+    });
+    expect(saved.timestamp).toEqual(loaded().timestamp);
+    expect(saved.duration).toBe(59.8);
+  });
+});
 
 // ActivityWatch/aw-webui#1402: end before start was saved as a negative duration.
 describe('EventEditor end before start', () => {
