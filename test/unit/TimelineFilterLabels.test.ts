@@ -2,6 +2,7 @@ import { createLocalVue, shallowMount } from '@vue/test-utils';
 import BootstrapVue from 'bootstrap-vue';
 import { createPinia, setActivePinia } from 'pinia';
 import TimelineComponent from '~/views/Timeline.vue';
+import zhTW from '~/i18n/locales/zh-TW';
 
 const Timeline: any = TimelineComponent;
 
@@ -30,4 +31,8 @@ test('Timeline filter labels do not render stray fullwidth or duplicate colons',
   } finally {
     wrapper.destroy();
   }
+});
+
+test('Traditional Chinese ui.timeline.merge retains its colon', () => {
+  expect(zhTW.ui.timeline.merge).toBe('合併：');
 });
