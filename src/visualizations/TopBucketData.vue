@@ -289,7 +289,7 @@ export default {
         if (this.refitField && this.events.length > 0) {
           this.refitField = false;
           const field = (this.selectedFieldValue || '').trim();
-          if (field && !this.hasField(field)) this.selectedField = '';
+          if (!field || !this.hasField(field)) this.selectedField = '';
         }
         if (!this.selectedField && this.fieldOptions.length > 0) {
           this.selectedField = this.fieldOptions[0];
