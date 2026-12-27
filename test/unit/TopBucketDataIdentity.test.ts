@@ -87,10 +87,12 @@ test.each(['nested.value', 'data.nested.value'])(
   field => {
     const vm = {
       ...TopBucketData.methods,
+      selectedField: '__custom',
       selectedFieldValue: field,
+      // A custom path must not read the flat key of the same name.
       events: [
-        { duration: 60, data: { nested: { value: false } } },
-        { duration: 120, data: { nested: { value: 'false' } } },
+        { duration: 60, data: { [field]: 'flat', nested: { value: false } } },
+        { duration: 120, data: { [field]: 'flat', nested: { value: 'false' } } },
       ],
       aggregated: [] as any[],
     };
