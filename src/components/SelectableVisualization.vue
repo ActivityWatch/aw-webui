@@ -27,6 +27,11 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     b-alert.small.px-2.py-1(show variant="warning")
       | {{ $t('visualizations.unknownType') }}
 
+  //- Missing data would otherwise read as still loading, or as nothing recorded.
+  div(v-else-if="load_failed")
+    b-alert.small.px-2.py-1(show variant="warning" data-testid="vis-load-failed")
+      | {{ $t('common.requestFailed') }}
+
   div(v-else-if="activityStore.buckets.loaded")
     // Check data prerequisites
     div(v-if="!has_prerequisites")
@@ -314,6 +319,31 @@ export default {
     },
     has_prerequisites() {
       return this.is_known_type && this.visualizations[this.type].available;
+    },
+    // Whether the query behind this card failed, leaving it without data.
+    load_failed() {
+      if (!this.has_prerequisites) return false;
+      const store = this.activityStore;
+      const [section, data] =
+        {
+          top_apps: ['main', store.window.top_apps],
+          top_titles: ['main', store.window.top_titles],
+          top_bundle_ids: ['main', store.window.top_titles],
+          top_domains: ['main', store.browser.top_domains],
+          top_urls: ['main', store.browser.top_urls],
+          top_browser_titles: ['main', store.browser.top_titles],
+          top_categories: ['main', store.category.top],
+          category_tree: ['main', store.category.top],
+          category_sunburst: ['main', store.category.top],
+          score: ['main', store.category.top],
+          // Empty rather than null until the query answers
+          top_stopwatches: ['main', store.stopwatch.top_stopwatches?.length ? true : null],
+          top_editor_files: ['editor', store.editor.top_files],
+          top_editor_languages: ['editor', store.editor.top_languages],
+          top_editor_projects: ['editor', store.editor.top_projects],
+          timeline_barchart: ['category_history', store.category.by_period],
+        }[this.type] || [];
+      return data === null && store.failed_sections.includes(section);
     },
     isBrowserVis() {
       return ['top_domains', 'top_urls', 'top_browser_titles'].includes(this.type);
