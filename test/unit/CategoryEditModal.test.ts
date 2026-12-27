@@ -156,7 +156,12 @@ describe('CategoryEditModal field-scoped rules', () => {
   });
 
   test('showModal is a no-op when the modal ref is gone', () => {
-    expect(() => CategoryEditModal.methods.showModal.call({ $refs: {} })).not.toThrow();
+    const vm = { categoryId: 1, categoryStore: { classes: [{ id: 1 }] }, $refs: {} as any };
+    expect(() => CategoryEditModal.methods.showModal.call(vm)).not.toThrow();
+    // The same vm does open the modal once the ref exists.
+    vm.$refs = { edit: { show: jest.fn() } };
+    CategoryEditModal.methods.showModal.call(vm);
+    expect(vm.$refs.edit.show).toHaveBeenCalledTimes(1);
   });
 
   test('blank field selection keeps the legacy unrestricted rule', () => {
