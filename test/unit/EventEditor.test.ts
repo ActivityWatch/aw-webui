@@ -131,6 +131,49 @@ describe('EventEditor keeps what the user did not edit', () => {
     expect(saved.duration).toBe(59.8);
   });
 
+  // aw-server keeps timestamps with microseconds; a JS Date keeps milliseconds.
+  // The endpoint the user did not edit must survive a save unrounded.
+  // 12:00:00.123456 to 12:02:30.0739567
+  const withMicroseconds = () => ({
+    id: 1,
+    timestamp: '2026-09-10T12:00:00.123456+00:00',
+    duration: 149.9504567,
+    data: { title: 'original', url: 'a' },
+  });
+
+  // The exact end the server stores. A Date drops the timestamp's microseconds,
+  // so the sub-millisecond part has to come from the raw string.
+  function exactEnd(event) {
+    const fraction = /\.(\d+)/.exec(event.timestamp)[1];
+    const subMs = (parseFloat(`0.${fraction}`) * 1000) % 1;
+    return moment(event.timestamp).valueOf() + subMs + event.duration * 1000;
+  }
+
+  async function saveMicroseconds(edit) {
+    const event = withMicroseconds();
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest.fn().mockResolvedValueOnce(event).mockResolvedValueOnce(event),
+    });
+    await flush();
+    edit(wrapper.vm);
+    await wrapper.vm.save();
+    return { saved: $aw.replaceEvent.mock.calls[0][1], wrapper };
+  }
+
+  test('the stored start keeps its microseconds, when only the end was changed', async () => {
+    const { saved, wrapper } = await saveMicroseconds(vm => (vm.end = '2026-09-10T12:01:00Z'));
+    expect(saved.timestamp).toBe(withMicroseconds().timestamp);
+    wrapper.destroy();
+  });
+
+  test('the stored end keeps its sub-millisecond part, when only the start was changed', async () => {
+    const { saved, wrapper } = await saveMicroseconds(vm => (vm.start = '2026-09-10T12:01:00Z'));
+    const end = moment(saved.timestamp).valueOf() + saved.duration * 1000;
+    expect(end).toBeCloseTo(exactEnd(withMicroseconds()), 6);
+    wrapper.destroy();
+  });
+
   test('refuses an edit that ends before it starts after a change made elsewhere', async () => {
     jest.spyOn(console, 'error').mockImplementation(jest.fn());
     const { wrapper, $aw } = mountEditor({

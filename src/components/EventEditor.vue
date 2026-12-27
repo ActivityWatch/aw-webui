@@ -90,9 +90,26 @@ import 'vue-awesome/icons/times';
 import 'vue-awesome/icons/save';
 import 'vue-awesome/icons/trash';
 
+// A JS Date keeps whole milliseconds, aw-server timestamps carry microseconds.
+// The part of a timestamp a Date drops, in ms: setTimes() must add it back when
+// writing an endpoint the user did not edit.
+function subMs(timestamp) {
+  if (typeof timestamp !== 'string') return 0;
+  const fraction = /\.(\d+)/.exec(timestamp);
+  if (!fraction) return 0;
+  const inMs = parseFloat(`0.${fraction[1]}`) * 1000;
+  return inMs - Math.trunc(inMs);
+}
+
+// The end the server stores, in ms. Unlike moment(timestamp).valueOf() it keeps
+// the sub-millisecond part of the timestamp, so comparing two ends is exact.
+function exactEnd(event) {
+  return moment(event.timestamp).valueOf() + subMs(event.timestamp) + event.duration * 1000;
+}
+
 function endOf(event) {
   // Whole milliseconds: start + duration in seconds isn't exact.
-  return Math.round(moment(event.timestamp).valueOf() + event.duration * 1000);
+  return Math.round(exactEnd(event));
 }
 
 function setTimes(event, startMs, endMs) {
@@ -109,12 +126,16 @@ function applyEdits(fresh, loaded, edited) {
   });
   const startChanged = !moment(edited.timestamp).isSame(loaded.timestamp);
   const endChanged = endOf(edited) !== endOf(loaded);
-  if (startChanged || endChanged) {
-    setTimes(
-      result,
-      moment((startChanged ? edited : fresh).timestamp).valueOf(),
-      endOf(endChanged ? edited : fresh)
-    );
+  if (startChanged && endChanged) {
+    setTimes(result, moment(edited.timestamp).valueOf(), endOf(edited));
+  } else if (startChanged) {
+    // Only the start was edited: keep the server's end, sub-millisecond part included.
+    setTimes(result, moment(edited.timestamp).valueOf(), exactEnd(fresh));
+  } else if (endChanged) {
+    // Only the end was edited: leave the server's timestamp as it is, so its
+    // microseconds survive instead of being written back as whole milliseconds.
+    result.duration =
+      (endOf(edited) - moment(fresh.timestamp).valueOf() - subMs(fresh.timestamp)) / 1000;
   }
   return result;
 }
@@ -180,7 +201,8 @@ export default {
         // vue-datetime also emits when it is created, with the text it was given.
         // That text has no fractions of a second, so it is not an edit.
         if (moment(dt).isSame(this.start)) return;
-        setTimes(this.editedEvent, moment(dt).valueOf(), endOf(this.editedEvent));
+        // Keep the end exactly where the server has it, microseconds included.
+        setTimes(this.editedEvent, moment(dt).valueOf(), exactEnd(this.editedEvent));
       },
     },
     end: {
