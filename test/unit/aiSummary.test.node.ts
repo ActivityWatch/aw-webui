@@ -43,6 +43,21 @@ describe('callLLM', () => {
   });
   beforeEach(() => fetchMock.mockReset());
 
+  test('opts in to browser access, without which Anthropic sends no CORS headers', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ content: [{ text: 'Summary' }] }),
+    });
+
+    await callLLM({ provider: 'anthropic', apiKey: 'secret', model: '' }, 'Activity');
+
+    expect(fetchMock.mock.calls[0][1].headers).toMatchObject({
+      'x-api-key': 'secret',
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    });
+  });
+
   test('sends OpenAI requests to the CSP-allowed endpoint', async () => {
     fetchMock.mockResolvedValue({
       ok: true,
