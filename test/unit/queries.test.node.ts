@@ -85,6 +85,7 @@ import {
   canonicalMultideviceEvents,
   querystr_to_array,
   serializeCategories,
+  serializeCategoryNames,
   replaceOutsideStrings,
 } from '~/queries';
 import type { DesktopQueryParams, MultiQueryParams } from '~/queries';
@@ -1734,5 +1735,30 @@ describe('regexes ending in a backslash', () => {
   test('the always-active pattern and browser search close their literal', () => {
     expect(canonicalEvents(params)).toContain(`filter_keyvals_regex(events, "app", ${literal})`);
     expect(browserSearchQuery(['web'], regex).join('\n')).toContain('"(?i)C:\\\\(?:)"');
+  });
+});
+
+describe('category names with a backslash', () => {
+  // The servers read `\"` as a quote and leave every other backslash alone.
+  test.each([
+    ['A\\B', '"A\\B"'],
+    ['A"B', '"A\\"B"'],
+    ['End\\', '"End\\ "'],
+  ])('%s is written the same way in rules and in Show and Hide', (name, literal) => {
+    const names = `[["Work",${literal}]]`;
+    expect(serializeCategoryNames([['Work', name]])).toBe(names);
+    expect(serializeCategories([[['Work', name], { type: 'none' }]])).toContain(names.slice(1, -1));
+
+    const params = {
+      bid_window: 'w',
+      bid_afk: 'a',
+      filter_afk: true,
+      categories: [],
+      filter_categories: [['Work', name]],
+      exclude_categories: [['Work', name]],
+    };
+    const query = canonicalEvents(params);
+    expect(query).toContain(`filter_keyvals(events, "$category", ${names})`);
+    expect(query).toContain(`exclude_keyvals(events, "$category", ${names})`);
   });
 });

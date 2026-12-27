@@ -210,6 +210,51 @@ describeWithServer('browser regex matching through the server', () => {
     }
   });
 
+  test.each(['Plain', 'A"B', 'A\\B', 'End\\'])(
+    'Show and Hide work for a category named %s',
+    async name => {
+      const suffix = `category-name-${process.pid}-${Date.now()}`;
+      const buckets = [
+        [`aw-watcher-window_${suffix}`, 'currentwindow', { app: 'Editor', title: 'Notes' }],
+        [`aw-watcher-afk_${suffix}`, 'afkstatus', { status: 'not-afk' }],
+      ] as const;
+      const created: string[] = [];
+      try {
+        for (const [id, type, data] of buckets) {
+          await request(`/buckets/${id}`, 'POST', {
+            client: 'aw-webui-regression-test',
+            type,
+            hostname: suffix,
+          });
+          created.push(id);
+          await request(`/buckets/${id}/events`, 'POST', [
+            { timestamp: '2026-01-01T12:00:00Z', duration: 60, data },
+          ]);
+        }
+        const params = {
+          bid_window: buckets[0][0],
+          bid_afk: buckets[1][0],
+          filter_afk: true,
+          categories: [[['Work', name], { type: 'regex', regex: 'Editor' }]] as any,
+          filter_categories: [],
+        };
+        const seconds = async (query: string) => {
+          const [events] = await request('/query/', 'POST', {
+            timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:02:00Z'],
+            query: [query, 'RETURN = events;'],
+          });
+          return events.reduce((sum: number, e: { duration: number }) => sum + e.duration, 0);
+        };
+        const names = [['Work', name]];
+        expect(await seconds(canonicalEvents(params))).toBe(60);
+        expect(await seconds(canonicalEvents({ ...params, filter_categories: names }))).toBe(60);
+        expect(await seconds(canonicalEvents({ ...params, exclude_categories: names }))).toBe(0);
+      } finally {
+        for (const id of created) await request(`/buckets/${id}`, 'DELETE');
+      }
+    }
+  );
+
   test('regexes ending in a backslash match and leave other rules alone', async () => {
     const suffix = `backslash-${process.pid}-${Date.now()}`;
     const windowBucket = `aw-watcher-window_${suffix}`;

@@ -74,14 +74,28 @@ function querySafePattern(pattern: string) {
   return pattern.endsWith('\\') ? `${pattern}(?:)` : pattern;
 }
 
-// Category rules as a query literal. JSON.stringify doubles backslashes, but the
-// servers don't un-double them, so undo that for regexes like '\w' to work.
-export function serializeCategories(categories: Category[]): string {
-  return JSON.stringify(categories, (key, value) => {
-    if (key === 'regex' && value) return querySafePattern(value);
-    if (key === 'fields' && value) return _.mapValues(value, querySafePattern);
-    return value;
+// JSON.stringify doubles backslashes, but the servers don't un-double them, so
+// undo that for regexes like '\w' and names like 'A\B' to arrive as written.
+// Items of a category name that end in a backslash can't be written at all (see
+// querySafePattern), so they get a space at the end instead of failing the query.
+function queryLiteral(value: unknown): string {
+  return JSON.stringify(value, (key, item) => {
+    if (key === 'regex' && item) return querySafePattern(item);
+    if (key === 'fields' && item) return _.mapValues(item, querySafePattern);
+    if (/^\d+$/.test(key) && typeof item === 'string' && item.endsWith('\\')) return `${item} `;
+    return item;
   }).replace(/\\\\/g, '\\');
+}
+
+// Category rules as a query literal.
+export function serializeCategories(categories: Category[]): string {
+  return queryLiteral(categories);
+}
+
+// Category names as a query literal, written the same way as in the rules above:
+// filters compare them with the names `categorize` put on the events.
+export function serializeCategoryNames(names: string[][]): string {
+  return queryLiteral(names);
 }
 
 // Hostname safe for using as a variable name
@@ -253,17 +267,18 @@ export function canonicalEvents(
     isDesktopParams(params) && params.always_active_pattern
       ? escape_doublequote(querySafePattern(params.always_active_pattern))
       : undefined;
-  const cat_filter_str = JSON.stringify(params.filter_categories);
+  const cat_filter_str =
+    params.filter_categories && serializeCategoryNames(params.filter_categories);
   const hide_str =
     params.exclude_categories && params.exclude_categories.length > 0
-      ? JSON.stringify(params.exclude_categories)
+      ? serializeCategoryNames(params.exclude_categories)
       : '';
 
   // Multidevice defers shared window filters until after the host union, but
   // hidden stopwatch sessions must never replace the window time below them.
   const stopwatch_hide_str =
     stopwatchExcludeCategories && stopwatchExcludeCategories.length > 0
-      ? JSON.stringify(stopwatchExcludeCategories)
+      ? serializeCategoryNames(stopwatchExcludeCategories)
       : '';
 
   // For simplicity, we assume that bid_window and bid_android are exchangeable (note however it needs special treatment)
@@ -429,7 +444,7 @@ export function canonicalEvents(
 // hand time to another category. Hide runs before show, as in canonicalEvents.
 function multideviceHide(params: MultiQueryParams, target: string): string {
   return params.exclude_categories && params.exclude_categories.length > 0
-    ? `${target} = exclude_keyvals(${target}, "$category", ${JSON.stringify(
+    ? `${target} = exclude_keyvals(${target}, "$category", ${serializeCategoryNames(
         params.exclude_categories
       )});`
     : '';
@@ -437,7 +452,7 @@ function multideviceHide(params: MultiQueryParams, target: string): string {
 
 function multideviceShow(params: MultiQueryParams, target: string): string {
   return params.filter_categories && params.filter_categories.length > 0
-    ? `${target} = filter_keyvals(${target}, "$category", ${JSON.stringify(
+    ? `${target} = filter_keyvals(${target}, "$category", ${serializeCategoryNames(
         params.filter_categories
       )});`
     : '';
