@@ -231,9 +231,9 @@ export default {
         const merged = applyEdits(fresh, loadedEvent, savedEvent);
         // Valid as drafted, but the times were changed elsewhere meanwhile.
         if (merged.duration < 0) {
-          // Show the end the server has, so the warning matches what is on screen.
+          // Show the times that conflict, so the warning matches what is on screen.
           if (this.editedEvent === draft) {
-            setTimes(draft, moment(draft.timestamp).valueOf(), endOf(fresh));
+            setTimes(draft, moment(merged.timestamp).valueOf(), endOf(merged));
           }
           throw new Error(this.$t('ui.eventEditor.endBeforeStart'));
         }

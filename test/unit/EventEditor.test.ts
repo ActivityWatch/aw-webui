@@ -161,6 +161,31 @@ describe('EventEditor keeps what the user did not edit', () => {
     jest.restoreAllMocks();
   });
 
+  test('shows the start the server has when it moved past the end that was edited', async () => {
+    jest.spyOn(console, 'error').mockImplementation(jest.fn());
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest
+        .fn()
+        .mockResolvedValueOnce(loaded())
+        .mockResolvedValue({
+          ...loaded(),
+          timestamp: new Date('2026-09-10T12:02:00Z'),
+          duration: 20,
+        }),
+    });
+    await flush();
+    wrapper.vm.end = '2026-09-10T12:01:00Z';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).not.toHaveBeenCalled();
+    // The user's end stays; the start the server has is shown, so the warning is true.
+    expect(wrapper.vm.end).toBe(moment('2026-09-10T12:01:00Z').format());
+    expect(wrapper.vm.start).toBe(moment('2026-09-10T12:02:00Z').format());
+    expect(wrapper.vm.endBeforeStart).toBe(true);
+    wrapper.destroy();
+    jest.restoreAllMocks();
+  });
+
   test('writes nothing and keeps the draft when the event cannot be read again', async () => {
     jest.spyOn(console, 'error').mockImplementation(jest.fn());
     const { wrapper, $aw } = mountEditor({
