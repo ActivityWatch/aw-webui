@@ -192,6 +192,14 @@ describe('Time of day view', () => {
     expect(query.mock.calls[0][1].join()).not.toContain('aw-watcher-android');
   });
 
+  test('says how to install a watcher when there are no window buckets', async () => {
+    const query = jest.fn(([period]) => answer(period, []));
+    const { wrapper } = await mountView([], query);
+    expect(query).not.toHaveBeenCalled();
+    expect(wrapper.find('.alert').text()).toContain('ui.trends.noHost');
+    expect(wrapper.find('table.heatmap').exists()).toBe(false);
+  });
+
   test('offers a retry when a query fails, and keeps the days it has', async () => {
     const query = jest
       .fn()
