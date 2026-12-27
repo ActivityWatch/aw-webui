@@ -156,7 +156,7 @@ export default {
           length: [end.diff(start), 'milliseconds'],
         };
         let query = canonicalEvents({
-          ...this.bucketsStore.desktopBucketIds(options.hostname),
+          ...this.bucketsStore.desktopCategoryBucketIds(options.hostname),
           filter_afk: options.filter_afk,
           categories,
           filter_categories: selected.map(c => c[0]),

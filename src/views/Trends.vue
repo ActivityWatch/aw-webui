@@ -502,7 +502,7 @@ export default {
       const cats = this.categoryStore.classes_for_query;
       const code =
         canonicalEvents({
-          ...this.bucketsStore.desktopBucketIds(host),
+          ...this.bucketsStore.desktopCategoryBucketIds(host),
           filter_afk: true,
           categories: cats,
           filter_categories: this.filterCategories,

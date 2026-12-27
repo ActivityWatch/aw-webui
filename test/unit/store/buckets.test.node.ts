@@ -174,3 +174,21 @@ describe('desktopBucketIds', () => {
     });
   });
 });
+
+test('desktopCategoryBucketIds adds the browser buckets of the host', () => {
+  setActivePinia(createPinia());
+  const store = useBucketsStore();
+  store.update_buckets([
+    bucket({ id: 'aw-watcher-window_laptop', hostname: 'laptop' }),
+    bucket({ id: 'aw-watcher-afk_laptop', hostname: 'laptop', type: 'afkstatus' }),
+    bucket({ id: 'aw-watcher-web-firefox_laptop', hostname: 'laptop', type: 'web.tab.current' }),
+    bucket({ id: 'aw-watcher-web-chrome', hostname: 'unknown', type: 'web.tab.current' }),
+  ]);
+  expect(store.desktopCategoryBucketIds('laptop')).toEqual({
+    bid_window: 'aw-watcher-window_laptop',
+    bid_afk: 'aw-watcher-afk_laptop',
+    bid_browsers: ['aw-watcher-web-firefox_laptop'],
+  });
+  // Extensions from before the hostname was recorded
+  expect(store.desktopCategoryBucketIds('desktop').bid_browsers).toEqual(['aw-watcher-web-chrome']);
+});

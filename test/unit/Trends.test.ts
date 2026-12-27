@@ -468,7 +468,10 @@ describe('Trends refresh ownership', () => {
     const vm = {
       host: 'b',
       bucketsStore: {
-        desktopBucketIds: host => ({ bid_window: `window_${host}`, bid_afk: `afk_${host}` }),
+        desktopCategoryBucketIds: host => ({
+          bid_window: `window_${host}`,
+          bid_afk: `afk_${host}`,
+        }),
       },
       categoryStore: { classes_for_query: [[], []] },
       settingsStore: { always_active_pattern: '' },
@@ -529,7 +532,9 @@ describe('Trends category selection', () => {
 
   test('both daily and comparison queries receive the selected category filter', () => {
     const vm = {
-      bucketsStore: { desktopBucketIds: () => ({ bid_window: 'window_a', bid_afk: 'afk_a' }) },
+      bucketsStore: {
+        desktopCategoryBucketIds: () => ({ bid_window: 'window_a', bid_afk: 'afk_a' }),
+      },
       categoryStore: { classes_for_query: [[], []] },
       settingsStore: { always_active_pattern: '' },
       filterCategories: [['Work'], ['Work', 'Coding']],

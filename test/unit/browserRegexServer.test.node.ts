@@ -9,6 +9,7 @@ import {
   setSupportsMergeSubwatcherFields,
   supportsMergeSubwatcherFields,
 } from '~/util/serverCapabilities';
+import { categoryTimelineQuery } from '~/util/timelineCategories';
 import { buildWorkReportQuery } from '~/util/workReport';
 
 // CI runs this against both supported servers; local unit runs need no server.
@@ -207,6 +208,89 @@ describeWithServer('browser regex matching through the server', () => {
       for (const id of created) {
         await request(`/buckets/${id}`, 'DELETE');
       }
+    }
+  });
+
+  test('a rule for an address gives the same time in every view', async () => {
+    expect(probeError).toBeNull();
+    if (!supportsMergeSubwatcherFields()) return;
+    const host = `urls-${process.pid}-${Date.now()}`;
+    const ids = {
+      window: `aw-watcher-window_${host}`,
+      afk: `aw-watcher-afk_${host}`,
+      browser: `aw-watcher-web-firefox_${host}`,
+    };
+    const at = (second: number) => `2026-01-01T12:00:${second}Z`;
+    const page = (second: number, url: string) => ({
+      timestamp: at(second),
+      duration: 10,
+      data: { url, title: 'A page', audible: false, incognito: false },
+    });
+    const buckets = [
+      {
+        id: ids.window,
+        type: 'currentwindow',
+        events: [{ timestamp: at(10), duration: 30, data: { app: 'firefox', title: 'A page' } }],
+      },
+      {
+        id: ids.afk,
+        type: 'afkstatus',
+        events: [{ timestamp: at(10), duration: 30, data: { status: 'not-afk' } }],
+      },
+      {
+        id: ids.browser,
+        type: 'web.tab.current',
+        events: [page(10, 'https://shop.example/a'), page(20, 'https://tickets.example/1')],
+      },
+    ].map(b => ({ ...b, hostname: host }));
+    const timeperiods = ['2026-01-01T12:00:00Z/2026-01-01T12:01:00Z'];
+    const categories: any = [[['Tickets'], { type: 'regex', regex: 'tickets\\.example' }]];
+    const created: string[] = [];
+    try {
+      for (const { id, type, events } of buckets) {
+        await request(`/buckets/${id}`, 'POST', {
+          client: 'aw-webui-regression-test',
+          type,
+          hostname: host,
+        });
+        created.push(id);
+        await request(`/buckets/${id}/events`, 'POST', events);
+      }
+      const run = async (query: string[]) =>
+        (await request('/query/', 'POST', { timeperiods, query }))[0];
+      const tickets = (events: any[]) =>
+        events
+          .filter(e => e.data.$category[0] === 'Tickets')
+          .reduce((sum, e) => sum + e.duration, 0);
+
+      const params = {
+        bid_window: ids.window,
+        bid_afk: ids.afk,
+        bid_browsers: [ids.browser],
+        filter_afk: true,
+        categories,
+        filter_categories: [],
+      };
+      const activity = await run(fullDesktopQuery({ ...params, include_audible: false }));
+      expect(tickets(activity.window.cat_events)).toBe(10);
+      // Trends, Report, Alerts, Graph and the Category Builder
+      const events = await run([...canonicalEvents(params).split('\n'), 'RETURN = events;']);
+      expect(tickets(events)).toBe(10);
+      expect(events.reduce((sum: number, e: any) => sum + e.duration, 0)).toBe(30);
+      const timeline = await run(
+        categoryTimelineQuery(buckets, buckets, { categories, filter_categories: [] })
+      );
+      expect(tickets(timeline)).toBe(10);
+      const report = await run(
+        buildWorkReportQuery(
+          [{ host, window: ids.window, afk: ids.afk, browsers: [ids.browser] }],
+          serializeCategories(categories),
+          [['Tickets']]
+        ).split('\n')
+      );
+      expect(report.duration).toBe(10);
+    } finally {
+      for (const id of created) await request(`/buckets/${id}`, 'DELETE');
     }
   });
 

@@ -131,6 +131,15 @@ export const useBucketsStore = defineStore('buckets', {
         bid_afk: this.bucketsAFK(host)[0] || 'aw-watcher-afk_' + host,
       });
     },
+    // The same with the host's browser buckets, for every query that sorts time
+    // into categories: rules can match the address of the page.
+    desktopCategoryBucketIds(): (host: string) => {
+      bid_window: string;
+      bid_afk: string;
+      bid_browsers: string[];
+    } {
+      return host => ({ ...this.desktopBucketIds(host), bid_browsers: this.bucketsBrowser(host) });
+    },
     bucketsAndroid(): (host: string) => string[] {
       return host => {
         const android = this.bucketsByType(host, 'currentwindow').filter((id: string) =>

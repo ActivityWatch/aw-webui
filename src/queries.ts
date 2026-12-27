@@ -236,6 +236,10 @@ function queryBucket(bid: string): string {
   return `query_bucket("${bid}")`;
 }
 
+// Copies the url of `browser_events` onto the window events in `events`.
+const MERGE_BROWSER_URLS = `events = merge_subwatcher_fields(events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");
+         events = split_url_events(events);`;
+
 // Constructs a query that returns a fully-detailed list of events from the merging of several sources (window, afk, web).
 // Performs:
 //  - AFK filtering (if filter_afk is true)
@@ -357,8 +361,7 @@ export function canonicalEvents(
     params.bid_browsers &&
     params.bid_browsers.length > 0 &&
     supportsMergeSubwatcherFields()
-      ? `events = merge_subwatcher_fields(events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");
-         events = split_url_events(events);`
+      ? MERGE_BROWSER_URLS
       : '',
     params.bid_stopwatch
       ? `stopwatch_events = query_bucket("${params.bid_stopwatch}");` +
@@ -420,6 +423,18 @@ export function canonicalEvents(
         ].join('\n')
       : '',
   ].join('\n');
+}
+
+// For queries that don't use canonicalEvents: puts the address of the page onto
+// the window events in `target`, so that category rules can match it. Goes before
+// categorize(). Empty when there is no browser data or the server can't do it.
+export function browserUrlsQuery(target: string, bid_browsers: string[] = []): string {
+  if (bid_browsers.length === 0 || !supportsMergeSubwatcherFields()) return '';
+  return `
+    events = ${target};
+    ${browserEvents({ bid_browsers: bid_browsers.map(escape_doublequote) })}
+    ${MERGE_BROWSER_URLS}
+    ${target} = events;`;
 }
 
 // Hide and "Show category" steps for a multidevice query, applied to `target`

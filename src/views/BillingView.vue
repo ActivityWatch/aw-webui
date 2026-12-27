@@ -80,7 +80,7 @@ div
 
 <script lang="ts">
 import moment from 'moment';
-import { serializeCategories } from '~/queries';
+import { browserUrlsQuery, serializeCategories } from '~/queries';
 import { getClient } from '~/util/awclient';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
@@ -118,7 +118,10 @@ function buildBillingQuery(hosts: WorkReportHostBuckets[], categoriesStr: string
 events_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.window)}));
 not_afk_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.afk)}));
 not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
-events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
+events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});${browserUrlsQuery(
+      `events_${hi}`,
+      bucketIds.browsers
+    )}
 events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
   }
   query += '\nevents = [];';

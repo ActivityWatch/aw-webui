@@ -141,7 +141,7 @@ export default {
     fetchEvents: async function (request) {
       // TODO: use full query (one per day/timeperiod) instead of canonicalEvents
       let query = canonicalEvents({
-        ...useBucketsStore().desktopBucketIds(request.hostname),
+        ...useBucketsStore().desktopCategoryBucketIds(request.hostname),
         filter_afk: request.filter_afk,
         categories: this.categoryStore.classes_for_query,
         filter_categories: request.excludeUncategorized

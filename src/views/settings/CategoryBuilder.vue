@@ -364,7 +364,7 @@ export default {
         let bucketParams;
         if (windowAvail) {
           bucketParams = {
-            ...bucketsStore.desktopBucketIds(options.hostname),
+            ...bucketsStore.desktopCategoryBucketIds(options.hostname),
             filter_afk: options.filter_afk,
           };
         } else if (androidBuckets.length > 0) {

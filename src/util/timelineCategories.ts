@@ -37,11 +37,18 @@ export function categoryTimelineQuery(
       });
     }
     const afk = all.find(b => b.type === 'afkstatus' && b.hostname === bucket.hostname);
+    const browsers = all.filter(b => b.type === 'web.tab.current');
+    const own = browsers.filter(b => b.hostname === bucket.hostname);
     return canonicalEvents({
       ...common,
       bid_window: bucket.id,
       bid_afk: afk?.id || '',
       filter_afk: !!afk,
+      // Rules can match the address of the page. Old extensions didn't know the
+      // hostname, so fall back to 'unknown' like bucketsStore.bucketsBrowser.
+      bid_browsers: (own.length ? own : browsers.filter(b => b.hostname === 'unknown')).map(
+        b => b.id
+      ),
     });
   });
   queries.push('events = [];');

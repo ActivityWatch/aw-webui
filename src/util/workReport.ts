@@ -1,3 +1,4 @@
+import { browserUrlsQuery } from '~/queries';
 import { IBucket } from '~/util/interfaces';
 
 export interface WorkReportHostOption {
@@ -24,6 +25,7 @@ export interface WorkReportHostBuckets {
   host: string;
   window: string;
   afk: string;
+  browsers?: string[];
 }
 
 function getHostBuckets(buckets: IBucket[]): Map<string, { window?: string; afk?: string }> {
@@ -53,17 +55,26 @@ export function getWorkReportHostOptions(buckets: IBucket[]): WorkReportHostOpti
   });
 }
 
-/** The window and AFK bucket ids to query for each selected host, in selection order. */
+/** The window, AFK and browser bucket ids to query for each selected host, in selection order. */
 export function getWorkReportHostBuckets(
   selectedHosts: string[],
   buckets: IBucket[]
 ): WorkReportHostBuckets[] {
   const byHost = getHostBuckets(buckets);
+  const browserIds = (host: string) =>
+    buckets.filter(b => b.type === 'web.tab.current' && bucketHost(b) === host).map(b => b.id);
   const result: WorkReportHostBuckets[] = [];
   for (const host of selectedHosts) {
     const entry = byHost.get(host);
     if (entry && entry.window && entry.afk) {
-      result.push({ host, window: entry.window, afk: entry.afk });
+      const own = browserIds(host);
+      result.push({
+        host,
+        window: entry.window,
+        afk: entry.afk,
+        // Like bucketsStore.bucketsBrowser: old extensions didn't know the hostname.
+        browsers: own.length > 0 ? own : browserIds('unknown'),
+      });
     }
   }
   return result;
@@ -97,7 +108,10 @@ export function buildWorkReportQuery(
             events_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.window)}));
             not_afk_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.afk)}));
             not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
-            events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
+            events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});${browserUrlsQuery(
+      `events_${hi}`,
+      bucketIds.browsers
+    )}
             events_${hi} = categorize(events_${hi}, ${categoriesStr});
             events_${hi} = filter_keyvals(events_${hi}, "$category", ${JSON.stringify(
       categoriesFilter

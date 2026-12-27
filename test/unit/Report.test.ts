@@ -48,9 +48,10 @@ beforeEach(() => {
   query.mockReset().mockResolvedValue([[event()]]);
   (getClient as jest.Mock).mockReturnValue({ query });
   jest.spyOn(useBucketsStore(), 'ensureLoaded').mockResolvedValue(undefined);
-  jest.spyOn(useBucketsStore(), 'desktopBucketIds').mockReturnValue({
+  jest.spyOn(useBucketsStore(), 'desktopCategoryBucketIds').mockReturnValue({
     bid_window: 'window-requested',
     bid_afk: 'afk-requested',
+    bid_browsers: [],
   });
   useCategoryStore().classes = [
     { name: ['Work'], rule: { type: 'none' }, data: { color: '#123456' } },
