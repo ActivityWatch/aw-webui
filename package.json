@@ -56,7 +56,7 @@
     "luxon": "^1.24.1",
     "papaparse": "^5.7.1",
     "pinia": "^2.0.13",
-    "propagating-hammerjs": "^1.4.7",
+    "propagating-hammerjs": "^3.0.0",
     "regenerator-runtime": "^0.14.1",
     "sass": "^1.44.0",
     "semver": "^7.8.6",
