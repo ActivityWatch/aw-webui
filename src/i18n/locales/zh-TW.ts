@@ -1070,7 +1070,7 @@ export default {
       seconds: '{count} 秒以上',
       minutes: '{count} 分鐘以上',
       hours: '{count} 小時以上',
-      merge: '合併',
+      merge: '合併：',
       categories: '分類：',
       afkFiltered: '已排除閒置時間',
       mergedByApp: '已依應用程式合併',
