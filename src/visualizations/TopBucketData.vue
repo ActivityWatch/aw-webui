@@ -286,13 +286,8 @@ export default {
         this.fieldOptions = this.extractFields(this.events);
         if (this.refitField && this.events.length > 0) {
           this.refitField = false;
-          if (
-            this.selectedField &&
-            this.selectedField !== '__custom' &&
-            !this.hasField(this.selectedField)
-          ) {
-            this.selectedField = '';
-          }
+          const field = (this.selectedFieldValue || '').trim();
+          if (field && !this.hasField(field)) this.selectedField = '';
         }
         if (!this.selectedField && this.fieldOptions.length > 0) {
           this.selectedField = this.fieldOptions[0];

@@ -339,6 +339,28 @@ describe('field after a bucket change', () => {
     expect(vm.aggregated[0].data.display).toBe('python');
   });
 
+  test('a custom field the new bucket lacks is replaced too', async () => {
+    mockGetEvents.mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.selectedField = '__custom';
+    vm.customField = 'data.title';
+    vm.refitField = true;
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('file');
+    expect(fieldMissing(vm)).toBe(false);
+  });
+
+  test('a custom field the new bucket has is kept', async () => {
+    mockGetEvents.mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.selectedField = '__custom';
+    vm.customField = 'data.language';
+    vm.refitField = true;
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('__custom');
+    expect(vm.customField).toBe('data.language');
+  });
+
   test('a saved view keeps its field and reports it missing instead of "Unknown"', async () => {
     mockGetEvents.mockResolvedValueOnce(editor);
     const vm = withLiveField(instance());
