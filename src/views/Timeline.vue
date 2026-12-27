@@ -316,8 +316,9 @@ export default {
     removeCategory(idx) {
       this.filter_categories = this.filter_categories.filter((_cat, i) => i !== idx);
     },
-    // A saved edit changed the server's events, so the cached range is stale.
+    // An edit or a delete changed the server's events, so the cached range is stale.
     refetchEvents: function () {
+      this.updateTimelineWindow = false; // same range, so keep the zoom
       this.fetchedRange = null;
       this.getBuckets();
     },
