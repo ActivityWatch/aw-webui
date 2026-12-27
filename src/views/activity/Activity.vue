@@ -562,6 +562,7 @@ import {
   periodReadable,
 } from '~/util/timeperiod';
 import _ from 'lodash';
+import { readCategoryFilter } from '~/util/categoryFilter';
 
 import 'vue-awesome/icons/arrow-left';
 import 'vue-awesome/icons/arrow-right';
@@ -729,15 +730,11 @@ export default {
     // getter and setter for filter_category, getting and setting $route.query
     filter_category: {
       get() {
-        if (!this.$route.query.category) return null;
-        return this.$route.query.category.split('>');
+        return readCategoryFilter(this.$route.query);
       },
       set(value) {
-        if (value == null) {
-          this.$router.push({ query: _.omit(this.$route.query, 'category') });
-        } else {
-          this.$router.push({ query: { ...this.$route.query, category: value.join('>') } });
-        }
+        const query = _.omit(this.$route.query, ['category', 'categoryPath']);
+        this.$router.push({ query: value == null ? query : { ...query, categoryPath: value } });
       },
     },
 
