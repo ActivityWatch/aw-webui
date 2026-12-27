@@ -149,7 +149,7 @@ export default {
         this.isSaving = false;
       }
     },
-    // Count a display once per page load, when the open host renders the poll. A page left
+    // Count a display once per page load, when the host shows the poll. A page left
     // before the dwell time, without opening the bell, does not use up one of the 3 shows.
     async recordShown() {
       if (!this.isPollVisible || this.isShownRecorded) return;
@@ -174,9 +174,11 @@ export default {
       this.cancelDwell();
       // Already opened (and possibly closed again) by the user: do not reopen it later.
       if (this.hostWasOpened || useNoticesStore().isOpen) return;
-      this.dwellTimer = setTimeout(() => {
+      this.dwellTimer = setTimeout(async () => {
         this.dwellTimer = null;
-        if (this.isPollVisible) useNoticesStore().open();
+        // Save first: a display that can't be saved would open again on every page load.
+        await this.recordShown();
+        if (this.isPollVisible && !this.hostWasOpened) useNoticesStore().open();
       }, DWELL_MS);
     },
     cancelDwell() {
