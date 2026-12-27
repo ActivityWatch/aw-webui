@@ -351,7 +351,8 @@ export default {
           this.activeSetId = this.categoryStore.active_set_ids[0] || 'default';
           return;
         }
-        this.categoryStore.discardChanges();
+        // Layering and failed saves may already have copied edits into the working sets.
+        await this.resetClasses();
       }
       this.categoryStore.switchToSet(setId);
     },

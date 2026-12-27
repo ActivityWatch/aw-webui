@@ -516,11 +516,10 @@ export const useCategoryStore = defineStore('categories', {
     },
 
     /**
-     * Discard unsaved in-memory edits and recompute classes from the stored sets.
+     * Recompute the preview from the current in-memory sets.
      *
-     * Call this before switchToSet() when the user explicitly chooses to discard
-     * changes. Without this, switchToSet() would call syncToPrimarySet() first —
-     * writing the discarded edits back into the set's in-memory state.
+     * Edits already synced into those sets remain. Use load() to discard all
+     * unsaved changes and reload the persisted sets instead.
      */
     discardChanges(this: State) {
       pendingRestoredPrimary.delete(this);
