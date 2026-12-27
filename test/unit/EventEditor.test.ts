@@ -186,6 +186,44 @@ describe('EventEditor keeps what the user did not edit', () => {
     jest.restoreAllMocks();
   });
 
+  test('retrying after a time conflict does not overwrite an untouched server time', async () => {
+    jest.spyOn(console, 'error').mockImplementation(jest.fn());
+    const initial = {
+      ...loaded(),
+      timestamp: new Date('2026-09-10T12:00:00Z'),
+      duration: 3600, // 12:00-13:00
+    };
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest
+        .fn()
+        .mockResolvedValueOnce(initial)
+        .mockResolvedValueOnce({
+          ...initial,
+          duration: 1800, // server end moved to 12:30 -> conflicts with 12:45 start
+        })
+        .mockResolvedValueOnce({
+          ...initial,
+          duration: 3000, // server end later moved to 12:50 before retry
+        }),
+    });
+    await flush();
+    wrapper.vm.start = '2026-09-10T12:45:00Z';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).not.toHaveBeenCalled();
+    expect(wrapper.vm.endBeforeStart).toBe(true);
+
+    // User fixes only start to 12:15 and retries; server's newer 12:50 end must survive.
+    wrapper.vm.start = '2026-09-10T12:15:00Z';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).toHaveBeenCalledTimes(1);
+    const saved = $aw.replaceEvent.mock.calls[0][1];
+    expect(moment(saved.timestamp).toISOString()).toBe('2026-09-10T12:15:00.000Z');
+    expect(saved.duration).toBe(2100); // 12:15 -> 12:50
+    wrapper.destroy();
+    jest.restoreAllMocks();
+  });
+
   test('writes nothing and keeps the draft when the event cannot be read again', async () => {
     jest.spyOn(console, 'error').mockImplementation(jest.fn());
     const { wrapper, $aw } = mountEditor({

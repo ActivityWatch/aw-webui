@@ -232,8 +232,13 @@ export default {
         // Valid as drafted, but the times were changed elsewhere meanwhile.
         if (merged.duration < 0) {
           // Show the times that conflict, so the warning matches what is on screen.
+          // Advance loadedEvent's times to fresh so retrying after fixing the conflict
+          // does not treat the copied server time as a user edit.
           if (this.editedEvent === draft) {
             setTimes(draft, moment(merged.timestamp).valueOf(), endOf(merged));
+            if (this.loadedEvent === loadedEvent) {
+              setTimes(loadedEvent, moment(fresh.timestamp).valueOf(), endOf(fresh));
+            }
           }
           throw new Error(this.$t('ui.eventEditor.endBeforeStart'));
         }
