@@ -27,7 +27,7 @@ describe('a card whose query failed', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     store = useActivityStore();
-    store.start_loading({ host: 'a', timeperiod: period } as any);
+    store.start_loading({ host: 'a', timeperiod: period, include_stopwatch: true } as any);
     store.buckets.loaded = true;
     for (const part of ['window', 'browser', 'editor', 'category', 'stopwatch'] as const) {
       store[part].available = true;
@@ -69,7 +69,7 @@ describe('a card whose query failed', () => {
     wrapper.destroy();
   });
 
-  test.each(['top_apps', 'top_editor_files', 'timeline_barchart'])(
+  test.each(['top_apps', 'top_editor_files', 'timeline_barchart', 'top_stopwatches'])(
     '%s says so when the buckets could not be loaded',
     type => {
       setActivePinia(createPinia());
@@ -88,6 +88,18 @@ describe('a card whose query failed', () => {
     const wrapper = mountCard('top_domains');
     expect(wrapper.find(FAILED).exists()).toBe(false);
     expect(wrapper.find('.alert').exists()).toBe(true);
+    wrapper.destroy();
+  });
+
+  test.each([
+    ['an Android or browser-only device', false, true],
+    ['a load without stopwatches', true, false],
+  ])('the stopwatch card does not blame %s', (_, desktop, include_stopwatch) => {
+    store.window.available = desktop;
+    store.query_options = { ...store.query_options, include_stopwatch };
+    store.failed_sections = ['main'];
+    const wrapper = mountCard('top_stopwatches');
+    expect(wrapper.find(FAILED).exists()).toBe(false);
     wrapper.destroy();
   });
 

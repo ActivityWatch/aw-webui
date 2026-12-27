@@ -325,6 +325,10 @@ export default {
       const store = this.activityStore;
       // Which watchers there are isn't known before the buckets are loaded.
       if (store.buckets.loaded && !this.has_prerequisites) return false;
+      // Only the desktop query asks for stopwatches, and only if told to. Their
+      // bucket counts as available on every host.
+      const stopwatches_queried =
+        !store.buckets.loaded || (store.window.available && store.query_options?.include_stopwatch);
       const [section, data] =
         {
           top_apps: ['main', store.window.top_apps],
@@ -338,7 +342,10 @@ export default {
           category_sunburst: ['main', store.category.top],
           score: ['main', store.category.top],
           // Empty rather than null until the query answers
-          top_stopwatches: ['main', store.stopwatch.top_stopwatches?.length ? true : null],
+          top_stopwatches: [
+            'main',
+            stopwatches_queried && !store.stopwatch.top_stopwatches?.length ? null : true,
+          ],
           top_editor_files: ['editor', store.editor.top_files],
           top_editor_languages: ['editor', store.editor.top_languages],
           top_editor_projects: ['editor', store.editor.top_projects],
