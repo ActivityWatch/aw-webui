@@ -4,7 +4,7 @@
  * The activity context sent to the provider is built by `~/util/activityContext`.
  */
 
-export type LLMProvider = 'openai' | 'anthropic';
+export type LLMProvider = 'openai' | 'anthropic' | 'ollama';
 
 export interface LLMConfig {
   provider: LLMProvider;
@@ -15,6 +15,7 @@ export interface LLMConfig {
 export const DEFAULT_MODELS: Record<LLMProvider, string> = {
   openai: 'gpt-6-luna',
   anthropic: 'claude-haiku-5-5',
+  ollama: '', // the page offers the installed models
 };
 
 // Defaults of earlier versions. The page saved them although nobody chose them,
@@ -23,6 +24,12 @@ const FORMER_DEFAULT_MODELS = ['gpt-4o-mini', 'claude-haiku-4-5-20251001'];
 
 // Newer models think before they answer, and that counts towards the limit.
 const MAX_TOKENS = 8192;
+// Local models are asked not to think. They are slow on many computers, and the
+// prompt has to fit in Ollama's context together with the answer.
+const LOCAL_MAX_TOKENS = 1024;
+
+// Ollama's default address. It has to match the CSP in index.html.
+const OLLAMA_URL = 'http://localhost:11434';
 
 const LS_KEY = 'aw-ai-summary-llm-config';
 
@@ -30,7 +37,7 @@ export function loadLLMConfig(): Partial<LLMConfig> {
   try {
     const raw = localStorage.getItem(LS_KEY);
     const config: Partial<LLMConfig> = raw ? JSON.parse(raw) : {};
-    if (config.provider !== 'openai' && config.provider !== 'anthropic') {
+    if (!Object.keys(DEFAULT_MODELS).includes(config.provider)) {
       delete config.provider;
       delete config.model;
     }
@@ -48,40 +55,95 @@ export function saveLLMConfig(config: Partial<LLMConfig>): void {
 }
 
 /** The text to show. An answer that is empty or cut off says so, instead of leaving the page blank. */
-function answerText(text: string, { cutOff = false, declined = false }): string {
+function answerText(
+  text: string,
+  { cutOff = false, declined = false, limit = MAX_TOKENS }
+): string {
   if (declined) throw new Error('The model declined to answer. Try another prompt or model.');
   if (!text.trim()) {
     throw new Error(
       cutOff
-        ? `The model used its limit of ${MAX_TOKENS} tokens before it wrote an answer. Try a shorter date range or another model.`
+        ? `The model used its limit of ${limit} tokens before it wrote an answer. Try a shorter date range or another model.`
         : 'The model returned an empty answer. Try again or use another model.'
     );
   }
-  return cutOff
-    ? `${text}\n\n[Cut off: the answer reached the limit of ${MAX_TOKENS} tokens.]`
-    : text;
+  return cutOff ? `${text}\n\n[Cut off: the answer reached the limit of ${limit} tokens.]` : text;
 }
 
-async function post(url: string, headers: Record<string, string>, body: unknown): Promise<any> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-  }).catch(() => {
-    // The browser hides the reason. OpenAI answers a wrong key without CORS headers, so it ends here.
-    const { host } = new URL(url);
-    throw new Error(
-      `Could not get an answer from ${host}. Check the API key and the internet connection.`
-    );
+/** Fetch that throws a readable error, also when the browser gets no answer at all. */
+async function request(url: string, unreachable: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(url, init).catch(() => {
+    throw new Error(unreachable);
   });
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`LLM request failed (${res.status}): ${text.slice(0, 200)}`);
   }
+  return res;
+}
+
+async function post(url: string, headers: Record<string, string>, body: unknown): Promise<any> {
+  // The browser hides the reason. OpenAI answers a wrong key without CORS headers, so it ends here.
+  const { host } = new URL(url);
+  const unreachable = `Could not get an answer from ${host}. Check the API key and the internet connection.`;
+  const res = await request(url, unreachable, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
   return res.json();
 }
 
+function requestOllama(path: string, init?: RequestInit): Promise<Response> {
+  const unreachable = `Could not reach Ollama at ${OLLAMA_URL}. Make sure that it is running.`;
+  return request(`${OLLAMA_URL}${path}`, unreachable, init);
+}
+
+interface OllamaModel {
+  name: string;
+  /** Set for cloud models, which Ollama forwards to a remote server. */
+  remote_host?: string;
+  /** Missing in older Ollama versions. */
+  capabilities?: string[];
+}
+
+/** Names of the installed Ollama models that can chat and that run on this computer. */
+export async function listLocalModels(): Promise<string[]> {
+  const res = await requestOllama('/api/tags');
+  const { models }: { models?: OllamaModel[] } = await res.json();
+  return (models ?? [])
+    .filter(m => !m.remote_host && (m.capabilities?.includes('completion') ?? true))
+    .map(m => m.name);
+}
+
+async function callOllama(model: string, userMessage: string): Promise<string> {
+  // Streamed, because a browser gives up on a request that gets no response
+  // headers for minutes, which a slow computer can need for a whole summary.
+  const res = await requestOllama('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'user', content: userMessage }],
+      think: false,
+      options: { num_predict: LOCAL_MAX_TOKENS },
+    }),
+  });
+  let text = '';
+  let cutOff = false;
+  for (const line of (await res.text()).split('\n')) {
+    if (!line.trim()) continue;
+    const chunk = JSON.parse(line);
+    if (chunk.error) throw new Error(`LLM request failed: ${chunk.error}`);
+    text += chunk.message?.content ?? '';
+    cutOff = chunk.done_reason === 'length';
+  }
+  return answerText(text, { cutOff, limit: LOCAL_MAX_TOKENS });
+}
+
 export async function callLLM(config: LLMConfig, userMessage: string): Promise<string> {
+  if (config.provider === 'ollama') return callOllama(config.model, userMessage);
+
   if (!config.apiKey) throw new Error('API key is required');
 
   if (config.provider === 'openai') {

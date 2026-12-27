@@ -903,9 +903,12 @@ export default {
       title: 'AI Activity Summary',
       privacy:
         "Your API key is kept only in this page's memory and sent directly to the LLM provider. It is cleared when the page reloads and ActivityWatch does not receive it.",
+      privacyLocal:
+        'Ollama runs on this computer, so your activity data is not sent to a cloud provider. No API key is needed.',
       host: 'Host',
       dateRange: 'Date Range',
       provider: 'LLM Provider',
+      onThisComputer: 'on this computer',
       apiKey: 'API Key',
       model: 'Model',
       prompt: 'Prompt',
@@ -924,6 +927,10 @@ export default {
         'Browser domains are omitted entirely while either filter is on, since browser events carry no category and cannot be filtered by it.',
       noHost: 'No host with a window-watcher bucket found.',
       apiKeyRequired: 'Please enter your LLM API key.',
+      ollamaUnreachable:
+        'Could not reach Ollama at http://localhost:11434. Make sure that it is installed and running.',
+      ollamaNoModels:
+        'Ollama has no chat model on this computer. Download one first, for example with "ollama pull gemma3".',
       copyError: 'Could not copy to clipboard',
     },
     alerts: {

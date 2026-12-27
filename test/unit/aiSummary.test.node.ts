@@ -1,4 +1,5 @@
-import { callLLM, loadLLMConfig, saveLLMConfig } from '~/util/aiSummary';
+import { readFileSync } from 'fs';
+import { callLLM, listLocalModels, loadLLMConfig, saveLLMConfig } from '~/util/aiSummary';
 
 describe('LLM config storage', () => {
   const values = new Map<string, string>();
@@ -20,6 +21,12 @@ describe('LLM config storage', () => {
 
     expect(loadLLMConfig()).toEqual({ provider: 'openai', model: 'gpt-6-luna' });
     expect(localStorage.getItem('aw-ai-summary-llm-config')).not.toContain('secret');
+  });
+
+  test('keeps a saved local provider and its model', () => {
+    saveLLMConfig({ provider: 'ollama', model: 'gemma3:4b', apiKey: '' });
+
+    expect(loadLLMConfig()).toEqual({ provider: 'ollama', model: 'gemma3:4b' });
   });
 
   test('discards a stale unsupported provider', () => {
@@ -160,4 +167,104 @@ describe('callLLM', () => {
 
     await expect(ask('openai')).rejects.toThrow(/api\.openai\.com.*API key/);
   });
+
+  describe('with Ollama', () => {
+    const config = { provider: 'ollama' as const, apiKey: '', model: 'gemma3:4b' };
+    const respond = (...chunks: object[]) =>
+      fetchMock.mockResolvedValue({
+        ok: true,
+        text: async () => chunks.map(chunk => JSON.stringify(chunk) + '\n').join(''),
+      });
+
+    test('joins the streamed reply and needs no API key', async () => {
+      respond(
+        { message: { content: 'You ' }, done: false },
+        { message: { content: 'coded.' }, done: false },
+        { message: { content: '' }, done: true, done_reason: 'stop' }
+      );
+
+      await expect(callLLM(config, 'Activity')).resolves.toBe('You coded.');
+
+      const [url, request] = fetchMock.mock.calls[0];
+      expect(url).toBe('http://localhost:11434/api/chat');
+      expect(JSON.parse(request.body)).toMatchObject({
+        model: 'gemma3:4b',
+        messages: [{ role: 'user', content: 'Activity' }],
+        think: false,
+        options: { num_predict: 1024 },
+      });
+    });
+
+    test('says that the local answer was cut off', async () => {
+      respond({ message: { content: 'You cod' } }, { done: true, done_reason: 'length' });
+
+      await expect(callLLM(config, 'Activity')).resolves.toMatch(
+        /^You cod\n\n\[Cut off: .* limit of 1024 tokens/
+      );
+    });
+
+    test('says why a local model gave no summary', async () => {
+      respond({ message: { content: '' }, done: true, done_reason: 'length' });
+      await expect(callLLM(config, 'Activity')).rejects.toThrow('limit of 1024 tokens before');
+
+      respond({ message: { content: '' }, done: true, done_reason: 'stop' });
+      await expect(callLLM(config, 'Activity')).rejects.toThrow('empty answer');
+    });
+
+    test('reports an error that arrives in the middle of the stream', async () => {
+      respond({ message: { content: 'You ' } }, { error: 'model runner has stopped' });
+
+      await expect(callLLM(config, 'Activity')).rejects.toThrow('model runner has stopped');
+    });
+
+    test('reports a rejected request', async () => {
+      fetchMock.mockResolvedValue({
+        ok: false,
+        status: 404,
+        text: async () => '{"error":"model not found"}',
+      });
+
+      await expect(callLLM(config, 'Activity')).rejects.toThrow(
+        'LLM request failed (404): {"error":"model not found"}'
+      );
+    });
+
+    test('says that Ollama could not be reached instead of "Failed to fetch"', async () => {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+      await expect(callLLM(config, 'Activity')).rejects.toThrow('Could not reach Ollama');
+      await expect(listLocalModels()).rejects.toThrow('Could not reach Ollama');
+    });
+  });
 });
+
+describe('listLocalModels', () => {
+  test('lists chat models that run on this computer, not cloud or embedding models', async () => {
+    const fetchMock = globalThis.fetch as jest.Mock;
+    fetchMock.mockReset().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        models: [
+          { name: 'gemma3:4b', capabilities: ['completion', 'vision'] },
+          { name: 'from-an-older-ollama' },
+          { name: 'nomic-embed-text', capabilities: ['embedding'] },
+          {
+            name: 'gpt-oss:120b-cloud',
+            remote_host: 'https://ollama.com:443',
+            capabilities: ['completion'],
+          },
+        ],
+      }),
+    });
+
+    await expect(listLocalModels()).resolves.toEqual(['gemma3:4b', 'from-an-older-ollama']);
+  });
+});
+
+test.each(['https://api.openai.com', 'https://api.anthropic.com', 'http://localhost:11434'])(
+  'the CSP lets the page connect to %s',
+  url => {
+    const connectSrc = readFileSync('index.html', 'utf8').split('connect-src ')[1].split(';')[0];
+    expect(connectSrc.split(' ')).toContain(url);
+  }
+);

@@ -3,7 +3,7 @@ div
   h3.mb-3 {{ $t('ui.aiSummary.title') }}
 
   b-alert(variant="info" show)
-    | {{ $t('ui.aiSummary.privacy') }}
+    | {{ isLocal ? $t('ui.aiSummary.privacyLocal') : $t('ui.aiSummary.privacy') }}
 
   div.row.mb-3
     div.col-md-4
@@ -18,7 +18,17 @@ div
       b-form-group(:label="$t('ui.aiSummary.provider')" label-class="font-weight-bold")
         b-form-select(v-model="provider" :options="providerOptions" @change="onProviderChange")
 
-  div.row.mb-3
+  div.row.mb-3(v-if="isLocal")
+    div.col-md-6
+      b-form-group(:label="$t('ui.aiSummary.model')" label-class="font-weight-bold")
+        b-form-select(v-model="localModel" :options="localModels" @change="persistConfig")
+        small.text-muted(v-if="loadingLocalModels") {{ $t('common.loading') }}
+        small.text-danger(v-else-if="localModelsProblem")
+          | {{ localModelsProblem }}
+          b-button.p-0.ml-1.align-baseline(size="sm" variant="link" @click="refreshLocalModels")
+            | {{ $t('common.retry') }}
+
+  div.row.mb-3(v-else)
     div.col-md-6
       b-form-group(:label="$t('ui.aiSummary.apiKey')" label-class="font-weight-bold")
         b-form-input(
@@ -51,7 +61,7 @@ div
       b-form-textarea(v-model="userPrompt" rows="3" max-rows="8")
 
   div.mb-4
-    b-button(@click="generate" variant="primary" :disabled="loading || !apiKey || !selectedHost")
+    b-button(@click="generate" variant="primary" :disabled="loading || !isProviderReady || !selectedHost")
       b-spinner.mr-2(v-if="loading" small)
       | {{ loading ? $t('ui.aiSummary.generating') : $t('ui.aiSummary.generate') }}
     b-button.ml-2(
@@ -90,6 +100,7 @@ import {
   loadLLMConfig,
   saveLLMConfig,
   callLLM,
+  listLocalModels,
   type LLMProvider,
 } from '~/util/aiSummary';
 import {
@@ -125,6 +136,7 @@ export default {
   name: 'AISummaryView',
   data() {
     const saved = loadLLMConfig();
+    const savedLocal = saved.provider === 'ollama';
     return {
       bucketsStore: useBucketsStore(),
       categoryStore: useCategoryStore(),
@@ -133,7 +145,11 @@ export default {
       dateRange: 'last7d',
       provider: (saved.provider || 'openai') as LLMProvider,
       apiKey: saved.apiKey || '',
-      model: saved.model || '',
+      model: savedLocal ? '' : saved.model || '',
+      localModel: savedLocal ? saved.model || '' : '',
+      localModels: [] as string[],
+      localModelsProblem: '',
+      loadingLocalModels: false,
       userPrompt: DEFAULT_PROMPT,
       excludeUncategorized: false,
       excludePrivateCategories: true,
@@ -173,7 +189,15 @@ export default {
       return [
         { value: 'openai', text: 'OpenAI' },
         { value: 'anthropic', text: 'Anthropic' },
+        { value: 'ollama', text: `Ollama (${this.$t('ui.aiSummary.onThisComputer')})` },
       ];
+    },
+    isLocal(): boolean {
+      return this.provider === 'ollama';
+    },
+    /** A local provider needs an installed model, a cloud provider an API key. */
+    isProviderReady(): boolean {
+      return Boolean(this.isLocal ? this.localModel : this.apiKey);
     },
     periodDays(): number {
       return this.dateRange === 'last7d' ? 7 : this.dateRange === 'last30d' ? 30 : 90;
@@ -194,8 +218,8 @@ export default {
         host,
         days: this.periodDays,
         provider: this.provider,
-        apiKey: this.apiKey,
-        model: this.model,
+        apiKey: this.isLocal ? '' : this.apiKey,
+        model: this.isLocal ? this.localModel : this.model,
         prompt: this.userPrompt,
         excludeUncategorized: this.excludeUncategorized,
         privateCategories: this.privateCategories,
@@ -232,10 +256,30 @@ export default {
     if (!this.model) {
       this.model = this.defaultModel;
     }
+    if (this.isLocal) await this.refreshLocalModels();
   },
   methods: {
-    onProviderChange() {
-      if (!this.model || Object.values(DEFAULT_MODELS).includes(this.model)) {
+    async refreshLocalModels() {
+      this.localModelsProblem = '';
+      this.loadingLocalModels = true;
+      try {
+        this.localModels = await listLocalModels();
+      } catch {
+        this.localModels = [];
+        this.localModelsProblem = this.$t('ui.aiSummary.ollamaUnreachable');
+        return;
+      } finally {
+        this.loadingLocalModels = false;
+      }
+      if (!this.localModels.includes(this.localModel)) {
+        this.localModel = this.localModels[0] || '';
+      }
+      if (!this.localModel) this.localModelsProblem = this.$t('ui.aiSummary.ollamaNoModels');
+    },
+    async onProviderChange() {
+      if (this.isLocal) {
+        await this.refreshLocalModels();
+      } else if (!this.model || Object.values(DEFAULT_MODELS).includes(this.model)) {
         this.model = this.defaultModel;
       }
       this.persistConfig();
@@ -244,7 +288,7 @@ export default {
       saveLLMConfig({
         provider: this.provider,
         apiKey: this.apiKey,
-        model: this.model,
+        model: this.isLocal ? this.localModel : this.model,
       });
     },
     invalidateInvocation() {
@@ -265,7 +309,11 @@ export default {
         this.error = this.$t('ui.aiSummary.noHost');
         return;
       }
-      if (!this.apiKey.trim()) {
+      if (this.isLocal && !this.localModel) {
+        this.error = this.$t('ui.aiSummary.ollamaNoModels');
+        return;
+      }
+      if (!this.isLocal && !this.apiKey.trim()) {
         this.error = this.$t('ui.aiSummary.apiKeyRequired');
         return;
       }
