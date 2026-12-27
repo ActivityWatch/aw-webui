@@ -124,6 +124,7 @@ div
 
 <script lang="ts">
 import moment from 'moment';
+import { reportHalfTimes } from '~/util/timeInput';
 import { wallTimeInstants } from '~/util/timeperiod';
 import 'vue-awesome/icons/sync';
 import InputDateRange from '~/components/InputDateRange.vue';
@@ -311,6 +312,7 @@ export default {
       this.valueChanged();
     },
     applyRange() {
+      if (reportHalfTimes(this.$el)) return;
       this.mode = 'range';
       this.valueChanged();
     },

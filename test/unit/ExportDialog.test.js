@@ -63,6 +63,25 @@ describe('ExportDialog', () => {
     });
   });
 
+  // Such an input has the value '', like an empty one: the export would contain whole days.
+  test('a half filled time stops the export and says so', async () => {
+    const wrapper = mountDialog({ bucketId: 'b' });
+    await wrapper.setData({ from: '2026-10-26', to: '2026-10-30', format: 'csv' });
+    const time = document.createElement('input');
+    time.type = 'time';
+    const reportValidity = jest.fn(() => false);
+    Object.defineProperties(time, {
+      validity: { value: { badInput: true } },
+      reportValidity: { value: reportValidity },
+    });
+    wrapper.findComponent({ name: 'InputDateRange' }).element.append(time);
+    const event = { preventDefault: jest.fn() };
+    wrapper.vm.submit(event);
+    expect(reportValidity).toHaveBeenCalled();
+    expect(event.preventDefault).toHaveBeenCalled(); // the dialog stays open
+    expect(wrapper.emitted('export')).toBeUndefined();
+  });
+
   test('exports the chosen range and format', async () => {
     const wrapper = mountDialog({ bucketId: 'b' });
     await wrapper.setData({ from: '2026-10-26', to: '2026-10-30', format: 'csv' });
