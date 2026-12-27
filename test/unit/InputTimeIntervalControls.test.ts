@@ -22,7 +22,8 @@ const InputDateStub = {
 
 describe('date range shifts', () => {
   function makeVm(start = null, end = null) {
-    return { start, end, mode: 'range', duration: 0, valueChanged: jest.fn() };
+    const $el = document.createElement('div');
+    return { $el, start, end, mode: 'range', duration: 0, valueChanged: jest.fn() };
   }
 
   test.each([-7, -1, 1, 7])('does not populate an empty range when shifting %i days', days => {
@@ -304,6 +305,31 @@ describe('time interval controls', () => {
     expect(lastRange()[0].format('YYYY-MM-DD HH:mm')).toBe('2026-10-29 09:30');
     expect(lastRange()[1].format('YYYY-MM-DD HH:mm')).toBe('2026-10-30 00:00');
   });
+
+  // Such an input has the value '', like an empty one: the range would be whole days.
+  test.each(['Apply', 'Refresh', 'Jump to today', 'Shift forward one day'])(
+    '%s stops at a half filled time and says so',
+    async action => {
+      create({ allowTime: true });
+      await dates('2026-06-10', '2026-06-11');
+      const time = wrapper.find('input[type="time"]').element;
+      const reportValidity = jest.fn(() => false);
+      Object.defineProperties(time, {
+        validity: { value: { badInput: true }, configurable: true },
+        reportValidity: { value: reportValidity },
+      });
+      const before = wrapper.emitted('input').length;
+      const control = button(action) ?? wrapper.find(`input[aria-label="${action}"]`);
+      await control.trigger('click');
+      expect(reportValidity).toHaveBeenCalledTimes(1);
+      expect(wrapper.emitted('input')).toHaveLength(before);
+      expect([wrapper.vm.start, wrapper.vm.end]).toEqual(['2026-06-10', '2026-06-11']);
+
+      Object.defineProperty(time, 'validity', { value: { badInput: false } });
+      await control.trigger('click');
+      expect(wrapper.emitted('input')).toHaveLength(before + 1);
+    }
+  );
 
   // A range from the URL fills the inputs, which then work as if typed in.
   describe('initial range', () => {
