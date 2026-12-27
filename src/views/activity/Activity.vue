@@ -665,6 +665,8 @@ export default {
       settledDiagnostic: null as { key: string; value: ActivityDiagnostic | null } | null,
       // Force flag handed from a refresh() that deferred to the timeperiod watcher.
       deferredRolloverForce: false,
+      // Retained across the earliest-date lookup until the next Activity load.
+      deferredAllTimeForce: false,
       navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
       periodCategoryError: false,
@@ -1585,6 +1587,9 @@ export default {
         return;
       }
       if (force && this.periodLength === 'all') {
+        // Set before awaiting: the timeperiod watcher can run before this
+        // refresh resumes, and must force its load without repeating the lookup.
+        this.deferredAllTimeForce = true;
         // Cancel the running All time query now rather than after the lookup
         getClient().abort();
         if (await this.loadEarliestDate(true)) {
@@ -1604,6 +1609,8 @@ export default {
         // All time before the earliest date is known; the timeperiod watcher refreshes later
         return;
       }
+      force = force || this.deferredAllTimeForce;
+      this.deferredAllTimeForce = false;
       const queryOptions: QueryOptions = {
         timeperiod: this.timeperiod,
         host: this.host,
