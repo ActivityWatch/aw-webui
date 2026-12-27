@@ -224,12 +224,19 @@ export default {
         savedEvent.data.tags = [...this.tags];
       }
       const loadedEvent = this.loadedEvent;
+      const draft = this.editedEvent;
       const bucketId = this.bucket_id;
       await this.runMutation('save', bucketId, async () => {
         const fresh = await this.readAgain(bucketId, loadedEvent);
         const merged = applyEdits(fresh, loadedEvent, savedEvent);
         // Valid as drafted, but the times were changed elsewhere meanwhile.
-        if (merged.duration < 0) throw new Error(this.$t('ui.eventEditor.endBeforeStart'));
+        if (merged.duration < 0) {
+          // Show the end the server has, so the warning matches what is on screen.
+          if (this.editedEvent === draft) {
+            setTimes(draft, moment(draft.timestamp).valueOf(), endOf(fresh));
+          }
+          throw new Error(this.$t('ui.eventEditor.endBeforeStart'));
+        }
         await this.$aw.replaceEvent(bucketId, merged);
         return merged;
       });

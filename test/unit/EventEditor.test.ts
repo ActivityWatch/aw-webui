@@ -1,5 +1,6 @@
 import { createLocalVue, mount } from '@vue/test-utils';
 import BootstrapVue from 'bootstrap-vue';
+import moment from 'moment';
 
 import EventEditor from '~/components/EventEditor.vue';
 
@@ -137,15 +138,25 @@ describe('EventEditor keeps what the user did not edit', () => {
       getEvent: jest
         .fn()
         .mockResolvedValueOnce(loaded())
-        .mockResolvedValueOnce({ ...loaded(), duration: 30 }), // to 12:00:30.200
+        .mockResolvedValue({ ...loaded(), duration: 30 }), // to 12:00:30.200
     });
     await flush();
+    await showModal(wrapper);
     wrapper.vm.start = '2026-09-10T12:01:00Z';
     await wrapper.vm.save();
     expect($aw.replaceEvent).not.toHaveBeenCalled();
     expect(wrapper.emitted('saved')).toBeUndefined();
     expect(wrapper.vm.error).toBe('The end is before the start. Fix the times to save.');
     expect(wrapper.vm.draftReady).toBe(true);
+    // The draft now shows the end the server has, with the warning, and Save is off.
+    expect(wrapper.vm.end).toBe(moment('2026-09-10T12:00:30.200Z').format());
+    expect(wrapper.vm.endBeforeStart).toBe(true);
+    await wrapper.vm.$nextTick();
+    expect(document.querySelector('[data-testid="end-before-start"]')).not.toBeNull();
+    // Picking a later end then saves.
+    wrapper.vm.end = '2026-09-10T12:03:00Z';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).toHaveBeenCalledTimes(1);
     wrapper.destroy();
     jest.restoreAllMocks();
   });
