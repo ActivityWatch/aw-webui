@@ -178,7 +178,9 @@ export default {
         this.dwellTimer = null;
         // Save first: a display that can't be saved would open again on every page load.
         await this.recordShown();
-        if (this.isPollVisible && !this.hostWasOpened) useNoticesStore().open();
+        // A failed save, or leaving meanwhile, has withdrawn the poll.
+        const notices = useNoticesStore();
+        if (notices.ids.includes(NOTICE_ID) && !this.hostWasOpened) notices.open();
       }, DWELL_MS);
     },
     cancelDwell() {

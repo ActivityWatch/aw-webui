@@ -397,6 +397,20 @@ describe('poll in the host', () => {
     wrapper.destroy();
   });
 
+  test('does not open the host when the poll is gone before the display is saved', async () => {
+    const { wrapper, vm, notices } = await mountPoll();
+    let finishSave: (saved: boolean) => void;
+    vm.saveData = jest.fn(() => new Promise(resolve => (finishSave = resolve)));
+    vm.isPollVisible = true;
+    await wrapper.vm.$nextTick();
+    await jest.advanceTimersByTimeAsync(8000);
+    expect(vm.saveData).toHaveBeenCalledTimes(1);
+    wrapper.destroy();
+    finishSave(true);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(notices.isOpen).toBe(false);
+  });
+
   test('a poll that becomes eligible in the open host is counted at once', async () => {
     const { wrapper, vm, notices } = await mountPoll();
     notices.open();
