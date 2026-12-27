@@ -67,6 +67,7 @@
  */
 
 import {
+  browserSearchQuery,
   analysisContextQuery,
   appQuery,
   browser_appname_regex,
@@ -83,6 +84,7 @@ import {
   multideviceQuery,
   canonicalMultideviceEvents,
   querystr_to_array,
+  serializeCategories,
   replaceOutsideStrings,
 } from '~/queries';
 import type { DesktopQueryParams, MultiQueryParams } from '~/queries';
@@ -693,6 +695,19 @@ describe('querystr_to_array', () => {
     expect(result).toHaveLength(2);
     expect(result[0]).toBe('x = "say \\"hello;world\\"";');
     expect(result[1]).toBe('RETURN = x;');
+  });
+
+  test('does not split a rule with an escaped quote and a semicolon', () => {
+    const rules = serializeCategories([[['Work'], { type: 'regex', regex: '\\"a;b\\"' }]]);
+    const query = 'events = categorize(events, __CATEGORIES__); RETURN = events;';
+    expect(querystr_to_array(replaceOutsideStrings(query, '__CATEGORIES__', rules))).toEqual([
+      `events = categorize(events, ${rules});`,
+      'RETURN = events;',
+    ]);
+    // The marker after such a rule is still outside a string.
+    expect(replaceOutsideStrings(`a = ${rules}; b = MARK;`, 'MARK', '1')).toBe(
+      `a = ${rules}; b = 1;`
+    );
   });
 
   test('filters out empty statements from whitespace-only segments', () => {
@@ -1681,5 +1696,43 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
   test('capability probe query returns a value', () => {
     expect(MERGE_SUBWATCHER_FIELDS_PROBE_QUERY).toMatch(/RETURN\s*=/);
     expect(MERGE_SUBWATCHER_FIELDS_PROBE_QUERY).toContain('merge_subwatcher_fields');
+  });
+});
+
+describe('regexes ending in a backslash', () => {
+  // Both servers read `\"` as an escaped quote, so a literal ending in `\\"` never closes.
+  const regex = 'C:\\\\';
+  const literal = '"C:\\\\(?:)"';
+  const params: DesktopQueryParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    always_active_pattern: regex,
+    categories: [
+      [['Work'], { type: 'regex', regex }],
+      [['Code'], { type: 'regex', regex: '\\bvim\\b' }],
+      [['Empty'], { type: 'none' }],
+    ],
+    filter_categories: [],
+  };
+
+  test('category rules close their literal, and other rules are unchanged', () => {
+    expect(canonicalEvents(params)).toContain(
+      `[[["Work"],{"type":"regex","regex":${literal}}],` +
+        '[["Code"],{"type":"regex","regex":"\\bvim\\b"}],[["Empty"],{"type":"none"}]]'
+    );
+    expect(params.categories[0][1].regex).toBe(regex);
+  });
+
+  test('a rule with a pattern for each field closes each literal', () => {
+    const rules = serializeCategories([
+      [['Work'], { type: 'regex', fields: { title: regex, app: 'vim' } }],
+    ]);
+    expect(rules).toBe(`[[["Work"],{"type":"regex","fields":{"title":${literal},"app":"vim"}}]]`);
+  });
+
+  test('the always-active pattern and browser search close their literal', () => {
+    expect(canonicalEvents(params)).toContain(`filter_keyvals_regex(events, "app", ${literal})`);
+    expect(browserSearchQuery(['web'], regex).join('\n')).toContain('"(?i)C:\\\\(?:)"');
   });
 });

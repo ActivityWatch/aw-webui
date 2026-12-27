@@ -100,7 +100,7 @@ div
 import 'vue-awesome/icons/trash';
 import moment from 'moment';
 import _ from 'lodash';
-import { querystr_to_array, replaceOutsideStrings } from '~/queries';
+import { querystr_to_array, replaceOutsideStrings, serializeCategories } from '~/queries';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
@@ -387,7 +387,7 @@ RETURN = sort_by_duration(merged_events);
       const withCategories = replaceOutsideStrings(
         query,
         '__CATEGORIES__',
-        JSON.stringify(useCategoryStore().classes_for_query)
+        serializeCategories(useCategoryStore().classes_for_query)
       );
       if (withCategories !== query) {
         if (useCategoryStore().classes_for_query.length === 0) {

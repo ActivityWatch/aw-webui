@@ -80,6 +80,7 @@ div
 
 <script lang="ts">
 import moment from 'moment';
+import { serializeCategories } from '~/queries';
 import { getClient } from '~/util/awclient';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
@@ -232,7 +233,7 @@ export default {
         }
 
         const categories = this.categoryStore.classes_for_query;
-        const categoriesStr = JSON.stringify(categories).replace(/\\\\/g, '\\');
+        const categoriesStr = serializeCategories(categories);
         const query = buildBillingQuery(hostsToQuery, categoriesStr);
         const tp = this.getTimeperiod();
 

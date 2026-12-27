@@ -19,17 +19,10 @@ export function replaceOutsideStrings(
 ): string {
   let out = '';
   let inString = false;
-  let inEscape = false;
   for (let i = 0; i < querystr.length; i++) {
     const char = querystr[i];
-    if (inEscape) {
-      out += char;
-      inEscape = false;
-    } else if (char === '\\' && inString) {
-      out += char;
-      inEscape = true;
-    } else if (char === '"') {
-      inString = !inString;
+    if (char === '"') {
+      if (!inString || querystr[i - 1] !== '\\') inString = !inString;
       out += char;
     } else if (!inString && querystr.startsWith(marker, i)) {
       out += replacement;
@@ -48,17 +41,12 @@ export function querystr_to_array(querystr: string): string[] {
   const statements: string[] = [];
   let current = '';
   let inString = false;
-  let inEscape = false;
 
   for (const char of querystr) {
-    if (inEscape) {
-      current += char;
-      inEscape = false;
-    } else if (char === '\\' && inString) {
-      current += char;
-      inEscape = true;
-    } else if (char === '"') {
-      inString = !inString;
+    if (char === '"') {
+      // Same rule as both servers: a quote right after a backslash never closes
+      // the string, even in `\\"`, which a rule like `\"a;b\"` is sent as.
+      if (!inString || !current.endsWith('\\')) inString = !inString;
       current += char;
     } else if (char === ';' && !inString) {
       const trimmed = current.trim();
@@ -79,10 +67,21 @@ function escape_doublequote(s: string) {
   return s.replace(/"/g, '\\"');
 }
 
-// A string literal in the query language cannot end in a backslash: it escapes
-// the closing quote. An empty group ends the pattern without changing its match.
+// Both servers read a backslash before a quote as an escaped quote, so a regex
+// ending in a backslash (`C:\\`) would never close its string literal and the
+// whole query would fail to parse. An empty group matches the same text.
 function querySafePattern(pattern: string) {
   return pattern.endsWith('\\') ? `${pattern}(?:)` : pattern;
+}
+
+// Category rules as a query literal. JSON.stringify doubles backslashes, but the
+// servers don't un-double them, so undo that for regexes like '\w' to work.
+export function serializeCategories(categories: Category[]): string {
+  return JSON.stringify(categories, (key, value) => {
+    if (key === 'regex' && value) return querySafePattern(value);
+    if (key === 'fields' && value) return _.mapValues(value, querySafePattern);
+    return value;
+  }).replace(/\\\\/g, '\\');
 }
 
 // Hostname safe for using as a variable name
@@ -248,14 +247,7 @@ export function canonicalEvents(
   params: DesktopQueryParams | AndroidQueryParams,
   stopwatchExcludeCategories = params.exclude_categories
 ): string {
-  // Needs escaping for regex patterns like '\w' to work (JSON.stringify adds extra unnecessary escaping)
-  const categories_str = params.categories
-    ? JSON.stringify(params.categories, (key, value) => {
-        if (key === 'regex' && value) return querySafePattern(value);
-        if (key === 'fields' && value) return _.mapValues(value, querySafePattern);
-        return value;
-      }).replace(/\\\\/g, '\\')
-    : '';
+  const categories_str = params.categories ? serializeCategories(params.categories) : '';
   // Escaped here, so callers pass the pattern as the user wrote it.
   const always_active_pattern_str =
     isDesktopParams(params) && params.always_active_pattern
@@ -868,7 +860,7 @@ export function browserSearchQuery(browserBuckets: string[], pattern: string): s
   // needs a single backslash, so patterns like '\d' must be un-escaped to match
   // (same treatment as `categories_str` in canonicalEvents).
   // Match window search's ignore_case rule for both URL and title matches.
-  const escapedPattern = JSON.stringify('(?i)' + pattern).replace(/\\\\/g, '\\');
+  const escapedPattern = JSON.stringify('(?i)' + querySafePattern(pattern)).replace(/\\\\/g, '\\');
   let code = 'browser_results = [];';
   // Use numeric indices as variable-name suffixes so every bucket is queried
   // regardless of whether its name matches a known browser — this also handles
