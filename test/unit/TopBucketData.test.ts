@@ -302,6 +302,14 @@ describe('selecting a bucket prefix', () => {
     expect(vm.selectedField).toBe('label');
   });
 
+  test('typing a custom field while no field is chosen yet selects it', () => {
+    const vm = prefixInstance();
+    vm.selectedField = '';
+    vm.customField = 'title';
+    TopBucketData.watch.customField.call(vm);
+    expect(vm.selectedField).toBe('__custom');
+  });
+
   test('a bucket picked by its full name loads whatever device the page is on', async () => {
     mockGetEvents.mockResolvedValue(events('x'));
     const vm = prefixInstance();

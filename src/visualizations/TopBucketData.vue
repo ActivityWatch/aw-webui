@@ -193,6 +193,13 @@ export default {
       this.aggregate();
     },
     customField: function () {
+      // The input also shows while no field is chosen yet (no bucket on the page's
+      // devices); typing there is the user choosing a custom field.
+      if (!this.selectedField) {
+        // The selectedField watcher emits and aggregates.
+        if (this.customField) this.selectedField = '__custom';
+        return;
+      }
       if (this.selectedField === '__custom') {
         this.emitSelection();
         this.aggregate();
