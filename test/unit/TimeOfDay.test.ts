@@ -137,6 +137,20 @@ describe('Time of day view', () => {
     expect(query.mock.calls[0][0][0]).toContain('2026-03-10T06:00');
   });
 
+  test('hour labels keep their minutes when the day starts off the hour', async () => {
+    const query = jest.fn(([period]) => answer(period, []));
+    const { wrapper, pinia } = await mountView(
+      ['laptop'],
+      query,
+      '/time-of-day?days=7&end=2026-03-10'
+    );
+    useSettingsStore(pinia).startOfDay = '04:30:00';
+    await flush();
+
+    expect(wrapper.vm.hours[0]).toBe('04:30');
+    expect(wrapper.vm.hours[1]).toBe('05:30');
+  });
+
   test('a slow answer for the old period does not overwrite the new one', async () => {
     let finishOld;
     const old = { ...editor, timestamp: moment('2026-03-10T10:00').toISOString() };

@@ -251,10 +251,14 @@ export default {
     },
     hours(): string[] {
       const { startOfDay } = this.settingsStore;
+      // Only drop the ":00" when the day really starts on the hour: a start such
+      // as 04:30 (or 04:30:00) keeps its minutes, or every header would name the
+      // wrong hour.
+      const onTheHour = startOfDay.slice(3, 5) === '00';
       const times = Array.from({ length: 24 }, (_, i) =>
         slotTime((i * 60) / SLOT_MINUTES, startOfDay)
       );
-      return times.map(time => (startOfDay.endsWith(':00') ? time.slice(0, 2) : time));
+      return times.map(time => (onTheHour ? time.slice(0, 2) : time));
     },
     filterCategories(): string[][] | null {
       const selected = this.selectedCategory;
