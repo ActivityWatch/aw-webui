@@ -20,6 +20,13 @@ describeWithServer('browser regex matching through the server', () => {
   // silently skipping (e.g. a transient HTTP 500 looks like "unsupported" without this).
   let probeError: Error | null = null;
 
+  // aw-server v0.12.3b18 (the Python floor) can't parse a string that holds both
+  // an escaped quote and a semicolon, e.g. a rule like `\"Draft; v2\"`: it
+  // answers 400 even for the plain query below. That is a limit of the old
+  // server, not of the rule serialization, so the rule is only exercised where
+  // the server accepts it.
+  let supportsSemicolonInEscapedQuote = false;
+
   // Older servers (the supported floor) lack merge_subwatcher_fields; enabling
   // the capability only when the server resolves it keeps this suite green
   // there while still exercising URL enrichment against newer servers.
@@ -56,6 +63,22 @@ describeWithServer('browser regex matching through the server', () => {
     } catch (e) {
       probeError = e instanceof Error ? e : new Error(String(e));
       setSupportsMergeSubwatcherFields(false);
+    }
+  });
+
+  beforeAll(async () => {
+    try {
+      const response = await fetch(`${server}/api/0/query/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          timeperiods: ['2000-01-01T00:00:00Z/2000-01-01T00:00:01Z'],
+          query: ['x = "a\\"; b";', 'RETURN = x;'],
+        }),
+      });
+      supportsSemicolonInEscapedQuote = response.ok;
+    } catch (e) {
+      probeError = e instanceof Error ? e : new Error(String(e));
     }
   });
 
@@ -243,7 +266,9 @@ describeWithServer('browser regex matching through the server', () => {
         categories: [
           [['C'], { type: 'regex', regex: 'C:\\\\' }],
           [['D'], { type: 'regex', regex: 'D:\\\\' }],
-          [['Draft'], { type: 'regex', regex: '(\\"Draft; v2\\")' }],
+          ...(supportsSemicolonInEscapedQuote
+            ? [[['Draft'], { type: 'regex', regex: '(\\"Draft; v2\\")' }]]
+            : []),
         ] as [string[], { type: string; regex: string }][],
         filter_categories: [],
       };
@@ -254,17 +279,21 @@ describeWithServer('browser regex matching through the server', () => {
       const seconds = Object.fromEntries(
         all.window.cat_events.map((e: any) => [e.data.$category.join(' > '), e.duration])
       );
-      expect(seconds).toEqual({ C: 10, D: 10, Draft: 10, Uncategorized: 10 });
+      expect(seconds).toEqual(
+        supportsSemicolonInEscapedQuote
+          ? { C: 10, D: 10, Draft: 10, Uncategorized: 10 }
+          : { C: 10, D: 10, Uncategorized: 20 }
+      );
 
       const [report] = await request('/query/', 'POST', {
         timeperiods,
         query: buildWorkReportQuery(
           [{ host: suffix, window: windowBucket, afk: activeBucket }],
           serializeCategories(params.categories),
-          [['C'], ['Draft']]
+          supportsSemicolonInEscapedQuote ? [['C'], ['Draft']] : [['C']]
         ).split('\n'),
       });
-      expect(report.duration).toBe(20);
+      expect(report.duration).toBe(supportsSemicolonInEscapedQuote ? 20 : 10);
 
       const [active] = await request('/query/', 'POST', {
         timeperiods,
