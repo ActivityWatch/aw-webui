@@ -1,0 +1,149 @@
+import Vue from 'vue';
+import moment from 'moment';
+import VueRouter from 'vue-router';
+import { createLocalVue, mount } from '@vue/test-utils';
+import { createTestingPinia } from '@pinia/testing';
+import TimeOfDayComponent from '~/views/TimeOfDay.vue';
+import { useBucketsStore } from '~/stores/buckets';
+import { useSettingsStore } from '~/stores/settings';
+import { getClient as getClientImpl } from '~/util/awclient';
+
+jest.mock('~/util/awclient', () => ({ getClient: jest.fn() }));
+
+const TimeOfDay: any = TimeOfDayComponent;
+const getClient = getClientImpl as jest.Mock;
+const localVue = createLocalVue();
+localVue.use(VueRouter);
+
+const flush = async () => {
+  for (let i = 0; i < 100; i++) await Promise.resolve();
+  await Vue.nextTick();
+};
+
+const bucket = (host: string, type: string) => ({
+  id: `aw-watcher-${type}_${host}`,
+  type: type === 'window' ? 'currentwindow' : 'afkstatus',
+  hostname: host,
+  device_id: host,
+  last_updated: new Date('2026-12-14T10:00:00Z'),
+  data: {},
+});
+
+const today = moment().hour() < 4 ? moment().subtract(1, 'day') : moment();
+const day = today.format('YYYY-MM-DD');
+
+async function mountView(hosts: string[], query: jest.Mock, path = '/time-of-day') {
+  getClient.mockReturnValue({ query });
+  const router = new VueRouter({ routes: [{ path: '/time-of-day' }, { path: '*' }] });
+  await router.push(path).catch(() => undefined);
+  const pinia = createTestingPinia();
+  useBucketsStore(pinia).buckets = hosts.flatMap(h => [bucket(h, 'window'), bucket(h, 'afk')]);
+  useSettingsStore(pinia).startOfDay = '04:00';
+  const wrapper: any = mount(TimeOfDay, {
+    localVue,
+    router,
+    pinia,
+    mocks: { $t: (key: string) => key },
+    stubs: {
+      'b-button-group': { template: '<div><slot /></div>' },
+      'b-button': { template: '<button @click="$emit(\'click\')"><slot /></button>' },
+      'b-form-select': true,
+      'b-spinner': true,
+      'b-alert': { template: '<div class="alert"><slot /></div>' },
+      icon: true,
+    },
+  });
+  await flush();
+  return { wrapper, router };
+}
+
+const answer = (period: string, events: unknown[]) =>
+  Promise.resolve([period.startsWith(day) ? events : []]);
+
+const editor = {
+  timestamp: moment(`${day}T10:00`).toISOString(),
+  duration: 600,
+  data: { app: 'Editor' },
+};
+
+describe('Time of day view', () => {
+  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => undefined));
+  afterEach(() => jest.restoreAllMocks());
+
+  test('shows one row a day, with the apps of a slot and a link to the day', async () => {
+    const query = jest.fn(([period]) => answer(period, [editor]));
+    const { wrapper } = await mountView(['laptop'], query);
+
+    expect(wrapper.findAll('section')).toHaveLength(1);
+    expect(wrapper.findAll('tbody tr')).toHaveLength(7);
+    const titles = wrapper.findAll('.slot[title]');
+    expect(titles).toHaveLength(1);
+    expect(titles.at(0).attributes('title')).toMatch(/10:00–10:15: 10.*\nEditor: 10/);
+    const last = wrapper.findAll('tbody tr').at(6);
+    expect(last.find('a').attributes('href')).toBe(`#/activity/laptop/day/${day}/view/`);
+  });
+
+  test('puts a grid for all devices first and does not count shared time twice', async () => {
+    const query = jest.fn(([period]) => answer(period, [editor]));
+    const { wrapper } = await mountView(['laptop', 'desktop'], query);
+
+    const totals = wrapper.findAll('tfoot .total').wrappers.map(w => w.text());
+    expect(wrapper.find('h5').text()).toBe('activity.allDevices');
+    expect(totals).toHaveLength(3);
+    expect(new Set(totals).size).toBe(1);
+  });
+
+  test('the period in the URL decides which days are loaded', async () => {
+    const query = jest.fn(([period]) => answer(period, []));
+    const { wrapper, router } = await mountView(
+      ['laptop'],
+      query,
+      '/time-of-day?days=7&end=2026-03-10'
+    );
+    expect(query.mock.calls.map(([[period]]) => period.slice(0, 10))).toEqual([
+      '2026-03-10',
+      '2026-03-09',
+      '2026-03-08',
+      '2026-03-07',
+      '2026-03-06',
+      '2026-03-05',
+      '2026-03-04',
+    ]);
+
+    wrapper.vm.move(-1);
+    await flush();
+    expect(router.currentRoute.query).toEqual({ days: '7', end: '2026-03-03' });
+    expect(query).toHaveBeenCalledTimes(14);
+  });
+
+  test('a slow answer for the old period does not overwrite the new one', async () => {
+    let finishOld;
+    const query = jest.fn(([period]) =>
+      period.startsWith('2026-03-10')
+        ? new Promise(resolve => (finishOld = () => resolve([[editor]])))
+        : Promise.resolve([[]])
+    );
+    const { wrapper } = await mountView(['laptop'], query, '/time-of-day?days=7&end=2026-03-10');
+    wrapper.vm.move(-1);
+    await flush();
+    finishOld();
+    await flush();
+    expect(Object.keys(wrapper.vm.activity).sort()[6]).toBe('2026-03-03');
+    expect(wrapper.vm.loading).toBe(false);
+  });
+
+  test('offers a retry when a query fails, and keeps the days it has', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([[editor]])
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValue([[]]);
+    const { wrapper } = await mountView(['laptop'], query);
+    expect(wrapper.find('.alert').text()).toContain('timeline.loadError');
+    expect(wrapper.findAll('.slot[title]')).toHaveLength(1);
+
+    await wrapper.find('.alert button').trigger('click');
+    await flush();
+    expect(wrapper.find('.alert').exists()).toBe(false);
+  });
+});

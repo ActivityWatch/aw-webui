@@ -14,6 +14,7 @@ export default {
     search: 'Tafuta',
     workReport: 'Ripoti ya Kazi',
     aiSummary: 'Muhtasari wa AI',
+    timeOfDay: 'Wakati wa siku',
     trends: 'Mwelekeo',
     report: 'Ripoti',
     alerts: 'Tahadhari',
@@ -905,6 +906,9 @@ export default {
       description: 'Inaonyesha grafu ya kategoria na mabadiliko yao.',
       maxDepth: 'Kina cha juu cha kategoria',
       excludeUncategorized: 'Ondoa isiyopangwa',
+    },
+    timeOfDay: {
+      help: 'Kila kisanduku ni dakika 15. Kadiri rangi inavyokolea, ndivyo ulivyokuwa hai kwa muda mrefu zaidi. Weka kishale juu ya kisanduku kuona programu, au bofya tarehe kufungua siku hiyo.',
     },
     trends: {
       comparing: 'Inalinganisha',

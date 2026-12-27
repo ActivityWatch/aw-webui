@@ -15,6 +15,7 @@ export default {
     search: '搜尋',
     workReport: '工作報告',
     aiSummary: 'AI 摘要',
+    timeOfDay: '一天中的時段',
     trends: '趨勢',
     report: '報告',
     alerts: '提醒',
@@ -910,6 +911,9 @@ export default {
       description: '顯示分類及其切換關係的關聯圖。',
       maxDepth: '最大分類深度',
       excludeUncategorized: '排除未分類',
+    },
+    timeOfDay: {
+      help: '每格代表 15 分鐘。顏色越深，活躍時間越長。將滑鼠移到格子上可查看應用程式，點選日期可開啟當天。',
     },
     trends: {
       comparing: '比較',

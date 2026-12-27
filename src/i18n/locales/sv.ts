@@ -14,6 +14,7 @@ export default {
     search: 'Sök',
     workReport: 'Arbetsrapport',
     aiSummary: 'AI-sammanfattning',
+    timeOfDay: 'Tid på dygnet',
     trends: 'Trender',
     report: 'Rapport',
     alerts: 'Aviseringar',
@@ -909,6 +910,9 @@ export default {
       description: 'Visar en graf över kategorier och övergångarna mellan dem.',
       maxDepth: 'Max kategoridjup',
       excludeUncategorized: 'Uteslut okategoriserat',
+    },
+    timeOfDay: {
+      help: 'Varje ruta är 15 minuter. Ju starkare färg, desto längre var du aktiv. Håll muspekaren över en ruta för att se apparna, eller klicka på ett datum för att öppna den dagen.',
     },
     trends: {
       comparing: 'Jämför',

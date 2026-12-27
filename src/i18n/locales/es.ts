@@ -14,6 +14,7 @@ export default {
     search: 'Buscar',
     workReport: 'Informe de trabajo',
     aiSummary: 'Resumen con IA',
+    timeOfDay: 'Hora del día',
     trends: 'Tendencias',
     report: 'Informe',
     alerts: 'Alertas',
@@ -907,6 +908,9 @@ export default {
       description: 'Muestra un grafo de las categorías y sus transiciones.',
       maxDepth: 'Profundidad máxima de categoría',
       excludeUncategorized: 'Excluir sin categoría',
+    },
+    timeOfDay: {
+      help: 'Cada celda son 15 minutos. Cuanto más intenso es el color, más tiempo estuviste activo. Pasa el cursor sobre una celda para ver las aplicaciones o haz clic en una fecha para abrir ese día.',
     },
     trends: {
       comparing: 'Comparando',

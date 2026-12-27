@@ -14,6 +14,7 @@ export default {
     search: 'Cari',
     workReport: 'Laporan Kerja',
     aiSummary: 'Ringkasan AI',
+    timeOfDay: 'Waktu dalam sehari',
     trends: 'Tren',
     report: 'Laporan',
     alerts: 'Peringatan',
@@ -898,6 +899,9 @@ export default {
       description: 'Menampilkan grafik kategori beserta transisinya.',
       maxDepth: 'Kedalaman kategori maksimum',
       excludeUncategorized: 'Kecualikan tanpa kategori',
+    },
+    timeOfDay: {
+      help: 'Setiap sel mewakili 15 menit. Makin kuat warnanya, makin lama Anda aktif. Arahkan kursor ke sel untuk melihat aplikasi, atau klik tanggal untuk membuka hari itu.',
     },
     trends: {
       comparing: 'Membandingkan',

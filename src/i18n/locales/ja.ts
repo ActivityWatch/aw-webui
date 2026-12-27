@@ -14,6 +14,7 @@ export default {
     search: '検索',
     workReport: '作業レポート',
     aiSummary: 'AI 要約',
+    timeOfDay: '時間帯',
     trends: 'トレンド',
     report: 'レポート',
     alerts: 'アラート',
@@ -900,6 +901,9 @@ export default {
       description: 'カテゴリとその遷移をグラフで表示します。',
       maxDepth: 'カテゴリの最大階層数',
       excludeUncategorized: '未分類を除外',
+    },
+    timeOfDay: {
+      help: '1マスは15分です。色が濃いほど、アクティブだった時間が長いことを示します。マスにカーソルを合わせるとアプリが表示され、日付をクリックするとその日が開きます。',
     },
     trends: {
       comparing: '比較:',
