@@ -22,7 +22,7 @@ div
 
   div(v-show="show_options")
     h4 {{ $t('search.options') }}
-    aw-query-options(v-model="queryOptions")
+    aw-query-options(:query-options="queryOptions" @input="queryOptions = $event")
 
   div(v-if="status == 'searching'")
     div #[icon(name="spinner" pulse)] {{ $t('ui.search.searching') }}

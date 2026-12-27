@@ -143,7 +143,7 @@ div
     // Same filtered buckets as the timeline, one chronological row per event.
     aw-timeline-event-list(:buckets="buckets", :range="daterange")
   div(v-else-if="buckets !== null")
-    vis-timeline(:buckets="buckets", :categorizedEvents="categorizedEvents", :showRowLabels='true', :queriedInterval="daterange", :swimlane="swimlane", :groupGranularity="timelineGroupGranularity", :updateTimelineWindow='updateTimelineWindow', @event-saved="onEventSaved")
+    vis-timeline(:buckets="buckets", :categorizedEvents="categorizedEvents", :showRowLabels='true', :queriedInterval="daterange", :swimlane="swimlane", :groupGranularity="timelineGroupGranularity", :keepShortEvents="urlRange.keepShort", :updateTimelineWindow='updateTimelineWindow', @event-saved="onEventSaved")
 
     aw-devonly(:reason="$t('ui.devOnly.timelineExperiment')")
       aw-calendar(:buckets="buckets", :categorizedEvents="categorizedEvents")
@@ -201,7 +201,11 @@ export default {
     urlRange() {
       const query = this.$route ? this.$route.query : {};
       const param = value => (typeof value === 'string' ? value : null);
-      return { start: param(query.start), end: param(query.end) };
+      return {
+        start: param(query.start),
+        end: param(query.end),
+        keepShort: query.keepShort === '1',
+      };
     },
     swimlaneOptions() {
       return [

@@ -148,6 +148,8 @@ export default {
     swimlane: { type: String },
     updateTimelineWindow: { type: Boolean },
     groupGranularity: { type: Number, default: 0 },
+    // Show events of one second or less too, as when a link points at one.
+    keepShortEvents: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -216,7 +218,11 @@ export default {
       const granularity = bucket => (bucket.id === CATEGORIZED_ROW ? 0 : seconds);
       return indexTimelineEvents(
         rows,
-        bucket => this.filterShortEvents && bucket.id !== CATEGORIZED_ROW && !granularity(bucket),
+        bucket =>
+          this.filterShortEvents &&
+          !this.keepShortEvents &&
+          bucket.id !== CATEGORIZED_ROW &&
+          !granularity(bucket),
         (bucketId, event) => this.displayEvent(bucketId, event),
         granularity,
         this.expandedGroups
