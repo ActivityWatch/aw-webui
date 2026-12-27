@@ -351,8 +351,15 @@ export default {
           this.activeSetId = this.categoryStore.active_set_ids[0] || 'default';
           return;
         }
-        // Layering and failed saves may already have copied edits into the working sets.
+        // Layering and failed saves may already have copied edits into the working sets,
+        // so reload the persisted sets. That also drops sets created or imported but
+        // never saved; keep the one the user picked, or the switch would silently fail.
+        const picked = this.categoryStore.category_sets.find(s => s.id === setId);
+        const unsavedTarget = picked ? JSON.parse(JSON.stringify(picked)) : undefined;
         await this.resetClasses();
+        if (unsavedTarget && !this.categoryStore.category_sets.some(s => s.id === setId)) {
+          this.categoryStore.category_sets.push(unsavedTarget);
+        }
       }
       this.categoryStore.switchToSet(setId);
     },

@@ -68,7 +68,7 @@ async function renameWork() {
   store.updateClass({ ...store.get_category(['Work']), name: ['Job'] });
   await localVue.nextTick();
   expect(store.classes_unsaved_changes).toBe(true);
-  expect(store.get_category(['Job'])).toBeDefined();
+  expect(store.get_category(['Job']).name).toEqual(['Job']);
 }
 
 async function createSynchronizedEdit(path: 'also apply' | 'failed save') {
@@ -143,8 +143,52 @@ describe.each(['also apply', 'failed save'] as const)('%s synchronized edits', p
 
     expect((wrapper.vm as any).activeSetId).toBe('mine');
     expect(store.active_set_ids[0]).toBe('mine');
-    expect(store.get_category(['Job'])).toBeDefined();
+    expect(store.get_category(['Job']).name).toEqual(['Job']);
     expect(store.classes_unsaved_changes).toBe(true);
     expect(mockSaveCategories).toHaveBeenCalledTimes(callsBefore);
+  });
+});
+
+describe('switching to a set that was never saved', () => {
+  async function chooseSet(id: string) {
+    confirmSpy.mockResolvedValue(true);
+    await wrapper.find('select').setValue(id);
+    await flushUi();
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+  }
+
+  test('an imported set is selected after the confirmed discard', async () => {
+    await mountSettings();
+    store.importSetOnTop('imported', [category('Imp')]);
+    await localVue.nextTick();
+    await renameWork();
+    await chooseSet('imported');
+
+    expect(store.active_set_ids).toEqual(['imported']);
+    expect(store.get_category(['Imp']).name).toEqual(['Imp']);
+    // The discard still drops the rename from the persisted set.
+    expect(store.category_sets.find(set => set.id === 'mine')?.categories[0].name).toEqual([
+      'Work',
+    ]);
+    await clickSave();
+    const [sets, activeIds] =
+      mockSaveCategories.mock.calls[mockSaveCategories.mock.calls.length - 1];
+    expect(activeIds).toEqual(['imported']);
+    expect(sets.map(set => set.id).sort()).toEqual(['b', 'imported', 'mine']);
+  });
+
+  test('a created set is selected after a later set was created', async () => {
+    await mountSettings();
+    (wrapper.vm as any).newSetName = 'x';
+    (wrapper.vm as any).onCreateSetConfirm({ preventDefault: jest.fn() });
+    (wrapper.vm as any).newSetName = 'y';
+    (wrapper.vm as any).onCreateSetConfirm({ preventDefault: jest.fn() });
+    await flushUi();
+    expect(store.active_set_ids).toEqual(['y']);
+    await chooseSet('x');
+
+    expect(store.active_set_ids).toEqual(['x']);
+    expect((wrapper.vm as any).activeSetId).toBe('x');
+    expect(store.category_sets.map(set => set.id)).toEqual(['mine', 'b', 'x']);
   });
 });
