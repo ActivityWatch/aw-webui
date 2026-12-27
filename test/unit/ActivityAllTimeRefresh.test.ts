@@ -55,7 +55,7 @@ test.each(['2020-01-01', '2021-01-01', '2022-01-01'])(
       // The handoff is one-shot: ordinary loads must still reuse their cache.
       await vm.refresh();
       expect(ensureLoaded).toHaveBeenCalledTimes(2);
-      expect(ensureLoaded.mock.calls[1][0].force).toBeFalsy();
+      expect(ensureLoaded.mock.calls[1][0].force).toBeUndefined();
       expect(getDate).toHaveBeenCalledTimes(1);
     } finally {
       vm.$destroy();

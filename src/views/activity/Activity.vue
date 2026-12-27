@@ -1609,8 +1609,10 @@ export default {
         // All time before the earliest date is known; the timeperiod watcher refreshes later
         return;
       }
-      force = force || this.deferredAllTimeForce;
-      this.deferredAllTimeForce = false;
+      if (this.deferredAllTimeForce) {
+        force = true;
+        this.deferredAllTimeForce = false;
+      }
       const queryOptions: QueryOptions = {
         timeperiod: this.timeperiod,
         host: this.host,
