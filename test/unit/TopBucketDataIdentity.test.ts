@@ -9,6 +9,7 @@ jest.mock('~/stores/buckets', () => ({
 
 function aggregate(values: unknown[], field = 'value') {
   const vm = {
+    ...TopBucketData.methods,
     selectedFieldValue: field,
     events: values.map((value, i) => ({ duration: (i + 1) * 60, data: { value } })),
     aggregated: [] as any[],
@@ -85,6 +86,7 @@ test.each(['nested.value', 'data.nested.value'])(
   'nested custom path %s preserves totals',
   field => {
     const vm = {
+      ...TopBucketData.methods,
       selectedFieldValue: field,
       events: [
         { duration: 60, data: { nested: { value: false } } },
