@@ -593,6 +593,7 @@ export default {
     noData: '(no data)',
     unsupportedPeriod: "This feature doesn't support the current time period.",
     missingWatcher: 'This feature is missing data from a required tracking component (watcher).',
+    unknownType: 'This version of ActivityWatch does not know this visualization type.',
     docLink: 'documentation',
     width: 'Width',
     widthAuto: 'Automatic',

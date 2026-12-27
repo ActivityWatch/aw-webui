@@ -40,3 +40,35 @@ describe('sunburst height', () => {
     wrapper.destroy();
   });
 });
+
+describe('unknown visualization type', () => {
+  const mountUnknown = (type: string, editable: boolean) =>
+    shallowMount(SelectableVisualization, {
+      propsData: { id: 3, type, editable },
+      stubs: {
+        'b-alert': { template: '<div class="alert"><slot /></div>' },
+        'b-button': { template: '<button @click="$emit(\'click\')"><slot /></button>' },
+        'b-dropdown': true,
+        'b-dropdown-header': true,
+        'b-dropdown-item': true,
+        icon: true,
+      },
+    });
+
+  test.each(['from_a_newer_version', 'constructor'])('%p shows a message', type => {
+    const store = useActivityStore();
+    store.$patch({ buckets: { loaded: true } } as any);
+    const wrapper = mountUnknown(type, false);
+    expect(wrapper.find('h5').text()).toBe(type);
+    expect(wrapper.findAll('.alert')).toHaveLength(1);
+    expect(wrapper.find('.alert').text()).toContain('does not know this visualization type');
+    wrapper.destroy();
+  });
+
+  test('can be removed while editing', async () => {
+    const wrapper = mountUnknown('from_a_newer_version', true);
+    await wrapper.find('button').trigger('click');
+    expect(wrapper.emitted().onRemove).toEqual([[3]]);
+    wrapper.destroy();
+  });
+});
