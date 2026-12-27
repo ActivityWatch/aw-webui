@@ -172,6 +172,60 @@ describe('SunburstCategories', () => {
       wrapper.destroy();
     });
 
+    test.each(['light', 'dark'])('splits at both slice rims after resizing in %s', async theme => {
+      useSettingsStore().theme = theme as any;
+      // Both halves need a split, in opposite text directions.
+      const color = theme === 'light' ? '#112233' : '#FFEE66';
+      useCategoryStore().load(
+        ['Night', 'Sun'].map(name => ({
+          name: [name],
+          rule: { type: 'none' },
+          data: { color },
+        }))
+      );
+      (SVGElement.prototype as any).getComputedTextLength = () => 80;
+      const wrapper = await mountChart([night(), { name: 'Sun', size: 9 }]);
+      const chart = wrapper.vm.$refs.sunburst as any;
+      try {
+        for (const size of [600, 300]) {
+          // Supply jsdom's missing layout, then use the library's real resize/draw.
+          Object.defineProperty(chart.viewport, 'clientWidth', { configurable: true, value: size });
+          Object.defineProperty(chart.viewport, 'clientHeight', {
+            configurable: true,
+            value: size,
+          });
+          chart.resize();
+          await wrapper.vm.$nextTick();
+          expect(chart.radius).toBe(size / 2);
+          const labels = wrapper
+            .findAll('text.node-info')
+            .wrappers.filter(w => !(w.element as any).__data__.children);
+          expect(labels).toHaveLength(2);
+          expect(labels.map(w => w.attributes('text-anchor')).sort()).toEqual(['end', 'start']);
+          for (const label of labels) {
+            // Its transform starts the label at the inner rim. In user space,
+            // each hard colour stop must therefore land at +/- (outer - inner).
+            const inner = Number(
+              /translate\(([^,]+),0\)/.exec(label.element.getAttribute('transform'))[1]
+            );
+            expect(inner).toBeGreaterThan(0);
+            expect(inner).toBeLessThan(size / 2);
+            const id = /url\(["']?#(.*?)["']?\)/.exec((label.element as SVGElement).style.fill)[1];
+            const gradient = document.getElementById(id);
+            expect(gradient.getAttribute('gradientUnits')).toBe('userSpaceOnUse');
+            expect(inner + Number(gradient.getAttribute('x2'))).toBeCloseTo(size / 2);
+            expect(inner - Number(gradient.getAttribute('x1'))).toBeCloseTo(size / 2);
+          }
+          expect(colors(wrapper)).toMatchObject({
+            Night: theme === 'light' ? split(WHITE, DARK) : split(DARK, WHITE),
+            Sun: theme === 'light' ? split(WHITE, DARK) : split(DARK, WHITE),
+          });
+        }
+      } finally {
+        wrapper.destroy();
+      }
+    });
+
     test('follows new data', async () => {
       const wrapper = await mountChart([{ name: 'Sun', size: 9 }]);
       const owl = { name: 'Owl', parent: ['Night'], size: 9 };
