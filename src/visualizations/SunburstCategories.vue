@@ -32,7 +32,7 @@ import {
 } from 'vue-d3-sunburst';
 import 'vue-d3-sunburst/dist/vue-d3-sunburst.css';
 import { categoryPathLabel, categorySegmentLabel } from '~/util/categoryLabels';
-import { getColorFromCategory } from '~/util/color';
+import { getColorFromCategory, getReadableTextColor } from '~/util/color';
 import { fitLabel, measureText, sunburstLabelFontPx } from '~/util/sunburstLabels';
 
 import { useCategoryStore } from '~/stores/categories';
@@ -91,6 +91,7 @@ export default {
     // plus the library's maxLabelText overflow (minus its 5px text offset).
     // Translates before fitting so truncation measures the text actually shown.
     labelFor: function (node) {
+      this.queueLabelColors();
       const name = categorySegmentLabel(node.data.name);
       const chart = this.$refs.sunburst;
       if (!chart || !chart.scaleY) return name;
@@ -100,6 +101,53 @@ export default {
       const fontPx = sunburstLabelFontPx(node.context.relativeDepth);
       const fontFamily = getComputedStyle(chart.$el).fontFamily;
       return fitLabel(name, maxWidth, s => measureText(s, fontPx, fontFamily));
+    },
+    // The chart asks for its labels on every draw, resize and zoom, and has no
+    // option for their colour, so colour what it drew once it is done.
+    queueLabelColors: function () {
+      if (this.labelColorsQueued) return;
+      this.labelColorsQueued = true;
+      this.$nextTick(() => {
+        this.labelColorsQueued = false;
+        this.colorLabels();
+      });
+    },
+    colorLabels: function () {
+      const chart = this.$refs.sunburst;
+      if (!chart?.vis) return;
+      const { vis, scaleY } = chart;
+      const onPage = getReadableTextColor(this.colorfunc('All'));
+      const labels = vis.selectAll('text.node-info');
+      const onSlice = d => getReadableTextColor(this.colorfunc(this.categoryForColor(d.data)));
+      // An outermost label can run past its slice onto the page. Where the two
+      // need different colours, a gradient with a hard edge switches at the rim.
+      const split = labels.data().filter(d => !d.children && onSlice(d) !== onPage);
+      const id = d => `sunburst-label-${this._uid}-${split.indexOf(d)}`;
+
+      const defs = vis.select('defs');
+      defs.selectAll('linearGradient').remove();
+      split.forEach(d => {
+        // A label starts at x = 0 on the inner rim and runs right, or left on
+        // the left half of the chart, so the gradient covers both directions.
+        const ring = scaleY(d.y1) - scaleY(d.y0);
+        const gradient = defs
+          .append('linearGradient')
+          .attr('id', id(d))
+          .attr('gradientUnits', 'userSpaceOnUse')
+          .attr('x1', -ring)
+          .attr('x2', ring);
+        [onPage, onSlice(d), onSlice(d), onPage].forEach((color, i) => {
+          gradient
+            .append('stop')
+            .attr('offset', i < 2 ? 0 : 1)
+            .attr('stop-color', color);
+        });
+      });
+
+      // Inline !important beats the dark theme's generic `svg text` rule.
+      labels
+        .style('fill', d => (split.includes(d) ? `url(#${id(d)})` : onSlice(d)), 'important')
+        .style('text-shadow', 'none', 'important');
     },
     categoryForColor: function (d) {
       const category = d.parent ? d.parent.concat([d.name]) : [d.name];
