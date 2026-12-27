@@ -228,6 +228,8 @@ export default {
       await this.runMutation('save', bucketId, async () => {
         const fresh = await this.readAgain(bucketId, loadedEvent);
         const merged = applyEdits(fresh, loadedEvent, savedEvent);
+        // Valid as drafted, but the times were changed elsewhere meanwhile.
+        if (merged.duration < 0) throw new Error(this.$t('ui.eventEditor.endBeforeStart'));
         await this.$aw.replaceEvent(bucketId, merged);
         return merged;
       });
