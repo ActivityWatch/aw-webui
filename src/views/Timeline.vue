@@ -143,7 +143,7 @@ div
     // Same filtered buckets as the timeline, one chronological row per event.
     aw-timeline-event-list(:buckets="buckets", :range="daterange")
   div(v-else-if="buckets !== null")
-    vis-timeline(:buckets="buckets", :categorizedEvents="categorizedEvents", :showRowLabels='true', :queriedInterval="daterange", :swimlane="swimlane", :groupGranularity="timelineGroupGranularity", :updateTimelineWindow='updateTimelineWindow', @event-saved="onEventSaved")
+    vis-timeline(:buckets="buckets", :categorizedEvents="categorizedEvents", :showRowLabels='true', :queriedInterval="daterange", :swimlane="swimlane", :groupGranularity="timelineGroupGranularity", :updateTimelineWindow='updateTimelineWindow', @event-saved="refetchEvents", @event-deleted="refetchEvents")
 
     aw-devonly(:reason="$t('ui.devOnly.timelineExperiment')")
       aw-calendar(:buckets="buckets", :categorizedEvents="categorizedEvents")
@@ -317,7 +317,7 @@ export default {
       this.filter_categories = this.filter_categories.filter((_cat, i) => i !== idx);
     },
     // A saved edit changed the server's events, so the cached range is stale.
-    onEventSaved: function () {
+    refetchEvents: function () {
       this.fetchedRange = null;
       this.getBuckets();
     },

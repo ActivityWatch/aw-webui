@@ -7,7 +7,7 @@
       i {{ $t('ui.timeline.bucketsNoEvents') }}
 
     div(v-if="editingEvent")
-      EventEditor(:event="editingEvent" :bucket_id="editingEventBucket" @saved="onEventSaved")
+      EventEditor(:event="editingEvent" :bucket_id="editingEventBucket" @saved="onEventSaved" @deleted="onEventDeleted")
 </template>
 
 <style lang="scss">
@@ -194,7 +194,8 @@ export default {
       },
       editingEvent: null,
       editingEventBucket: null,
-      eventOverrides: {} as Record<string, IEvent>,
+      // Edits not in the fetched events yet; null for a deleted event.
+      eventOverrides: {} as Record<string, IEvent | null>,
       expandedGroups: [] as string[],
       pendingWindowRestore: null as { start: Date; end: Date } | null,
 
@@ -441,20 +442,27 @@ export default {
     openEditor: function () {
       this.$bvModal.show('edit-modal-' + this.editingEvent.id);
     },
-    displayEvent: function (bucketId: string, event: IEvent): IEvent {
-      return this.eventOverrides[`${bucketId}\0${event.id}`] || event;
+    displayEvent: function (bucketId: string, event: IEvent): IEvent | null {
+      const override = this.eventOverrides[`${bucketId}\0${event.id}`];
+      return override === undefined ? event : override;
     },
     onEventSaved: function (event: IEvent, bucketId?: string) {
-      const bucket = bucketId || this.editingEventBucket;
-      const key = `${bucket}\0${event.id}`;
-      this.$set(this.eventOverrides, key, event);
       this.editingEvent = event;
+      this.overrideEvent(event.id, bucketId, event);
+      this.$emit('event-saved', event);
+    },
+    onEventDeleted: function (event: IEvent, bucketId?: string) {
+      this.overrideEvent(event.id, bucketId, null);
+      this.$emit('event-deleted', event);
+    },
+    overrideEvent: function (eventId, bucketId: string | undefined, event: IEvent | null) {
+      const bucket = bucketId || this.editingEventBucket;
+      this.$set(this.eventOverrides, `${bucket}\0${eventId}`, event);
       if (this.timeline) {
         const w = this.timeline.getWindow();
         this.pendingWindowRestore = { start: w.start, end: w.end };
       }
       this.update();
-      this.$emit('event-saved', event);
     },
     onSelect: async function (properties) {
       if (properties.items.length == 0) {

@@ -271,7 +271,7 @@ test('a saved edit refetches the raw buckets for the same range', async () => {
   const edited = buckets();
   edited[0].events = [event(0, 99)];
   mockGetBucketsWithEvents.mockResolvedValueOnce(edited);
-  Timeline.methods.onEventSaved.call(vm);
+  Timeline.methods.refetchEvents.call(vm);
   await vm.bucketsRequest;
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(mockGetBucketsWithEvents).toHaveBeenCalledTimes(2);

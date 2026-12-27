@@ -167,6 +167,7 @@ describe('timeline event editing (#984)', () => {
     const saved = { id: 7, data: { title: 'after' } };
     const emit = jest.fn();
     const vm = {
+      ...VisTimeline.methods,
       editingEventBucket: 'aw-watcher-window_test',
       editingEvent: null,
       eventOverrides: {},
@@ -943,6 +944,37 @@ test('a saved edit replaces the rendered event and keeps the window in place', (
     animation: false,
   });
   expect(vm.pendingWindowRestore).toBeNull();
+});
+
+test('a deleted event disappears at once and the parent is told to refetch', () => {
+  const vm = { ...VisTimeline.data(), ...VisTimeline.methods, $emit: jest.fn() };
+  vm.$set = (target, key, value) => (target[key] = value);
+  VisTimeline.created.call(vm);
+  const bucketId = 'aw-watcher-window_test';
+  const event = id => ({
+    id,
+    timestamp: `2026-09-17T10:0${id}:00Z`,
+    duration: 50,
+    data: { app: 'Code', title: `event ${id}` },
+  });
+  vm.bucketsFromEither = [{ id: bucketId, type: 'currentwindow', events: [event(1), event(2)] }];
+  Object.defineProperty(vm, 'eventIndex', {
+    get: () => VisTimeline.computed.eventIndex.call(vm),
+  });
+  const view = { start: new Date('2026-09-17T10:00:00Z'), end: new Date('2026-09-17T10:05:00Z') };
+  vm.timeline = { getWindow: () => view, setOptions: jest.fn(), setWindow: jest.fn() };
+  vm.update();
+  const shown = () => [...vm.itemEvents.values()].map(item => item.event.id);
+  expect(shown()).toEqual([1, 2]);
+
+  vm.onEventDeleted(event(1), bucketId);
+
+  expect(shown()).toEqual([2]);
+  expect(vm.itemData.getIds()).toHaveLength(1);
+  expect(vm.timeline.setWindow).toHaveBeenLastCalledWith(+view.start, +view.end, {
+    animation: false,
+  });
+  expect(vm.$emit).toHaveBeenCalledWith('event-deleted', event(1));
 });
 
 describe('host row labels', () => {

@@ -68,7 +68,8 @@ function groupTimelineEntries(entries: IndexedEvent[], threshold: number): Index
 export function indexTimelineEvents(
   buckets,
   filterShort: boolean | ((bucket: IBucket) => boolean) = true,
-  displayEvent: (bucketId: string, event: IEvent) => IEvent = (_bucketId, event) => event,
+  // Returns null for an event that must not be shown.
+  displayEvent: (bucketId: string, event: IEvent) => IEvent | null = (_bucketId, event) => event,
   groupingSeconds: number | ((bucket: IBucket) => number) = 0,
   expandedGroups: readonly string[] = []
 ) {
@@ -83,6 +84,7 @@ export function indexTimelineEvents(
     let invalidTimestamp = false;
     (bucket.events || []).forEach((sourceEvent, index) => {
       const event = displayEvent(bucket.id, sourceEvent);
+      if (!event) return;
       if (dropShort && event.duration <= 1) return;
       const start = new Date(event.timestamp).getTime();
       const end = start + event.duration * 1000;
