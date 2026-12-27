@@ -58,6 +58,16 @@ function loadGuard(store: { query_options: QueryOptions | null }): () => boolean
   return () => store.query_options === current && !signal.aborted;
 }
 
+// aw-client caches query results for ended periods for the lifetime of the page.
+// Clear it on explicit refresh so edited, deleted, or newly synced events appear
+// without a full page reload.
+function clearClientQueryCache(): void {
+  const client = getClient() as unknown as { queryCache?: Record<string, unknown> };
+  if (client && client.queryCache && typeof client.queryCache === 'object') {
+    client.queryCache = {};
+  }
+}
+
 // Runs the independent sections of a load in order. A failing section (e.g. a
 // Year-view chunk timing out) does not skip the later ones, which would leave
 // their panels on "Loading…"; the first error is rethrown once all have run,
@@ -566,6 +576,9 @@ export const useActivityStore = defineStore('activity', {
       const bucketsStore = useBucketsStore();
       this.start_loading(query_options);
       const isCurrent = loadGuard(this);
+      if (query_options.force) {
+        clearClientQueryCache();
+      }
       if (!query_options.timeperiod) {
         query_options.timeperiod = dateToTimeperiod(query_options.date, settingsStore.startOfDay);
       }
