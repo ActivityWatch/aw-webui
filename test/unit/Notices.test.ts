@@ -567,6 +567,21 @@ describe('poll in the host', () => {
     wrapper.destroy();
   });
 
+  test('does not ask people who already support ActivityWatch for support', async () => {
+    const { wrapper, vm, notices } = await mountPoll();
+    const { useSettingsStore } = await import('~/stores/settings');
+    useSettingsStore().$patch({ supporter: true });
+    vm.isPollVisible = true;
+    await wrapper.vm.$nextTick();
+    notices.open();
+    await wrapper.find('[data-testid="poll-positive"]').trigger('click');
+    await wrapper.vm.$nextTick();
+    const step = wrapper.find('[data-testid="poll-positive-step"]');
+    expect(step.find('[data-testid="poll-support"]').exists()).toBe(false);
+    expect(step.text()).toContain('ui.userPoll.tellFriends');
+    wrapper.destroy();
+  });
+
   test.each([false, true])(
     'opting out closes the host only when no other notice remains (%s)',
     async otherNotice => {
