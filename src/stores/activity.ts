@@ -1387,7 +1387,9 @@ export const useActivityStore = defineStore('activity', {
           id.startsWith('aw-import-screentime')
         );
         const iosOrAndroidBucket = iosBucketForCategory || this.buckets.android[0];
-        const isAndroid = iosOrAndroidBucket !== undefined;
+        // Desktop first, like the total (load) and ensure_period_category_history.
+        const hasDesktop = this.buckets.window.length > 0 && this.buckets.afk.length > 0;
+        const isAndroid = !hasDesktop && iosOrAndroidBucket !== undefined;
         // ScreenTime (iOS) buckets carry a "title" key; aw-watcher-android buckets do not.
         // Pass isIos so canonicalEvents uses the correct merge keys and titles are preserved.
         const isIosForCategory = !!iosBucketForCategory;
@@ -1398,12 +1400,9 @@ export const useActivityStore = defineStore('activity', {
           ? queries.categoryQuery(multideviceParams)
           : queries.categoryQuery({
               bid_browsers: this.buckets.browser,
-              // The total has no stopwatch time only when it is the Android query,
-              // which a host with desktop watchers never uses.
+              // The Android total (query_android) has no stopwatch time either.
               bid_stopwatch:
-                include_stopwatch &&
-                (!isAndroid || (this.buckets.window.length > 0 && this.buckets.afk.length > 0)) &&
-                this.buckets.stopwatch.length > 0
+                include_stopwatch && !isAndroid && this.buckets.stopwatch.length > 0
                   ? this.buckets.stopwatch[0]
                   : undefined,
               categories,

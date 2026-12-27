@@ -80,7 +80,7 @@ test('leaves stopwatch time out for Android, as the total does', async () => {
   }
 });
 
-test('keeps stopwatch time for a host with desktop watchers and an Android bucket', async () => {
+test('a host with desktop watchers and an Android bucket gets desktop bars with stopwatch time', async () => {
   const { client, store, opts } = setup();
   store.buckets.android = ['aw-watcher-android_host'];
   store.buckets.stopwatch = ['stopwatch_host'];
@@ -90,7 +90,11 @@ test('keeps stopwatch time for a host with desktop watchers and an Android bucke
   await store.query_category_time_by_period({ ...opts, dontQueryInactive: false });
   const codes = query.mock.calls.map(call => (call[1] as string[]).join('\n'));
   expect(codes.length).toBeGreaterThan(0);
-  for (const code of codes) expect(code).toContain('stopwatch_host');
+  for (const code of codes) {
+    expect(code).toContain('stopwatch_host');
+    expect(code).toContain('window_host');
+    expect(code).not.toContain('aw-watcher-android_host');
+  }
 });
 
 test.each([true, false])(
