@@ -65,6 +65,10 @@ export async function callLLM(config: LLMConfig, userMessage: string): Promise<s
         'Content-Type': 'application/json',
         'x-api-key': config.apiKey,
         'anthropic-version': '2023-06-01',
+        // Without this opt-in Anthropic answers browser requests without CORS
+        // headers, so the browser blocks every request. The name warns about
+        // shipping a shared key to visitors; here users enter their own key.
+        'anthropic-dangerous-direct-browser-access': 'true',
       },
       body: JSON.stringify({
         model: config.model || 'claude-haiku-4-5-20251001',
