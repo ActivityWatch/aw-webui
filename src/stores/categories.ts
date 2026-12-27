@@ -546,7 +546,10 @@ export const useCategoryStore = defineStore('categories', {
       // Preserve local edits against the old sets, before replacing any contents.
       syncToPrimarySet(this);
       const primaryId = this.active_set_ids[0];
-      if (id === primaryId) {
+      // Overwrite only an active secondary set (a re-import); never an inactive
+      // set that happens to share the name, or the user's own categories are lost.
+      const clashes = this.category_sets.some(s => s.id === id);
+      if (id === primaryId || (clashes && !this.active_set_ids.includes(id))) {
         do {
           id += '-imported';
         } while (this.category_sets.some(s => s.id === id));
