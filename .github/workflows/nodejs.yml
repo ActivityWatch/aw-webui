@@ -2,14 +2,16 @@ name: Build
 
 on:
   push:
-    branches: [ master ]
+    branches:
+      - master
+      # The merge queue tests each entry on a branch it pushes itself, and that
+      # push starts this workflow. Don't use `merge_group` for it: that event
+      # starts nothing when GITHUB_TOKEN queued the PR, as
+      # dependabot-automerge.yml does, and the entry blocks the queue until it
+      # times out.
+      - gh-readonly-queue/master/**
   pull_request:
     branches: [ master ]
-  # Required for the merge queue: without it the queued commit gets no checks.
-  merge_group:
-    types: [ checks_requested ]
-  # Dispatched by dependabot-automerge.yml after it merges (see there).
-  workflow_dispatch:
 
 # One run per workflow and ref. On PRs a new push cancels the superseded run.
 # On master the running build finishes, and queued intermediates collapse to
@@ -121,7 +123,7 @@ jobs:
     timeout-minutes: 20
 
     # On PRs, run E2E against aw-server-rust master only; keep the full
-    # 3-server matrix on push, merge_group, schedule, and workflow_dispatch.
+    # 3-server matrix on pushes to master and in the merge queue.
     strategy:
       fail-fast: false
       matrix:
