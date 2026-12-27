@@ -2,7 +2,7 @@
 div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !settingsStore.hideUnsupportedVisualizations")
   h5
     icon.handle(name="bars" v-if="editable" style="opacity: 0.6; cursor: grab;")
-    | {{ visualizations[type].title }}
+    | {{ is_known_type ? visualizations[type].title : type }}
   div(v-if="editable").vis-style-dropdown-btn
     b-dropdown.mr-1(size="sm" variant="outline-secondary" right)
       template(v-slot:button-content="")
@@ -23,7 +23,11 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     b-alert.small.px-2.py-1(show variant="warning")
       | {{ $t('visualizations.unsupportedPeriod') }}
 
-  div(v-if="activityStore.buckets.loaded")
+  div(v-if="!is_known_type")
+    b-alert.small.px-2.py-1(show variant="warning")
+      | {{ $t('visualizations.unknownType') }}
+
+  div(v-else-if="activityStore.buckets.loaded")
     // Check data prerequisites
     div(v-if="!has_prerequisites")
       b-alert.small.px-2.py-1(show variant="warning")
@@ -304,8 +308,12 @@ export default {
         },
       };
     },
+    // A view saved by another version, or imported, can hold a type this one doesn't have.
+    is_known_type() {
+      return this.types.includes(this.type);
+    },
     has_prerequisites() {
-      return this.visualizations[this.type].available;
+      return this.is_known_type && this.visualizations[this.type].available;
     },
     isBrowserVis() {
       return ['top_domains', 'top_urls', 'top_browser_titles'].includes(this.type);
