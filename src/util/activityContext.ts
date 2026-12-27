@@ -497,7 +497,7 @@ function formatShare(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-/** Local date and time, e.g. "2026-12-24 04:00". */
+/** Local date and time, e.g. "2026-12-24 04:00". From parts, see `localDateStr`. */
 function localDateTimeStr(iso: string, timezone: string): string {
   const options: Intl.DateTimeFormatOptions = {
     year: 'numeric',
@@ -507,14 +507,16 @@ function localDateTimeStr(iso: string, timezone: string): string {
     minute: '2-digit',
     hourCycle: 'h23',
   };
+  let formatter: Intl.DateTimeFormat;
   try {
-    options.timeZone = timezone;
-    return new Date(iso).toLocaleString('sv-SE', options);
+    formatter = new Intl.DateTimeFormat('en-US', { ...options, timeZone: timezone });
   } catch {
     // Unknown timezone name: use the browser's own.
-    delete options.timeZone;
-    return new Date(iso).toLocaleString('sv-SE', options);
+    formatter = new Intl.DateTimeFormat('en-US', options);
   }
+  const parts: Record<string, string> = {};
+  for (const { type, value } of formatter.formatToParts(new Date(iso))) parts[type] = value;
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 
 function formatRange(range: ActivityContext['range']): string {
