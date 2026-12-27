@@ -86,7 +86,8 @@ export default {
     next();
   },
   beforeRouteLeave(to, _from, next) {
-    const byLink = to.path === '/timeline' && to.query.start;
+    // A search still running is dropped on leaving, and its inputs don't fit the old results.
+    const byLink = to.path === '/timeline' && to.query.start && this.status !== 'searching';
     leftFor = byLink ? to.fullPath : null;
     leftSearch = byLink
       ? _.pick(this, [
