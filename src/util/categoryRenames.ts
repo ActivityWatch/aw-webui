@@ -46,6 +46,12 @@ export function movePath(path: string[], steps: RenameStep[]): string[] {
   return p;
 }
 
+/** Follow a category as aw-notify writes it. */
+export function moveNotifyCategory(category: string, steps: RenameStep[]): string {
+  if (category === AW_NOTIFY_TOTAL) return category;
+  return movePath(category.split(AW_NOTIFY_SEPARATOR), steps).join(AW_NOTIFY_SEPARATOR);
+}
+
 /**
  * Settings that store a category path, with those paths moved along with the renames.
  * Contains only the settings that change.
@@ -70,9 +76,7 @@ export function moveSettingsPaths(
         ? {
             ...notify,
             alerts: moveAlerts(notify.alerts, category =>
-              typeof category === 'string' && category !== AW_NOTIFY_TOTAL
-                ? movePath(category.split(AW_NOTIFY_SEPARATOR), renames).join(AW_NOTIFY_SEPARATOR)
-                : category
+              typeof category === 'string' ? moveNotifyCategory(category, renames) : category
             ),
           }
         : notify,
@@ -83,6 +87,19 @@ export function moveSettingsPaths(
 // Settings each rename has reached. A retry, or a later save that was queued with the
 // same rename, must not move a path twice: after a swap that would undo it.
 const applied = new WeakMap<RenameStep, Set<string>>();
+
+type RenameListener = (steps: RenameStep[]) => void;
+const notifyListeners = new Set<RenameListener>();
+
+/**
+ * Call `listener` with the steps that were just applied to the stored aw-notify setting.
+ * An open form holds its own copy, and saving that would bring the old names back.
+ * Returns a function that stops it.
+ */
+export function onNotifyCategoriesMoved(listener: RenameListener): () => void {
+  notifyListeners.add(listener);
+  return () => notifyListeners.delete(listener);
+}
 
 /** Update the stored goals, hidden categories and notification alerts after a saved rename. */
 export async function saveRenamedPaths(renames: RenameStep[]): Promise<void> {
@@ -115,5 +132,6 @@ export async function saveRenamedPaths(renames: RenameStep[]): Promise<void> {
       }
     }
     for (const r of todo) applied.set(r, (applied.get(r) ?? new Set()).add(key));
+    if (key === AW_NOTIFY_KEY && todo.length > 0) notifyListeners.forEach(l => l(todo));
   }
 }

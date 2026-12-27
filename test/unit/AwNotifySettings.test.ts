@@ -5,17 +5,20 @@ const mockGetEvents = jest.fn();
 const mockCategoryStore = { classes_for_query: [[['Media'], {}]], load: jest.fn() };
 jest.mock('~/stores/categories', () => ({ useCategoryStore: () => mockCategoryStore }));
 const SUGGESTED_ROW = { label: '', category: 'Media', thresholdStr: '45', positive: false };
+const mockGetSettings = jest.fn();
 
 jest.mock('~/util/awclient', () => ({
   getClient: () => ({
     req: { get: mockGet, post: mockPost },
     getBuckets: mockGetBuckets,
     getEvents: mockGetEvents,
+    get_settings: mockGetSettings,
   }),
 }));
 
 import { createLocalVue, enableAutoDestroy, mount, shallowMount } from '@vue/test-utils';
 import BootstrapVue from 'bootstrap-vue';
+import { saveRenamedPaths } from '~/util/categoryRenames';
 import AwNotifySettings from '~/views/settings/AwNotifySettings.vue';
 
 // Desktop switches from aw-notify's NotificationConfig::default().
@@ -757,5 +760,59 @@ describe('AwNotifySettings', () => {
     expect(mockGetBuckets).not.toHaveBeenCalled();
     expect(wrapper.vm.livenessTimer).toBeNull();
     expect(wrapper.find('[data-test="aw-notify-liveness"]').exists()).toBe(false);
+  });
+
+  describe('after a category was renamed in the section above', () => {
+    const storedAlert = (category: string) => ({
+      label: null,
+      category,
+      thresholds_minutes: [30],
+      positive: false,
+    });
+    const rename = () => saveRenamedPaths([{ from: ['Work'], to: ['Job'] }]);
+    const savedAlerts = () => mockPost.mock.calls[mockPost.mock.calls.length - 1][1].alerts;
+    const openForm = async (enabled: boolean) => {
+      const stored = { enabled, alerts: [storedAlert('Work > Code'), storedAlert('All')] };
+      mockGet.mockResolvedValue({ data: stored });
+      mockGetSettings.mockResolvedValue({ 'aw-notify': stored });
+      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      await flushPromises();
+      return wrapper;
+    };
+
+    test('shows the new name, keeps unsaved edits, and saves both', async () => {
+      const wrapper = await openForm(true);
+      wrapper.vm.alerts[0].thresholdStr = '45';
+      wrapper.vm.addAlert();
+      wrapper.vm.alerts[2].category = 'Work';
+
+      await rename();
+      expect(wrapper.vm.alerts.map(row => row.category)).toEqual(['Job > Code', 'All', 'Job']);
+
+      await wrapper.vm.save();
+      expect(savedAlerts().map(a => a.category)).toEqual(['Job > Code', 'All', 'Job']);
+      expect(savedAlerts()[0].thresholds_minutes).toEqual([45]);
+    });
+
+    test('a save with notifications off keeps the new name too', async () => {
+      const wrapper = await openForm(false);
+      await rename();
+      await wrapper.vm.save();
+      expect(savedAlerts()).toEqual([storedAlert('Job > Code'), storedAlert('All')]);
+    });
+
+    test('a rename that could not be stored leaves the form alone', async () => {
+      const wrapper = await openForm(true);
+      mockPost.mockRejectedValueOnce(new Error('offline'));
+      await expect(rename()).rejects.toThrow('offline');
+      expect(wrapper.vm.alerts[0].category).toBe('Work > Code');
+    });
+
+    test('a closed form no longer listens', async () => {
+      const wrapper = await openForm(true);
+      wrapper.destroy();
+      await rename();
+      expect(wrapper.vm.alerts[0].category).toBe('Work > Code');
+    });
   });
 });

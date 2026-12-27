@@ -122,6 +122,7 @@ import {
   parseAwNotifyConfig,
   parseThresholds,
 } from '~/util/aw-notify';
+import { moveNotifyCategory, onNotifyCategoriesMoved, RenameStep } from '~/util/categoryRenames';
 
 const SETTINGS_KEY = 'aw-notify';
 
@@ -187,6 +188,7 @@ export default {
       livenessInFlight: false,
       livenessTimer: null as ReturnType<typeof setInterval> | null,
       destroyed: false,
+      stopFollowingRenames: null as (() => void) | null,
       goalOptions: [
         { text: this.$t('settings.notifications.goalWarning'), value: false },
         { text: this.$t('settings.notifications.goalReached'), value: true },
@@ -216,15 +218,30 @@ export default {
   },
   async mounted() {
     this.categoryStore.load();
+    this.stopFollowingRenames = onNotifyCategoriesMoved(this.followRenames);
     await this.load();
     await this.refreshLiveness();
     this.syncLivenessPolling();
   },
   beforeDestroy() {
     this.destroyed = true;
+    this.stopFollowingRenames?.();
     this.stopLivenessPolling();
   },
   methods: {
+    // The stored alerts were moved along with renamed categories: do the same here, so
+    // that the next save keeps the new names. Other edits in the form stay as they are.
+    followRenames(steps: RenameStep[]) {
+      const move = <T extends { category: string }>(row: T): T => ({
+        ...row,
+        category: moveNotifyCategory(row.category.trim(), steps),
+      });
+      this.alerts = this.alerts.map(move);
+      // Saving while notifications are off writes these back.
+      if (this.config.alerts) {
+        this.config = { ...this.config, alerts: this.config.alerts.map(move) };
+      }
+    },
     // Poll only while the saved config is enabled (the status line is hidden
     // otherwise). mounted() is async, so guard against starting a timer after
     // the component was destroyed mid-load.
