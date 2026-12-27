@@ -286,7 +286,9 @@ export default {
         this.fieldOptions = this.extractFields(this.events);
         if (!this.selectedField && this.fieldOptions.length > 0) {
           this.selectedField = this.fieldOptions[0];
-        } else if (!this.selectedField && this.fieldOptions.length === 0) {
+        } else if (!this.selectedField && bucketIds.length > 0) {
+          // Without a bucket on the page's devices there is nothing to tell yet:
+          // leave the field open for a device that has this watcher.
           this.selectedField = '__custom';
         }
         this.aggregate();

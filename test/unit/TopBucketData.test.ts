@@ -290,6 +290,18 @@ describe('selecting a bucket prefix', () => {
     expect(vm.loading).toBe(false);
   });
 
+  test('a device without the watcher does not settle the field for the others', async () => {
+    mockGetEvents.mockResolvedValue(events('x'));
+    const vm = prefixInstance();
+    vm.selectedField = '';
+    vm.pageHosts = pageHosts('phone');
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('');
+    vm.pageHosts = pageHosts('new');
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('label');
+  });
+
   test('a bucket picked by its full name loads whatever device the page is on', async () => {
     mockGetEvents.mockResolvedValue(events('x'));
     const vm = prefixInstance();
