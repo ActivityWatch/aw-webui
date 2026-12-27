@@ -4,7 +4,7 @@ b-modal(:visible="visible", :title="title", centered,
         :ok-title="$t('common.export')", :ok-disabled="invalid || unresolvable || timeWithoutDate",
         :cancel-title="$t('common.cancel')",
         @show="reset", @ok="submit", @hidden="$emit('close')")
-  input-date-range(:start.sync="from", :end.sync="to",
+  input-date-range(ref="range", :start.sync="from", :end.sync="to",
                    :start-time.sync="fromTime", :end-time.sync="toTime", :allow-time="allowTime", clearable-start)
   p.small.text-muted.mt-2.mb-0 {{ $t('buckets.exportRangeHelp') }}
   b-form-group.mt-3.mb-0(v-if="bucketId", :label="$t('buckets.exportFormat')")
@@ -20,6 +20,7 @@ b-modal(:visible="visible", :title="title", centered,
 <script lang="ts">
 import InputDateRange from '~/components/InputDateRange.vue';
 import { ExportRange, exportRangeBounds } from '~/util/export';
+import { reportHalfTimes } from '~/util/timeInput';
 
 export default {
   name: 'ExportDialog',
@@ -100,7 +101,12 @@ export default {
       if (this.format === 'json' && this.toTime && !this.to) this.to = this.from;
     },
     submit(event) {
-      if (this.invalid || this.unresolvable || this.timeWithoutDate) {
+      if (
+        this.invalid ||
+        this.unresolvable ||
+        this.timeWithoutDate ||
+        reportHalfTimes(this.$refs.range.$el)
+      ) {
         event?.preventDefault?.();
         return;
       }

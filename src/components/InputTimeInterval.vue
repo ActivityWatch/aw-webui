@@ -124,6 +124,7 @@ div
 
 <script lang="ts">
 import moment from 'moment';
+import { reportHalfTimes } from '~/util/timeInput';
 import { wallTimeInstants } from '~/util/timeperiod';
 import 'vue-awesome/icons/sync';
 import InputDateRange from '~/components/InputDateRange.vue';
@@ -305,12 +306,14 @@ export default {
       }
     },
     refresh() {
+      if (reportHalfTimes(this.$el)) return;
       const tmpMode = this.mode;
       this.mode = '';
       this.mode = tmpMode;
       this.valueChanged();
     },
     applyRange() {
+      if (reportHalfTimes(this.$el)) return;
       this.mode = 'range';
       this.valueChanged();
     },
@@ -340,6 +343,7 @@ export default {
       this.valueChanged();
     },
     setToday() {
+      if (reportHalfTimes(this.$el)) return;
       const today = moment().format('YYYY-MM-DD');
       this.start = today;
       this.end = today;
@@ -348,6 +352,7 @@ export default {
     },
     shiftDays(days: number) {
       if (!this.start) return;
+      if (reportHalfTimes(this.$el)) return;
       const newStart = moment(this.start).add(days, 'days').format('YYYY-MM-DD');
       const newEnd = this.end ? moment(this.end).add(days, 'days').format('YYYY-MM-DD') : null;
       this.start = newStart;
