@@ -32,6 +32,9 @@ const bucket = (host: string, type: string) => ({
 const today = moment().hour() < 4 ? moment().subtract(1, 'day') : moment();
 const day = today.format('YYYY-MM-DD');
 
+// Unmounted after each test: a mounted view listens to the window.
+let mounted: any = null;
+
 async function mountView(
   hosts: string[],
   query: jest.Mock,
@@ -47,7 +50,7 @@ async function mountView(
     ...more,
   ];
   useSettingsStore(pinia).startOfDay = '04:00';
-  const wrapper: any = mount(TimeOfDay, {
+  const wrapper: any = (mounted = mount(TimeOfDay, {
     localVue,
     router,
     pinia,
@@ -60,7 +63,7 @@ async function mountView(
       'b-alert': { template: '<div class="alert"><slot /></div>' },
       icon: true,
     },
-  });
+  }));
   await flush();
   return { wrapper, router, pinia };
 }
@@ -76,7 +79,10 @@ const editor = {
 
 describe('Time of day view', () => {
   beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => undefined));
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    mounted.destroy();
+    jest.restoreAllMocks();
+  });
 
   test('shows one row a day, with the apps of a slot and a link to the day', async () => {
     const query = jest.fn(([period]) => answer(period, [editor]));
@@ -135,6 +141,26 @@ describe('Time of day view', () => {
 
     expect(query).toHaveBeenCalledTimes(7);
     expect(query.mock.calls[0][0][0]).toContain('2026-03-10T06:00');
+  });
+
+  test('a tab left open overnight moves on to the new day, and loads it once', async () => {
+    const query = jest.fn(([period]) => answer(period, []));
+    const { wrapper } = await mountView(['laptop'], query);
+    const lastRow = () => wrapper.findAll('tbody tr').at(6).find('a').attributes('href');
+    expect(lastRow()).toContain(`/day/${day}/`);
+
+    // The same day: nothing to load.
+    query.mockClear();
+    window.dispatchEvent(new Event('focus'));
+    await flush();
+    expect(query).not.toHaveBeenCalled();
+
+    const tomorrow = moment(day).add(1, 'day');
+    jest.spyOn(Date, 'now').mockReturnValue(tomorrow.clone().hour(9).valueOf());
+    window.dispatchEvent(new Event('focus'));
+    await flush();
+    expect(lastRow()).toContain(`/day/${tomorrow.format('YYYY-MM-DD')}/`);
+    expect(query).toHaveBeenCalledTimes(7);
   });
 
   test('hour labels keep their minutes when the day starts off the hour', async () => {

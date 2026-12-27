@@ -162,6 +162,7 @@ div
 import 'vue-awesome/icons/arrow-left';
 import 'vue-awesome/icons/arrow-right';
 import moment from 'moment';
+import dateClock from '~/mixins/dateClock';
 import { canonicalEvents, querystr_to_array } from '~/queries';
 import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
@@ -200,12 +201,15 @@ const PERIODS = [7, 30];
 
 export default {
   name: 'TimeOfDay',
+  mixins: [dateClock],
   data() {
     return {
       bucketsStore: useBucketsStore(),
       categoryStore: useCategoryStore(),
       settingsStore: useSettingsStore(),
       periodOptions: PERIODS,
+      // Not computed from the clock: that would rebuild every grid at each tick.
+      today: get_today_with_offset(useSettingsStore().startOfDay),
       selectedCategory: null as string[] | null,
       ready: false,
       loading: false,
@@ -224,7 +228,9 @@ export default {
       const days = Number(this.$route.query.days);
       return PERIODS.includes(days) ? days : PERIODS[0];
     },
-    today(): string {
+    // Moves on in a tab that stays open overnight.
+    clockDay(): string {
+      void this.dateClock;
       return get_today_with_offset(this.settingsStore.startOfDay);
     },
     lastDay(): string {
@@ -283,6 +289,10 @@ export default {
     },
   },
   watch: {
+    // Before periodKey, so that a change of both loads once.
+    clockDay(day: string) {
+      this.today = day;
+    },
     periodKey() {
       this.load();
     },
