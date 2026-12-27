@@ -42,7 +42,7 @@ function mountApp(mocks = {}) {
   return shallowMount(App as any, {
     localVue,
     i18n,
-    mocks: { $route: { meta: {} }, ...mocks },
+    mocks: { $route: { meta: {} }, $router: { onReady: ready => ready() }, ...mocks },
     stubs,
   });
 }
@@ -156,11 +156,38 @@ describe('start page chosen in another browser', () => {
     const replace = jest.fn().mockResolvedValue(undefined);
     const wrapper = mountApp({
       $route: { meta: {}, redirectedFrom, fullPath },
-      $router: { replace },
+      $router: { replace, onReady: ready => ready() },
     });
     await flush();
 
     expect(replace.mock.calls.map(([to]) => to)).toEqual(expected);
+    expect(wrapper.find('#wrapper').exists()).toBe(true);
+    wrapper.destroy();
+  });
+
+  test('waits for the first page when the server answers before it is loaded', async () => {
+    mockGetSettings.mockResolvedValue({ landingpage: '/timeline' });
+    const replace = jest.fn().mockResolvedValue(undefined);
+    let ready: () => void;
+    // vue-router's start route: no redirectedFrom yet.
+    const $route: any = { meta: {}, fullPath: '/' };
+    const wrapper = mountApp({ $route, $router: { replace, onReady: cb => (ready = cb) } });
+    await flush();
+    expect(replace).not.toHaveBeenCalled();
+
+    Object.assign($route, { redirectedFrom: '/', fullPath: '/home' });
+    ready();
+    await flush();
+    expect(replace).toHaveBeenCalledWith('/timeline');
+    wrapper.destroy();
+  });
+
+  test('a first page that fails to load does not leave the app blank', async () => {
+    mockGetSettings.mockResolvedValue({ landingpage: '/timeline' });
+    const wrapper = mountApp({
+      $router: { replace: jest.fn(), onReady: (_ready, failed) => failed(new Error('chunk')) },
+    });
+    await flush();
     expect(wrapper.find('#wrapper').exists()).toBe(true);
     wrapper.destroy();
   });

@@ -105,6 +105,7 @@ import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { isEventArray } from '~/util/queryResult';
+import { withTabLock } from '~/util/tabLock';
 import dateClock from '~/mixins/dateClock';
 import {
   buildSavedQuery,
@@ -200,11 +201,13 @@ RETURN = sort_by_duration(merged_events);
       let attempted: SavedQuery[] | null = null;
       try {
         this.saved_query_error = '';
-        await this.settingsStore.load();
-        // No earlier preset write can still own this optimistic settings state.
-        previous = _.cloneDeep(this.settingsStore.saved_queries || []);
-        attempted = sortSavedQueries(edit(previous));
-        await this.settingsStore.update({ saved_queries: attempted });
+        await withTabLock('saved_queries', async () => {
+          await this.settingsStore.load();
+          // No earlier preset write can still own this optimistic settings state.
+          previous = _.cloneDeep(this.settingsStore.saved_queries || []);
+          attempted = sortSavedQueries(edit(previous));
+          await this.settingsStore.update({ saved_queries: attempted });
+        });
         return true;
       } catch (e) {
         console.error('Failed to save query presets', e);
@@ -280,8 +283,8 @@ RETURN = sort_by_duration(merged_events);
           );
           if (!confirmed) return;
           // Saved again if another tab deleted it in the meantime.
-          await this.persistSavedQueries(current => [
-            ...current.filter(savedQuery => savedQuery.id !== draft.id),
+          await this.persistSavedQueries(stored => [
+            ...stored.filter(savedQuery => savedQuery.id !== draft.id),
             draft,
           ]);
         } finally {

@@ -59,6 +59,13 @@ async function loadApp(vm) {
   await serverStore.getInfo();
   // The start page was picked from this browser's copy of the setting, which is
   // missing or old if the page was chosen elsewhere. Nothing is drawn yet.
+  // The first page is loaded separately, so the router may still be on its way there.
+  await new Promise<void>(resolve => {
+    vm.$router.onReady(
+      () => resolve(),
+      () => resolve()
+    );
+  });
   const { landingpage } = settingsStore;
   if (vm.$route.redirectedFrom === '/' && landingpage && landingpage !== vm.$route.fullPath) {
     // A rejected navigation (e.g. a duplicate) keeps the page that is already open.

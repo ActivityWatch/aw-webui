@@ -471,13 +471,15 @@ export const useSettingsStore = defineStore('settings', {
           console.log('Saving', { [key]: value });
           //console.log('Was:', server_settings[key]);
           //console.log('Now:', value);
+          const body = JSON.stringify(value);
           await client.req.post('/0/settings/' + key, value, {
             headers: {
               'Content-Type': 'application/json',
             },
             // By default axios sends a string that is itself valid JSON unquoted,
-            // which stores the text "2048" as a number.
-            transformRequest: [(data: unknown) => JSON.stringify(data)],
+            // which stores the text "2048" as a number. Ignore the argument: a retry
+            // after a 401 passes the body that was already serialized.
+            transformRequest: [() => body],
           });
         }
       }

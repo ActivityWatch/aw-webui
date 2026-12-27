@@ -136,6 +136,23 @@ test('a view added in another tab is kept, and shown here too', async () => {
   expect(useViewsStore().views).toEqual(settings.views);
 });
 
+test('a view that an earlier settings reload brought in is shown too', async () => {
+  const settings = useSettingsStore();
+  const other = { id: 'other', name: 'Other', elements: [] };
+  // Saving any other setting reloads all of them, but not the list of views.
+  settings.$patch({ views: [...copy(initial), other] });
+  jest.spyOn(settings, 'update').mockImplementation(async ({ views }) => {
+    settings.$patch({ views: copy(views) });
+  });
+  await useViewsStore().saveNewView({ id: 'custom', name: 'Custom', elements: [] });
+  expect(useViewsStore().views.map(v => v.id)).toEqual(['summary', 'other', 'custom']);
+
+  // A view removed here is not brought back by adding another one.
+  useViewsStore().removeView({ view_id: 'other' });
+  await useViewsStore().saveNewView({ id: 'second', name: 'Second', elements: [] });
+  expect(useViewsStore().views.map(v => v.id)).toEqual(['summary', 'custom', 'second']);
+});
+
 test('an id kept only in saved settings (after Restore defaults) cannot be reused', async () => {
   const saved = [...copy(initial), { id: 'custom', name: 'Older custom', elements: [] }];
   useSettingsStore().$patch({ views: copy(saved) });

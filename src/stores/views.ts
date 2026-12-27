@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { set, del } from 'vue';
 import { useSettingsStore } from './settings';
+import { withTabLock } from '~/util/tabLock';
 
 /** Items per row on large screens: 1 = full width, 2 = half, 3 = a third. */
 export type ElementWidth = 1 | 2 | 3;
@@ -212,12 +213,16 @@ export function migrateStoredViews(stored: View[], isAndroid: boolean = onAndroi
 
 interface State {
   views: View[];
+  // Ids this tab has shown. A stored view that is not among them came from elsewhere;
+  // one that is, but is no longer in `views`, was removed here.
+  seenIds: string[];
   saving: boolean;
 }
 
 export const useViewsStore = defineStore('views', {
   state: (): State => ({
     views: [],
+    seenIds: [],
     saving: false,
   }),
   getters: {
@@ -264,7 +269,7 @@ export const useViewsStore = defineStore('views', {
           draft[0].customized = true;
         }
         try {
-          await settingsStore.update({ views: draft });
+          await withTabLock('views', () => settingsStore.update({ views: draft }));
         } catch (error) {
           settingsStore.$patch({ views: confirmed });
           throw error;
@@ -285,28 +290,31 @@ export const useViewsStore = defineStore('views', {
       if (added) this.views.push({ ...view, elements: [] });
       try {
         const settingsStore = useSettingsStore();
-        const known = migrateStoredViews(settingsStore.views).map(v => v.id);
-        // Another tab may have added views since this one loaded the settings.
-        await settingsStore.load();
-        const confirmed = JSON.parse(JSON.stringify(settingsStore.views));
-        const stored = migrateStoredViews(confirmed);
-        // Restore defaults drops custom views from the draft but not from
-        // settings, so the draft alone cannot tell whether the id is free.
-        if (stored.some(v => v.id === view.id)) {
-          throw new Error(`A saved view already uses the id "${view.id}"`);
-        }
-        const draft = [...stored, { ...view, elements: [] }];
-        try {
-          await settingsStore.update({ views: draft });
-        } catch (error) {
-          settingsStore.$patch({ views: confirmed });
-          throw error;
-        }
+        const stored = await withTabLock('views', async () => {
+          // Another tab may have added views since this one loaded the settings.
+          await settingsStore.load();
+          const confirmed = JSON.parse(JSON.stringify(settingsStore.views));
+          const current = migrateStoredViews(confirmed);
+          // Restore defaults drops custom views from the draft but not from
+          // settings, so the draft alone cannot tell whether the id is free.
+          if (current.some(v => v.id === view.id)) {
+            throw new Error(`A saved view already uses the id "${view.id}"`);
+          }
+          const draft = [...current, { ...view, elements: [] }];
+          try {
+            await settingsStore.update({ views: draft });
+          } catch (error) {
+            settingsStore.$patch({ views: confirmed });
+            throw error;
+          }
+          return current;
+        });
         // Show those views here too, or the next layout save would drop them.
         const elsewhere = stored.filter(
-          v => !known.includes(v.id) && !this.views.some(shown => shown.id === v.id)
+          v => !this.seenIds.includes(v.id) && !this.views.some(shown => shown.id === v.id)
         );
         this.views.splice(-1, 0, ...JSON.parse(JSON.stringify(elsewhere)));
+        this.seenIds.push(view.id, ...elsewhere.map(v => v.id));
       } catch (error) {
         if (added) {
           const idx = this.views.findIndex(v => v.id === view.id);
@@ -325,7 +333,10 @@ export const useViewsStore = defineStore('views', {
     loadViews(views: View[]) {
       // Persistence metadata is not part of the editable layout.
       const editable = views.map(({ customized: _customized, ...view }) => view);
-      this.$patch({ views: JSON.parse(JSON.stringify(editable)) });
+      this.$patch({
+        views: JSON.parse(JSON.stringify(editable)),
+        seenIds: editable.map(view => view.id),
+      });
       console.log('Loaded views:', this.views);
     },
     clearViews(this: State) {

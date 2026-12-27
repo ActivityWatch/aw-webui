@@ -381,6 +381,28 @@ describe('settings persistence scope', () => {
     }
   );
 
+  test('a save repeated after a new API key stores the same value', async () => {
+    const { installUnauthorizedHandler } = jest.requireActual('~/util/awclient');
+    let rejected = 0;
+    const http = axios.create({
+      adapter: async config => {
+        const response = { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+        if (!rejected++) {
+          throw Object.assign(new Error('401'), { config, response: { ...response, status: 401 } });
+        }
+        server[config.url.replace('/0/settings/', '')] = JSON.parse(config.data);
+        return response;
+      },
+    });
+    installUnauthorizedHandler({ req: http }, async () => 'new-key');
+    mockPost.mockImplementation((url, value, config) => http.post(url, value, config));
+
+    const views = [{ id: 'summary', name: 'Summary', elements: [] }];
+    await newSession().update({ views });
+    expect(rejected).toBe(2);
+    expect(server.views).toEqual(views);
+  });
+
   test.each([
     [2048, '2048'],
     [true, 'true'],
