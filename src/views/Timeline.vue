@@ -147,7 +147,8 @@ div
 
     aw-devonly(:reason="$t('ui.devOnly.timelineExperiment')")
       aw-calendar(:buckets="buckets", :categorizedEvents="categorizedEvents")
-  div(v-else-if="!loadError")
+  // No range yet means a link asked for one that can't be shown: the control above says why.
+  div(v-else-if="!loadError && daterange !== null")
     h1.aw-loading {{ $t('common.loading') }}
 </template>
 
