@@ -203,8 +203,7 @@ export default {
       discard: 'Verwerfen',
       save: 'Speichern',
       help: 'Regex-basierte Regeln, die sensible Ereignisdaten vor dem Speichern verwerfen oder schwärzen.',
-      settingHelp: 'Regeln werden in der Servereinstellung gespeichert',
-      serverHelp: 'und von aw-server-rust verwendet.',
+      settingHelp: 'Regeln werden in der Servereinstellung {setting} gespeichert.',
       disabledHelp:
         'Lassen Sie den Editor leer oder speichern Sie [], um die Funktion zu deaktivieren.',
       unsavedChanges: 'Sie haben ungespeicherte Änderungen.',
