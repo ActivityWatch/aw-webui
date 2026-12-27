@@ -202,8 +202,8 @@ div
       b-input-group-prepend
         b-button.px-2(:to="{ path: link_prefix + '/' + previousPeriod() + '/' + subview + '/' + currentViewId, query: $route.query }",
                  variant="outline-dark",
-                 :title="$t('activity.previousPeriod', { period: periodLength })",
-                 :aria-label="$t('activity.previousPeriod', { period: periodLength })")
+                 :title="$t('activity.previousPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })",
+                 :aria-label="$t('activity.previousPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })")
           icon(name="arrow-left")
       template(v-if="dateRange")
         input-date.activity-dateinput(
@@ -250,8 +250,8 @@ div
       b-input-group-append
         b-button.px-2(:to="{ path: link_prefix + '/' + nextPeriod() + '/' + subview + '/' + currentViewId, query: $route.query }",
                       :disabled="nextDisabled", variant="outline-dark",
-                      :title="$t('activity.nextPeriod', { period: periodLength })",
-                      :aria-label="$t('activity.nextPeriod', { period: periodLength })")
+                      :title="$t('activity.nextPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })",
+                      :aria-label="$t('activity.nextPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })")
           icon(name="arrow-right")
 
     div.ml-auto
