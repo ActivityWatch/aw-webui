@@ -381,6 +381,21 @@ describe('field after a bucket change', () => {
     await vm.loadEvents(); // e.g. another day with events
     expect(vm.selectedField).toBe('file');
   });
+
+  test('a field chosen while the new bucket had no events is kept', async () => {
+    mockGetEvents.mockResolvedValueOnce([]).mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.emitSelection = jest.fn();
+    vm.refitField = true;
+    await vm.loadEvents();
+    vm.selectedField = '__custom';
+    TopBucketData.watch.selectedField.call(vm);
+    vm.customField = 'data.foo';
+    TopBucketData.watch.customField.call(vm);
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('__custom');
+    expect(fieldMissing(vm)).toBe(true);
+  });
 });
 
 test('a saved field the bucket lacks stays selectable in the field box', () => {

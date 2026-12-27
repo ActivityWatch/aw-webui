@@ -193,11 +193,13 @@ export default {
       this.loadEvents();
     },
     selectedField: function () {
+      this.refitField = false; // Chosen for this bucket
       this.emitSelection();
       this.aggregate();
     },
     customField: function () {
       if (this.selectedField === '__custom') {
+        this.refitField = false;
         this.emitSelection();
         this.aggregate();
       }
