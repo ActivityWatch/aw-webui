@@ -367,6 +367,9 @@ export function canonicalEvents(
         // window time under it out before the hide step could keep it.
         // Two timers can run at once, and union_no_overlap leaves overlap within
         // a list alone. flood with no pulsetime cuts it: the later timer wins.
+        // aw-server v0.14.5 also drops the end of a long timer after a shorter one
+        // inside it (fixed on aw-server-rust and aw-core master); until then the
+        // window events fill that gap, so they set its category.
         // stopwatch_events keeps the full time of each timer for its own list.
         (stopwatch_hide_str ? '' : 'events = union_no_overlap(flood(stopwatch_events, 0), events);')
       : 'stopwatch_events = [];',

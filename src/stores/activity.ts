@@ -1398,9 +1398,12 @@ export const useActivityStore = defineStore('activity', {
           ? queries.categoryQuery(multideviceParams)
           : queries.categoryQuery({
               bid_browsers: this.buckets.browser,
-              // The Android total (query_android) has no stopwatch time either.
+              // The total has no stopwatch time only when it is the Android query,
+              // which a host with desktop watchers never uses.
               bid_stopwatch:
-                include_stopwatch && !isAndroid && this.buckets.stopwatch.length > 0
+                include_stopwatch &&
+                (!isAndroid || (this.buckets.window.length > 0 && this.buckets.afk.length > 0)) &&
+                this.buckets.stopwatch.length > 0
                   ? this.buckets.stopwatch[0]
                   : undefined,
               categories,

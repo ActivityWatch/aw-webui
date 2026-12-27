@@ -80,6 +80,19 @@ test('leaves stopwatch time out for Android, as the total does', async () => {
   }
 });
 
+test('keeps stopwatch time for a host with desktop watchers and an Android bucket', async () => {
+  const { client, store, opts } = setup();
+  store.buckets.android = ['aw-watcher-android_host'];
+  store.buckets.stopwatch = ['stopwatch_host'];
+  store.active.events = [];
+  opts.include_stopwatch = true;
+  const query = jest.spyOn(client, 'query').mockResolvedValue([{ cat_events: [] }]);
+  await store.query_category_time_by_period({ ...opts, dontQueryInactive: false });
+  const codes = query.mock.calls.map(call => (call[1] as string[]).join('\n'));
+  expect(codes.length).toBeGreaterThan(0);
+  for (const code of codes) expect(code).toContain('stopwatch_host');
+});
+
 test.each([true, false])(
   'stopwatch category queries respect include_stopwatch=%s',
   async include => {

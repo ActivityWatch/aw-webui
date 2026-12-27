@@ -1240,6 +1240,9 @@ describe('desktop browser AFK filtering', () => {
   });
 });
 
+// Any union of the raw stopwatch list into events, flooded or not.
+const RAW_STOPWATCH_UNION = /events = union_no_overlap\((flood\()?stopwatch_events\b/;
+
 describe('exclude_categories', () => {
   const categories: any[] = [[['Work'], { type: 'regex', regex: 'vim' }]];
   const desktop: DesktopQueryParams = {
@@ -1315,7 +1318,7 @@ describe('exclude_categories', () => {
       expect(
         q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
       ).toBeGreaterThan(stopwatchHide);
-      expect(q).not.toContain('flood(stopwatch_events, 0)');
+      expect(q).not.toMatch(RAW_STOPWATCH_UNION);
       // Only stopwatch sessions are hidden per host; windows still reserve
       // their priority until the shared hide runs after the host union.
       expect(q.match(/events = exclude_keyvals\(events, "\$category"/g)).toHaveLength(1);
@@ -1532,7 +1535,7 @@ describe('exclude_categories', () => {
     // Union runs after both sides are hidden, never on the raw window events.
     expect(union).toBeGreaterThan(windowHide);
     expect(union).toBeGreaterThan(swHide);
-    expect(q).not.toContain('flood(stopwatch_events, 0)');
+    expect(q).not.toMatch(RAW_STOPWATCH_UNION);
     expect(q).toContain(
       'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
     );
@@ -1637,7 +1640,7 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
     expect(clipIdx).toBeGreaterThan(hideIdx);
     expect(stopwatchHideIdx).toBeGreaterThan(clipIdx);
     expect(unionIdx).toBeGreaterThan(stopwatchHideIdx);
-    expect(query).not.toContain('flood(stopwatch_events, 0)');
+    expect(query).not.toMatch(RAW_STOPWATCH_UNION);
   });
 
   test('omits browser enrichment when categorization is disabled', () => {
