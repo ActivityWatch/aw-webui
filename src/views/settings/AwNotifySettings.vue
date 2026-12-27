@@ -193,10 +193,14 @@ export default {
     // The tray toggle stores only `enabled`. aw-notify takes what is missing from its own
     // config file, which this page cannot read, so the form may not show what is active.
     usesModuleConfig(): boolean {
-      if (!this.config.enabled) return false;
+      // Judge the form, not the saved flag: turning notifications on from a saved
+      // `{ enabled: false }` must warn before Save replaces the daemon's own reminders.
+      if (!this.enabled) return false;
       const keys = ['alerts'];
-      // The other options are for the desktop module only.
-      if (!this.$isAndroid) keys.push(...this.notificationOptions.map(option => option.key));
+      // The other options, and the HTTP port, are for the desktop module only.
+      if (!this.$isAndroid) {
+        keys.push(...this.notificationOptions.map(option => option.key), 'http_port');
+      }
       return keys.some(key => this.config[key] === undefined);
     },
     livenessClass(): string {

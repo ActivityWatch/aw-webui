@@ -60,7 +60,8 @@ describe('AwNotifySettings', () => {
       const checkbox = wrapper.find(`[data-testid="${key}"]`);
       expect(checkbox.exists()).toBe(true);
       expect(checkbox.element.checked).toBe(NOTIFICATION_DEFAULTS[key]);
-      await checkbox.setChecked(false);
+      // Flip away from the default so the edit, not the default, reaches the payload.
+      await checkbox.setChecked(!NOTIFICATION_DEFAULTS[key]);
     }
     const port = wrapper.find('[data-testid="http_port"]');
     expect(port.element.value).toBe('0');
@@ -69,7 +70,7 @@ describe('AwNotifySettings', () => {
     expect(mockPost).toHaveBeenLastCalledWith(
       '/0/settings/aw-notify',
       expect.objectContaining({
-        hourly_checkins: false,
+        hourly_checkins: true,
         new_day_greetings: false,
         server_monitoring: false,
         productivity_score: false,
@@ -286,6 +287,31 @@ describe('AwNotifySettings', () => {
 
     await wrapper.vm.save();
     expect(mockPost.mock.calls[0][1]).toMatchObject({ alerts, hourly_checkins: true });
+  });
+
+  test('a stored setting without http_port still says aw-notify uses its own config', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        enabled: true,
+        alerts: [],
+        hourly_checkins: false,
+        new_day_greetings: true,
+        server_monitoring: true,
+        productivity_score: true,
+      },
+    });
+    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    await flushPromises();
+    expect(wrapper.vm.usesModuleConfig).toBe(true);
+  });
+
+  test('turning on a saved disabled setting warns before Save replaces the daemon config', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: false } });
+    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    await flushPromises();
+    expect(wrapper.vm.usesModuleConfig).toBe(false);
+    wrapper.vm.enabled = true;
+    expect(wrapper.vm.usesModuleConfig).toBe(true);
   });
 
   test('on Android the desktop options do not count as missing', async () => {
