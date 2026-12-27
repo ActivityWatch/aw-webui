@@ -26,6 +26,10 @@ updates:
       # Babel 8 needs @babel/core 8, which @vue/cli-plugin-babel 5 doesn't support.
       - dependency-name: "@babel/*"
         update-types: ["version-update:semver-major"]
+      # vis-timeline 7 doesn't accept version 3, so npm refuses to install it.
+      # vis-timeline 8 does: update both together.
+      - dependency-name: "propagating-hammerjs"
+        update-types: ["version-update:semver-major"]
 
   # Maintain submodule versions
   - package-ecosystem: "gitsubmodule"
