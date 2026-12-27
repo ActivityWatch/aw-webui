@@ -8,7 +8,7 @@ function billing(dateRange: string, startOfDay: string) {
     ...Billing.methods,
     settingsStore: { startOfDay },
     dateRange,
-    queriedPeriod: '',
+    queriedDays: null,
     categoryRows: [],
     totalAmount: 0,
     totalDuration: 0,
@@ -70,8 +70,17 @@ describe('billed period names its last day, not the day after', () => {
 
   test('the period of the last calculation is shown, not the one now selected', () => {
     const vm = billing('last7d', '04:00');
-    const at = (day: string) => moment(`${day}T04:00:00`).format();
-    vm.queriedPeriod = `${at('2026-11-01')}/${at('2026-12-01')}`;
+    vm.queriedDays = ['2026-11-01', '2026-11-30'];
     expect(Billing.computed.periodLabel.call(vm)).toBe('Nov 1 – Nov 30, 2026');
+  });
+
+  // In America/Nuuk 23:30 on 28 March 2026 does not exist and becomes 00:30 on the
+  // 29th. Run with TZ=America/Nuuk to see it; elsewhere this is an ordinary day.
+  test('a clock change that moves the end past midnight adds no day', () => {
+    jest.useFakeTimers().setSystemTime(moment('2026-03-28T12:00:00').toDate());
+    const vm = billing('thisMonth', '23:30');
+    expect(Billing.computed.periodLabel.call(vm)).toBe('Mar 1 – Mar 27, 2026');
+    vm.exportCSV();
+    expect(vm.downloadFile.mock.calls[0][0]).toContain('# Period: 2026-03-01 to 2026-03-27\n');
   });
 });

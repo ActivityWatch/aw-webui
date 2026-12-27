@@ -134,6 +134,8 @@ const PIXELS_PER_WHEEL_PAGE = 800;
 // Above this many new items in view, add them with the window moved off them.
 const MAX_ITEMS_ADDED_IN_VIEW = 100;
 
+const DEFAULT_ZOOM_MAX = 1000 * 60 * 60 * 24 * 31 * 3; // about three months in milliseconds
+
 export default {
   components: {
     EventEditor,
@@ -158,7 +160,7 @@ export default {
       hostNested: false,
       options: {
         zoomMin: 1000 * 60, // 10min in milliseconds
-        zoomMax: 1000 * 60 * 60 * 24 * 31 * 3, // about three months in milliseconds
+        zoomMax: DEFAULT_ZOOM_MAX,
         stack: false,
         tooltip: {
           followMouse: true,
@@ -731,6 +733,8 @@ export default {
       if (bounds) {
         this.options.min = bounds[0];
         this.options.max = bounds[1];
+        // vis-timeline cuts a window wider than zoomMax down to its middle part.
+        this.options.zoomMax = Math.max(DEFAULT_ZOOM_MAX, bounds[1] - bounds[0]);
       }
       if (bounds || (parkWindow && restoreMax !== undefined)) {
         this.timeline.setOptions(this.options);
