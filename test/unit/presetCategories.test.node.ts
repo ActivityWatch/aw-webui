@@ -288,6 +288,33 @@ describe('mergeCategorySets', () => {
     expect(mergeCategorySets(sets).map(c => c.name)).toEqual([['Work>Email']]);
   });
 
+  test('keeps two categories with the same name from one set', () => {
+    const merged = mergeCategorySets([
+      {
+        id: 'default',
+        categories: [
+          { name: ['Work'], rule: { type: 'regex', regex: 'aaa' } },
+          { name: ['Work'], rule: { type: 'regex', regex: 'bbb' } },
+        ],
+      },
+    ]);
+    expect(merged.map(c => c.rule.regex)).toEqual(['aaa', 'bbb']);
+  });
+
+  test('a same-named category in one set still loses to an earlier set', () => {
+    const merged = mergeCategorySets([
+      { id: 'a', categories: [{ name: ['Work'], rule: { type: 'regex', regex: 'from-a' } }] },
+      {
+        id: 'b',
+        categories: [
+          { name: ['Work'], rule: { type: 'regex', regex: 'b1' } },
+          { name: ['Work'], rule: { type: 'regex', regex: 'b2' } },
+        ],
+      },
+    ]);
+    expect(merged.map(c => c.rule.regex)).toEqual(['from-a']);
+  });
+
   test('empty input yields no categories', () => {
     expect(mergeCategorySets([])).toEqual([]);
   });
