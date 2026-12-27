@@ -43,15 +43,14 @@ div
             th {{ $t('extraViews.search.duration') }}
             th URL
             th {{ $t('extraViews.search.title') }}
-            th
         tbody
           tr(v-for="e in browserEvents" :key="e.id || e.timestamp")
             td {{ e.timestamp | shortdate }} {{ e.timestamp | shorttime }}
             td {{ e.duration | friendlyduration }}
             td
               a(:href="e.data.url" target="_blank" rel="noopener") {{ e.data.url }}
-            td {{ e.data.title }}
-            td.text-nowrap
+            td
+              div {{ e.data.title }}
               router-link(:to="timelineLink(e)") {{ $t('extraViews.search.showInTimeline') }}
 
     div(v-if="status !== 'searching' && events && events.length === 0 && (!browserEvents || browserEvents.length === 0)")
