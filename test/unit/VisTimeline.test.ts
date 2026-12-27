@@ -454,7 +454,6 @@ describe('VisTimeline scroll bounds (#996)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: [dayStart, dayEnd],
-      updateTimelineWindow: undefined,
       ...overrides,
     };
     VisTimeline.created.call(vm);
@@ -497,7 +496,7 @@ describe('VisTimeline scroll bounds (#996)', () => {
     expect(vm.options.zoomMax).toBe(defaultZoomMax);
   });
 
-  test('bounds scrolling to the queried interval without updateTimelineWindow', () => {
+  test('bounds scrolling to the queried interval', () => {
     const vm = makeVm();
 
     vm.update();
@@ -542,20 +541,6 @@ describe('VisTimeline scroll bounds (#996)', () => {
     expect(vm.timeline.setWindow).toHaveBeenCalledWith(
       nextStart.valueOf(),
       nextEnd.valueOf(),
-      expect.anything()
-    );
-  });
-
-  test('also resets the visible window when updateTimelineWindow is set', () => {
-    const vm = makeVm({ updateTimelineWindow: true });
-
-    vm.update();
-
-    expect(vm.options.min).toBe(dayStart.valueOf());
-    expect(vm.options.max).toBe(dayEnd.valueOf());
-    expect(vm.timeline.setWindow).toHaveBeenCalledWith(
-      dayStart.valueOf(),
-      dayEnd.valueOf(),
       expect.anything()
     );
   });
@@ -1087,7 +1072,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     const set = (ts: string) => {
@@ -1116,7 +1100,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     vm.bucketsFromEither = [
@@ -1148,7 +1131,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     vm.timeline = {
@@ -1223,7 +1205,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     vm.bucketsFromEither = [
@@ -1260,7 +1241,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     const set = (duration: number) => {
@@ -1298,7 +1278,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     const set = (duration: number) => {
@@ -1338,7 +1317,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     const set = (duration: number) => {
@@ -1391,7 +1369,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
         ...VisTimeline.methods,
         showRowLabels: false,
         queriedInterval: undefined,
-        updateTimelineWindow: undefined,
       };
       VisTimeline.created.call(vm);
       const { Range: VisRange } = jest.requireActual(

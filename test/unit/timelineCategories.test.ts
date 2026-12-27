@@ -262,9 +262,8 @@ test('merging preserves real gaps, category boundaries, and immutable source dat
   expect(uncategorized[0].data.$category).toEqual(['Uncategorized']);
 });
 
-test('an edit or delete refetches the raw buckets and keeps the zoom', async () => {
+test('an edit or delete refetches the raw buckets', async () => {
   const vm = context();
-  vm.updateTimelineWindow = true; // as after opening the page or changing the date
   vm.getBuckets = Timeline.methods.getBuckets.bind(vm);
   await vm.getBuckets();
   await vm.getBuckets();
@@ -277,7 +276,6 @@ test('an edit or delete refetches the raw buckets and keeps the zoom', async () 
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(mockGetBucketsWithEvents).toHaveBeenCalledTimes(2);
   expect(vm.buckets[0].events[0].duration).toBe(99);
-  expect(vm.updateTimelineWindow).toBe(false);
 });
 
 test('mergeCategoryIntervals joins touching intervals whose microsecond timestamps truncate unevenly', () => {

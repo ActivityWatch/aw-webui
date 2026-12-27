@@ -166,7 +166,6 @@ export default {
     queriedInterval: { type: Array },
     showQueriedInterval: { type: Boolean },
     swimlane: { type: String },
-    updateTimelineWindow: { type: Boolean },
     groupGranularity: { type: Number, default: 0 },
   },
   data() {
@@ -540,7 +539,7 @@ export default {
           // if the caller doesn't want the visible window reset (e.g. the Daily
           // Timeline on the Activity page, see #996).
           let boundsChanged = false;
-          if (this.queriedInterval || this.updateTimelineWindow) {
+          if (this.queriedInterval) {
             // vis-timeline doesn't re-clamp the visible window when min/max
             // change, so a view left zoomed into the previous day would stay out
             // of range. Reset the window when the bounds move, but keep the
@@ -588,7 +587,7 @@ export default {
                 windowIsAutoFit || (touchedPrevious && (winEnd < start || winStart > end));
             }
           }
-          if (this.updateTimelineWindow || boundsChanged || rangeChanged || !this.hasInitialRange) {
+          if (boundsChanged || rangeChanged || !this.hasInitialRange) {
             this.hasInitialRange = true;
             nextWindow = fitWindow(start, end, zoomMin, zoomMax);
           }
