@@ -373,6 +373,18 @@ describe('Search query failure isolation and request ownership', () => {
     expect(vm.status).toBeNull();
   });
 
+  test('treats an empty query response as no matches', async () => {
+    mockBuckets.bucketsBrowser.mockReturnValue([]);
+    const vm = searchVm(jest.fn().mockResolvedValue([]));
+
+    await Search.methods.search.call(vm);
+
+    expect(vm.events).toEqual([]);
+    expect(vm.browserEvents).toEqual([]);
+    expect(vm.error).toBe('');
+    expect(vm.status).toBeNull();
+  });
+
   test('skips the browser request when no browser buckets exist', async () => {
     mockBuckets.bucketsBrowser.mockReturnValue([]);
     const query = jest.fn().mockResolvedValue([[windowEvent]]);
@@ -435,7 +447,27 @@ describe('Search query failure isolation and request ownership', () => {
     expect(vm.status).toBeNull();
   });
 
-  test('deletes selected events ten at a time and refreshes the search', async () => {
+  test('invalidates cached query results when refreshing after deletion', async () => {
+    mockBuckets.bucketsBrowser.mockReturnValue([]);
+    const query = jest.fn().mockResolvedValue([[hit('fresh')]]);
+    const vm = searchVm(query);
+    const queryCache: Record<string, unknown> = {};
+    Object.assign(vm.$aw, { queryCache });
+
+    await Search.methods.search.call(vm);
+    const [timeperiods, queryLines] = query.mock.calls[0];
+    const cacheKey = JSON.stringify({ timeperiod: timeperiods[0], query: queryLines });
+    queryCache[cacheKey] = [[hit('stale')]];
+    query.mockClear();
+
+    await Search.methods.search.call(vm, true);
+
+    expect(queryCache).not.toHaveProperty(cacheKey);
+    expect(query.mock.calls[0][2]).toEqual({ cache: false });
+    expect(vm.events[0].data.title).toBe('fresh');
+  });
+
+  test('deletes selected events ten at a time and keeps them removed', async () => {
     const events = Array.from({ length: 11 }, (_, id) => ({
       ...browserEvent,
       id,
@@ -468,7 +500,7 @@ describe('Search query failure isolation and request ownership', () => {
     await deletion;
 
     expect(vm.browserEvents).toHaveLength(0);
-    expect(vm.search).toHaveBeenCalledTimes(1);
+    expect(vm.search).toHaveBeenCalledWith(true);
     expect(vm.deleteRemaining).toBe(0);
   });
 

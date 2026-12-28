@@ -73,6 +73,17 @@ import 'vue-awesome/icons/spinner';
 import 'vue-awesome/icons/angle-double-down';
 import 'vue-awesome/icons/angle-double-up';
 
+function invalidateQueryCache(client: object, timeperiods: string[], queries: string[][]) {
+  // aw-client does not expose a cache invalidation method.
+  const cache = Reflect.get(client, 'queryCache');
+  if (!cache) return;
+  for (const timeperiod of timeperiods) {
+    for (const query of queries) {
+      Reflect.deleteProperty(cache, JSON.stringify({ timeperiod, query }));
+    }
+  }
+}
+
 export default {
   name: 'Search',
   data() {
@@ -101,7 +112,7 @@ export default {
     this.searchSequence++;
   },
   methods: {
-    search: async function () {
+    search: async function (forceRefresh = false) {
       const sequence = ++this.searchSequence;
       // A submission owns its inputs even if the form changes during bucket loading.
       const pattern = this.pattern;
@@ -137,18 +148,25 @@ export default {
         }
 
         if (sequence !== this.searchSequence) return;
+        if (forceRefresh) {
+          invalidateQueryCache(this.$aw, timeperiods, [
+            windowQueryArray,
+            ...(browserQueryArray.length ? [browserQueryArray] : []),
+          ]);
+        }
+        const queryOptions = forceRefresh ? { cache: false } : undefined;
 
         // Each source can fail independently (e.g. a browser-only host has no
         // window/AFK buckets). Keep successful matches and report partial failures.
         const errors: string[] = [];
         const results = await Promise.all([
-          this.$aw.query(timeperiods, windowQueryArray).catch(e => {
+          this.$aw.query(timeperiods, windowQueryArray, queryOptions).catch(e => {
             console.error('Window search failed', e);
             errors.push(`Window search: ${e.response?.data?.message ?? String(e)}`);
             return null;
           }),
           browserQueryArray.length > 0
-            ? this.$aw.query(timeperiods, browserQueryArray).catch(e => {
+            ? this.$aw.query(timeperiods, browserQueryArray, queryOptions).catch(e => {
                 console.error('Browser search failed', e);
                 errors.push(`Browser search: ${e.response?.data?.message ?? String(e)}`);
                 return null;
@@ -160,14 +178,14 @@ export default {
 
         // Every window hit carries the synthetic `searched` category the query
         // uses for filtering; it is not a real category, so drop it from results.
-        const windowResults = results[0] ? results[0][0] : [];
+        const windowResults = results[0]?.[0] ?? [];
         const windowEvents = windowResults.map(e => ({
           ...e,
           data: _.omit(e.data, '$category'),
           _bucket_id: this.windowBucketId,
         }));
         this.events = _.orderBy(windowEvents, ['timestamp'], ['desc']);
-        const browserResults = results[1] ? results[1][0] : [];
+        const browserResults = results[1]?.[0] ?? [];
         const browserEventBuckets = browserResults.length
           ? await Promise.all(
               this.browserBucketIds.map(async bucketId => {
@@ -286,13 +304,11 @@ export default {
               String(failure.reason);
           }
         }
+        if (!deletionError) await this.search(true);
       } catch (e) {
         deletionError = e?.response?.data?.message ?? e?.message ?? String(e);
-      }
-      try {
-        if (deletionError) this.error = deletionError;
-        else await this.search();
       } finally {
+        if (deletionError) this.error = deletionError;
         this.deletingEventsFor = null;
         this.deleteRemaining = 0;
       }
