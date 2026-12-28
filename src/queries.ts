@@ -84,6 +84,13 @@ export function serializeCategories(categories: Category[]): string {
   }).replace(/\\\\/g, '\\');
 }
 
+// Category paths as a query literal. JSON.stringify doubles backslashes, but
+// the servers only unescape `\"` and leave `\\` as-is, so undo that doubling
+// to match serializeCategories.
+export function serializeCategoryPaths(paths: string[][]): string {
+  return JSON.stringify(paths).replace(/\\\\/g, '\\');
+}
+
 // Hostname safe for using as a variable name
 export function safeHostname(hostname: string): string {
   return hostname.replace(/[^a-zA-Z0-9_]/g, '');
@@ -253,17 +260,17 @@ export function canonicalEvents(
     isDesktopParams(params) && params.always_active_pattern
       ? escape_doublequote(querySafePattern(params.always_active_pattern))
       : undefined;
-  const cat_filter_str = JSON.stringify(params.filter_categories);
+  const cat_filter_str = serializeCategoryPaths(params.filter_categories);
   const hide_str =
     params.exclude_categories && params.exclude_categories.length > 0
-      ? JSON.stringify(params.exclude_categories)
+      ? serializeCategoryPaths(params.exclude_categories)
       : '';
 
   // Multidevice defers shared window filters until after the host union, but
   // hidden stopwatch sessions must never replace the window time below them.
   const stopwatch_hide_str =
     stopwatchExcludeCategories && stopwatchExcludeCategories.length > 0
-      ? JSON.stringify(stopwatchExcludeCategories)
+      ? serializeCategoryPaths(stopwatchExcludeCategories)
       : '';
 
   // For simplicity, we assume that bid_window and bid_android are exchangeable (note however it needs special treatment)
@@ -429,7 +436,7 @@ export function canonicalEvents(
 // hand time to another category. Hide runs before show, as in canonicalEvents.
 function multideviceHide(params: MultiQueryParams, target: string): string {
   return params.exclude_categories && params.exclude_categories.length > 0
-    ? `${target} = exclude_keyvals(${target}, "$category", ${JSON.stringify(
+    ? `${target} = exclude_keyvals(${target}, "$category", ${serializeCategoryPaths(
         params.exclude_categories
       )});`
     : '';
@@ -437,7 +444,7 @@ function multideviceHide(params: MultiQueryParams, target: string): string {
 
 function multideviceShow(params: MultiQueryParams, target: string): string {
   return params.filter_categories && params.filter_categories.length > 0
-    ? `${target} = filter_keyvals(${target}, "$category", ${JSON.stringify(
+    ? `${target} = filter_keyvals(${target}, "$category", ${serializeCategoryPaths(
         params.filter_categories
       )});`
     : '';

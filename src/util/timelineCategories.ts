@@ -1,5 +1,10 @@
 import _ from 'lodash';
-import { canonicalEvents, querystr_to_array, BaseQueryParams } from '~/queries';
+import {
+  canonicalEvents,
+  querystr_to_array,
+  serializeCategoryPaths,
+  BaseQueryParams,
+} from '~/queries';
 import { IEvent } from './interfaces';
 
 interface TimelineBucket {
@@ -61,7 +66,9 @@ export function categoryTimelineQuery(
       ],
       _.isEqual
     );
-    queries.push(`events = filter_keyvals(events, "$category", ${JSON.stringify(selected)});`);
+    queries.push(
+      `events = filter_keyvals(events, "$category", ${serializeCategoryPaths(selected)});`
+    );
   }
   queries.push('RETURN = sort_by_timestamp(events);');
   return querystr_to_array(queries.join('\n'));
