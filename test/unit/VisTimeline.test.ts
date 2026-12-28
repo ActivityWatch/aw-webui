@@ -391,6 +391,58 @@ test('panning preserves item IDs and editing uses the original bucket and event'
   expect(vm.groupData.getIds()).toEqual(['afk-host']);
 });
 
+test('zooming reuses the loaded items until the window leaves them or is half as wide', () => {
+  const vm = { ...VisTimeline.data(), ...VisTimeline.methods };
+  VisTimeline.created.call(vm);
+  const base = new Date('2020-01-01T00:00:00Z').getTime();
+  // One event of 5 s every 10 s, for 1000 s.
+  const events = Array.from({ length: 100 }, (_, i) => ({
+    id: i + 1,
+    timestamp: new Date(base + i * 10000).toISOString(),
+    duration: 5,
+    data: { status: 'not-afk' },
+  }));
+  vm.bucketsFromEither = [{ id: 'afk-host', type: 'afkstatus', events }];
+  vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+  let view = [0, 0];
+  const zoomTo = (from: number, to: number) => {
+    view = [base + from * 1000, base + to * 1000];
+    vm.update(false);
+  };
+  vm.timeline = {
+    getWindow: () => ({ start: new Date(view[0]), end: new Date(view[1]) }),
+    setOptions: jest.fn(),
+    setWindow: jest.fn(),
+  };
+  const loadedInWindow = () => {
+    const starts = vm.itemData.get().map(item => item.start);
+    return events
+      .map(e => new Date(e.timestamp).getTime())
+      .filter(start => start >= view[0] && start < view[1])
+      .every(start => starts.includes(start));
+  };
+
+  zoomTo(400, 600);
+  expect(vm.itemData.length).toBeLessThan(events.length);
+  const changed = jest.fn();
+  vm.itemData.on('*', changed);
+  zoomTo(420, 580);
+  zoomTo(360, 640);
+  expect(changed).not.toHaveBeenCalled();
+  expect(loadedInWindow()).toBe(true);
+
+  // Out of the loaded range: load more.
+  zoomTo(300, 700);
+  expect(changed).toHaveBeenCalled();
+  expect(loadedInWindow()).toBe(true);
+
+  // Far in: let go of the rest.
+  const before = vm.itemData.length;
+  zoomTo(480, 520);
+  expect(vm.itemData.length).toBeLessThan(before);
+  expect(loadedInWindow()).toBe(true);
+});
+
 describe('VisTimeline scroll bounds (#996)', () => {
   const dayStart = moment('2026-09-24T00:00:00Z');
   const dayEnd = moment(dayStart).add(1, 'day');
@@ -793,14 +845,14 @@ describe('panning within the rendered buffer', () => {
     }
   );
 
-  test('syncs every zoom even when the viewport fits inside the old buffer', () => {
+  test('reuses the buffer for zooms inside it, and refills once the window is half as wide', () => {
     const vm = makeVm();
     const originalItems = vm.items;
     move(vm, 11000, 19000);
-    expect(vm.items).not.toBe(originalItems);
-    const zoomedItems = vm.items;
     move(vm, 10000, 20000);
-    expect(vm.items).not.toBe(zoomedItems);
+    expect(vm.items).toBe(originalItems);
+    move(vm, 13000, 17000);
+    expect(vm.items).not.toBe(originalItems);
   });
 
   test('data and swimlane refreshes bypass buffer reuse', () => {
