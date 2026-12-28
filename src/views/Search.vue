@@ -32,24 +32,21 @@ div
 
     div(v-if="events && events.length > 0")
       h5 {{ $t('extraViews.search.windowEvents') }} ({{ events.length }})
-      aw-selectable-eventview(:events="events")
+      aw-selectable-eventview(
+        :events="events",
+        deletable,
+        @delete="deleteEvent($event, 'window')",
+        @delete-selected="deleteSelectedEvents($event, 'window')"
+      )
 
     div(v-if="browserEvents && browserEvents.length > 0")
       h5 {{ $t('extraViews.search.browserEvents') }} ({{ browserEvents.length }})
-      table.table.table-sm.table-hover
-        thead
-          tr
-            th {{ $t('extraViews.search.timestamp') }}
-            th {{ $t('extraViews.search.duration') }}
-            th URL
-            th {{ $t('extraViews.search.title') }}
-        tbody
-          tr(v-for="e in browserEvents" :key="e.id || e.timestamp")
-            td {{ e.timestamp | shortdate }} {{ e.timestamp | shorttime }}
-            td {{ e.duration | friendlyduration }}
-            td
-              a(:href="e.data.url" target="_blank" rel="noopener") {{ e.data.url }}
-            td {{ e.data.title }}
+      aw-selectable-eventview(
+        :events="browserEvents",
+        deletable,
+        @delete="deleteEvent($event, 'browser')",
+        @delete-selected="deleteSelectedEvents($event, 'browser')"
+      )
 
     div(v-if="status !== 'searching' && events && events.length === 0 && (!browserEvents || browserEvents.length === 0)")
       p.text-muted {{ $t('extraViews.search.noResults') }}
@@ -82,6 +79,8 @@ export default {
       status: null,
       error: '',
       searchSequence: 0,
+      windowBucketId: null,
+      browserBucketIds: [],
 
       // Options
       show_options: false,
@@ -115,14 +114,16 @@ export default {
         });
         windowQuery += '; RETURN = events;';
         const windowQueryArray = querystr_to_array(windowQuery);
+        const bucketsStore = useBucketsStore();
+        this.windowBucketId = bucketsStore.desktopBucketIds(hostname).bid_window;
 
         // Look up browser buckets for this host. A failure here (e.g. the bucket
         // list cannot be loaded) must not block the window-only search.
         let browserQueryArray: string[] = [];
         try {
-          const bucketsStore = useBucketsStore();
           await bucketsStore.ensureLoaded();
           const browserBuckets = bucketsStore.bucketsBrowser(hostname);
+          this.browserBucketIds = browserBuckets;
           browserQueryArray = browserSearchQuery(browserBuckets, pattern);
         } catch (e) {
           console.error('Failed to load browser buckets for search', e);
@@ -153,14 +154,58 @@ export default {
         // Every window hit carries the synthetic `searched` category the query
         // uses for filtering; it is not a real category, so drop it from results.
         const windowResults = results[0] ? results[0][0] : [];
-        const windowEvents = windowResults.map(e => ({ ...e, data: _.omit(e.data, '$category') }));
+        const windowEvents = windowResults.map(e => ({
+          ...e,
+          data: _.omit(e.data, '$category'),
+          _bucket_id: this.windowBucketId,
+        }));
         this.events = _.orderBy(windowEvents, ['timestamp'], ['desc']);
         const browserResults = results[1] ? results[1][0] : [];
+        const browserEventBuckets = await Promise.all(
+          this.browserBucketIds.map(async bucketId => {
+            try {
+              const events = await this.$aw.getEvents(bucketId, {
+                start: moment(start).format(),
+                end: moment(stop).format(),
+                limit: -1,
+              });
+              return [bucketId, events];
+            } catch (e) {
+              console.error(`Failed to load events for ${bucketId}`, e);
+              return [bucketId, []];
+            }
+          })
+        );
+        const browserEventsWithBuckets = browserResults.map(e => {
+          let bucketEvents: any[] = [];
+          let bucketId: string | null = null;
+          for (const [candidateBucketId, candidateEvents] of browserEventBuckets as [string, any[]][]) {
+            const match =
+              candidateEvents.find(candidate => candidate.id === e.id) ||
+              candidateEvents.find(
+                candidate =>
+                  moment(candidate.timestamp).valueOf() === moment(e.timestamp).valueOf() &&
+                  candidate.data?.url === e.data?.url &&
+                  candidate.data?.title === e.data?.title
+              );
+            if (match) {
+              bucketId = candidateBucketId;
+              bucketEvents = [match];
+              break;
+            }
+          }
+          const sourceEvent = bucketEvents[0];
+          return {
+            ...e,
+            id: sourceEvent?.id ?? e.id,
+            _bucket_id: bucketId,
+          };
+        });
         // An event can match the pattern in both its url and title, which the
         // query concatenates into two entries; dedup by event ID so each
         // database record appears at most once.
         this.browserEvents = _.orderBy(
-          _.uniqBy(browserResults, (e: any) => e.id),
+          _.uniqBy(browserEventsWithBuckets, (e: any) => `${e._bucket_id}:${e.id}`),
           ['timestamp'],
           ['desc']
         );
@@ -178,6 +223,49 @@ export default {
         .subtract(1, 'week')
         .format('YYYY-MM-DD');
       this.search();
+    },
+    async deleteEvent(event, type) {
+      const bucketId = event._bucket_id;
+      if (!bucketId || event.id == null) {
+        this.error = 'Could not determine the event bucket or ID.';
+        return;
+      }
+      if (!window.confirm('Delete this event permanently?')) return;
+      try {
+        await this.$aw.deleteEvent(bucketId, event.id);
+        if (type === 'window') {
+          this.events = this.events.filter(e => e !== event);
+        } else {
+          this.browserEvents = this.browserEvents.filter(e => e !== event);
+        }
+      } catch (e) {
+        this.error = e.response?.data?.message ?? String(e);
+      }
+    },
+    async deleteSelectedEvents(events, type) {
+      if (!window.confirm(`Delete ${events.length} event(s) permanently?`)) return;
+      try {
+        await Promise.all(
+          events.map(event => {
+            if (!event._bucket_id || event.id == null) {
+              throw new Error('Could not determine the event bucket or ID.');
+            }
+            return this.$aw.deleteEvent(event._bucket_id, event.id);
+          })
+        );
+        const deletedKeys = events.map(event => `${event._bucket_id || ''}:${event.id}`);
+        if (type === 'window') {
+          this.events = this.events.filter(
+            event => !deletedKeys.includes(`${event._bucket_id || ''}:${event.id}`)
+          );
+        } else {
+          this.browserEvents = this.browserEvents.filter(
+            event => !deletedKeys.includes(`${event._bucket_id || ''}:${event.id}`)
+          );
+        }
+      } catch (e) {
+        this.error = e.response?.data?.message ?? String(e);
+      }
     },
   },
 };

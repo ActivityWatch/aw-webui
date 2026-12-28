@@ -62,7 +62,12 @@ div
 
     hr
 
-    aw-selectable-eventview(:events="events")
+    aw-selectable-eventview(
+      :events="events",
+      deletable,
+      @delete="deleteEvent",
+      @delete-selected="deleteSelectedEvents"
+    )
 
     hr
 
@@ -167,7 +172,12 @@ export default {
           querystr_to_array(query)
         );
         if (generation !== this.generation) return;
-        const events = _.orderBy(data[0], ['timestamp'], ['desc']);
+        const bucketId = this.bucketsStore.desktopBucketIds(options.hostname).bid_window;
+        const events = _.orderBy(
+          data[0].map(event => ({ ...event, _bucket_id: bucketId })),
+          ['timestamp'],
+          ['desc']
+        );
         const datasets = reportChartDatasets(events, period, classes);
         this.result = { events, datasets, period };
         this.error = '';
@@ -195,6 +205,22 @@ export default {
         .subtract(1, 'week')
         .format('YYYY-MM-DD');
       this.generate();
+    },
+    deleteEvent: async function (event) {
+      if (!window.confirm('Delete this event permanently?')) return;
+      await getClient().deleteEvent(event._bucket_id, event.id);
+      this.result = { ...this.result, events: this.result.events.filter(e => e !== event) };
+    },
+    deleteSelectedEvents: async function (events) {
+      if (!window.confirm(`Delete ${events.length} event(s) permanently?`)) return;
+      await Promise.all(events.map(event => getClient().deleteEvent(event._bucket_id, event.id)));
+      const keys = events.map(event => `${event._bucket_id}:${event.id}`);
+      this.result = {
+        ...this.result,
+        events: this.result.events.filter(
+          event => !keys.includes(`${event._bucket_id}:${event.id}`)
+        ),
+      };
     },
   },
 };

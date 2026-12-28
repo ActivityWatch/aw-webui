@@ -41,12 +41,21 @@ div
       textarea.form-control(v-model="query_code", @keypress.ctrl.enter="query()" style="font-family: monospace", rows=10)
     div.form-inline
       div.form-group
-        button.btn.btn-success(type="button", @click="query()") {{ $t('ui.query.run') }}
+        button.btn.btn-success(type="button", @click="query()", :disabled="query_loading")
+          b-spinner.mr-2(v-if="query_loading", small)
+          | {{ query_loading ? $t('common.loading') : $t('ui.query.run') }}
       span(v-if="!error", style="padding-left: 1em;") {{eventcount_str}}
 
   hr
 
-  aw-selectable-eventview(v-show="!error", :events="events", :event_type="event_type")
+  aw-selectable-eventview(
+    v-show="!error",
+    :events="events",
+    :event_type="event_type",
+    deletable,
+    @delete="deleteEvent",
+    @delete-selected="deleteSelectedEvents"
+  )
 
   b-modal(
     v-model="showSaveQueryModal"
@@ -102,6 +111,7 @@ import _ from 'lodash';
 import { querystr_to_array, replaceOutsideStrings, serializeCategories } from '~/queries';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
+import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
 import { isEventArray } from '~/util/queryResult';
 import dateClock from '~/mixins/dateClock';
@@ -149,6 +159,7 @@ RETURN = sort_by_duration(merged_events);
       events: [],
       error: '',
       query_request: null,
+      query_loading: false,
       saved_query_error: '',
       selected_saved_query_id: '',
       startdate: today.format('YYYY-MM-DD'),
@@ -378,32 +389,39 @@ RETURN = sort_by_duration(merged_events);
       // Even a submission that fails local validation supersedes pending requests.
       const request = {};
       this.query_request = request;
+      this.query_loading = true;
       let query = this.query_code;
 
-      // Replace the magic string `__CATEGORIES__` in query text with the latest
-      // category rule. Only occurrences outside quoted literals are placeholders:
-      // a query may legitimately search for the marker's own text.
-      const withCategories = replaceOutsideStrings(
-        query,
-        '__CATEGORIES__',
-        serializeCategories(useCategoryStore().classes_for_query)
-      );
-      if (withCategories !== query) {
-        if (useCategoryStore().classes_for_query.length === 0) {
-          this.error = '__CATEGORIES__ was used in query but no categories have been defined yet.';
-          return;
-        }
-        query = withCategories;
-      }
-
-      // the aw-client expects an array of commands with whitespace cleaned up
-      query = querystr_to_array(query as string);
-      const timeperiods = [moment(this.startdate).format() + '/' + moment(this.enddate).format()];
-
       try {
-        const data = await this.$aw.query(timeperiods, query);
+        // Replace the magic string `__CATEGORIES__` in query text with the latest
+        // category rule. Only occurrences outside quoted literals are placeholders:
+        // a query may legitimately search for the marker's own text.
+        const withCategories = replaceOutsideStrings(
+          query,
+          '__CATEGORIES__',
+          serializeCategories(useCategoryStore().classes_for_query)
+        );
+        if (withCategories !== query) {
+          if (useCategoryStore().classes_for_query.length === 0) {
+            this.error = '__CATEGORIES__ was used in query but no categories have been defined yet.';
+            return;
+          }
+          query = withCategories;
+        }
+
+        // the aw-client expects an array of commands with whitespace cleaned up
+        const queryArray = querystr_to_array(query as string);
+        const timeperiods = [moment(this.startdate).format() + '/' + moment(this.enddate).format()];
+
+        const data = await this.$aw.query(timeperiods, queryArray);
         if (this.query_request !== request) return;
         this.events = data[0];
+        const bucketsStore = useBucketsStore();
+        await bucketsStore.ensureLoaded();
+        const windowBuckets = bucketsStore.bucketsWindow('');
+        if (windowBuckets.length > 0 && /\b(?:query_bucket|find_bucket)\([^)]*aw-watcher-window_/i.test(query)) {
+          this.events = this.events.map(event => ({ ...event, _bucket_id: windowBuckets[0] }));
+        }
         this.error = '';
       } catch (e) {
         if (this.query_request !== request) return;
@@ -412,7 +430,24 @@ RETURN = sort_by_duration(merged_events);
           e?.message ||
           (typeof e === 'string' ? e : '') ||
           this.$t('ui.query.requestError');
+      } finally {
+        if (this.query_request === request) this.query_loading = false;
       }
+    },
+    deleteEvent: async function (event) {
+      if (!event._bucket_id || event.id == null) {
+        this.error = 'This query result cannot be mapped to a bucket for deletion.';
+        return;
+      }
+      if (!window.confirm('Delete this event permanently?')) return;
+      await this.$aw.deleteEvent(event._bucket_id, event.id);
+      this.events = this.events.filter(e => e !== event);
+    },
+    deleteSelectedEvents: async function (events) {
+      if (!window.confirm(`Delete ${events.length} event(s) permanently?`)) return;
+      await Promise.all(events.map(event => this.$aw.deleteEvent(event._bucket_id, event.id)));
+      const keys = events.map(event => `${event._bucket_id}:${event.id}`);
+      this.events = this.events.filter(event => !keys.includes(`${event._bucket_id}:${event.id}`));
     },
   },
 };
