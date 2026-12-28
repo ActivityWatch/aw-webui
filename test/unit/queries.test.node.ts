@@ -352,7 +352,7 @@ describe('browser_appname_regex', () => {
   });
 });
 
-describe('Zen matching in generated query', () => {
+describe('Firefox fork matching in generated query', () => {
   const params = {
     bid_window: 'aw-watcher-window_testhost',
     bid_afk: 'aw-watcher-afk_testhost',
@@ -418,20 +418,55 @@ describe('Zen matching in generated query', () => {
         expect(toRegex(zenMatch?.[1] ?? '').test(name)).toBe(true);
       }
       expect(query).toContain('"app.zen_browser.zen"');
-      expect(query).toContain('events_firefox_zen = union_no_overlap(events_zen, events_firefox);');
-      expect(query).toContain('browser_events = concat(browser_events, events_firefox_zen);');
+      expect(query).toContain('events_firefox = union_no_overlap(events_zen, events_firefox);');
+      expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
       expect(query).not.toContain('browser_events = concat(browser_events, events_zen);');
-      expect(query).not.toContain('browser_events = concat(browser_events, events_firefox);');
-      expect(query.indexOf('events_firefox_zen = union_no_overlap')).toBeGreaterThan(
+      expect(query.indexOf('events_firefox = union_no_overlap')).toBeGreaterThan(
         query.indexOf('events_zen = filter_period_intersect')
       );
-      expect(query.indexOf('events_firefox_zen = union_no_overlap')).toBeGreaterThan(
+      expect(query.indexOf('events_firefox = union_no_overlap')).toBeGreaterThan(
         query.indexOf('events_firefox = filter_period_intersect')
       );
     } else {
       expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
-      expect(query).not.toContain('events_firefox_zen');
+      expect(query).not.toContain('union_no_overlap');
     }
+  });
+
+  // The extension keeps the name it first detected, so a Floorp that ran the extension
+  // before it knew Floorp still writes to the firefox bucket (aw-watcher-web#181).
+  test.each(['Floorp', 'floorp', 'floorp.exe', 'one.ablaze.floorp'])(
+    'the firefox bucket matches the Floorp window %s',
+    name => {
+      expect(toRegex(browser_appname_regex.firefox).test(name)).toBe(true);
+    }
+  );
+
+  test('Firefox, Zen and Floorp buckets are merged, each period counted once', () => {
+    const query = fullDesktopQuery({
+      ...params,
+      bid_browsers: ['firefox', 'zen', 'floorp'].map(name => `aw-watcher-web-${name}_testhost`),
+    }).join('\n');
+    const merges = ['zen', 'floorp'].map(fork =>
+      query.indexOf(`events_firefox = union_no_overlap(events_${fork}, events_firefox);`)
+    );
+    for (const [i, fork] of ['zen', 'floorp'].entries()) {
+      expect(merges[i]).toBeGreaterThan(query.indexOf(`events_${fork} = filter_period_intersect`));
+      expect(query).not.toContain(`browser_events = concat(browser_events, events_${fork});`);
+    }
+    expect(query.match(/concat\(browser_events, events_firefox\);/g)).toHaveLength(1);
+    expect(query.indexOf('concat(browser_events, events_firefox);')).toBeGreaterThan(
+      Math.max(...merges)
+    );
+  });
+
+  test('a Floorp bucket without a firefox bucket is used on its own', () => {
+    const query = fullDesktopQuery({
+      ...params,
+      bid_browsers: ['aw-watcher-web-floorp_testhost'],
+    }).join('\n');
+    expect(query).toContain('browser_events = concat(browser_events, events_floorp);');
+    expect(query).not.toContain('events_firefox');
   });
 });
 

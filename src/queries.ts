@@ -710,9 +710,13 @@ export function chromeAppnameRegex(excludeForks: Iterable<string> = []): string 
 
 const ZEN_APPNAME_PATTERN = '^zen([- ]browser)?(\\.exe)?$';
 
-// Zen can use the Firefox extension build, including before switching bucket names.
+// Firefox forks that can have a bucket of their own. The extension stores the browser
+// name it first detected, and before 0.6.1 it detected these forks as firefox. So an
+// updated extension still writes to the firefox bucket, and older events stay there.
+const FIREFOX_FORKS = ['zen', 'floorp'];
+
 function firefoxAppnameRegex(): string {
-  return `(?i)(firefox|librewolf|waterfox|nightly|${ZEN_APPNAME_PATTERN}|^app\\.zen_browser\\.zen$)`;
+  return `(?i)(firefox|librewolf|waterfox|nightly|floorp|${ZEN_APPNAME_PATTERN}|^app\\.zen_browser\\.zen$)`;
 }
 
 export const browser_appname_regex: Record<string, string> = {
@@ -759,9 +763,10 @@ function browserEvents(
   includeUrlSplit = true
 ): string {
   const browsers = browsersWithBuckets(params.bid_browsers);
-  const hasFirefoxAndZen = ['firefox', 'zen'].every(name =>
-    browsers.some(([browserName]) => browserName === name)
-  );
+  const browserNames = browsers.map(([browserName]) => browserName);
+  const dedicatedFirefoxForks = browserNames.includes('firefox')
+    ? FIREFOX_FORKS.filter(name => browserNames.includes(name))
+    : [];
   // The chrome regex matches forks so a fork without a dedicated bucket still
   // counts (#927). A settings-override Arc bucket can coexist with the default
   // chrome bucket, and then the same Arc activity would be counted by both
@@ -769,9 +774,7 @@ function browserEvents(
   // dedicated bucket. Both servers provide exclude_keyvals for exact values,
   // but these app-name patterns also need case/variant-aware regex matching.
   // Dia stays on the chrome stream: it has no dedicated bucket today.
-  const dedicatedChromeForks = browsers
-    .map(([browserName]) => browserName)
-    .filter(name => name in CHROME_FORK_ALTS);
+  const dedicatedChromeForks = browserNames.filter(name => name in CHROME_FORK_ALTS);
 
   let code = `
     browser_events = [];
@@ -810,20 +813,26 @@ function browserEvents(
         ? `\n       events_${browserName} = split_url_events(events_${browserName});`
         : ''
     }`;
-    if (!hasFirefoxAndZen || !['firefox', 'zen'].includes(browserName)) {
+    if (
+      dedicatedFirefoxForks.length === 0 ||
+      !['firefox', ...dedicatedFirefoxForks].includes(browserName)
+    ) {
       code += `
        browser_events = concat(browser_events, events_${browserName});
        browser_events = sort_by_timestamp(browser_events);`;
     }
   });
 
-  if (hasFirefoxAndZen) {
-    // Bucket existence is not evidence of coverage in this time range. Keep
-    // historical Firefox-bucket Zen events, preferring dedicated events only
+  if (dedicatedFirefoxForks.length > 0) {
+    // Bucket existence is not evidence of coverage in this time range. Keep the
+    // forks' historical Firefox-bucket events, preferring dedicated events only
     // where the filtered streams actually overlap.
+    dedicatedFirefoxForks.forEach(fork => {
+      code += `
+      events_firefox = union_no_overlap(events_${fork}, events_firefox);`;
+    });
     code += `
-      events_firefox_zen = union_no_overlap(events_zen, events_firefox);
-      browser_events = concat(browser_events, events_firefox_zen);
+      browser_events = concat(browser_events, events_firefox);
       browser_events = sort_by_timestamp(browser_events);`;
   }
 
