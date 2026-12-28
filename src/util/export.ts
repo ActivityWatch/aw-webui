@@ -9,6 +9,7 @@
  * See: https://github.com/ActivityWatch/aw-tauri/issues/199
  */
 
+import _ from 'lodash';
 import Papa from 'papaparse';
 
 import { IEvent } from './interfaces';
@@ -231,4 +232,12 @@ export function androidExportFromUrl(url: string, filename: string): boolean {
   }
   bridge.exportFromUrl(url, filename);
   return true;
+}
+
+/**
+ * Events without the page addresses that categorization copied onto them. Reports are
+ * files people send to others, and a full address can hold more than they mean to share.
+ */
+export function withoutAddresses<T extends { data: Record<string, any> }>(events: T[]): T[] {
+  return events.map(event => ({ ...event, data: _.omit(event.data, ['url', '$domain']) }));
 }

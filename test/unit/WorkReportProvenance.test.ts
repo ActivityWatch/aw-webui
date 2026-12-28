@@ -70,6 +70,22 @@ test('exports the successful calculation and effective queried inputs', async ()
   expect(query.mock.calls[0][0]).toEqual(data.parameters.timeperiods);
 });
 
+test('exports the events without page addresses, per day and raw', async () => {
+  const ctx = context();
+  const visit = {
+    timestamp: '2026-10-29T10:00:00Z',
+    duration: 3600,
+    data: { app: 'Firefox', title: 'Ticket', $category: ['Work'] },
+  };
+  const data = { ...visit.data, url: 'https://example.com/a?token=secret', $domain: 'example.com' };
+  query.mockResolvedValue([{ events: [{ ...visit, data }], duration: 3600 }]);
+  await ctx.loadData();
+  const file = exported(ctx);
+  expect(file.daily[0].events).toEqual([visit]);
+  expect(file.rawEvents).toEqual([{ events: [visit], duration: 3600 }]);
+  expect(JSON.stringify(file)).not.toContain('example.com');
+});
+
 test('form and nested category edits cannot relabel an existing report', async () => {
   const ctx = context();
   await ctx.loadData();

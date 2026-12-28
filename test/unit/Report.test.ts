@@ -6,8 +6,13 @@ import { useActivityStore } from '~/stores/activity';
 import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
+import { downloadFile } from '~/util/export';
 
 jest.mock('~/util/awclient', () => ({ getClient: jest.fn() }));
+jest.mock('~/util/export', () => ({
+  ...jest.requireActual('~/util/export'),
+  downloadFile: jest.fn(),
+}));
 jest.mock('vue-chartjs/legacy', () => ({ Bar: { render: h => h('div') } }));
 jest.mock('chart.js/auto', () => ({}));
 
@@ -121,6 +126,19 @@ test('existing categories compete with unselected rules, a custom regex does not
   const searched = query.mock.calls[1][1].join('');
   expect(searched).toContain(`categorize(events, ${JSON.stringify([custom])})`);
   expect(searched).toContain('filter_keyvals(events, "$category", [["searched"]])');
+  wrapper.destroy();
+});
+
+test('the JSON export has the events without page addresses', async () => {
+  const visit: any = event();
+  Object.assign(visit.data, { url: 'https://example.com/a?token=secret', $domain: 'example.com' });
+  query.mockResolvedValue([[visit]]);
+  const { wrapper, vm } = mountReport();
+  await vm.generate();
+  await vm.export_json();
+  const [, json] = (downloadFile as jest.Mock).mock.calls.slice(-1)[0];
+  expect(JSON.parse(json)).toEqual([event()]);
+  expect(vm.events[0].data.url).toBe('https://example.com/a?token=secret');
   wrapper.destroy();
 });
 

@@ -93,7 +93,7 @@ import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 
 import { getClient } from '~/util/awclient';
-import { downloadFile, reportEventsCsv } from '~/util/export';
+import { downloadFile, reportEventsCsv, withoutAddresses } from '~/util/export';
 
 export default {
   name: 'Report',
@@ -182,7 +182,7 @@ export default {
     },
 
     async export_json() {
-      const data = JSON.stringify(this.events, null, 2);
+      const data = JSON.stringify(withoutAddresses(this.events), null, 2);
       await downloadFile('events.json', data, 'application/json');
     },
 
