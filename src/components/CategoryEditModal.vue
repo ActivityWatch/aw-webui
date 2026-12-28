@@ -246,7 +246,10 @@ export default {
     },
     blankAlternative: function () {
       const { rule, by_field, field_patterns, rulePatterns, savedEmptyRows } = this.editing;
-      if (by_field) return blankAlternatives({ ...rule, fields: field_patterns }).length > 0;
+      if (by_field) {
+        // The rule still holds the pattern from before the switch, which is not shown here.
+        return blankAlternatives({ type: rule.type, fields: field_patterns }).length > 0;
+      }
       // Rows added here and left empty are not stored, so they don't count.
       const rows = rulePatterns.filter((pattern, i) => pattern !== '' || savedEmptyRows[i]);
       return blankAlternatives({ type: rule.type, regex: joinRegexPipe(rows) }).length > 0;

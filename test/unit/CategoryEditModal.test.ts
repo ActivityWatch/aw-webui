@@ -1486,4 +1486,10 @@ describe('CategoryEditModal pattern that matches everything', () => {
     expect(fields({ app: 'VLC|', title: '' })).toBe(true);
     expect(fields({ app: 'VLC|', title: 'film' })).toBe(false);
   });
+
+  test('is not called out for the old pattern before a field is filled in', () => {
+    const rule = { type: 'regex', regex: 'VLC|mpv|' };
+    const field_patterns = { app: '', title: '' };
+    expect(blankAlternative({ rule, by_field: true, field_patterns })).toBe(false);
+  });
 });
