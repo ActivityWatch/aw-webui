@@ -718,10 +718,15 @@ export default {
     },
     eventView: {
       eventList: 'Event List',
+      list: 'List',
+      selectAll: 'Select all',
       timeline: 'Timeline',
       summary: 'Summary',
       rawJson: 'Raw JSON',
       dataKey: 'data key',
+      confirmDelete: 'Delete this event permanently?',
+      confirmDeleteSelected: 'Delete {count} selected event(s) permanently?',
+      eventSourceMissing: 'Could not match this event to its source bucket.',
     },
     categoryTree: { showPercent: 'Show percent' },
     selectCategories: {

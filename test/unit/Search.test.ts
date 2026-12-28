@@ -39,6 +39,7 @@ function searchVm(query) {
       filter_afk: true,
     },
     $aw: { query },
+    $t: key => key,
   };
 }
 
@@ -383,6 +384,39 @@ describe('Search query failure isolation and request ownership', () => {
     expect(vm.events).toHaveLength(1);
     expect(vm.browserEvents).toEqual([]);
     expect(vm.error).toBe('');
+  });
+
+  test('does not fetch browser events when the browser query has no hits', async () => {
+    const query = jest.fn().mockResolvedValueOnce([[windowEvent]]).mockResolvedValueOnce([[]]);
+    const vm = searchVm(query);
+    vm.$aw.getEvents = jest.fn();
+
+    await Search.methods.search.call(vm);
+
+    expect(vm.$aw.getEvents).not.toHaveBeenCalled();
+    expect(vm.browserEvents).toEqual([]);
+  });
+
+  test('does not publish browser events from an obsolete request after source lookup', async () => {
+    const sourceLookup = deferred();
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[browserEvent]])
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[]]);
+    const vm = searchVm(query);
+    vm.$aw.getEvents = jest.fn().mockReturnValue(sourceLookup.promise);
+
+    const older = Search.methods.search.call(vm);
+    await flush();
+    expect(vm.$aw.getEvents).toHaveBeenCalledTimes(1);
+
+    await Search.methods.search.call(vm);
+    sourceLookup.resolve([browserEvent]);
+    await older;
+
+    expect(vm.browserEvents).toEqual([]);
   });
 
   test('still searches windows when browser bucket discovery fails', async () => {

@@ -3,7 +3,7 @@ div
   div.view-controls(:class="{ 'list-view-controls': vis_method == 'list' }")
     div.form-group.view-mode-select
       select.form-control(v-model="vis_method")
-        option(value="list") List
+        option(value="list") {{ $t('ui.eventView.list') }}
         option(value="eventlist") {{ $t('ui.eventView.eventList') }}
         option(value="timeline") {{ $t('ui.eventView.timeline') }}
         option(value="summary") {{ $t('ui.eventView.summary') }}
@@ -11,19 +11,26 @@ div
     div.list-selection-actions(v-if="vis_method == 'list' && canUseEventVisualizations")
       label.list-select-all
         input(type="checkbox" :checked="allSelected" :disabled="deleting" @change="toggleAll")
-        span.ml-2 Select all
+        span.ml-2 {{ $t('ui.eventView.selectAll') }}
       div.list-actions(v-if="selectedEvents.length || deleting")
-        b-button(size="sm" variant="outline-danger" :disabled="deleting" @click="deleteSelected")
+        b-button(
+          v-if="deletable"
+          size="sm"
+          variant="outline-danger"
+          :disabled="deleting"
+          @click="deleteSelected"
+        )
           icon(v-if="deleting" name="spinner" pulse)
           icon(v-else name="trash")
-          | {{ deleting ? 'Deleting(' + deleteRemaining + ')' : 'Delete(' + selectedEvents.length + ')' }}
+          span {{ deleting ? $t('buckets.deleting') : $t('common.delete') }}
+          span.ml-1 ({{ deleting ? deleteRemaining : selectedEvents.length }})
         b-button(size="sm" variant="outline-secondary" :disabled="deleting" @click="exportSelected")
           icon(name="download")
-          | Export({{ selectedEvents.length }})
+          | {{ $t('common.export') }} ({{ selectedEvents.length }})
     div.raw-actions(v-if="vis_method == 'raw'")
-      b-button(size="sm" variant="outline-secondary" @click="exportJson")
+      b-button(size="sm" variant="outline-secondary" @click="exportJson()")
         icon(name="download")
-        | Export
+        | {{ $t('common.export') }}
 
   div.search-results(v-if="vis_method == 'list' && canUseEventVisualizations")
     div.search-result-card(
@@ -32,23 +39,35 @@ div
       :class="{ 'search-result-selected': isSelected(event) }"
       @click="toggleEventFromRow(event, $event)"
     )
-      input.search-result-checkbox(type="checkbox" :checked="isSelected(event)" :disabled="deleting" @change="toggleEvent(event, $event)" @click.stop)
+      input.search-result-checkbox(
+        type="checkbox"
+        :checked="isSelected(event)"
+        :disabled="deleting"
+        @change="toggleEvent(event, $event)"
+        @click.stop
+      )
       div.search-result-main
         div.search-result-title {{ event.data.title || event.data.app || event.data.url || event_type }}
         a.search-result-url(v-if="event.data.url" :href="event.data.url" target="_blank" rel="noopener") {{ event.data.url }}
         div.search-result-meta
           span.search-field(v-if="event.data.app")
-            span.search-field-label App:
+            span.search-field-label {{ $t('nav.app') }}:
             span.search-field-value {{ event.data.app }}
           span.search-field
-            span.search-field-label Date:
+            span.search-field-label {{ $t('extraViews.search.timestamp') }}:
             span.search-field-value {{ event.timestamp | shortdate }} {{ event.timestamp | shorttime }}
           span.search-field
-            span.search-field-label Duration:
+            span.search-field-label {{ $t('extraViews.search.duration') }}:
             span.search-field-value {{ event.duration | friendlyduration }}
-      b-button.search-delete(v-if="deletable" size="sm" variant="outline-danger" :disabled="deleting" @click.stop="$emit('delete', event)")
+      b-button.search-delete(
+        v-if="deletable"
+        size="sm"
+        variant="outline-danger"
+        :disabled="deleting"
+        @click.stop="$emit('delete', event)"
+      )
         icon(name="trash")
-        span.ml-1 Delete
+        span.ml-1 {{ $t('common.delete') }}
 
   div(v-else-if="vis_method == 'list'")
     pre.result-fallback {{ fallbackText }}
@@ -185,6 +204,7 @@ export default {
       }
     },
     deleteSelected: function () {
+      if (!this.deletable || this.deleting) return;
       this.$emit('delete-selected', this.selectedEvents);
     },
     exportSelected: function () {

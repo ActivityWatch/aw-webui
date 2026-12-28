@@ -667,10 +667,15 @@ export default {
     },
     eventView: {
       eventList: 'इवेंट सूची',
+      list: 'सूची',
+      selectAll: 'सभी चुनें',
       timeline: 'टाइमलाइन',
       summary: 'सारांश',
       rawJson: 'रॉ JSON',
       dataKey: 'डेटा कुंजी',
+      confirmDelete: 'क्या इस इवेंट को स्थायी रूप से हटाना है?',
+      confirmDeleteSelected: 'क्या {count} चयनित इवेंट को स्थायी रूप से हटाना है?',
+      eventSourceMissing: 'इस इवेंट का स्रोत बकेट नहीं मिला।',
     },
     categoryTree: { showPercent: 'प्रतिशत दिखाएँ' },
     selectCategories: {

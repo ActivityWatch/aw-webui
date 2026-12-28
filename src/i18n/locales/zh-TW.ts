@@ -676,10 +676,15 @@ export default {
     },
     eventView: {
       eventList: '事件清單',
+      list: '清單',
+      selectAll: '全選',
       timeline: '時間軸',
       summary: '摘要',
       rawJson: '原始 JSON',
       dataKey: '資料鍵',
+      confirmDelete: '確定要永久刪除此事件嗎？',
+      confirmDeleteSelected: '確定要永久刪除選取的 {count} 個事件嗎？',
+      eventSourceMissing: '無法將此事件配對到其來源資料桶。',
     },
     categoryTree: {
       showPercent: '顯示百分比',

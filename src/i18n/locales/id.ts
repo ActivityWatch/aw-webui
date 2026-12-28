@@ -669,10 +669,15 @@ export default {
     },
     eventView: {
       eventList: 'Daftar Event',
+      list: 'Daftar',
+      selectAll: 'Pilih semua',
       timeline: 'Garis Waktu',
       summary: 'Ringkasan',
       rawJson: 'JSON Mentah',
       dataKey: 'kunci data',
+      confirmDelete: 'Hapus peristiwa ini secara permanen?',
+      confirmDeleteSelected: 'Hapus {count} peristiwa yang dipilih secara permanen?',
+      eventSourceMissing: 'Bucket sumber untuk peristiwa ini tidak ditemukan.',
     },
     categoryTree: { showPercent: 'Tampilkan persen' },
     selectCategories: {

@@ -260,7 +260,7 @@ test('keeps report events when a single deletion fails', async () => {
     req: { delete: deleteRequest },
     controller: { signal: undefined },
   });
-  const vm: any = { result: { events: [target] }, error: '' };
+  const vm: any = { result: { events: [target] }, error: '', $t: key => key };
   const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
 
   try {
@@ -269,6 +269,27 @@ test('keeps report events when a single deletion fails', async () => {
     expect(vm.error).toBe('offline');
   } finally {
     confirmDialog.mockRestore();
+  }
+});
+
+test('updates chart datasets after a single event is deleted', async () => {
+  const { wrapper, vm } = mountReport();
+  await vm.generate();
+  const target = { ...vm.result.events[0], id: 1, _bucket_id: 'window-requested' };
+  vm.result.events = [target];
+  (getClient as jest.Mock).mockReturnValue({
+    req: { delete: jest.fn().mockResolvedValue({ data: { success: 1 } }) },
+    controller: { signal: undefined },
+  });
+  const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+  try {
+    await vm.deleteEvent(target);
+    expect(vm.result.events).toEqual([]);
+    expect(vm.datasets).toEqual([]);
+  } finally {
+    confirmDialog.mockRestore();
+    wrapper.destroy();
   }
 });
 
@@ -287,7 +308,14 @@ test('deletes selected events ten at a time and refreshes the report', async () 
     controller: { signal: undefined },
   });
   const vm: any = {
-    result: { events, datasets: [], period: {} },
+    result: {
+      events,
+      datasets: [],
+      period: { start: '2026-10-01', length: [86400000, 'milliseconds'] },
+    },
+    categoryStore: useCategoryStore(),
+    updateResultEvents: Report.methods.updateResultEvents,
+    $t: key => key,
     deletingEvents: false,
     deleteRemaining: 0,
     error: '',
@@ -332,7 +360,14 @@ test('continues later delete batches after a failure', async () => {
     controller: { signal: undefined },
   });
   const vm: any = {
-    result: { events, datasets: [], period: {} },
+    result: {
+      events,
+      datasets: [],
+      period: { start: '2026-10-01', length: [86400000, 'milliseconds'] },
+    },
+    categoryStore: useCategoryStore(),
+    updateResultEvents: Report.methods.updateResultEvents,
+    $t: key => key,
     deletingEvents: false,
     deleteRemaining: 0,
     error: '',

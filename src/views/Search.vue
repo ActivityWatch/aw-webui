@@ -168,21 +168,24 @@ export default {
         }));
         this.events = _.orderBy(windowEvents, ['timestamp'], ['desc']);
         const browserResults = results[1] ? results[1][0] : [];
-        const browserEventBuckets = await Promise.all(
-          this.browserBucketIds.map(async bucketId => {
-            try {
-              const events = await this.$aw.getEvents(bucketId, {
-                start: moment(start).format(),
-                end: moment(stop).format(),
-                limit: -1,
-              });
-              return [bucketId, events];
-            } catch (e) {
-              console.error(`Failed to load events for ${bucketId}`, e);
-              return [bucketId, []];
-            }
-          })
-        );
+        const browserEventBuckets = browserResults.length
+          ? await Promise.all(
+              this.browserBucketIds.map(async bucketId => {
+                try {
+                  const events = await this.$aw.getEvents(bucketId, {
+                    start: moment(start).format(),
+                    end: moment(stop).format(),
+                    limit: -1,
+                  });
+                  return [bucketId, events];
+                } catch (e) {
+                  console.error(`Failed to load events for ${bucketId}`, e);
+                  return [bucketId, []];
+                }
+              })
+            )
+          : [];
+        if (sequence !== this.searchSequence) return;
         const browserEventsWithBuckets = browserResults.map(e => {
           let bucketEvents: any[] = [];
           let bucketId: string | null = null;
@@ -192,6 +195,7 @@ export default {
           ][]) {
             const match = candidateEvents.find(
               candidate =>
+                (e.id == null || candidate.id === e.id) &&
                 moment(candidate.timestamp).valueOf() === moment(e.timestamp).valueOf() &&
                 candidate.data?.url === e.data?.url &&
                 candidate.data?.title === e.data?.title
@@ -236,10 +240,10 @@ export default {
     async deleteEvent(event, type) {
       const bucketId = event._bucket_id;
       if (!bucketId || event.id == null) {
-        this.error = 'Could not determine the event bucket or ID.';
+        this.error = this.$t('ui.eventView.eventSourceMissing');
         return;
       }
-      if (!window.confirm('Delete this event permanently?')) return;
+      if (!window.confirm(this.$t('ui.eventView.confirmDelete'))) return;
       try {
         await deleteEventRequest(this.$aw, bucketId, event.id);
         if (type === 'window') {
@@ -252,7 +256,8 @@ export default {
       }
     },
     async deleteSelectedEvents(events, type) {
-      if (!window.confirm(`Delete ${events.length} event(s) permanently?`)) return;
+      const message = this.$t('ui.eventView.confirmDeleteSelected', { count: events.length });
+      if (!window.confirm(message)) return;
       this.deletingEventsFor = type;
       this.deleteRemaining = events.length;
       let deletionError = '';
@@ -262,7 +267,7 @@ export default {
           const results = await Promise.allSettled(
             batch.map(event => {
               if (!event._bucket_id || event.id == null) {
-                return Promise.reject(new Error('Could not determine the event bucket or ID.'));
+                return Promise.reject(new Error(this.$t('ui.eventView.eventSourceMissing')));
               }
               return deleteEventRequest(this.$aw, event._bucket_id, event.id);
             })

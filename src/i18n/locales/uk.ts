@@ -663,10 +663,15 @@ export default {
     },
     eventView: {
       eventList: 'Список подій',
+      list: 'Список',
+      selectAll: 'Вибрати все',
       timeline: 'Хронологія',
       summary: 'Підсумок',
       rawJson: 'Сирий JSON',
       dataKey: 'ключ даних',
+      confirmDelete: 'Видалити цю подію назавжди?',
+      confirmDeleteSelected: 'Назавжди видалити вибрані події ({count})?',
+      eventSourceMissing: 'Не вдалося знайти вихідний bucket цієї події.',
     },
     categoryTree: { showPercent: 'Показувати відсотки' },
     selectCategories: {

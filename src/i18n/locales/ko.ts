@@ -692,10 +692,15 @@ export default {
     },
     eventView: {
       eventList: '이벤트 목록',
+      list: '목록',
+      selectAll: '모두 선택',
       timeline: '타임라인',
       summary: '요약',
       rawJson: 'Raw JSON',
       dataKey: '데이터 키',
+      confirmDelete: '이 이벤트를 영구적으로 삭제할까요?',
+      confirmDeleteSelected: '선택한 이벤트 {count}개를 영구적으로 삭제할까요?',
+      eventSourceMissing: '이 이벤트의 원본 버킷을 찾을 수 없습니다.',
     },
     categoryTree: {
       showPercent: '백분율 표시',

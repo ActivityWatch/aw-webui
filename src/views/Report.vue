@@ -211,16 +211,24 @@ export default {
       this.generate();
     },
     deleteEvent: async function (event) {
-      if (!window.confirm('Delete this event permanently?')) return;
+      if (!window.confirm(this.$t('ui.eventView.confirmDelete'))) return;
       try {
         await deleteEventRequest(getClient(), event._bucket_id, event.id);
-        this.result = { ...this.result, events: this.result.events.filter(e => e !== event) };
+        this.updateResultEvents(this.result.events.filter(e => e !== event));
       } catch (e) {
         this.error = e?.response?.data?.message || e?.message || String(e);
       }
     },
+    updateResultEvents: function (events) {
+      this.result = {
+        ...this.result,
+        events,
+        datasets: reportChartDatasets(events, this.result.period, this.categoryStore.classes),
+      };
+    },
     deleteSelectedEvents: async function (events) {
-      if (!window.confirm(`Delete ${events.length} event(s) permanently?`)) return;
+      const message = this.$t('ui.eventView.confirmDeleteSelected', { count: events.length });
+      if (!window.confirm(message)) return;
       this.deletingEvents = true;
       this.deleteRemaining = events.length;
       let deletionError = '';
@@ -232,12 +240,9 @@ export default {
           );
           const deleted = batch.filter((event, index) => results[index].status === 'fulfilled');
           const keys = new Set(deleted.map(event => `${event._bucket_id}:${event.id}`));
-          this.result = {
-            ...this.result,
-            events: this.result.events.filter(
-              event => !keys.has(`${event._bucket_id}:${event.id}`)
-            ),
-          };
+          this.updateResultEvents(
+            this.result.events.filter(event => !keys.has(`${event._bucket_id}:${event.id}`))
+          );
           this.deleteRemaining -= deleted.length;
           const failure = results.find(result => result.status === 'rejected');
           if (failure && failure.status === 'rejected' && !deletionError) {

@@ -204,6 +204,28 @@ hr {
   border-color: #2f343c !important;
 }
 
+.search-result-card {
+  background-color: #1a1d24 !important;
+  border-color: #454d55 !important;
+}
+
+.search-result-selected {
+  background-color: #193550 !important;
+  border-color: #5b9cf5 !important;
+}
+
+.search-field-value {
+  color: #e9ebf0 !important;
+}
+
+.search-result-meta {
+  color: #b7bec8 !important;
+}
+
+.search-field-label {
+  color: #aab1bb !important;
+}
+
 .custom-file-label {
   background-color: #282c32 !important;
   border-color: #282c32 !important;

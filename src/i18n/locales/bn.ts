@@ -664,10 +664,15 @@ export default {
     },
     eventView: {
       eventList: 'ইভেন্ট তালিকা',
+      list: 'তালিকা',
+      selectAll: 'সব নির্বাচন করুন',
       timeline: 'টাইমলাইন',
       summary: 'সারসংক্ষেপ',
       rawJson: 'কাঁচা JSON',
       dataKey: 'ডেটা কী',
+      confirmDelete: 'এই ইভেন্টটি স্থায়ীভাবে মুছে ফেলবেন?',
+      confirmDeleteSelected: '{count}টি নির্বাচিত ইভেন্ট স্থায়ীভাবে মুছে ফেলবেন?',
+      eventSourceMissing: 'এই ইভেন্টটির উৎস বাকেট খুঁজে পাওয়া যায়নি।',
     },
     categoryTree: { showPercent: 'শতাংশ দেখান' },
     selectCategories: {

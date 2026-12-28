@@ -79,6 +79,21 @@ describe('SelectableEventView result admission', () => {
     }
   });
 
+  test('keeps export available but hides bulk deletion when deletion is disabled', async () => {
+    const wrapper = mountView([event], 'list');
+    try {
+      wrapper.vm.selectedKeys = [wrapper.vm.eventKey(event)];
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find('.list-actions').exists()).toBe(true);
+      expect(wrapper.find('.list-actions .btn-outline-danger').exists()).toBe(false);
+      expect(wrapper.find('.list-actions .btn-outline-secondary').exists()).toBe(true);
+      wrapper.vm.deleteSelected();
+      expect(wrapper.emitted('delete-selected')).toBeUndefined();
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
   describe.each(['eventlist', 'timeline', 'summary'])('%s shape admission', visMethod => {
     test.each([
       [[{ duration: 5, label: 'total' }]],
@@ -116,10 +131,13 @@ describe('SelectableEventView result admission', () => {
 
   test('Raw JSON still renders event arrays', async () => {
     const wrapper = mountView([event], 'raw');
+    const exportJson = jest.spyOn(wrapper.vm, 'exportJson').mockImplementation(() => undefined);
     try {
       await wrapper.vm.$nextTick();
       expect(wrapper.find('.eventlist-stub').exists()).toBe(false);
       expect(wrapper.find('pre').exists()).toBe(true);
+      await wrapper.find('.raw-actions .btn-outline-secondary').trigger('click');
+      expect(exportJson).toHaveBeenCalledWith();
     } finally {
       wrapper.destroy();
     }

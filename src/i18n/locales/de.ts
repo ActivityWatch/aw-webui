@@ -688,10 +688,15 @@ export default {
     },
     eventView: {
       eventList: 'Ereignisliste',
+      list: 'Liste',
+      selectAll: 'Alle auswählen',
       timeline: 'Zeitleiste',
       summary: 'Zusammenfassung',
       rawJson: 'Roh-JSON',
       dataKey: 'Datenschlüssel',
+      confirmDelete: 'Dieses Ereignis dauerhaft löschen?',
+      confirmDeleteSelected: '{count} ausgewählte Ereignisse dauerhaft löschen?',
+      eventSourceMissing: 'Dieses Ereignis konnte keinem Quell-Bucket zugeordnet werden.',
     },
     categoryTree: { showPercent: 'Prozent anzeigen' },
     selectCategories: {

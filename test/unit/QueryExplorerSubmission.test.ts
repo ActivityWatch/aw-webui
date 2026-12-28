@@ -69,6 +69,7 @@ describe('Query Explorer submission ownership', () => {
       error: '',
       keepEventsVisible: false,
       $aw,
+      $t: key => key,
       query,
     };
     vm.getDeletionBucketIds = buckets =>
@@ -271,6 +272,8 @@ describe('Query Explorer submission ownership', () => {
         const wrapper = mountExplorer(jest.fn().mockReturnValue(request.promise));
         const run = wrapper.vm.query();
         await loadPreset(wrapper);
+        expect(wrapper.vm.query_loading).toBe(false);
+        expect(wrapper.find('button.btn-success').attributes('disabled')).toBeUndefined();
         if (outcome === 'success') request.resolve([oldEvents]);
         else request.reject({ response: { data: { message: 'Old failure' } } });
         await run;
@@ -519,7 +522,7 @@ describe('Query Explorer submission ownership', () => {
       expect(vm.$aw.getEvent).toHaveBeenCalledTimes(2);
       expect(vm.$aw.req.delete).not.toHaveBeenCalled();
       expect(vm.events).toEqual([event]);
-      expect(vm.error).toBe('Could not find this event in any bucket.');
+      expect(vm.error).toBe('ui.eventView.eventSourceMissing');
       expect(vm.keepEventsVisible).toBe(true);
       expect(vm.query).not.toHaveBeenCalled();
     } finally {

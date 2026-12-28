@@ -664,10 +664,15 @@ export default {
     },
     eventView: {
       eventList: 'Список событий',
+      list: 'Список',
+      selectAll: 'Выбрать все',
       timeline: 'Хронология',
       summary: 'Сводка',
       rawJson: 'Сырой JSON',
       dataKey: 'ключ данных',
+      confirmDelete: 'Удалить это событие навсегда?',
+      confirmDeleteSelected: 'Удалить выбранные события ({count}) навсегда?',
+      eventSourceMissing: 'Не удалось определить исходный bucket этого события.',
     },
     categoryTree: { showPercent: 'Показывать проценты' },
     selectCategories: {

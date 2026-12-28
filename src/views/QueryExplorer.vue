@@ -260,6 +260,7 @@ RETURN = sort_by_duration(merged_events);
       this.saved_query_error = '';
       // The previous run's result, error and any pending run belong to the old query.
       this.query_request = null;
+      this.query_loading = false;
       this.events = [];
       this.error = '';
     },
@@ -436,12 +437,12 @@ RETURN = sort_by_duration(merged_events);
       }
     },
     deleteEvent: async function (event) {
-      if (!window.confirm('Delete this event permanently?')) return;
+      if (!window.confirm(this.$t('ui.eventView.confirmDelete'))) return;
       try {
         const bucketIds = this.getDeletionBucketIds(await this.$aw.getBuckets());
         const bucketId = await this.resolveEventBucket(event, bucketIds);
         if (!bucketId) {
-          this.showDeleteError('Could not find this event in any bucket.');
+          this.showDeleteError(this.$t('ui.eventView.eventSourceMissing'));
           return;
         }
         await deleteEventRequest(this.$aw, bucketId, event.id);
@@ -488,7 +489,8 @@ RETURN = sort_by_duration(merged_events);
       return null;
     },
     deleteSelectedEvents: async function (events) {
-      if (!window.confirm(`Delete ${events.length} event(s) permanently?`)) return;
+      const message = this.$t('ui.eventView.confirmDeleteSelected', { count: events.length });
+      if (!window.confirm(message)) return;
       this.deletingEvents = true;
       this.deleteRemaining = events.length;
       let deletionError = '';
@@ -504,7 +506,7 @@ RETURN = sort_by_duration(merged_events);
                     event,
                     deleted: false,
                     missing: true,
-                    error: 'Could not find this event in any bucket.',
+                    error: this.$t('ui.eventView.eventSourceMissing'),
                   };
                 }
                 await deleteEventRequest(this.$aw, bucketId, event.id);
