@@ -72,3 +72,19 @@ test('import preserves unsaved local edits and appends to existing active sets',
     ['Local'],
   ]);
 });
+
+test('does not overwrite an inactive set with the same name', () => {
+  store.$patch({
+    category_sets: [
+      { id: 'default', categories: [category('MyOwn', 'mine')] },
+      { id: 'study', categories: [category('S', 's')] },
+    ],
+    active_set_ids: ['study'],
+  });
+  store.discardChanges();
+  store.importSetOnTop('default', [category('Theirs', 'theirs')]);
+  expect(store.category_sets.flatMap(s => s.categories.map(c => c.name[0]))).toContain('MyOwn');
+  expect(store.category_sets.find(s => s.id === 'default-imported').categories[0].name).toEqual([
+    'Theirs',
+  ]);
+});
