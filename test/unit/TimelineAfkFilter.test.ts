@@ -65,7 +65,7 @@ const windowRow = vm => vm.buckets.find(b => b.id === 'window_laptop');
 test('Exclude AFK keeps the minimum-duration filter', async () => {
   const vm = context();
   vm._queryAfkFilteredEvents = jest.fn(async () => afkFilteredEvents());
-  vm.filter_duration = 30;
+  vm.filter_duration_min = 30;
   vm.filter_afk = true;
   await vm.getBuckets();
 
@@ -136,7 +136,7 @@ test('a browser client filter still uses the hidden window bucket for always-act
     },
   ]);
   const vm = context();
-  vm.filter_client = 'browser';
+  vm.filter_clients = ['browser'];
   vm.filter_afk = true;
   vm.always_active_pattern = 'Meeting';
   await vm.getBuckets();

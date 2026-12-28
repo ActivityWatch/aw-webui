@@ -21,60 +21,152 @@ div
   // Toolbar: filters (primary), display kebab (swimlanes etc.), event count,
   // and keyboard hint. Flex-wrap so it doesn't overlap at narrow widths.
   div.timeline-toolbar.d-flex.flex-wrap.align-items-center
-    details.timeline-filters.mr-2(ref="filtersDetails")
-      summary.timeline-chip.timeline-chip--clickable
+    details.timeline-filters.mr-2(ref="filtersDetails", @keydown.escape="closeFilters")
+      summary.timeline-chip.timeline-chip--clickable.dropdown-toggle.text-wrap(ref="filtersSummary")
         icon.mr-1(name="filter")
         b {{ $t('ui.timeline.filters') }}: {{ filter_summary }}
       div.timeline-filters-panel.shadow-sm
         table
           tr
-            th.pt-2.pr-3
-              label(for="timeline-filter-host") {{ $t('ui.timeline.host') }}
+            th
+              label#timeline-filter-host-label {{ $t('ui.timeline.host') }}
             td
-              select#timeline-filter-host.form-control.form-control-sm(v-model="filter_hostname")
-                option(:value='null') {{ $t('ui.timeline.all') }}
-                option(v-for="host in hosts", :value="host") {{ host }}
+              div#timeline-filter-host.timeline-filter-options(
+                v-if="displayed_hosts.length > 0"
+                role="group"
+                aria-labelledby="timeline-filter-host-label"
+              )
+                div.custom-control.custom-checkbox.timeline-filter-option.timeline-filter-option--all(
+                  :title="$t('ui.timeline.all')"
+                )
+                  input#timeline-filter-host-all.custom-control-input(
+                    type="checkbox"
+                    :checked="all_hosts_selected"
+                    @change="toggleAllHosts"
+                  )
+                  label.custom-control-label.timeline-filter-option-label(
+                    for="timeline-filter-host-all"
+                  ) {{ $t('ui.timeline.all') }}
+                div.custom-control.custom-checkbox.timeline-filter-option(
+                  v-for="(host, idx) in displayed_hosts"
+                  :key="host"
+                  :title="host"
+                )
+                  input.custom-control-input(
+                    :id="'timeline-filter-host-' + idx"
+                    type="checkbox"
+                    :checked="isHostSelected(host)"
+                    @change="toggleHost(host)"
+                  )
+                  label.custom-control-label.timeline-filter-option-label(
+                    :for="'timeline-filter-host-' + idx"
+                  ) {{ host }}
           tr
-            th.pt-2.pr-3
-              label(for="timeline-filter-client") {{ $t('ui.timeline.client') }}
+            th
+              label#timeline-filter-client-label {{ $t('ui.timeline.client') }}
             td
-              select#timeline-filter-client.form-control.form-control-sm(v-model="filter_client")
-                option(:value='null') {{ $t('ui.timeline.all') }}
-                option(v-for="client in clients", :value="client") {{ client }}
-          tr
-            th.pt-2.pr-3
-              label(for="timeline-filter-duration") {{ $t('ui.timeline.duration') }}
+              div#timeline-filter-client.timeline-filter-options(
+                v-if="displayed_clients.length > 0"
+                role="group"
+                aria-labelledby="timeline-filter-client-label"
+              )
+                div.custom-control.custom-checkbox.timeline-filter-option.timeline-filter-option--all(
+                  :title="$t('ui.timeline.all')"
+                )
+                  input#timeline-filter-client-all.custom-control-input(
+                    type="checkbox"
+                    :checked="all_clients_selected"
+                    @change="toggleAllClients"
+                  )
+                  label.custom-control-label.timeline-filter-option-label(
+                    for="timeline-filter-client-all"
+                  ) {{ $t('ui.timeline.all') }}
+                div.custom-control.custom-checkbox.timeline-filter-option(
+                  v-for="(client, idx) in displayed_clients"
+                  :key="client"
+                  :title="client"
+                )
+                  input.custom-control-input(
+                    :id="'timeline-filter-client-' + idx"
+                    type="checkbox"
+                    :checked="isClientSelected(client)"
+                    @change="toggleClient(client)"
+                  )
+                  label.custom-control-label.timeline-filter-option-label(
+                    :for="'timeline-filter-client-' + idx"
+                  ) {{ client }}
+          tr.timeline-filter-row--input
+            th
+              label(for="timeline-filter-duration-min") {{ $t('ui.timeline.duration') }}
             td
-              select#timeline-filter-duration.form-control.form-control-sm(v-model="filter_duration")
-                option(:value='null') {{ $t('ui.timeline.all') }}
-                option(:value='2') {{ $t('ui.timeline.seconds', { count: 2 }) }}
-                option(:value='5') {{ $t('ui.timeline.seconds', { count: 5 }) }}
-                option(:value='10') {{ $t('ui.timeline.seconds', { count: 10 }) }}
-                option(:value='30') {{ $t('ui.timeline.seconds', { count: 30 }) }}
-                option(:value='1 * 60') {{ $t('ui.timeline.minutes', { count: 1 }) }}
-                option(:value='2 * 60') {{ $t('ui.timeline.minutes', { count: 2 }) }}
-                option(:value='3 * 60') {{ $t('ui.timeline.minutes', { count: 3 }) }}
-                option(:value='10 * 60') {{ $t('ui.timeline.minutes', { count: 10 }) }}
-                option(:value='30 * 60') {{ $t('ui.timeline.minutes', { count: 30 }) }}
-                option(:value='1 * 60 * 60') {{ $t('ui.timeline.hours', { count: 1 }) }}
-                option(:value='2 * 60 * 60') {{ $t('ui.timeline.hours', { count: 2 }) }}
+              div.timeline-duration-control
+                div.timeline-duration-inputs
+                  div.input-group.input-group-sm.timeline-duration-field
+                    input#timeline-filter-duration-min.form-control(
+                      ref="durationMinInput"
+                      type="number"
+                      min="0"
+                      step="any"
+                      v-model="duration_min_input"
+                      :class="{ 'is-invalid': Boolean(duration_error_key) }"
+                      :placeholder="$t('ui.timeline.min')"
+                      :aria-label="$t('ui.timeline.minimumDuration')"
+                      :aria-invalid="duration_error_key ? 'true' : null"
+                      @input="onDurationInput"
+                    )
+                    select.custom-select.timeline-duration-unit(
+                      v-model="duration_min_unit"
+                      :aria-label="$t('ui.timeline.minimumDurationUnit')"
+                      @change="onDurationInput"
+                    )
+                      option(
+                        v-for="unit in durationUnitOptions"
+                        :key="unit.value"
+                        :value="unit.value"
+                      ) {{ unit.text }}
+                  span.timeline-duration-separator –
+                  div.input-group.input-group-sm.timeline-duration-field
+                    input#timeline-filter-duration-max.form-control(
+                      ref="durationMaxInput"
+                      type="number"
+                      min="0"
+                      step="any"
+                      v-model="duration_max_input"
+                      :class="{ 'is-invalid': Boolean(duration_error_key) }"
+                      :placeholder="$t('ui.timeline.max')"
+                      :aria-label="$t('ui.timeline.maximumDuration')"
+                      :aria-invalid="duration_error_key ? 'true' : null"
+                      @input="onDurationInput"
+                    )
+                    select.custom-select.timeline-duration-unit(
+                      v-model="duration_max_unit"
+                      :aria-label="$t('ui.timeline.maximumDurationUnit')"
+                      @change="onDurationInput"
+                    )
+                      option(
+                        v-for="unit in durationUnitOptions"
+                        :key="unit.value"
+                        :value="unit.value"
+                      ) {{ unit.text }}
+                small.timeline-duration-error.text-danger(v-if="duration_error_key", role="alert")
+                  | {{ $t(duration_error_key) }}
           tr
-            th.pt-2.pr-3
+            th
               label {{ $t('activity.excludeAfk') }}:
             td
               b-form-checkbox(v-model="filter_afk" size="sm" switch)
                 | {{ $t('timeline.filterAfk') }}
           tr
-            th.pt-2.pr-3
+            th
               label {{ $t('ui.timeline.merge') }}
             td
               b-form-checkbox(v-model="filter_merge_similar" size="sm" switch)
                 | {{ $t('timeline.mergeByApp') }}
-          tr
-            th.pt-2.pr-3
+          tr.timeline-filter-row--input
+            th
               label(for="timeline-filter-categories") {{ $t('ui.timeline.categories') }}
             td
-              select#timeline-filter-categories.form-control.form-control-sm(@change="onCategorySelect($event)", :value="''")
+              select#timeline-filter-categories.custom-select.custom-select-sm(@change="onCategorySelect($event)", :value="''")
                 option(value="" disabled) {{ filter_categories.length > 0 ? $t('ui.workReport.addCategory') : $t('ui.timeline.all') }}
                 option(v-for="cat in category_options", :key="cat.text", :value="cat.text") {{ cat.text }}
               div.mt-1(v-if="filter_categories.length > 0")
@@ -185,9 +277,16 @@ export default {
       fetchSeq: 0,
       daterange: null,
       maxDuration: 31 * 24 * 60 * 60,
-      filter_hostname: null,
-      filter_client: null,
-      filter_duration: null,
+      // null means "All" (unfiltered); an array means an explicit selection ([] = none).
+      filter_hostnames: null,
+      filter_clients: null,
+      filter_duration_min: null,
+      filter_duration_max: null,
+      duration_min_input: '',
+      duration_max_input: '',
+      duration_min_unit: 'seconds',
+      duration_max_unit: 'seconds',
+      duration_error_key: null,
       filter_afk: false,
       filter_merge_similar: false,
       filter_categories: [],
@@ -229,16 +328,75 @@ export default {
       const categoryStore = useCategoryStore();
       return categoryStore.allCategoriesSelect;
     },
+    durationUnitOptions() {
+      return [
+        { value: 'seconds', text: this.$t('ui.timeline.unitSeconds') },
+        { value: 'minutes', text: this.$t('ui.timeline.unitMinutes') },
+        { value: 'hours', text: this.$t('ui.timeline.unitHours') },
+      ];
+    },
+    displayed_hosts() {
+      if (!this.hosts) return [];
+      const selected = this.filter_hostnames || [];
+      return [...this.hosts, ...selected.filter(host => !this.hosts.includes(host))];
+    },
+    displayed_clients() {
+      if (!this.clients) return [];
+      const selected = this.filter_clients || [];
+      return [...this.clients, ...selected.filter(client => !this.clients.includes(client))];
+    },
+    all_hosts_selected() {
+      return this.filter_hostnames === null;
+    },
+    all_clients_selected() {
+      return this.filter_clients === null;
+    },
+    duration_bounds() {
+      return [this.filter_duration_min, this.filter_duration_max];
+    },
+    duration_filter_summary() {
+      const min = this.filter_duration_min;
+      const max = this.filter_duration_max;
+      const format = (seconds: number) =>
+        Number.isInteger(seconds)
+          ? seconds_to_duration(seconds)
+          : `${seconds}${this.$t('common.durationSeconds')}`;
+      if (min !== null && max !== null) {
+        return this.$t('ui.timeline.durationRange', {
+          min: format(min),
+          max: format(max),
+        });
+      }
+      if (min !== null) {
+        return this.$t('ui.timeline.durationAtLeast', {
+          value: format(min),
+        });
+      }
+      if (max !== null) {
+        return this.$t('ui.timeline.durationAtMost', {
+          value: format(max),
+        });
+      }
+      return null;
+    },
     filter_summary() {
       const desc = [];
-      if (this.filter_hostname) {
-        desc.push(this.filter_hostname);
+      if (this.filter_hostnames !== null) {
+        desc.push(
+          this.filter_hostnames.length === 1
+            ? this.filter_hostnames[0]
+            : this.$t('ui.timeline.hostsCount', { count: this.filter_hostnames.length })
+        );
       }
-      if (this.filter_client) {
-        desc.push(this.filter_client);
+      if (this.filter_clients !== null) {
+        desc.push(
+          this.filter_clients.length === 1
+            ? this.filter_clients[0]
+            : this.$t('ui.timeline.clientsCount', { count: this.filter_clients.length })
+        );
       }
-      if (this.filter_duration > 0) {
-        desc.push(seconds_to_duration(this.filter_duration));
+      if (this.duration_filter_summary) {
+        desc.push(this.duration_filter_summary);
       }
       if (this.filter_afk) {
         desc.push(this.$t('ui.timeline.afkFiltered'));
@@ -261,15 +419,16 @@ export default {
       this.updateTimelineWindow = true;
       this.getBuckets();
     },
-    filter_hostname() {
+    filter_hostnames() {
       this.updateTimelineWindow = false;
       this.getBuckets();
     },
-    filter_client() {
+    filter_clients() {
       this.updateTimelineWindow = false;
       this.getBuckets();
     },
-    filter_duration() {
+    duration_bounds(next, prev) {
+      if (prev && next[0] === prev[0] && next[1] === prev[1]) return;
       this.updateTimelineWindow = false;
       this.getBuckets();
     },
@@ -299,6 +458,102 @@ export default {
   },
   methods: {
     categoryPathLabel,
+    closeFilters() {
+      if (this.$refs.filtersDetails?.open) {
+        this.$refs.filtersDetails.open = false;
+        this.$refs.filtersSummary?.focus();
+      }
+    },
+    isHostSelected(host) {
+      return this.filter_hostnames === null || this.filter_hostnames.includes(host);
+    },
+    isClientSelected(client) {
+      return this.filter_clients === null || this.filter_clients.includes(client);
+    },
+    toggleAllHosts() {
+      this.filter_hostnames = this.all_hosts_selected ? [] : null;
+    },
+    toggleAllClients() {
+      this.filter_clients = this.all_clients_selected ? [] : null;
+    },
+    toggleHost(host) {
+      this.filter_hostnames = this._toggleSelection(
+        this.filter_hostnames,
+        this.displayed_hosts,
+        host
+      );
+    },
+    toggleClient(client) {
+      this.filter_clients = this._toggleSelection(
+        this.filter_clients,
+        this.displayed_clients,
+        client
+      );
+    },
+    _toggleSelection(current, available, value) {
+      const base = current === null ? [...available] : [...current];
+      const next = base.includes(value) ? base.filter(item => item !== value) : [...base, value];
+      if (
+        available.length > 0 &&
+        available.every(item => next.includes(item)) &&
+        next.every(item => available.includes(item))
+      ) {
+        return null;
+      }
+      return next;
+    },
+    durationUnitFactor(unit) {
+      return { seconds: 1, minutes: 60, hours: 60 * 60 }[unit] || 1;
+    },
+    parseDurationInput(rawValue, unit) {
+      if (rawValue === '' || rawValue === null || rawValue === undefined) {
+        return { invalid: false, negative: false, seconds: null };
+      }
+      const numeric = Number(rawValue);
+      if (!Number.isFinite(numeric)) {
+        return { invalid: true, negative: false, seconds: null };
+      }
+      if (numeric < 0) {
+        return { invalid: true, negative: true, seconds: null };
+      }
+      // Remove multiplication noise (e.g. 1.1 hours becomes 3960.0000000000005 seconds).
+      const seconds = numeric * this.durationUnitFactor(unit);
+      return {
+        invalid: false,
+        negative: false,
+        seconds: unit === 'seconds' ? numeric : Number(seconds.toPrecision(15)),
+      };
+    },
+    onDurationInput() {
+      const minBadInput = Boolean(this.$refs?.durationMinInput?.validity?.badInput);
+      const maxBadInput = Boolean(this.$refs?.durationMaxInput?.validity?.badInput);
+      if (minBadInput || maxBadInput) {
+        return;
+      }
+
+      const min = this.parseDurationInput(this.duration_min_input, this.duration_min_unit);
+      const max = this.parseDurationInput(this.duration_max_input, this.duration_max_unit);
+      if (min.negative || max.negative) {
+        this.duration_error_key = 'ui.timeline.durationNonNegativeError';
+        return;
+      }
+      if (min.invalid || max.invalid) {
+        return;
+      }
+      if (min.seconds !== null && max.seconds !== null && min.seconds > max.seconds) {
+        this.duration_error_key = 'ui.timeline.durationRangeError';
+        return;
+      }
+
+      this.duration_error_key = null;
+      this.filter_duration_min = min.seconds;
+      this.filter_duration_max = max.seconds;
+    },
+    _matchesDuration(event, min, max) {
+      if (min !== null && event.duration < min) return false;
+      if (max !== null && event.duration > max) return false;
+      return true;
+    },
     toggleCategorized() {
       useSettingsStore()
         .update({ timelineShowCategorized: !this.showCategorized })
@@ -384,12 +639,14 @@ export default {
         .map(a => a.client)
         .filter((value, index, array) => array.indexOf(value) === index);
 
+      const durationMin = this.filter_duration_min;
+      const durationMax = this.filter_duration_max;
       let buckets = this.all_buckets.map(bucket => ({ ...bucket }));
-      if (this.filter_hostname) {
-        buckets = _.filter(buckets, b => b.hostname == this.filter_hostname);
+      if (this.filter_hostnames !== null) {
+        buckets = _.filter(buckets, b => this.filter_hostnames.includes(b.hostname));
       }
-      if (this.filter_client) {
-        buckets = _.filter(buckets, b => b.client == this.filter_client);
+      if (this.filter_clients !== null) {
+        buckets = _.filter(buckets, b => this.filter_clients.includes(b.client));
       }
 
       // Start the category query now so it runs concurrently with the raw-row
@@ -412,8 +669,8 @@ export default {
           .query([`${this.daterange[0].format()}/${this.daterange[1].format()}`], categoryQuery)
           .then(data => {
             let events = mergeCategoryIntervals(data[0] || []);
-            if (this.filter_duration > 0) {
-              events = events.filter(e => e.duration >= this.filter_duration);
+            if (durationMin !== null || durationMax !== null) {
+              events = events.filter(e => this._matchesDuration(e, durationMin, durationMax));
             }
             return { events, error: false };
           })
@@ -464,9 +721,11 @@ export default {
       // Duration filter last, on the events actually drawn, as the categorized
       // row does (merge, then filter). Filtering before Merge similar dropped
       // short events that merge into a long block (#1343 item 3).
-      if (this.filter_duration > 0) {
+      if (durationMin !== null || durationMax !== null) {
         for (const bucket of buckets) {
-          bucket.events = _.filter(bucket.events, e => e.duration >= this.filter_duration);
+          bucket.events = _.filter(bucket.events, e =>
+            this._matchesDuration(e, durationMin, durationMax)
+          );
         }
       }
 
@@ -659,8 +918,10 @@ export default {
   user-select: none;
 }
 
-.timeline-chip--clickable:hover {
-  background: #f8f9fa;
+.timeline-chip--clickable:hover,
+.timeline-chip--clickable:focus,
+.timeline-filters[open] > summary {
+  background: #f0f1f3;
 }
 
 .timeline-filters {
@@ -679,16 +940,184 @@ export default {
   display: none;
   position: absolute;
   left: 0;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   background: #fff;
   border: 1px solid #dee2e6;
   border-radius: 0.375rem;
-  padding: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
   z-index: 100;
   min-width: 320px;
+  width: min(35rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  box-sizing: border-box;
 }
 
 .timeline-filters[open] .timeline-filters-panel {
   display: block;
+}
+
+.timeline-filters-panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.timeline-filters-panel th,
+.timeline-filters-panel td {
+  padding: 0.55rem 0;
+  vertical-align: top;
+}
+
+.timeline-filters-panel tr:first-child > th,
+.timeline-filters-panel tr:first-child > td {
+  padding-top: 0;
+}
+
+.timeline-filters-panel tr:last-child > th,
+.timeline-filters-panel tr:last-child > td {
+  padding-bottom: 0;
+}
+
+.timeline-filters-panel tr + tr > th,
+.timeline-filters-panel tr + tr > td {
+  border-top: 1px solid #eceff2;
+}
+
+.timeline-filters-panel th {
+  width: 8.5rem;
+  padding-right: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.timeline-filters-panel th label {
+  margin-bottom: 0;
+}
+
+.timeline-filters-panel tr.timeline-filter-row--input > th label {
+  padding-top: 0.25rem;
+}
+
+.timeline-filters-panel td {
+  min-width: 0;
+}
+
+.timeline-filter-options {
+  max-height: 8.5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 0.25rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.timeline-filter-option {
+  padding-top: 0.15rem;
+  padding-bottom: 0.15rem;
+  padding-right: 0.25rem;
+  border-radius: 0.2rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.timeline-filter-option:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.timeline-filter-option--all {
+  font-weight: 500;
+  padding-bottom: 0.3rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid #e9ecef;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.timeline-filter-option-label {
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.timeline-duration-control {
+  min-width: 0;
+}
+
+.timeline-duration-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.timeline-duration-field {
+  flex: 1 1 9.5rem;
+  min-width: 0;
+}
+
+.timeline-duration-field > .form-control {
+  flex: 1 1 3.75rem;
+  min-width: 3.5rem;
+}
+
+.timeline-duration-field > .timeline-duration-unit {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 4.5rem;
+  max-width: 6.75rem;
+}
+
+.timeline-duration-separator {
+  flex: 0 0 auto;
+  opacity: 0.65;
+}
+
+.timeline-duration-error {
+  display: block;
+  margin-top: 0.3rem;
+}
+
+@media (max-width: 575.98px) {
+  .timeline-filters-panel table,
+  .timeline-filters-panel tbody,
+  .timeline-filters-panel tr,
+  .timeline-filters-panel th,
+  .timeline-filters-panel td {
+    display: block;
+    width: 100%;
+  }
+
+  .timeline-filters-panel th {
+    padding-right: 0;
+    padding-bottom: 0.25rem;
+  }
+
+  .timeline-filters-panel td {
+    padding-top: 0;
+  }
+
+  .timeline-filters-panel tr + tr > td {
+    border-top: 0;
+  }
+
+  .timeline-filters-panel tr.timeline-filter-row--input > th label {
+    padding-top: 0;
+  }
+
+  .timeline-duration-inputs {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .timeline-duration-field {
+    flex: 0 0 auto;
+  }
+
+  .timeline-duration-separator {
+    display: none;
+  }
 }
 </style>
