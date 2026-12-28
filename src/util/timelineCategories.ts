@@ -24,6 +24,11 @@ export function categoryTimelineQuery(
     b => b.type === 'currentwindow' || (b.type === 'app' && b.id.startsWith('aw-import-screentime'))
   );
   if (!sources.length) return null;
+  const desktops = _.uniq(
+    sources
+      .filter(b => b.type === 'currentwindow' && !b.id.startsWith('aw-watcher-android'))
+      .map(b => b.hostname)
+  );
   const queries = sources.map((bucket, i) => {
     const common = { ...params, filter_categories: [], return_variable_suffix: `timeline_${i}` };
     if (
@@ -49,10 +54,12 @@ export function categoryTimelineQuery(
       bid_afk: afk?.id || '',
       filter_afk: !!afk,
       // Rules can match the address of the page. Old extensions didn't know the
-      // hostname, so fall back to 'unknown' like bucketsStore.bucketsBrowser.
-      bid_browsers: (own.length ? own : browsers.filter(b => b.hostname === 'unknown')).map(
-        b => b.id
-      ),
+      // hostname. As in Activity, their buckets are only used for a single device:
+      // with several, nobody knows whose pages they hold.
+      bid_browsers: (own.length || desktops.length > 1
+        ? own
+        : browsers.filter(b => b.hostname === 'unknown')
+      ).map(b => b.id),
     });
   });
   queries.push('events = [];');

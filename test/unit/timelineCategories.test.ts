@@ -112,13 +112,32 @@ test('rules see web addresses, also when the browser row is hidden', async () =>
   const [laptop, desktop] = code.split('query_bucket("window_desktop")');
   expect(laptop).toContain('query_bucket("aw-watcher-web-firefox_laptop")');
   expect(laptop).not.toContain('aw-watcher-web-chrome');
-  expect(desktop).toContain('query_bucket("aw-watcher-web-chrome")');
-  expect(code.match(/merge_subwatcher_fields/g)).toHaveLength(2);
+  // Nobody knows on which of the two devices the bucket without a hostname was recorded
+  expect(desktop).not.toContain('aw-watcher-web-chrome');
+  expect(code.match(/merge_subwatcher_fields/g)).toHaveLength(1);
 
   // A server that can't use the addresses doesn't fetch them
   mockQuery.mockClear();
   await vm.getBuckets();
   expect(mockQuery.mock.calls[0][1].join('\n')).not.toContain('aw-watcher-web');
+});
+
+test('a browser bucket without a hostname belongs to the only desktop', () => {
+  setSupportsMergeSubwatcherFields(true);
+  const bucket = (id, type, hostname) => ({ id, type, hostname });
+  const phone = bucket('aw-watcher-android-synced-from-phone', 'currentwindow', 'phone');
+  const laptop = bucket('window_laptop', 'currentwindow', 'laptop');
+  const desktop = bucket('window_desktop', 'currentwindow', 'desktop');
+  const web = bucket('aw-watcher-web-chrome', 'web.tab.current', 'unknown');
+  const query = visible =>
+    categoryTimelineQuery(visible, [phone, laptop, desktop, web], {
+      categories: [],
+      filter_categories: [],
+    } as any).join('\n');
+  const [alone, both] = [query([laptop, phone]), query([laptop, desktop])];
+  setSupportsMergeSubwatcherFields(false);
+  expect(alone).toContain('query_bucket("aw-watcher-web-chrome")');
+  expect(both).not.toContain('aw-watcher-web-chrome');
 });
 
 test('no supported activity sources produces an empty row without a mockQuery', async () => {

@@ -192,6 +192,18 @@ describe('addresses of web pages in the work report', () => {
     ]);
   });
 
+  test('do not come from a bucket without a hostname when several devices are selected', () => {
+    const desktop = [
+      { id: 'aw-watcher-window_desktop', hostname: 'desktop', type: 'currentwindow' },
+      { id: 'aw-watcher-afk_desktop', hostname: 'desktop', type: 'afkstatus' },
+    ];
+    const all = [...buckets, ...desktop, browser('aw-watcher-web-chrome', 'unknown')] as any;
+    const browsers = (...selected: string[]) =>
+      getWorkReportHostBuckets(selected, all).map(h => h.browsers);
+    expect(browsers('laptop', 'desktop')).toEqual([[], []]);
+    expect(browsers('desktop')).toEqual([['aw-watcher-web-chrome']]);
+  });
+
   test('leave the query alone on a server that cannot merge them', () => {
     const withBrowser = hosts(browser('aw-watcher-web-firefox_laptop', 'laptop'));
     expect(buildWorkReportQuery(withBrowser, '[]', [])).toBe(

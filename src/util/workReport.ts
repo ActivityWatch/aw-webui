@@ -67,15 +67,18 @@ export function getWorkReportHostBuckets(
   for (const host of selectedHosts) {
     const entry = byHost.get(host);
     if (entry && entry.window && entry.afk) {
-      const own = browserIds(host);
       result.push({
         host,
         window: entry.window,
         afk: entry.afk,
-        // Like bucketsStore.bucketsBrowser: old extensions didn't know the hostname.
-        browsers: own.length > 0 ? own : browserIds('unknown'),
+        browsers: browserIds(host),
       });
     }
+  }
+  // Old extensions didn't know the hostname. As in Activity, their buckets are only
+  // used for a single device: with several, nobody knows whose pages they hold.
+  if (result.length === 1 && result[0].browsers.length === 0) {
+    result[0].browsers = browserIds('unknown');
   }
   return result;
 }
