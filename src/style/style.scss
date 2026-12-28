@@ -78,6 +78,7 @@ iframe {
   .custom-file-label {
     position: relative;
     display: block;
+    width: 100%; // In an input group it would only be as wide as its text.
     height: auto;
     min-height: calc(1.5em + 0.75rem + 2px);
     margin-bottom: 0;
