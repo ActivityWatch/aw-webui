@@ -716,7 +716,7 @@ const ZEN_APPNAME_PATTERN = '^zen([- ]browser)?(\\.exe)?$';
 const FIREFOX_FORKS = ['zen', 'floorp'];
 
 function firefoxAppnameRegex(): string {
-  return `(?i)(firefox|librewolf|waterfox|nightly|floorp|${ZEN_APPNAME_PATTERN}|^app\\.zen_browser\\.zen$)`;
+  return `(?i)(firefox|librewolf|waterfox|nightly|^floorp(\\.exe)?$|^one\\.ablaze\\.floorp$|${ZEN_APPNAME_PATTERN}|^app\\.zen_browser\\.zen$)`;
 }
 
 export const browser_appname_regex: Record<string, string> = {

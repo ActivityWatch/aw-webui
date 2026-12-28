@@ -442,6 +442,13 @@ describe('Firefox fork matching in generated query', () => {
     }
   );
 
+  test.each(['Floorplanner', 'floorplan creator', 'xone.ablaze.floorp'])(
+    'the firefox bucket does not match the unrelated app %s',
+    name => {
+      expect(toRegex(browser_appname_regex.firefox).test(name)).toBe(false);
+    }
+  );
+
   test('Firefox, Zen and Floorp buckets are merged, each period counted once', () => {
     const query = fullDesktopQuery({
       ...params,
