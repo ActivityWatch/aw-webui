@@ -884,6 +884,9 @@ export function browserSearchQuery(browserBuckets: string[], pattern: string): s
 // several chunks must over-fetch per chunk: the client merges the chunks and
 // re-limits, and an entry outside one chunk's top `limit` loses that chunk's time.
 export function fullDesktopQuery(params: DesktopQueryParams, limit = default_limit): string[] {
+  // app_events comes from events, not from title_events: a window event can lack
+  // "title" (the Research Edition leaves it out for everything but browsers), and
+  // merging on "title" drops those events.
   return querystr_to_array(
     `
     ${canonicalEvents({
@@ -894,7 +897,7 @@ export function fullDesktopQuery(params: DesktopQueryParams, limit = default_lim
       bid_browsers: _.map(params.bid_browsers, escape_doublequote),
     })}
     title_events = sort_by_duration(merge_events_by_keys(events, ["app", "title"]));
-    app_events   = sort_by_duration(merge_events_by_keys(title_events, ["app"]));
+    app_events   = sort_by_duration(merge_events_by_keys(events, ["app"]));
     cat_events   = sort_by_duration(merge_events_by_keys(events, ["$category"]));
     app_cat_events = sort_by_duration(merge_events_by_keys(events, ["app", "$category"]));
 

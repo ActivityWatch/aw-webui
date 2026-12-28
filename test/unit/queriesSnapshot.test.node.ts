@@ -74,3 +74,11 @@ test('generate fullDesktopQuery', () => {
   expect(query).toMatchSnapshot();
   expectBracketsClosed(query);
 });
+
+test('fullDesktopQuery counts apps from windows without a title', () => {
+  // merge_events_by_keys drops events that lack one of the keys, so an app list
+  // made from title_events misses every window without a title.
+  const query = queries.fullDesktopQuery(queryParams);
+  const line = query.find(l => /^\s*app_events\s*= sort_by_duration/.test(l));
+  expect(line).toContain('merge_events_by_keys(events, ["app"])');
+});
