@@ -21,6 +21,11 @@ h1, h2, h3, h4, h5, h6, nav {
   font-family: 'Varela Round', sans-serif;
 }
 
+// One long word, as in German, can be wider than a phone.
+h1, h2, h3, h4, h5, h6 {
+  overflow-wrap: break-word;
+}
+
 body {
   background-color: $backgroundColor;
 }
@@ -40,6 +45,58 @@ iframe {
   margin-left: 4px;
   margin-right: 4px;
   vertical-align: middle;
+}
+
+// Bootstrap gives form controls a fixed height in em. Android's text size
+// enlarges the text but not em lengths, so large text was cut in half. Keep the
+// usual height as the minimum and let larger text make the control higher.
+@media (any-pointer: coarse) {
+  .custom-select,
+  .form-control {
+    height: auto;
+    min-height: calc(1.5em + 0.75rem + 2px);
+  }
+  .custom-select-sm,
+  .form-control-sm,
+  .input-group-sm > .custom-select,
+  .input-group-sm > .form-control:not(textarea) {
+    height: auto;
+    min-height: calc(1.5em + 0.5rem + 2px);
+  }
+  .custom-select-lg,
+  .form-control-lg,
+  .input-group-lg > .custom-select,
+  .input-group-lg > .form-control:not(textarea) {
+    height: auto;
+    min-height: calc(1.5em + 1rem + 2px);
+  }
+  // The label lies on top of the real file input, so let the label decide the height.
+  .custom-file {
+    height: auto;
+    vertical-align: top;
+  }
+  .custom-file-label {
+    position: relative;
+    display: block;
+    height: auto;
+    min-height: calc(1.5em + 0.75rem + 2px);
+    margin-bottom: 0;
+
+    &::after {
+      height: auto;
+    }
+  }
+  .custom-file-input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+  }
+  // Chromium pads dates and times by a pixel, which would make them higher than the rest.
+  .form-control::-webkit-datetime-edit-fields-wrapper {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
 }
 
 .aw-container {
