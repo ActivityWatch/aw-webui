@@ -727,6 +727,9 @@ export default {
           style: 'background-color: #aaa; height: 10px',
         });
       }
+      // vis-timeline sorts rows by `order`. Without it they stay in the order they
+      // arrived, and the categories arrive before or after the buckets.
+      groups = groups.map((group, order) => ({ ...group, order }));
       syncTimelineData(this.groupData, groups);
       // vis-timeline lays out items one by one (forcing a reflow each) when they
       // are added inside the visible window, but in one batch when the window
