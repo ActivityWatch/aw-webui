@@ -94,8 +94,13 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
   return res.json();
 }
 
-function requestOllama(path: string, init?: RequestInit): Promise<Response> {
+function requestOllama(path: string, body?: unknown): Promise<Response> {
   const unreachable = `Could not reach Ollama at ${OLLAMA_URL}. Make sure that it is running.`;
+  const init = body && {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
   return request(`${OLLAMA_URL}${path}`, unreachable, init);
 }
 
@@ -103,31 +108,38 @@ interface OllamaModel {
   name: string;
   /** Set for cloud models, which Ollama forwards to a remote server. */
   remote_host?: string;
-  /** Missing in older Ollama versions. */
+  /** Older Ollama versions leave this out of the list and only tell it per model. */
   capabilities?: string[];
+}
+
+/** Whether a model can chat. Embedding models cannot. If Ollama does not know, the model is offered. */
+async function canChat({ name, capabilities }: OllamaModel): Promise<boolean> {
+  if (!capabilities) {
+    const details = await requestOllama('/api/show', { model: name })
+      .then(res => res.json())
+      .catch(() => ({}));
+    capabilities = details.capabilities;
+  }
+  return capabilities?.includes('completion') ?? true;
 }
 
 /** Names of the installed Ollama models that can chat and that run on this computer. */
 export async function listLocalModels(): Promise<string[]> {
   const res = await requestOllama('/api/tags');
   const { models }: { models?: OllamaModel[] } = await res.json();
-  return (models ?? [])
-    .filter(m => !m.remote_host && (m.capabilities?.includes('completion') ?? true))
-    .map(m => m.name);
+  const local = (models ?? []).filter(m => !m.remote_host);
+  const usable = await Promise.all(local.map(canChat));
+  return local.filter((_, i) => usable[i]).map(m => m.name);
 }
 
 async function callOllama(model: string, userMessage: string): Promise<string> {
   // Streamed, because a browser gives up on a request that gets no response
   // headers for minutes, which a slow computer can need for a whole summary.
   const res = await requestOllama('/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'user', content: userMessage }],
-      think: false,
-      options: { num_predict: LOCAL_MAX_TOKENS },
-    }),
+    model,
+    messages: [{ role: 'user', content: userMessage }],
+    think: false,
+    options: { num_predict: LOCAL_MAX_TOKENS },
   });
   let text = '';
   let cutOff = false;

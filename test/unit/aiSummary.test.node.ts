@@ -239,25 +239,50 @@ describe('callLLM', () => {
 });
 
 describe('listLocalModels', () => {
-  test('lists chat models that run on this computer, not cloud or embedding models', async () => {
-    const fetchMock = globalThis.fetch as jest.Mock;
-    fetchMock.mockReset().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        models: [
-          { name: 'gemma3:4b', capabilities: ['completion', 'vision'] },
-          { name: 'from-an-older-ollama' },
-          { name: 'nomic-embed-text', capabilities: ['embedding'] },
-          {
-            name: 'gpt-oss:120b-cloud',
-            remote_host: 'https://ollama.com:443',
-            capabilities: ['completion'],
-          },
-        ],
-      }),
-    });
+  const ollamaWith = (models: object[], details: Record<string, object> = {}) =>
+    (globalThis.fetch as jest.Mock)
+      .mockReset()
+      .mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/api/tags')) return { ok: true, json: async () => ({ models }) };
+        const found = details[JSON.parse(init.body as string).model];
+        return { ok: Boolean(found), text: async () => 'not found', json: async () => found };
+      });
 
-    await expect(listLocalModels()).resolves.toEqual(['gemma3:4b', 'from-an-older-ollama']);
+  test('lists chat models that run on this computer, not cloud or embedding models', async () => {
+    ollamaWith([
+      { name: 'gemma3:4b', capabilities: ['completion', 'vision'] },
+      { name: 'nomic-embed-text', capabilities: ['embedding'] },
+      {
+        name: 'gpt-oss:120b-cloud',
+        remote_host: 'https://ollama.com:443',
+        capabilities: ['completion'],
+      },
+    ]);
+
+    await expect(listLocalModels()).resolves.toEqual(['gemma3:4b']);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('asks for the details of a model when an older Ollama does not list what it can do', async () => {
+    ollamaWith(
+      [
+        { name: 'nomic-embed-text' },
+        { name: 'gemma3:4b' },
+        { name: 'from-before-capabilities' },
+        { name: 'details-fail' },
+      ],
+      {
+        'nomic-embed-text': { capabilities: ['embedding'] },
+        'gemma3:4b': { capabilities: ['completion', 'vision'] },
+        'from-before-capabilities': { details: {} },
+      }
+    );
+
+    await expect(listLocalModels()).resolves.toEqual([
+      'gemma3:4b',
+      'from-before-capabilities',
+      'details-fail',
+    ]);
   });
 });
 

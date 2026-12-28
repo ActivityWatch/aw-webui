@@ -610,6 +610,20 @@ describe('AI Summary mounted invocation ownership', () => {
       expect(generateButton().attributes('disabled')).toBeUndefined();
     });
 
+    test('does not start with a saved model while Ollama cannot be reached', async () => {
+      (loadLLMConfig as jest.Mock).mockReturnValue({ provider: 'ollama', model: 'qwen3:4b' });
+      localModels.mockRejectedValueOnce(new Error('Could not reach'));
+      await mountView();
+      expect(generateButton().attributes('disabled')).toBeDefined();
+      await vm().generate();
+      expect(query).not.toHaveBeenCalled();
+
+      await wrapper.find('button.btn-link').trigger('click');
+      await flush();
+      expect(vm().localModel).toBe('qwen3:4b');
+      expect(generateButton().attributes('disabled')).toBeUndefined();
+    });
+
     test('says that the installed models are being looked up', async () => {
       const lookup = deferred<string[]>();
       localModels.mockReturnValueOnce(lookup.promise);

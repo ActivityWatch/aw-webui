@@ -197,7 +197,7 @@ export default {
     },
     /** A local provider needs an installed model, a cloud provider an API key. */
     isProviderReady(): boolean {
-      return Boolean(this.isLocal ? this.localModel : this.apiKey);
+      return this.isLocal ? this.localModels.includes(this.localModel) : Boolean(this.apiKey);
     },
     periodDays(): number {
       return this.dateRange === 'last7d' ? 7 : this.dateRange === 'last30d' ? 30 : 90;
@@ -309,10 +309,8 @@ export default {
         this.error = this.$t('ui.aiSummary.noHost');
         return;
       }
-      if (this.isLocal && !this.localModel) {
-        this.error = this.$t('ui.aiSummary.ollamaNoModels');
-        return;
-      }
+      // The page already says why, next to the model.
+      if (this.isLocal && !this.isProviderReady) return;
       if (!this.isLocal && !this.apiKey.trim()) {
         this.error = this.$t('ui.aiSummary.apiKeyRequired');
         return;
