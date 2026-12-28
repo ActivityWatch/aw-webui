@@ -94,9 +94,7 @@ describe('Timeline duration filter after Merge similar', () => {
     await flush();
     // The maximum also applies after Merge similar: the merged 50s block goes,
     // while the isolated 5s event stays.
-    expect(windowEvents(wrapper.vm).map(e => [e.data.app, e.duration])).toEqual([
-      ['Terminal', 5],
-    ]);
+    expect(windowEvents(wrapper.vm).map(e => [e.data.app, e.duration])).toEqual([['Terminal', 5]]);
   });
 
   test('a merged bar carries no event id; an unmerged one keeps its own', async () => {
