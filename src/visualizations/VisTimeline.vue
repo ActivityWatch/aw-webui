@@ -63,6 +63,20 @@ div#visualization {
     }
   }
 
+  // See util/timelineNarrowBars.ts. The bar keeps the height of a line of text
+  // (line and padding), as vis-timeline derives the row height from it.
+  @for $span from 10 through 25 {
+    &[data-textless~='#{$span}'] .timeline-span-#{$span} {
+      .vis-item-content {
+        display: none;
+      }
+
+      .vis-item-overflow {
+        min-height: calc(1.5em + 10px);
+      }
+    }
+  }
+
   .vis-labelset .vis-label .vis-inner {
     max-width: 250px;
     overflow: visible;
@@ -91,6 +105,7 @@ import _ from 'lodash';
 import { markRaw } from 'vue';
 import Color from 'color';
 import { buildTooltip } from '../util/tooltip';
+import { barSpanClass, textlessSpans } from '../util/timelineNarrowBars';
 import { timelineAxisOptions } from '../util/timelineTimeFormat';
 import { seconds_to_duration } from '../util/time';
 import {
@@ -287,6 +302,8 @@ export default {
       Object.assign(this.options, timelineAxisOptions(this.timeFormat));
       this.timeline = markRaw(new Timeline(el, this.itemData, this.groupData, this.options));
       this.timeline.on('rangechange', this.scheduleViewportUpdate);
+      // Fires after every redraw, so also when the page is resized.
+      this.timeline.on('changed', () => this.hideTextOfNarrowBars(el));
       this.timeline.on('select', properties => {
         // Sends both 'press' and 'tap' events, only one should trigger
         if (properties.event.type == 'tap') {
@@ -324,6 +341,12 @@ export default {
         this.viewportFrame = null;
         if (this.timeline) this.update(false);
       });
+    },
+    hideTextOfNarrowBars(el: HTMLElement) {
+      if (!this.timeline) return;
+      const { start, end } = this.timeline.getWindow();
+      const spans = textlessSpans(end.valueOf() - start.valueOf(), el.clientWidth);
+      if (el.dataset.textless !== spans) el.dataset.textless = spans;
     },
     tooltipForItem(id) {
       if (id === 'queried-interval' && this.queriedInterval) {
@@ -548,13 +571,14 @@ export default {
       ];
       const buffer = (end - start) / 2;
       const previous = this.renderedViewport;
-      // Reuse the loaded buffer for small pans, leaving 10% of a window as
-      // overscan before refilling it. Zooms still sync every frame: deferring
-      // them adds too many visible items at once and causes expensive reflows.
+      // Reuse the loaded buffer for small pans and zooms, leaving 10% of a window
+      // as overscan before refilling it. Every sync that adds or removes items
+      // makes vis-timeline redraw all of them again. Zooming in refills once the
+      // window is half as wide, to let go of the items outside.
       if (
         !resetWindow &&
         previous?.index === index &&
-        previous.width === end - start &&
+        previous.width <= 2 * (end - start) &&
         start >= previous.start &&
         end <= previous.end
       ) {
@@ -654,7 +678,9 @@ export default {
           start: item.start,
           end: item.end,
           style: styles.get(color),
-          className: item.members ? 'timeline-composite' : '',
+          className: `${item.members ? 'timeline-composite ' : ''}${barSpanClass(
+            item.end - item.start
+          )}`,
           // Only with swimlanes: vis-timeline re-measures a subgroup on every
           // item removed from it, which makes large removals quadratic.
           subgroup:
