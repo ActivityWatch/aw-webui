@@ -129,16 +129,28 @@ test('existing categories compete with unselected rules, a custom regex does not
   wrapper.destroy();
 });
 
+// What split_url_events adds: $params has the query now, $options and $identifier are from
+// older servers.
+const address = {
+  url: 'https://example.com/a?token=secret#part',
+  $protocol: 'https',
+  $domain: 'example.com',
+  $path: '/a',
+  $params: 'token=secret',
+  $options: 'token=secret',
+  $identifier: 'part',
+};
+
 test('the JSON export has the events without page addresses', async () => {
   const visit: any = event();
-  Object.assign(visit.data, { url: 'https://example.com/a?token=secret', $domain: 'example.com' });
+  Object.assign(visit.data, address);
   query.mockResolvedValue([[visit]]);
   const { wrapper, vm } = mountReport();
   await vm.generate();
   await vm.export_json();
   const [, json] = (downloadFile as jest.Mock).mock.calls.slice(-1)[0];
   expect(JSON.parse(json)).toEqual([event()]);
-  expect(vm.events[0].data.url).toBe('https://example.com/a?token=secret');
+  expect(vm.events[0].data.url).toBe(address.url);
   wrapper.destroy();
 });
 

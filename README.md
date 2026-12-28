@@ -143,7 +143,7 @@ into categories now copy browser `url` and `$domain` onto window time before
 applying category rules: in Activity, the Timeline's Categorized row, Trends,
 Report, Work Report, Billable Hours, Alerts, Graph and the Category Builder. Older
 servers retain the previous behavior. The JSON exports of Report and Work Report
-leave `url` and `$domain` out. Stopwatch time is not enriched; incognito browser
+leave the address and its parts out. Stopwatch time is not enriched; incognito browser
 events are excluded from this merge, and existing window-watcher fields take
 precedence.
 

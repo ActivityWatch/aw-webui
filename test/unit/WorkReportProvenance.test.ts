@@ -77,13 +77,24 @@ test('exports the events without page addresses, per day and raw', async () => {
     duration: 3600,
     data: { app: 'Firefox', title: 'Ticket', $category: ['Work'] },
   };
-  const data = { ...visit.data, url: 'https://example.com/a?token=secret', $domain: 'example.com' };
+  // What split_url_events adds: $params has the query now, $options and $identifier are from
+  // older servers.
+  const data = {
+    ...visit.data,
+    url: 'https://example.com/a?token=secret#part',
+    $protocol: 'https',
+    $domain: 'example.com',
+    $path: '/a',
+    $params: 'token=secret',
+    $options: 'token=secret',
+    $identifier: 'part',
+  };
   query.mockResolvedValue([{ events: [{ ...visit, data }], duration: 3600 }]);
   await ctx.loadData();
   const file = exported(ctx);
   expect(file.daily[0].events).toEqual([visit]);
   expect(file.rawEvents).toEqual([{ events: [visit], duration: 3600 }]);
-  expect(JSON.stringify(file)).not.toContain('example.com');
+  expect(JSON.stringify(file)).not.toMatch(/example\.com|token=secret/);
 });
 
 test('form and nested category edits cannot relabel an existing report', async () => {

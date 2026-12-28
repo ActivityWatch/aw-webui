@@ -234,10 +234,22 @@ export function androidExportFromUrl(url: string, filename: string): boolean {
   return true;
 }
 
+// `url`, and everything split_url_events makes of it. aw-core before October 2026 kept the
+// query string in $options and the fragment in $identifier; now $params has the query.
+const ADDRESS_FIELDS = [
+  'url',
+  '$protocol',
+  '$domain',
+  '$path',
+  '$params',
+  '$options',
+  '$identifier',
+];
+
 /**
  * Events without the page addresses that categorization copied onto them. Reports are
  * files people send to others, and a full address can hold more than they mean to share.
  */
 export function withoutAddresses<T extends { data: Record<string, any> }>(events: T[]): T[] {
-  return events.map(event => ({ ...event, data: _.omit(event.data, ['url', '$domain']) }));
+  return events.map(event => ({ ...event, data: _.omit(event.data, ADDRESS_FIELDS) }));
 }
