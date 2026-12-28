@@ -406,6 +406,30 @@ describe('time interval controls', () => {
       expect(emittedRange()).toEqual(shownRange);
     });
 
+    // Local times without an offset, so the cases hold in every time zone.
+    test.each([
+      ['a whole day', '2026-10-27T00:00', '2026-10-28T00:00', '10-29 00:00', '10-30 00:00'],
+      ['a night', '2026-10-27T22:00', '2026-10-28T06:00', '10-29 00:00', '10-30 00:00'],
+      ['part of a day', '2026-10-27T09:00', '2026-10-27T17:00', '10-29 09:00', '10-29 17:00'],
+    ])('Today works after a link to %s', async (_case, initialStart, initialEnd, start, end) => {
+      create({ allowTime: true, initialStart, initialEnd });
+      await wrapper.vm.$nextTick();
+      await wrapper.find('input[aria-label="Jump to today"]').trigger('click');
+      expect(wrapper.findComponent(BAlert).exists()).toBe(false);
+      expect(lastRange().map(time => time.format('MM-DD HH:mm'))).toEqual([start, end]);
+    });
+
+    test('a warning about the range goes away with the range', async () => {
+      create({ allowTime: true, initialStart: '2026-10-27T12:00', initialEnd: '2026-10-27T11:00' });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.findComponent(BAlert).exists()).toBe(true);
+      await mode('last_duration');
+      expectSeconds(3600);
+      expect(wrapper.findComponent(BAlert).exists()).toBe(false);
+      await mode('range');
+      expect(wrapper.findComponent(BAlert).exists()).toBe(true);
+    });
+
     test('opens on a new range when the props change', async () => {
       create({ allowTime: true });
       expectSeconds(3600);

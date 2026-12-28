@@ -1,11 +1,11 @@
 <template lang="pug">
 div
   div
-    b-alert(v-if="invalidDaterange", variant="warning", show)
+    b-alert(v-if="mode === 'range' && invalidDaterange", variant="warning", show)
       | {{ $t('ui.timeInterval.invalidRange') }}
-    b-alert(v-if="unresolvableTime", variant="warning", show)
+    b-alert(v-if="mode === 'range' && unresolvableTime", variant="warning", show)
       | {{ $t('ui.timeInterval.unresolvableTime') }}
-    b-alert(v-if="daterangeTooLong", variant="warning", show)
+    b-alert(v-if="mode === 'range' && daterangeTooLong", variant="warning", show)
       | {{ $t('ui.timeInterval.tooLong', { days: maxDuration/(24*60*60) }) }}
 
   div.input-time-interval.d-flex.flex-wrap.align-items-start.justify-content-between
@@ -347,6 +347,8 @@ export default {
       const today = moment().format('YYYY-MM-DD');
       this.start = today;
       this.end = today;
+      // Times that crossed midnight (a whole day is 00:00 to 00:00) can't both be on one day.
+      if (this.invalidDaterange) this.startTime = this.endTime = null;
       this.mode = 'range';
       this.valueChanged();
     },
