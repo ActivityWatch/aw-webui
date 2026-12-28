@@ -34,8 +34,8 @@ div
 
   div.search-results(v-if="vis_method == 'list' && canUseEventVisualizations")
     div.search-result-card(
-      v-for="(event, index) in events"
-      :key="eventKey(event) + ':' + index"
+      v-for="event in visibleEvents"
+      :key="rowKey(event)"
       :class="{ 'search-result-selected': isSelected(event) }"
       @click="toggleEventFromRow(event, $event)"
     )
@@ -68,6 +68,9 @@ div
       )
         icon(name="trash")
         span.ml-1 {{ $t('common.delete') }}
+    div.list-load-more(v-if="visibleEvents.length < events.length" ref="loadMoreSentinel")
+      b-button.show-more(v-if="!loadMoreObserver" size="sm" variant="outline-secondary" @click="showMore")
+        | {{ $t('ui.eventList.showMore', { count: Math.min(pageSize, events.length - visibleEvents.length) }) }}
 
   div(v-else-if="vis_method == 'list'")
     pre.result-fallback {{ fallbackText }}
@@ -97,6 +100,9 @@ import 'vue-awesome/icons/trash';
 import 'vue-awesome/icons/download';
 import 'vue-awesome/icons/spinner';
 
+const eventRowKeys = new WeakMap<object, string>();
+let nextEventRowKey = 0;
+
 export default {
   name: 'aw-selectable-eventview',
   props: {
@@ -110,6 +116,9 @@ export default {
     return {
       vis_method: 'list',
       selectedKeys: [],
+      pageSize: 100,
+      listLimit: 100,
+      loadMoreObserver: null,
 
       /* Summary props */
       summaryKey: 'title',
@@ -132,6 +141,9 @@ export default {
     },
     selectedKeySet: function () {
       return new Set(this.selectedKeys);
+    },
+    visibleEvents: function () {
+      return this.canUseEventVisualizations ? this.events.slice(0, this.listLimit) : [];
     },
     canUseEventVisualizations: function () {
       return isEventArray(this.events);
@@ -160,18 +172,63 @@ export default {
     },
   },
   watch: {
+    events: function (events, previousEvents) {
+      if (events !== previousEvents) {
+        this.listLimit = this.pageSize;
+        this.$nextTick(() => this.observeLoadMore());
+      }
+    },
     deleting: function (deleting, wasDeleting) {
-      if (wasDeleting && !deleting) this.selectedKeys = [];
+      if (wasDeleting && !deleting) {
+        this.selectedKeys = [];
+        this.$nextTick(() => this.observeLoadMore());
+      }
+    },
+    vis_method: function () {
+      this.$nextTick(() => this.observeLoadMore());
     },
   },
-  mounted: async function () {
+  mounted: function () {
     this.colorfunc = this.summaryKeyFunc;
     this.namefunc = this.summaryKeyFunc;
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.loadMoreObserver = new IntersectionObserver(
+        entries => {
+          if (entries[0].isIntersecting && !this.deleting) this.showMore();
+        },
+        { rootMargin: '200px' }
+      );
+      this.$nextTick(() => this.observeLoadMore());
+    }
+  },
+  beforeDestroy: function () {
+    if (this.loadMoreObserver) this.loadMoreObserver.disconnect();
   },
   methods: {
+    showMore: function () {
+      if (!this.deleting && this.visibleEvents.length < this.events.length) {
+        this.listLimit += this.pageSize;
+        this.$nextTick(() => this.observeLoadMore());
+      }
+    },
+    observeLoadMore: function () {
+      const sentinel = this.$refs.loadMoreSentinel;
+      if (this.loadMoreObserver && sentinel) {
+        this.loadMoreObserver.unobserve(sentinel);
+        this.loadMoreObserver.observe(sentinel);
+      }
+    },
     eventKey: function (event) {
       if (event.id != null) return `${event._bucket_id || ''}:${event.id}`;
-      return `${event.timestamp}:${JSON.stringify(event.data)}`;
+      return this.rowKey(event);
+    },
+    rowKey: function (event) {
+      let key = eventRowKeys.get(event);
+      if (!key) {
+        key = `event-${++nextEventRowKey}`;
+        eventRowKeys.set(event, key);
+      }
+      return key;
     },
     isSelected: function (event) {
       return this.selectedKeySet.has(this.eventKey(event));
@@ -270,6 +327,10 @@ export default {
   display: grid;
   gap: 0.65rem;
   margin-top: 0.75rem;
+}
+
+.list-load-more {
+  min-height: 1px;
 }
 
 .list-select-all {

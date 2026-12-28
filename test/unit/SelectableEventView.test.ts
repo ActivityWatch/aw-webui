@@ -99,6 +99,72 @@ describe('SelectableEventView result admission', () => {
     }
   });
 
+  test('pages large result lists while select all still covers every event', async () => {
+    const events = Array.from({ length: 250 }, (_, id) => ({
+      ...event,
+      id,
+      timestamp: new Date(Date.UTC(2026, 9, 31, 12, 0, id)).toISOString(),
+    }));
+    const wrapper = mountView(events, 'list');
+    try {
+      await wrapper.vm.$nextTick();
+      expect(wrapper.findAll('.search-result-card')).toHaveLength(100);
+
+      wrapper.vm.toggleAll({ target: { checked: true } });
+      expect(wrapper.vm.selectedEvents).toHaveLength(250);
+
+      await wrapper.find('.show-more').trigger('click');
+      expect(wrapper.findAll('.search-result-card')).toHaveLength(200);
+      await wrapper.setProps({ events: events.slice(0, 240) });
+      expect(wrapper.findAll('.search-result-card')).toHaveLength(100);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('loads the next page when the list end enters view', async () => {
+    const originalObserver = window.IntersectionObserver;
+    const observer = {
+      observe: jest.fn(),
+      unobserve: jest.fn(),
+      disconnect: jest.fn(),
+      takeRecords: jest.fn(() => []),
+    };
+    let trigger = (_entries: IntersectionObserverEntry[]) => undefined;
+    window.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => {
+      trigger = callback;
+      return observer as any;
+    }) as any;
+
+    const events = Array.from({ length: 250 }, (_, id) => ({ ...event, id }));
+    const wrapper = mountView(events, 'list');
+    try {
+      await wrapper.vm.$nextTick();
+      expect(observer.observe).toHaveBeenCalledWith(wrapper.vm.$refs.loadMoreSentinel);
+
+      trigger([{ isIntersecting: true } as IntersectionObserverEntry]);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.findAll('.search-result-card')).toHaveLength(200);
+    } finally {
+      wrapper.destroy();
+      window.IntersectionObserver = originalObserver;
+    }
+  });
+
+  test('retains row identity when earlier events are removed', async () => {
+    const first = { ...event, id: 1 };
+    const survivor = { ...event, id: 2 };
+    const wrapper = mountView([first, survivor], 'list');
+    try {
+      await wrapper.vm.$nextTick();
+      const survivorRow = wrapper.findAll('.search-result-card').at(1).element;
+      await wrapper.setProps({ events: [survivor] });
+      expect(wrapper.find('.search-result-card').element).toBe(survivorRow);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
   describe.each(['eventlist', 'timeline', 'summary'])('%s shape admission', visMethod => {
     test.each([
       [[{ duration: 5, label: 'total' }]],
