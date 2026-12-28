@@ -645,6 +645,31 @@ describe('derived category row (#700)', () => {
     }
   });
 
+  // The categories and the buckets are fetched separately, in no fixed order.
+  test.each([
+    ['one device', ['desk', 'desk']],
+    ['two devices', ['desk', 'phone']],
+  ])('is the first row when the categories arrive last, %s', (_, [first, second]) => {
+    const event = { id: 1, timestamp: '2026-10-18T10:00:00Z', duration: 60 };
+    const vm: any = makeVm([]);
+    vm.bucketsFromEither = [
+      { id: 'window', type: 'currentwindow', hostname: first, events: [{ ...event, data: {} }] },
+      { id: 'afk', type: 'afkstatus', hostname: second, events: [{ ...event, data: {} }] },
+    ];
+    const rows = () => vm.groupData.getIds({ order: 'order' });
+    const update = () => {
+      vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+      vm.update();
+    };
+    update();
+    const before = rows();
+    expect(before).not.toContain('__categorized__');
+
+    vm.categorizedEvents = [{ ...event, data: { $category: ['Work'] } }];
+    update();
+    expect(rows()).toEqual(['__categorized__', ...before]);
+  });
+
   test('creates a top-level category group without giving derived events an editor', async () => {
     const vm = makeVm([
       { timestamp: '2026-10-18T10:00:00Z', duration: 60, data: { $category: ['Work'] } },
