@@ -387,7 +387,10 @@ describe('Search query failure isolation and request ownership', () => {
   });
 
   test('does not fetch browser events when the browser query has no hits', async () => {
-    const query = jest.fn().mockResolvedValueOnce([[windowEvent]]).mockResolvedValueOnce([[]]);
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([[windowEvent]])
+      .mockResolvedValueOnce([[]]);
     const vm = searchVm(query);
     vm.$aw.getEvents = jest.fn();
 

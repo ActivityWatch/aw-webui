@@ -1,5 +1,9 @@
-import { mount } from '@vue/test-utils';
+import { createLocalVue, mount } from '@vue/test-utils';
+import BootstrapVue from 'bootstrap-vue';
 import SelectableEventView from '~/components/SelectableEventView.vue';
+
+const localVue = createLocalVue();
+localVue.use(BootstrapVue);
 
 const event = {
   timestamp: '2026-10-31T12:00:00Z',
@@ -9,6 +13,7 @@ const event = {
 
 function mountView(events: unknown, vis_method = 'eventlist') {
   const wrapper: any = mount(SelectableEventView, {
+    localVue,
     propsData: { events, event_type: 'currentwindow' },
     stubs: {
       'vis-timeline': true,
