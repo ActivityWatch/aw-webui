@@ -19,7 +19,7 @@ export const DEFAULT_PRIVACY_FILTERS: PrivacyFilterRule[] = [
     enabled: true,
     bucket_prefix: 'aw-watcher-window',
     field: 'title',
-    pattern: '(?i)(private browsing|incognito)',
+    pattern: '(?i)(private browsing|inprivate)',
     action: 'drop',
   },
   {
