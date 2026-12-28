@@ -453,30 +453,38 @@ describe('time interval controls', () => {
   });
 
   // Node reads TZ at startup; replay in a child so default UTC CI exercises DST too.
-  if (process.env.TZ !== 'Europe/Stockholm') {
-    test('replays DST cases in Europe/Stockholm', () => {
-      expect(() =>
-        execFileSync(
-          process.execPath,
-          [
-            require.resolve('jest/bin/jest'),
-            '--selectProjects',
-            'jsdom',
-            '--runInBand',
-            '--coverage=false',
-            '--runTestsByPath',
-            __filename,
-            '--testNamePattern=uses elapsed seconds across DST',
-          ],
-          {
-            cwd: path.resolve(__dirname, '../..'),
-            env: { ...process.env, TZ: 'Europe/Stockholm' },
-            stdio: 'pipe',
-            timeout: 60000,
-          }
-        )
-      ).not.toThrow();
-    }, 65000);
+  const dstCases = [
+    ['Europe/Stockholm', 'uses elapsed seconds across DST'],
+    ['Asia/Beirut', 'Today works on a day without midnight'],
+  ];
+  if (!dstCases.some(([zone]) => zone === process.env.TZ)) {
+    test.each(dstCases)(
+      'replays DST cases in %s',
+      (zone, pattern) => {
+        expect(() =>
+          execFileSync(
+            process.execPath,
+            [
+              require.resolve('jest/bin/jest'),
+              '--selectProjects',
+              'jsdom',
+              '--runInBand',
+              '--coverage=false',
+              '--runTestsByPath',
+              __filename,
+              `--testNamePattern=${pattern}`,
+            ],
+            {
+              cwd: path.resolve(__dirname, '../..'),
+              env: { ...process.env, TZ: zone },
+              stdio: 'pipe',
+              timeout: 60000,
+            }
+          )
+        ).not.toThrow();
+      },
+      65000
+    );
   }
 
   // Dates remain whole local days; maxDuration is an elapsed-seconds ceiling.
@@ -495,5 +503,25 @@ describe('time interval controls', () => {
       wrapper.vm.applyRange();
       expect(wrapper.emitted('input').length).toBe(before + (allowed ? 1 : 0));
     });
+  });
+
+  // Lebanon's clocks go from 00:00 to 01:00 on this day, so 00:00 names no instant.
+  const describeBeirut = process.env.TZ === 'Asia/Beirut' ? describe : describe.skip;
+  describeBeirut('DST change at midnight', () => {
+    test.each([
+      ['a whole day', '2026-03-27T00:00', '2026-03-28T00:00'],
+      ['a night', '2026-03-27T00:30', '2026-03-28T00:15'],
+    ])(
+      'Today works on a day without midnight after a link to %s',
+      async (_case, initialStart, initialEnd) => {
+        expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('Asia/Beirut');
+        jest.setSystemTime(new Date(2026, 2, 29, 12));
+        create({ allowTime: true, initialStart, initialEnd });
+        await wrapper.vm.$nextTick();
+        await wrapper.find('input[aria-label="Jump to today"]').trigger('click');
+        expect(wrapper.findComponent(BAlert).exists()).toBe(false);
+        expect(lastRange()[0].format('MM-DD HH:mm')).toBe('03-29 01:00');
+      }
+    );
   });
 });

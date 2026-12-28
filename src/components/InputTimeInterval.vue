@@ -348,7 +348,9 @@ export default {
       this.start = today;
       this.end = today;
       // Times that crossed midnight (a whole day is 00:00 to 00:00) can't both be on one day.
-      if (this.invalidDaterange) this.startTime = this.endTime = null;
+      // Compared as clock times too: today's DST change can leave 00:00 without an instant.
+      const crossedMidnight = !!this.endTime && this.endTime <= (this.startTime || '00:00');
+      if (crossedMidnight || this.invalidDaterange) this.startTime = this.endTime = null;
       this.mode = 'range';
       this.valueChanged();
     },
