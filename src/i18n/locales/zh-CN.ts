@@ -433,7 +433,7 @@ export default {
     },
     title: '活动',
     browserAllowlistMiss:
-      '此时间段内未找到匹配的浏览器窗口。如果您使用的是 Chromium/Firefox 衍生浏览器，其应用名称可能尚未被识别。',
+      '此时间段内未找到浏览器窗口。您使用的是不太常见的浏览器吗？请在该浏览器中打开 ActivityWatch 扩展的设置，在“Browser”中选择“Other...”，并用小写字母输入浏览器名称，例如 waterfox。此后的网页将会计入统计。',
     for: '查看',
     host: '主机：',
     devices: '设备：',

@@ -678,6 +678,9 @@ function browsersWithBuckets(browserbuckets: string[]): [string, string[]][] {
 // Roar is a Chromium browser that runs the Chrome Web Store extension build, so its
 // events land in the chrome bucket too.
 //
+// Thorium says "Chromium" to the extension, also in its client hints, so its events land
+// in the chrome bucket. It is "thorium.exe" on Windows and "Thorium-browser" on Linux.
+//
 // Ungoogled Chromium runs the Chrome Web Store extension build the same way as the
 // other forks, so its events land in the chrome bucket too. Its process name
 // ("ungoogled-chromium", "ungoogled_chromium", "Ungoogled Chromium") does not start
@@ -695,6 +698,7 @@ const CHROME_FORK_ALTS: Record<string, string> = {
   dia: 'dia(\\.exe)?$',
   helium: 'helium(\\.exe)?$',
   roar: 'roar(\\.exe)?$',
+  thorium: 'thorium([-_ ]browser)?(\\.exe)?$',
 };
 
 export function chromeAppnameRegex(excludeForks: Iterable<string> = []): string {

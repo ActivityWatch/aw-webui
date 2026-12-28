@@ -420,7 +420,7 @@ export default {
     },
     title: 'Atividade',
     browserAllowlistMiss:
-      'Nenhuma janela de navegador correspondente neste período. Se você estava navegando em um fork do Chromium/Firefox, o nome do aplicativo pode ainda não ser reconhecido.',
+      'Nenhuma janela de navegador encontrada neste período. Você usa um navegador menos comum? Abra nele as configurações da extensão do ActivityWatch, escolha “Other...” em “Browser” e digite o nome dele em letras minúsculas, por exemplo waterfox. As páginas passam a contar a partir daí.',
     for: 'para',
     host: 'Host:',
     devices: 'Dispositivos:',

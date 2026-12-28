@@ -417,7 +417,7 @@ export default {
     },
     title: 'Shughuli',
     browserAllowlistMiss:
-      'Hakuna dirisha la kivinjari linalolingana kwa kipindi hiki. Ikiwa ulikuwa unavinjari kwenye uma wa Chromium/Firefox, jina lake la programu linaweza bado kutambuliwa.',
+      'Hakuna dirisha la kivinjari lililopatikana kwa kipindi hiki. Je, unatumia kivinjari kisicho cha kawaida? Fungua mipangilio ya kiendelezi cha ActivityWatch ndani yake, chagua “Other...” chini ya “Browser” na uandike jina lake kwa herufi ndogo, kwa mfano waterfox. Kurasa zitahesabiwa kuanzia hapo.',
     for: 'kwa',
     host: 'Mwenyeji:',
     devices: 'Vifaa:',
