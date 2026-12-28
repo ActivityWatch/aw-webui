@@ -365,7 +365,8 @@ export default {
         { width: popup.offsetWidth, height: popup.offsetHeight },
         {
           top: menu ? menu.getBoundingClientRect().bottom : 0,
-          bottom: window.innerHeight,
+          // Without the scrollbar, which would cover the popup's last line.
+          bottom: document.documentElement.clientHeight,
           width: document.documentElement.clientWidth,
         }
       );
