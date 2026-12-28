@@ -68,6 +68,17 @@ describe('SelectableEventView result admission', () => {
     }
   });
 
+  test('does not offer event selection for non-event results in list mode', async () => {
+    const wrapper = mountView({ total: 42 }, 'list');
+    try {
+      await wrapper.vm.$nextTick();
+      expect(wrapper.find('.list-selection-actions').exists()).toBe(false);
+      expect(() => wrapper.vm.toggleAll({ target: { checked: true } })).not.toThrow();
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
   describe.each(['eventlist', 'timeline', 'summary'])('%s shape admission', visMethod => {
     test.each([
       [[{ duration: 5, label: 'total' }]],

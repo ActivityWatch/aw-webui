@@ -314,6 +314,29 @@ describe('Search query failure isolation and request ownership', () => {
     expect(vm.status).toBeNull();
   });
 
+  test('matches browser hits to bucket events by content, not ID alone', async () => {
+    const wrongBucketEvent = {
+      ...browserEvent,
+      id: 1,
+      data: { url: 'https://other.example', title: 'Other' },
+    };
+    const matchingEvent = { ...browserEvent, id: 1 };
+    mockBuckets.bucketsBrowser.mockReturnValue(['old-device', 'current-device']);
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[{ ...browserEvent, id: 1 }]]);
+    const vm = searchVm(query);
+    vm.$aw.getEvents = jest.fn(bucketId =>
+      Promise.resolve([bucketId === 'old-device' ? wrongBucketEvent : matchingEvent])
+    );
+
+    await Search.methods.search.call(vm);
+
+    expect(vm.browserEvents).toHaveLength(1);
+    expect(vm.browserEvents[0]._bucket_id).toBe('current-device');
+  });
+
   test('keeps window matches and strips the synthetic category when the browser query fails', async () => {
     const vm = searchVm(
       jest
@@ -324,7 +347,13 @@ describe('Search query failure isolation and request ownership', () => {
 
     await Search.methods.search.call(vm);
 
-    expect(vm.events).toEqual([{ ...windowEvent, data: { app: 'Firefox', title: 'Example' } }]);
+    expect(vm.events).toEqual([
+      {
+        ...windowEvent,
+        data: { app: 'Firefox', title: 'Example' },
+        _bucket_id: 'aw-watcher-window_browser-only',
+      },
+    ]);
     expect(vm.browserEvents).toEqual([]);
     expect(vm.error).toContain('Browser failed');
     expect(vm.status).toBeNull();
@@ -367,5 +396,71 @@ describe('Search query failure isolation and request ownership', () => {
     expect(vm.events).toHaveLength(1);
     expect(vm.browserEvents).toEqual([]);
     expect(vm.status).toBeNull();
+  });
+
+  test('deletes selected events ten at a time and refreshes the search', async () => {
+    const events = Array.from({ length: 11 }, (_, id) => ({
+      ...browserEvent,
+      id,
+      _bucket_id: 'browser',
+    }));
+    const pendingDeletes = [];
+    const vm = searchVm(jest.fn());
+    vm.browserEvents = events;
+    vm.search = jest.fn().mockResolvedValue(undefined);
+    vm.$aw.controller = { signal: undefined };
+    vm.$aw.req = {
+      delete: jest.fn(
+        () =>
+          new Promise(resolve => {
+            pendingDeletes.push(() => resolve({ data: { success: 1 } }));
+          })
+      ),
+    };
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    const deletion = Search.methods.deleteSelectedEvents.call(vm, events, 'browser');
+    expect(vm.$aw.req.delete).toHaveBeenCalledTimes(10);
+    expect(vm.deleteRemaining).toBe(11);
+    pendingDeletes.splice(0).forEach(resolve => resolve());
+    await flush();
+    expect(vm.$aw.req.delete).toHaveBeenCalledTimes(11);
+    expect(vm.browserEvents).toHaveLength(1);
+    expect(vm.deleteRemaining).toBe(1);
+    pendingDeletes.splice(0).forEach(resolve => resolve());
+    await deletion;
+
+    expect(vm.browserEvents).toHaveLength(0);
+    expect(vm.search).toHaveBeenCalledTimes(1);
+    expect(vm.deleteRemaining).toBe(0);
+  });
+
+  test('continues later delete batches after a failure', async () => {
+    const events = Array.from({ length: 11 }, (_, id) => ({
+      ...browserEvent,
+      id,
+      _bucket_id: 'browser',
+    }));
+    const vm = searchVm(jest.fn());
+    vm.browserEvents = events;
+    vm.search = jest.fn();
+    vm.$aw.controller = { signal: undefined };
+    vm.$aw.req = {
+      delete: jest
+        .fn()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({ data: { success: 1 } }),
+    };
+    const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    try {
+      await Search.methods.deleteSelectedEvents.call(vm, events, 'browser');
+      expect(vm.$aw.req.delete).toHaveBeenCalledTimes(11);
+      expect(vm.browserEvents).toEqual([events[0]]);
+      expect(vm.error).toBe('offline');
+      expect(vm.search).not.toHaveBeenCalled();
+    } finally {
+      confirmDialog.mockRestore();
+    }
   });
 });

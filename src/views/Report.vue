@@ -65,6 +65,8 @@ div
     aw-selectable-eventview(
       :events="events",
       deletable,
+      :deleting="deletingEvents",
+      :delete-remaining="deleteRemaining",
       @delete="deleteEvent",
       @delete-selected="deleteSelectedEvents"
     )
@@ -97,7 +99,7 @@ import { TimePeriod } from '~/util/timeperiod';
 import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 
-import { getClient } from '~/util/awclient';
+import { deleteEvent as deleteEventRequest, getClient } from '~/util/awclient';
 import { downloadFile, reportEventsCsv } from '~/util/export';
 
 export default {
@@ -113,6 +115,8 @@ export default {
       status: null,
       queryTime: null,
       error: '',
+      deletingEvents: false,
+      deleteRemaining: 0,
 
       // Options
       show_options: false,
@@ -208,19 +212,53 @@ export default {
     },
     deleteEvent: async function (event) {
       if (!window.confirm('Delete this event permanently?')) return;
-      await getClient().deleteEvent(event._bucket_id, event.id);
-      this.result = { ...this.result, events: this.result.events.filter(e => e !== event) };
+      try {
+        await deleteEventRequest(getClient(), event._bucket_id, event.id);
+        this.result = { ...this.result, events: this.result.events.filter(e => e !== event) };
+      } catch (e) {
+        this.error = e?.response?.data?.message || e?.message || String(e);
+      }
     },
     deleteSelectedEvents: async function (events) {
       if (!window.confirm(`Delete ${events.length} event(s) permanently?`)) return;
-      await Promise.all(events.map(event => getClient().deleteEvent(event._bucket_id, event.id)));
-      const keys = events.map(event => `${event._bucket_id}:${event.id}`);
-      this.result = {
-        ...this.result,
-        events: this.result.events.filter(
-          event => !keys.includes(`${event._bucket_id}:${event.id}`)
-        ),
-      };
+      this.deletingEvents = true;
+      this.deleteRemaining = events.length;
+      let deletionError = '';
+      try {
+        for (let i = 0; i < events.length; i += 10) {
+          const batch = events.slice(i, i + 10);
+          const results = await Promise.allSettled(
+            batch.map(event => deleteEventRequest(getClient(), event._bucket_id, event.id))
+          );
+          const deleted = batch.filter((event, index) => results[index].status === 'fulfilled');
+          const keys = new Set(deleted.map(event => `${event._bucket_id}:${event.id}`));
+          this.result = {
+            ...this.result,
+            events: this.result.events.filter(
+              event => !keys.has(`${event._bucket_id}:${event.id}`)
+            ),
+          };
+          this.deleteRemaining -= deleted.length;
+          const failure = results.find(result => result.status === 'rejected');
+          if (failure && failure.status === 'rejected' && !deletionError) {
+            deletionError =
+              failure.reason?.response?.data?.message ||
+              failure.reason?.message ||
+              String(failure.reason);
+          }
+        }
+      } catch (e) {
+        deletionError = e?.response?.data?.message || e?.message || String(e);
+      }
+      try {
+        await this.generate();
+        if (deletionError) {
+          this.error = this.error ? `${deletionError}; ${this.error}` : deletionError;
+        }
+      } finally {
+        this.deletingEvents = false;
+        this.deleteRemaining = 0;
+      }
     },
   },
 };

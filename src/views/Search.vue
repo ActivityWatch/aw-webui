@@ -35,6 +35,8 @@ div
       aw-selectable-eventview(
         :events="events",
         deletable,
+        :deleting="deletingEventsFor === 'window'",
+        :delete-remaining="deletingEventsFor === 'window' ? deleteRemaining : 0",
         @delete="deleteEvent($event, 'window')",
         @delete-selected="deleteSelectedEvents($event, 'window')"
       )
@@ -44,6 +46,8 @@ div
       aw-selectable-eventview(
         :events="browserEvents",
         deletable,
+        :deleting="deletingEventsFor === 'browser'",
+        :delete-remaining="deletingEventsFor === 'browser' ? deleteRemaining : 0",
         @delete="deleteEvent($event, 'browser')",
         @delete-selected="deleteSelectedEvents($event, 'browser')"
       )
@@ -62,6 +66,7 @@ import _ from 'lodash';
 import moment from 'moment';
 import { canonicalEvents, browserSearchQuery, querystr_to_array } from '~/queries';
 import { useBucketsStore } from '~/stores/buckets';
+import { deleteEvent as deleteEventRequest } from '~/util/awclient';
 
 import 'vue-awesome/icons/search';
 import 'vue-awesome/icons/spinner';
@@ -81,6 +86,8 @@ export default {
       searchSequence: 0,
       windowBucketId: null,
       browserBucketIds: [],
+      deletingEventsFor: null as 'window' | 'browser' | null,
+      deleteRemaining: 0,
 
       // Options
       show_options: false,
@@ -179,15 +186,16 @@ export default {
         const browserEventsWithBuckets = browserResults.map(e => {
           let bucketEvents: any[] = [];
           let bucketId: string | null = null;
-          for (const [candidateBucketId, candidateEvents] of browserEventBuckets as [string, any[]][]) {
-            const match =
-              candidateEvents.find(candidate => candidate.id === e.id) ||
-              candidateEvents.find(
-                candidate =>
-                  moment(candidate.timestamp).valueOf() === moment(e.timestamp).valueOf() &&
-                  candidate.data?.url === e.data?.url &&
-                  candidate.data?.title === e.data?.title
-              );
+          for (const [candidateBucketId, candidateEvents] of browserEventBuckets as [
+            string,
+            any[]
+          ][]) {
+            const match = candidateEvents.find(
+              candidate =>
+                moment(candidate.timestamp).valueOf() === moment(e.timestamp).valueOf() &&
+                candidate.data?.url === e.data?.url &&
+                candidate.data?.title === e.data?.title
+            );
             if (match) {
               bucketId = candidateBucketId;
               bucketEvents = [match];
@@ -195,24 +203,25 @@ export default {
             }
           }
           const sourceEvent = bucketEvents[0];
+          if (!bucketId) return e;
           return {
             ...e,
-            id: sourceEvent?.id ?? e.id,
+            ...(sourceEvent?.id == null ? {} : { id: sourceEvent.id }),
             _bucket_id: bucketId,
           };
         });
-        // An event can match the pattern in both its url and title, which the
-        // query concatenates into two entries; dedup by event ID so each
-        // database record appears at most once.
+        // Keep unmatched results separate; matched IDs are only unique within a bucket.
         this.browserEvents = _.orderBy(
-          _.uniqBy(browserEventsWithBuckets, (e: any) => `${e._bucket_id}:${e.id}`),
+          _.uniqBy(browserEventsWithBuckets, (e: any, index: number) =>
+            e._bucket_id && e.id != null ? `${e._bucket_id}:${e.id}` : `unmapped:${index}`
+          ),
           ['timestamp'],
           ['desc']
         );
       } catch (e) {
         console.error(e);
         if (sequence === this.searchSequence) {
-          this.error = e.response?.data?.message ?? String(e);
+          this.error = e?.response?.data?.message ?? String(e);
         }
       } finally {
         if (sequence === this.searchSequence) this.status = null;
@@ -232,39 +241,55 @@ export default {
       }
       if (!window.confirm('Delete this event permanently?')) return;
       try {
-        await this.$aw.deleteEvent(bucketId, event.id);
+        await deleteEventRequest(this.$aw, bucketId, event.id);
         if (type === 'window') {
           this.events = this.events.filter(e => e !== event);
         } else {
           this.browserEvents = this.browserEvents.filter(e => e !== event);
         }
       } catch (e) {
-        this.error = e.response?.data?.message ?? String(e);
+        this.error = e?.response?.data?.message ?? String(e);
       }
     },
     async deleteSelectedEvents(events, type) {
       if (!window.confirm(`Delete ${events.length} event(s) permanently?`)) return;
+      this.deletingEventsFor = type;
+      this.deleteRemaining = events.length;
+      let deletionError = '';
       try {
-        await Promise.all(
-          events.map(event => {
-            if (!event._bucket_id || event.id == null) {
-              throw new Error('Could not determine the event bucket or ID.');
-            }
-            return this.$aw.deleteEvent(event._bucket_id, event.id);
-          })
-        );
-        const deletedKeys = events.map(event => `${event._bucket_id || ''}:${event.id}`);
-        if (type === 'window') {
-          this.events = this.events.filter(
-            event => !deletedKeys.includes(`${event._bucket_id || ''}:${event.id}`)
+        for (let i = 0; i < events.length; i += 10) {
+          const batch = events.slice(i, i + 10);
+          const results = await Promise.allSettled(
+            batch.map(event => {
+              if (!event._bucket_id || event.id == null) {
+                return Promise.reject(new Error('Could not determine the event bucket or ID.'));
+              }
+              return deleteEventRequest(this.$aw, event._bucket_id, event.id);
+            })
           );
-        } else {
-          this.browserEvents = this.browserEvents.filter(
-            event => !deletedKeys.includes(`${event._bucket_id || ''}:${event.id}`)
-          );
+          const deleted = batch.filter((event, index) => results[index].status === 'fulfilled');
+          const current = type === 'window' ? this.events : this.browserEvents;
+          const remaining = current.filter(event => !deleted.includes(event));
+          if (type === 'window') this.events = remaining;
+          else this.browserEvents = remaining;
+          this.deleteRemaining -= deleted.length;
+          const failure = results.find(result => result.status === 'rejected');
+          if (failure && failure.status === 'rejected' && !deletionError) {
+            deletionError =
+              failure.reason?.response?.data?.message ??
+              failure.reason?.message ??
+              String(failure.reason);
+          }
         }
       } catch (e) {
-        this.error = e.response?.data?.message ?? String(e);
+        deletionError = e?.response?.data?.message ?? e?.message ?? String(e);
+      }
+      try {
+        if (deletionError) this.error = deletionError;
+        else await this.search();
+      } finally {
+        this.deletingEventsFor = null;
+        this.deleteRemaining = 0;
       }
     },
   },

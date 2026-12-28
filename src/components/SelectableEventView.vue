@@ -8,15 +8,16 @@ div
         option(value="timeline") {{ $t('ui.eventView.timeline') }}
         option(value="summary") {{ $t('ui.eventView.summary') }}
         option(value="raw") {{ $t('ui.eventView.rawJson') }}
-    div.list-selection-actions(v-if="vis_method == 'list'")
+    div.list-selection-actions(v-if="vis_method == 'list' && canUseEventVisualizations")
       label.list-select-all
-        input(type="checkbox" :checked="allSelected" @change="toggleAll")
+        input(type="checkbox" :checked="allSelected" :disabled="deleting" @change="toggleAll")
         span.ml-2 Select all
-      div.list-actions(v-if="selectedEvents.length")
-        b-button(size="sm" variant="outline-danger" @click="deleteSelected")
-          icon(name="trash")
-          | Delete({{ selectedEvents.length }})
-        b-button(size="sm" variant="outline-secondary" @click="exportSelected")
+      div.list-actions(v-if="selectedEvents.length || deleting")
+        b-button(size="sm" variant="outline-danger" :disabled="deleting" @click="deleteSelected")
+          icon(v-if="deleting" name="spinner" pulse)
+          icon(v-else name="trash")
+          | {{ deleting ? 'Deleting(' + deleteRemaining + ')' : 'Delete(' + selectedEvents.length + ')' }}
+        b-button(size="sm" variant="outline-secondary" :disabled="deleting" @click="exportSelected")
           icon(name="download")
           | Export({{ selectedEvents.length }})
     div.raw-actions(v-if="vis_method == 'raw'")
@@ -24,14 +25,14 @@ div
         icon(name="download")
         | Export
 
-  div.search-results(v-if="vis_method == 'list'")
+  div.search-results(v-if="vis_method == 'list' && canUseEventVisualizations")
     div.search-result-card(
       v-for="(event, index) in events"
       :key="eventKey(event) + ':' + index"
       :class="{ 'search-result-selected': isSelected(event) }"
       @click="toggleEventFromRow(event, $event)"
     )
-      input.search-result-checkbox(type="checkbox" :checked="isSelected(event)" @change="toggleEvent(event, $event)" @click.stop)
+      input.search-result-checkbox(type="checkbox" :checked="isSelected(event)" :disabled="deleting" @change="toggleEvent(event, $event)" @click.stop)
       div.search-result-main
         div.search-result-title {{ event.data.title || event.data.app || event.data.url || event_type }}
         a.search-result-url(v-if="event.data.url" :href="event.data.url" target="_blank" rel="noopener") {{ event.data.url }}
@@ -45,9 +46,12 @@ div
           span.search-field
             span.search-field-label Duration:
             span.search-field-value {{ event.duration | friendlyduration }}
-      b-button.search-delete(v-if="deletable" size="sm" variant="outline-danger" @click.stop="$emit('delete', event)")
+      b-button.search-delete(v-if="deletable" size="sm" variant="outline-danger" :disabled="deleting" @click.stop="$emit('delete', event)")
         icon(name="trash")
         span.ml-1 Delete
+
+  div(v-else-if="vis_method == 'list'")
+    pre.result-fallback {{ fallbackText }}
 
   div(v-if="vis_method == 'timeline' && canUseEventVisualizations")
     vis-timeline(:buckets="[{'id': 'search', 'type': 'search', 'events': events}]")
@@ -72,6 +76,7 @@ import _ from 'lodash';
 import { formatQueryResult, isEventArray } from '~/util/queryResult';
 import 'vue-awesome/icons/trash';
 import 'vue-awesome/icons/download';
+import 'vue-awesome/icons/spinner';
 
 export default {
   name: 'aw-selectable-eventview',
@@ -79,6 +84,8 @@ export default {
     events: { type: null, default: () => [] },
     event_type: { type: String, default: 'currentwindow' },
     deletable: { type: Boolean, default: false },
+    deleting: { type: Boolean, default: false },
+    deleteRemaining: { type: Number, default: 0 },
   },
   data: function () {
     return {
@@ -93,10 +100,16 @@ export default {
   },
   computed: {
     allSelected: function () {
-      return this.events && this.events.length > 0 && this.events.every(event => this.isSelected(event));
+      return (
+        this.canUseEventVisualizations &&
+        this.events.length > 0 &&
+        this.events.every(event => this.isSelected(event))
+      );
     },
     selectedEvents: function () {
-      return (this.events || []).filter(event => this.isSelected(event));
+      return this.canUseEventVisualizations
+        ? this.events.filter(event => this.isSelected(event))
+        : [];
     },
     selectedKeySet: function () {
       return new Set(this.selectedKeys);
@@ -127,6 +140,11 @@ export default {
       return _.orderBy(summed, 'duration', 'desc');
     },
   },
+  watch: {
+    deleting: function (deleting, wasDeleting) {
+      if (wasDeleting && !deleting) this.selectedKeys = [];
+    },
+  },
   mounted: async function () {
     this.colorfunc = this.summaryKeyFunc;
     this.namefunc = this.summaryKeyFunc;
@@ -140,6 +158,7 @@ export default {
       return this.selectedKeySet.has(this.eventKey(event));
     },
     toggleEvent: function (event, $event) {
+      if (this.deleting) return;
       const key = this.eventKey(event);
       if ($event.target.checked) {
         if (!this.selectedKeys.includes(key)) this.selectedKeys.push(key);
@@ -148,6 +167,7 @@ export default {
       }
     },
     toggleEventFromRow: function (event, $event) {
+      if (this.deleting) return;
       if ($event.target.closest('a, button, input') || window.getSelection()?.toString()) return;
       const key = this.eventKey(event);
       if (this.selectedKeys.includes(key)) {
@@ -157,6 +177,7 @@ export default {
       }
     },
     toggleAll: function ($event) {
+      if (this.deleting || !this.canUseEventVisualizations) return;
       if ($event.target.checked) {
         this.selectedKeys = (this.events || []).map(event => this.eventKey(event));
       } else {

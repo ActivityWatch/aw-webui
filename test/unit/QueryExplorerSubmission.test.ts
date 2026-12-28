@@ -8,6 +8,9 @@ const mockCategories = { load: jest.fn(), classes_for_query: [] };
 
 jest.mock('~/stores/settings', () => ({ useSettingsStore: () => mockSettings }));
 jest.mock('~/stores/categories', () => ({ useCategoryStore: () => mockCategories }));
+jest.mock('~/stores/server', () => ({
+  useServerStore: () => ({ info: { hostname: 'current-device' } }),
+}));
 
 const localVue = createLocalVue();
 localVue.use(BootstrapVue);
@@ -56,6 +59,24 @@ describe('Query Explorer submission ownership', () => {
     });
     wrappers.push(wrapper);
     return wrapper;
+  }
+
+  function makeDeleteVm(events, $aw, query = jest.fn().mockResolvedValue(undefined)) {
+    const vm: any = {
+      events,
+      deletingEvents: false,
+      deleteRemaining: 0,
+      error: '',
+      keepEventsVisible: false,
+      $aw,
+      query,
+    };
+    vm.getDeletionBucketIds = buckets =>
+      QueryExplorer.methods.getDeletionBucketIds.call(vm, buckets);
+    vm.showDeleteError = message => QueryExplorer.methods.showDeleteError.call(vm, message);
+    vm.resolveEventBucket = (event, bucketIds) =>
+      QueryExplorer.methods.resolveEventBucket.call(vm, event, bucketIds);
+    return vm;
   }
 
   async function overlappingQueries() {
@@ -167,6 +188,16 @@ describe('Query Explorer submission ownership', () => {
       ...initialEvents,
     ]);
     expect(wrapper.text()).toContain('Number of events: 2');
+  });
+
+  test('keeps query results visible when deletion fails', async () => {
+    const wrapper = mountExplorer();
+    await wrapper.setData({ events: oldEvents });
+    wrapper.vm.showDeleteError('Network Error');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.findComponent({ name: 'EventResults' }).isVisible()).toBe(true);
+    expect(wrapper.find('.alert-danger').text()).toBe('Network Error');
   });
 
   test.each([
@@ -426,5 +457,130 @@ describe('Query Explorer submission ownership', () => {
     expect(wrapper.findComponent({ name: 'EventResults' }).props('events')).toEqual(newEvents);
     expect(wrapper.text()).toContain('Number of events: 1');
     expect(wrapper.find('.alert-danger').exists()).toBe(false);
+  });
+
+  test('keeps an event when a single delete response reports failure', async () => {
+    const event = { ...newEvents[0], id: 12 };
+    const vm = makeDeleteVm([event], {
+      getBuckets: jest.fn().mockResolvedValue({ 'actual-device': {} }),
+      getEvent: jest.fn().mockResolvedValue(event),
+      controller: { signal: undefined },
+      req: { delete: jest.fn().mockResolvedValue({ data: { success: 0 } }) },
+    });
+    const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    try {
+      await QueryExplorer.methods.deleteEvent.call(vm, event);
+      expect(vm.events).toEqual([event]);
+      expect(vm.error).toBe('Some deletions failed.');
+      expect(vm.keepEventsVisible).toBe(true);
+    } finally {
+      confirmDialog.mockRestore();
+    }
+  });
+
+  test('keeps events when a bulk delete response reports failure', async () => {
+    const event = { ...newEvents[0], id: 13 };
+    const vm = makeDeleteVm([event], {
+      getBuckets: jest.fn().mockResolvedValue({ 'actual-device': {} }),
+      getEvent: jest.fn().mockResolvedValue(event),
+      controller: { signal: undefined },
+      req: { delete: jest.fn().mockResolvedValue({ data: { success: 0 } }) },
+    });
+    const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    try {
+      await QueryExplorer.methods.deleteSelectedEvents.call(vm, [event]);
+      expect(vm.events).toEqual([event]);
+      expect(vm.error).toBe('Some deletions failed.');
+      expect(vm.keepEventsVisible).toBe(true);
+      expect(vm.query).not.toHaveBeenCalled();
+    } finally {
+      confirmDialog.mockRestore();
+    }
+  });
+
+  test('ignores bucket lookup 404s and keeps unmatched events visible', async () => {
+    const event = { ...newEvents[0], id: 14 };
+    const vm = makeDeleteVm(
+      [event],
+      {
+        getBuckets: jest.fn().mockResolvedValue({ bucketA: {}, bucketB: {} }),
+        getEvent: jest.fn().mockRejectedValue({ response: { status: 404 } }),
+        controller: { signal: undefined },
+        req: { delete: jest.fn() },
+      },
+      jest.fn()
+    );
+    const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    try {
+      await QueryExplorer.methods.deleteSelectedEvents.call(vm, [event]);
+      expect(vm.$aw.getEvent).toHaveBeenCalledTimes(2);
+      expect(vm.$aw.req.delete).not.toHaveBeenCalled();
+      expect(vm.events).toEqual([event]);
+      expect(vm.error).toBe('Could not find this event in any bucket.');
+      expect(vm.keepEventsVisible).toBe(true);
+      expect(vm.query).not.toHaveBeenCalled();
+    } finally {
+      confirmDialog.mockRestore();
+    }
+  });
+
+  test('deletes selected events ten at a time and refreshes the query', async () => {
+    const events = Array.from({ length: 11 }, (_, id) => ({
+      ...newEvents[0],
+      id,
+    }));
+    const pendingDeletes: Array<() => void> = [];
+    const deleteRequest = jest.fn(
+      () => new Promise(resolve => pendingDeletes.push(() => resolve({ data: { success: 1 } })))
+    );
+    const bucketIds = {
+      'old-device': { type: 'currentwindow', hostname: 'old-device' },
+      'actual-device': { type: 'currentwindow', hostname: 'current-device' },
+    };
+    const getEvent = jest.fn(async (bucketId, id) => ({
+      ...events[id],
+      timestamp:
+        bucketId === 'old-device'
+          ? new Date(new Date(events[id].timestamp).getTime() - 1000)
+          : new Date(events[id].timestamp),
+    }));
+    const vm = makeDeleteVm(events, {
+      getBuckets: jest.fn().mockResolvedValue(bucketIds),
+      getEvent,
+      controller: { signal: undefined },
+      req: { delete: deleteRequest },
+    });
+    const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    try {
+      const deletion = QueryExplorer.methods.deleteSelectedEvents.call(vm, events);
+      for (let i = 0; i < 100 && deleteRequest.mock.calls.length < 10; i++) {
+        await Promise.resolve();
+      }
+      expect(deleteRequest).toHaveBeenCalledTimes(10);
+      expect(vm.deleteRemaining).toBe(11);
+      expect(getEvent.mock.calls[0][0]).toBe('actual-device');
+      pendingDeletes.splice(0).forEach(resolve => resolve());
+      for (let i = 0; i < 100 && deleteRequest.mock.calls.length < 11; i++) {
+        await Promise.resolve();
+      }
+      expect(deleteRequest).toHaveBeenCalledTimes(11);
+      expect(vm.events).toHaveLength(1);
+      expect(vm.deleteRemaining).toBe(1);
+      expect(
+        deleteRequest.mock.calls.every(([url]) => url.includes('/actual-device/events/'))
+      ).toBe(true);
+      pendingDeletes.splice(0).forEach(resolve => resolve());
+      await deletion;
+
+      expect(vm.events).toHaveLength(0);
+      expect(vm.query).toHaveBeenCalledTimes(1);
+      expect(vm.deleteRemaining).toBe(0);
+    } finally {
+      confirmDialog.mockRestore();
+    }
   });
 });

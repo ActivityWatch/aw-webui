@@ -7,7 +7,10 @@ import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
 
-jest.mock('~/util/awclient', () => ({ getClient: jest.fn() }));
+jest.mock('~/util/awclient', () => ({
+  ...jest.requireActual('~/util/awclient'),
+  getClient: jest.fn(),
+}));
 jest.mock('vue-chartjs/legacy', () => ({ Bar: { render: h => h('div') } }));
 jest.mock('chart.js/auto', () => ({}));
 
@@ -77,7 +80,7 @@ test.each([false, true])(
     await vm.$nextTick();
 
     expect(vm.error).toBe('');
-    expect(vm.events).toEqual([event()]);
+    expect(vm.events).toEqual([{ ...event(), _bucket_id: 'window-requested' }]);
     expect(vm.datasets).toHaveLength(1);
     expect(vm.datasets[0].label).toBe('Work');
     expect(vm.datasets[0].backgroundColor).toBe('#123456');
@@ -185,7 +188,10 @@ test('repeated generations replace the whole result, including a successful empt
   query.mockResolvedValueOnce([[earlier, later]]);
   await vm.generate();
   await vm.$nextTick();
-  expect(vm.events).toEqual([later, earlier]);
+  expect(vm.events).toEqual([
+    { ...later, _bucket_id: 'window-requested' },
+    { ...earlier, _bucket_id: 'window-requested' },
+  ]);
   expect(vm.datasets).toEqual([{ label: 'Leisure', backgroundColor: '#654321', data: [0.5, 1] }]);
   expect((wrapper.findComponent(TimelineBarChart).vm as any).labels).toEqual([
     '2026-10-03',
@@ -245,4 +251,101 @@ test('an older completion does not stop the newer loading state, even when the l
   expect(vm.result).toBe(result);
   expect(vm.status).toBeNull();
   wrapper.destroy();
+});
+
+test('keeps report events when a single deletion fails', async () => {
+  const target = { ...event(), id: 1, _bucket_id: 'window' };
+  const deleteRequest = jest.fn().mockRejectedValue(new Error('offline'));
+  (getClient as jest.Mock).mockReturnValue({
+    req: { delete: deleteRequest },
+    controller: { signal: undefined },
+  });
+  const vm: any = { result: { events: [target] }, error: '' };
+  const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+  try {
+    await Report.methods.deleteEvent.call(vm, target);
+    expect(vm.result.events).toEqual([target]);
+    expect(vm.error).toBe('offline');
+  } finally {
+    confirmDialog.mockRestore();
+  }
+});
+
+test('deletes selected events ten at a time and refreshes the report', async () => {
+  const events = Array.from({ length: 11 }, (_, id) => ({
+    ...event(),
+    id,
+    _bucket_id: 'window',
+  }));
+  const pendingDeletes: Array<() => void> = [];
+  const deleteRequest = jest.fn(
+    () => new Promise(resolve => pendingDeletes.push(() => resolve({ data: { success: 1 } })))
+  );
+  (getClient as jest.Mock).mockReturnValue({
+    req: { delete: deleteRequest },
+    controller: { signal: undefined },
+  });
+  const vm: any = {
+    result: { events, datasets: [], period: {} },
+    deletingEvents: false,
+    deleteRemaining: 0,
+    error: '',
+    generate: jest.fn().mockResolvedValue(undefined),
+  };
+  const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+  try {
+    const deletion = Report.methods.deleteSelectedEvents.call(vm, events);
+    expect(deleteRequest).toHaveBeenCalledTimes(10);
+    expect(vm.deleteRemaining).toBe(11);
+    pendingDeletes.splice(0).forEach(resolve => resolve());
+    for (let i = 0; i < 5 && deleteRequest.mock.calls.length < 11; i++) {
+      await Promise.resolve();
+    }
+    expect(deleteRequest).toHaveBeenCalledTimes(11);
+    expect(vm.result.events).toHaveLength(1);
+    expect(vm.deleteRemaining).toBe(1);
+    pendingDeletes.splice(0).forEach(resolve => resolve());
+    await deletion;
+
+    expect(vm.result.events).toHaveLength(0);
+    expect(vm.generate).toHaveBeenCalledTimes(1);
+    expect(vm.deleteRemaining).toBe(0);
+  } finally {
+    confirmDialog.mockRestore();
+  }
+});
+
+test('continues later delete batches after a failure', async () => {
+  const events = Array.from({ length: 11 }, (_, id) => ({
+    ...event(),
+    id,
+    _bucket_id: 'window',
+  }));
+  const deleteRequest = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({ data: { success: 1 } });
+  (getClient as jest.Mock).mockReturnValue({
+    req: { delete: deleteRequest },
+    controller: { signal: undefined },
+  });
+  const vm: any = {
+    result: { events, datasets: [], period: {} },
+    deletingEvents: false,
+    deleteRemaining: 0,
+    error: '',
+    generate: jest.fn().mockResolvedValue(undefined),
+  };
+  const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+  try {
+    await Report.methods.deleteSelectedEvents.call(vm, events);
+    expect(deleteRequest).toHaveBeenCalledTimes(11);
+    expect(vm.result.events).toEqual([events[0]]);
+    expect(vm.error).toBe('offline');
+  } finally {
+    confirmDialog.mockRestore();
+  }
 });

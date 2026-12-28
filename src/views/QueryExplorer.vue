@@ -49,10 +49,12 @@ div
   hr
 
   aw-selectable-eventview(
-    v-show="!error",
+    v-show="!error || keepEventsVisible",
     :events="events",
     :event_type="event_type",
     deletable,
+    :deleting="deletingEvents",
+    :delete-remaining="deleteRemaining",
     @delete="deleteEvent",
     @delete-selected="deleteSelectedEvents"
   )
@@ -110,9 +112,9 @@ import moment from 'moment';
 import _ from 'lodash';
 import { querystr_to_array, replaceOutsideStrings, serializeCategories } from '~/queries';
 import { useCategoryStore } from '~/stores/categories';
+import { useServerStore } from '~/stores/server';
 import { useSettingsStore } from '~/stores/settings';
-import { useBucketsStore } from '~/stores/buckets';
-import { getClient } from '~/util/awclient';
+import { deleteEvent as deleteEventRequest, getClient } from '~/util/awclient';
 import { isEventArray } from '~/util/queryResult';
 import dateClock from '~/mixins/dateClock';
 import {
@@ -158,8 +160,11 @@ RETURN = sort_by_duration(merged_events);
       event_type: 'currentwindow',
       events: [],
       error: '',
+      keepEventsVisible: false,
       query_request: null,
       query_loading: false,
+      deletingEvents: false,
+      deleteRemaining: 0,
       saved_query_error: '',
       selected_saved_query_id: '',
       startdate: today.format('YYYY-MM-DD'),
@@ -390,6 +395,7 @@ RETURN = sort_by_duration(merged_events);
       const request = {};
       this.query_request = request;
       this.query_loading = true;
+      this.keepEventsVisible = false;
       let query = this.query_code;
 
       try {
@@ -403,7 +409,8 @@ RETURN = sort_by_duration(merged_events);
         );
         if (withCategories !== query) {
           if (useCategoryStore().classes_for_query.length === 0) {
-            this.error = '__CATEGORIES__ was used in query but no categories have been defined yet.';
+            this.error =
+              '__CATEGORIES__ was used in query but no categories have been defined yet.';
             return;
           }
           query = withCategories;
@@ -416,12 +423,6 @@ RETURN = sort_by_duration(merged_events);
         const data = await this.$aw.query(timeperiods, queryArray);
         if (this.query_request !== request) return;
         this.events = data[0];
-        const bucketsStore = useBucketsStore();
-        await bucketsStore.ensureLoaded();
-        const windowBuckets = bucketsStore.bucketsWindow('');
-        if (windowBuckets.length > 0 && /\b(?:query_bucket|find_bucket)\([^)]*aw-watcher-window_/i.test(query)) {
-          this.events = this.events.map(event => ({ ...event, _bucket_id: windowBuckets[0] }));
-        }
         this.error = '';
       } catch (e) {
         if (this.query_request !== request) return;
@@ -435,19 +436,106 @@ RETURN = sort_by_duration(merged_events);
       }
     },
     deleteEvent: async function (event) {
-      if (!event._bucket_id || event.id == null) {
-        this.error = 'This query result cannot be mapped to a bucket for deletion.';
-        return;
-      }
       if (!window.confirm('Delete this event permanently?')) return;
-      await this.$aw.deleteEvent(event._bucket_id, event.id);
-      this.events = this.events.filter(e => e !== event);
+      try {
+        const bucketIds = this.getDeletionBucketIds(await this.$aw.getBuckets());
+        const bucketId = await this.resolveEventBucket(event, bucketIds);
+        if (!bucketId) {
+          this.showDeleteError('Could not find this event in any bucket.');
+          return;
+        }
+        await deleteEventRequest(this.$aw, bucketId, event.id);
+        this.events = this.events.filter(e => e !== event);
+      } catch (e) {
+        this.showDeleteError(e?.response?.data?.message || e?.message || String(e));
+      }
+    },
+    showDeleteError: function (message) {
+      this.error = message;
+      this.keepEventsVisible = true;
+    },
+    getDeletionBucketIds: function (buckets) {
+      const bucketIds = Object.keys(buckets);
+      const hostname = useServerStore().info?.hostname;
+      if (!hostname) return bucketIds;
+      const defaultBucketId = `aw-watcher-window_${hostname}`;
+      const currentBucketIds = bucketIds.filter(
+        bucketId =>
+          buckets[bucketId].type === 'currentwindow' &&
+          (buckets[bucketId].hostname || buckets[bucketId].data?.hostname) === hostname
+      );
+      return [...new Set([defaultBucketId, ...currentBucketIds, ...bucketIds])].filter(bucketId =>
+        bucketIds.includes(bucketId)
+      );
+    },
+    resolveEventBucket: async function (event, bucketIds) {
+      if (event.id == null) return null;
+      for (const bucketId of bucketIds) {
+        try {
+          const storedEvent = await this.$aw.getEvent(bucketId, event.id);
+          if (
+            storedEvent.id === event.id &&
+            new Date(storedEvent.timestamp).getTime() === new Date(event.timestamp).getTime() &&
+            storedEvent.duration === event.duration &&
+            _.isEqual(storedEvent.data, event.data)
+          ) {
+            return bucketId;
+          }
+        } catch (e) {
+          if (e?.response?.status !== 404 && e?.status !== 404) throw e;
+        }
+      }
+      return null;
     },
     deleteSelectedEvents: async function (events) {
       if (!window.confirm(`Delete ${events.length} event(s) permanently?`)) return;
-      await Promise.all(events.map(event => this.$aw.deleteEvent(event._bucket_id, event.id)));
-      const keys = events.map(event => `${event._bucket_id}:${event.id}`);
-      this.events = this.events.filter(event => !keys.includes(`${event._bucket_id}:${event.id}`));
+      this.deletingEvents = true;
+      this.deleteRemaining = events.length;
+      let deletionError = '';
+      try {
+        const bucketIds = this.getDeletionBucketIds(await this.$aw.getBuckets());
+        for (let i = 0; i < events.length; i += 10) {
+          const results = await Promise.all(
+            events.slice(i, i + 10).map(async event => {
+              try {
+                const bucketId = await this.resolveEventBucket(event, bucketIds);
+                if (!bucketId) {
+                  return {
+                    event,
+                    deleted: false,
+                    missing: true,
+                    error: 'Could not find this event in any bucket.',
+                  };
+                }
+                await deleteEventRequest(this.$aw, bucketId, event.id);
+                return { event, deleted: true, error: '' };
+              } catch (e) {
+                return {
+                  event,
+                  deleted: false,
+                  error: e?.response?.data?.message || e?.message || String(e),
+                };
+              }
+            })
+          );
+          const deleted = results.filter(result => result.deleted).map(result => result.event);
+          this.events = this.events.filter(event => !deleted.includes(event));
+          this.deleteRemaining -= deleted.length;
+          const failure =
+            results.find(result => result.error && !result.missing) ||
+            results.find(result => result.error);
+          if (!deletionError && failure) deletionError = failure.error;
+        }
+      } catch (e) {
+        deletionError = e?.response?.data?.message || e?.message || String(e);
+      }
+      try {
+        if (deletionError) this.showDeleteError(deletionError);
+        else await this.query();
+      } finally {
+        this.deletingEvents = false;
+        this.deleteRemaining = 0;
+      }
     },
   },
 };

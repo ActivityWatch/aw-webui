@@ -182,3 +182,14 @@ export function getClient(): AWClient {
   }
   return _client;
 }
+
+export async function deleteEvent(
+  client: AWClient,
+  bucketId: string,
+  eventId: number
+): Promise<void> {
+  const response = await client.req.delete(`/0/buckets/${bucketId}/events/${eventId}`, {
+    signal: client.controller.signal,
+  });
+  if (response.data?.success !== 1) throw new Error('Some deletions failed.');
+}
