@@ -4,7 +4,7 @@ import { RenameStep, saveRenamedPaths } from '~/util/categoryRenames';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { getPresetCategorySets } from '~/util/presetCategories';
-import { isRegexBroad, matchesAllByBlankAlternative, validateRegex } from '~/util/validate';
+import { matchesAllByBlankAlternative, matchesEverything } from '~/util/validate';
 
 const level_sep = '>';
 export const CLASSIFY_KEYS = ['app', 'title'] as const;
@@ -45,10 +45,10 @@ export function normalizeRuleFields(fields: unknown): Record<string, string> | u
  * "VLC|mpv|". Empty for every other rule. One narrow field is enough to make a rule with
  * `fields` narrow, because all of them have to match.
  */
-export function blankAlternatives(rule: Rule): string[] {
-  if (rule.type !== 'regex') return [];
+export function blankAlternatives(rule?: Rule): string[] {
+  if (rule?.type !== 'regex') return [];
   const fields = Object.values(normalizeRuleFields(rule.fields) ?? {});
-  if (!fields.every(pattern => validateRegex(pattern) && isRegexBroad(pattern))) return [];
+  if (!fields.every(matchesEverything)) return [];
   return (fields.length > 0 ? fields : [rule.regex]).filter(matchesAllByBlankAlternative);
 }
 

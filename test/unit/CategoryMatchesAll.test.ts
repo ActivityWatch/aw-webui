@@ -4,6 +4,7 @@ import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
 import CategorizationSettings from '~/views/settings/CategorizationSettings.vue';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
+import { blankAlternatives } from '~/util/classes';
 
 // One pattern that ends in "|" matches everything, and the deepest category
 // wins, so all other categories vanish from the charts. The page must say which
@@ -59,6 +60,7 @@ describe('CategorizationSettings with a category that matches everything', () =>
     const wrapper = await mountWith([
       byField('Video', { app: 'VLC|' }),
       byField('Film', { app: 'VLC|', title: 'film' }),
+      byField('Short', { app: 'VLC|', title: 'ab' }),
       byField('Broken', { app: 'VLC|', title: '(' }),
     ]);
     const alerts = wrapper.findAll('.alert-warning');
@@ -66,6 +68,10 @@ describe('CategorizationSettings with a category that matches everything', () =>
     expect(alerts.at(0).text()).toContain('Video');
     expect(alerts.at(0).text()).toContain('VLC|');
     wrapper.destroy();
+  });
+
+  test('a category without a rule does not break the page', () => {
+    expect(blankAlternatives(undefined)).toEqual([]);
   });
 
   test('says nothing about ordinary rules and a deliberate catch-all', async () => {

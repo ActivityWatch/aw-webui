@@ -201,7 +201,7 @@ describe('splitRegexPipe / joinRegexPipe', () => {
 });
 
 describe('matchesAllByBlankAlternative', () => {
-  test.each(['VLC|mpv|', '|VLC', 'VLC||mpv', 'VLC| ', 'VLC | | mpv', '(VLC|)', '(|VLC)', 'a\\\\|'])(
+  test.each(['VLC|mpv|', '|VLC', 'VLC||mpv', '(VLC|)', '(|VLC)', '(?:|VLC)', 'a\\\\|'])(
     'flags %s',
     re => {
       expect(matchesAllByBlankAlternative(re)).toBe(true);
@@ -215,6 +215,8 @@ describe('matchesAllByBlankAlternative', () => {
     'C[|]',
     '[]|]foo',
     'colou?r(ed|)',
+    '^(|VLC)$',
+    'VLC| ', // needs a space
     '.*',
     '',
     ' ',
