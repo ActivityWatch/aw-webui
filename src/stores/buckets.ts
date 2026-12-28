@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { getClient } from '~/util/awclient';
 import { useServerStore } from '~/stores/server';
 import { deviceHostnames } from '~/util/hostnames';
+import { supportsMergeSubwatcherFields } from '~/util/serverCapabilities';
 import { separateSameNameDevices } from '~/util/syncedDevices';
 
 function select_buckets(
@@ -132,13 +133,17 @@ export const useBucketsStore = defineStore('buckets', {
       });
     },
     // The same with the host's browser buckets, for every query that sorts time
-    // into categories: rules can match the address of the page.
+    // into categories: rules can match the address of the page. None on servers that
+    // can't use them, where fetching the browser events would only take time.
     desktopCategoryBucketIds(): (host: string) => {
       bid_window: string;
       bid_afk: string;
       bid_browsers: string[];
     } {
-      return host => ({ ...this.desktopBucketIds(host), bid_browsers: this.bucketsBrowser(host) });
+      return host => ({
+        ...this.desktopBucketIds(host),
+        bid_browsers: supportsMergeSubwatcherFields() ? this.bucketsBrowser(host) : [],
+      });
     },
     bucketsAndroid(): (host: string) => string[] {
       return host => {

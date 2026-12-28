@@ -114,6 +114,11 @@ test('rules see web addresses, also when the browser row is hidden', async () =>
   expect(laptop).not.toContain('aw-watcher-web-chrome');
   expect(desktop).toContain('query_bucket("aw-watcher-web-chrome")');
   expect(code.match(/merge_subwatcher_fields/g)).toHaveLength(2);
+
+  // A server that can't use the addresses doesn't fetch them
+  mockQuery.mockClear();
+  await vm.getBuckets();
+  expect(mockQuery.mock.calls[0][1].join('\n')).not.toContain('aw-watcher-web');
 });
 
 test('no supported activity sources produces an empty row without a mockQuery', async () => {

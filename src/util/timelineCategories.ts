@@ -1,6 +1,7 @@
 import _ from 'lodash';
 import { canonicalEvents, querystr_to_array, BaseQueryParams } from '~/queries';
 import { IEvent } from './interfaces';
+import { supportsMergeSubwatcherFields } from './serverCapabilities';
 
 interface TimelineBucket {
   id: string;
@@ -37,7 +38,10 @@ export function categoryTimelineQuery(
       });
     }
     const afk = all.find(b => b.type === 'afkstatus' && b.hostname === bucket.hostname);
-    const browsers = all.filter(b => b.type === 'web.tab.current');
+    // Fetched only where the server can use them, as in bucketsStore.desktopCategoryBucketIds.
+    const browsers = supportsMergeSubwatcherFields()
+      ? all.filter(b => b.type === 'web.tab.current')
+      : [];
     const own = browsers.filter(b => b.hostname === bucket.hostname);
     return canonicalEvents({
       ...common,

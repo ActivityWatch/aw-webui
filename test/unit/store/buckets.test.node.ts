@@ -3,6 +3,7 @@ import { setActivePinia, createPinia } from 'pinia';
 import { useBucketsStore } from '~/stores/buckets';
 import { useServerStore } from '~/stores/server';
 import { IBucket } from '~/util/interfaces';
+import { setSupportsMergeSubwatcherFields } from '~/util/serverCapabilities';
 
 function bucket(partial: Partial<IBucket> & { id: string }): IBucket {
   return {
@@ -175,6 +176,8 @@ describe('desktopBucketIds', () => {
   });
 });
 
+afterEach(() => setSupportsMergeSubwatcherFields(false));
+
 test('desktopCategoryBucketIds adds the browser buckets of the host', () => {
   setActivePinia(createPinia());
   const store = useBucketsStore();
@@ -184,6 +187,9 @@ test('desktopCategoryBucketIds adds the browser buckets of the host', () => {
     bucket({ id: 'aw-watcher-web-firefox_laptop', hostname: 'laptop', type: 'web.tab.current' }),
     bucket({ id: 'aw-watcher-web-chrome', hostname: 'unknown', type: 'web.tab.current' }),
   ]);
+  // A server that can't use the addresses shouldn't have to fetch them
+  expect(store.desktopCategoryBucketIds('laptop').bid_browsers).toEqual([]);
+  setSupportsMergeSubwatcherFields(true);
   expect(store.desktopCategoryBucketIds('laptop')).toEqual({
     bid_window: 'aw-watcher-window_laptop',
     bid_afk: 'aw-watcher-afk_laptop',

@@ -393,13 +393,25 @@ export default {
             ...bucketParams,
             categories: this.categoryStore.classes_for_query,
             filter_categories: [this.category],
-          }) + 'RETURN = limit_events(sort_by_duration(events), 1000);';
+          }) +
+          // Web addresses split a browser window's time at every page. Merge it again
+          // before the limit, or the short pieces of a much-used title are cut off.
+          // Merging drops events without a title, so those come from `events`.
+          (windowAvail
+            ? `titled = merge_events_by_keys(events, ["app", "title"]);
+               titled = limit_events(sort_by_duration(titled), 1000);
+               events = limit_events(sort_by_duration(events), 1000);
+               RETURN = {"titled": titled, "events": events};`
+            : 'RETURN = limit_events(sort_by_duration(events), 1000);');
         const data = await getClient().query(
           [{ start: new Date(options.start), end: new Date(options.stop) }],
           query.split('\n')
         );
         if (requestId !== this.requestId) return;
-        this.words = findCommonPhrases(data[0], this.ignored_words);
+        const events = windowAvail
+          ? [...data[0].titled, ...data[0].events.filter(e => !('title' in e.data))]
+          : data[0];
+        this.words = findCommonPhrases(events, this.ignored_words);
       } catch (error) {
         if (requestId !== this.requestId) return;
         console.error('Could not load category builder words', error);
