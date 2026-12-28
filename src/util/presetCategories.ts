@@ -61,18 +61,42 @@ function parseRule(raw: unknown, context: string): Rule | null {
     console.warn(`[presets] ${context}: unknown rule type ${JSON.stringify(type)}, skipping`);
     return null;
   }
-  if (typeof raw.regex !== 'string' || raw.regex.length === 0) {
-    console.warn(`[presets] ${context}: regex rule without a pattern, skipping`);
-    return null;
+  let fields: Record<string, string> | undefined;
+  if (raw.fields !== undefined && raw.fields !== null) {
+    fields = normalizePresetFields(raw.fields);
+    if (!fields) {
+      console.warn(`[presets] ${context}: regex rule without a pattern, skipping`);
+      return null;
+    }
+    if (raw.regex !== undefined && raw.regex !== null) {
+      if (typeof raw.regex !== 'string' || raw.regex.length > 0) {
+        console.warn(`[presets] ${context}: regex rule combines fields with a regex, skipping`);
+        return null;
+      }
+    }
+    for (const [field, pattern] of Object.entries(fields)) {
+      if (!validateRegex(pattern)) {
+        console.warn(
+          `[presets] ${context}: invalid regex for field ${JSON.stringify(field)}, skipping`
+        );
+        return null;
+      }
+    }
+  } else {
+    if (typeof raw.regex !== 'string' || raw.regex.length === 0) {
+      console.warn(`[presets] ${context}: regex rule without a pattern, skipping`);
+      return null;
+    }
+    // validateRegex() also rejects patterns that only work in JavaScript: rules
+    // are sent to the server-side query engine via `classes_for_query`, so a
+    // JS-only pattern would break every categorized query.
+    if (!validateRegex(raw.regex)) {
+      console.warn(`[presets] ${context}: invalid regex ${JSON.stringify(raw.regex)}, skipping`);
+      return null;
+    }
   }
-  // validateRegex() also rejects patterns that only work in JavaScript: rules
-  // are sent to the server-side query engine via `classes_for_query`, so a
-  // JS-only pattern would break every categorized query.
-  if (!validateRegex(raw.regex)) {
-    console.warn(`[presets] ${context}: invalid regex ${JSON.stringify(raw.regex)}, skipping`);
-    return null;
-  }
-  const rule: Rule = { type: 'regex', regex: raw.regex };
+  const rule: Rule = { type: 'regex', regex: fields ? '' : (raw.regex as string) };
+  if (fields) rule.fields = fields;
   if (raw.ignore_case === true) rule.ignore_case = true;
   const priority = parsePresetPriority(raw, context);
   if (priority === null) return null;
@@ -81,6 +105,10 @@ function parseRule(raw: unknown, context: string): Rule | null {
   // (classes.ts imports this module). Empty/duplicate lists are dropped so
   // the rust parser never sees `select_keys: []`.
   const selectKeys = normalizePresetSelectKeys(raw.select_keys);
+  if (fields && selectKeys) {
+    console.warn(`[presets] ${context}: regex rule combines fields and select_keys, skipping`);
+    return null;
+  }
   if (selectKeys) rule.select_keys = selectKeys;
   return rule;
 }
@@ -98,6 +126,14 @@ function parsePresetPriority(
     return null;
   }
   return value;
+}
+
+function normalizePresetFields(fields: unknown): Record<string, string> | undefined {
+  if (!isPlainObject(fields)) return undefined;
+  const entries = Object.entries(fields).filter(
+    ([key, pattern]) => key.length > 0 && typeof pattern === 'string' && pattern.length > 0
+  );
+  return entries.length > 0 ? (Object.fromEntries(entries) as Record<string, string>) : undefined;
 }
 
 function normalizePresetSelectKeys(keys: unknown): string[] | undefined {
@@ -225,7 +261,11 @@ export function getPresetCategorySets(): CategorySet[] {
   // Deep enough copy to keep callers from mutating the cache
   return cached.map(s => ({
     id: s.id,
-    categories: s.categories.map(c => ({ ...c, name: [...c.name], rule: { ...c.rule } })),
+    categories: s.categories.map(c => ({
+      ...c,
+      name: [...c.name],
+      rule: c.rule.fields ? { ...c.rule, fields: { ...c.rule.fields } } : { ...c.rule },
+    })),
   }));
 }
 

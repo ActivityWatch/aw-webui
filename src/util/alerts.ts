@@ -30,7 +30,9 @@ export function cleanAlertGoal(candidate: unknown): AlertGoal | null {
   if (!Array.isArray(category) || category.length === 0) return null;
   if (!category.every(segment => typeof segment === 'string')) return null;
 
-  const goalNumber = typeof goal === 'string' ? Number(goal.trim()) : goal;
+  // Number('') is zero, but leaving the minutes input blank is not an explicit zero.
+  if (typeof goal === 'string' && goal.trim() === '') return null;
+  const goalNumber = typeof goal === 'string' ? Number(goal) : goal;
   if (typeof goalNumber !== 'number' || !Number.isFinite(goalNumber) || goalNumber < 0) {
     return null;
   }

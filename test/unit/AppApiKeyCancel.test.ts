@@ -1,11 +1,12 @@
 const mockGetSettings = jest.fn();
+const mockGetInfo = jest.fn();
 jest.mock('~/util/awclient', () => ({
   getClient: () => ({
     get_settings: mockGetSettings,
     req: { defaults: { timeout: 0 }, post: jest.fn() },
   }),
 }));
-jest.mock('~/stores/server', () => ({ useServerStore: () => ({ getInfo: jest.fn() }) }));
+jest.mock('~/stores/server', () => ({ useServerStore: () => ({ getInfo: mockGetInfo }) }));
 
 import Vue from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
@@ -45,9 +46,38 @@ beforeEach(() => {
   setActivePinia(createPinia());
   localStorage.clear();
   mockGetSettings.mockReset();
+  mockGetInfo.mockReset().mockResolvedValue(undefined);
   jest.spyOn(console, 'log').mockImplementation(jest.fn());
 });
 afterEach(() => jest.restoreAllMocks());
+
+describe('capability probe startup ordering', () => {
+  test.each([false, true])('waits for the probe before mounting views (retry: %s)', async retry => {
+    if (retry) mockGetSettings.mockRejectedValueOnce(unauthorized());
+    mockGetSettings.mockResolvedValue({});
+    let finishProbe: () => void;
+    mockGetInfo.mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          finishProbe = resolve;
+        })
+    );
+    const wrapper = mountApp();
+    await flush();
+    if (retry) {
+      expect(mockGetInfo).not.toHaveBeenCalled();
+      wrapper.find('b-button-stub').vm.$emit('click');
+      await flush();
+    }
+    expect(mockGetInfo).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('#wrapper').exists()).toBe(false);
+    finishProbe();
+    await flush();
+    expect(wrapper.find('#wrapper').exists()).toBe(true);
+    expect(mockGetInfo).toHaveBeenCalledTimes(1);
+    wrapper.destroy();
+  });
+});
 
 describe('cancelled API key prompt', () => {
   test('shows a retry message instead of a blank page, and retrying loads the app', async () => {

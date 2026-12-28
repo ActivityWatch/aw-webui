@@ -118,7 +118,11 @@ describe('Activity URL date and period validation', () => {
     });
   });
 
-  function mountToolbar(periodLength: string, date: string) {
+  function mountToolbar(
+    periodLength: string,
+    date: string,
+    t: (k: string, params?: Record<string, unknown>) => string = (k: string) => k
+  ) {
     const vm = makeVm(periodLength, date);
     const localVue = createLocalVue();
     localVue.use(BootstrapVue);
@@ -132,7 +136,7 @@ describe('Activity URL date and period validation', () => {
         stubs: ['router-view', 'aw-devonly', 'aw-periodusage', 'icon'],
         propsData: { host: 'test', periodLength, date },
         mocks: {
-          $t: (k: string) => k,
+          $t: t,
           $route: { params: {}, query: {}, meta: { subview: 'view' } },
           $router: { push: jest.fn() },
         },
@@ -164,6 +168,22 @@ describe('Activity URL date and period validation', () => {
       query: {},
     });
     wrapper.destroy();
+  });
+
+  test('the unknown-period toolbar uses day in previous/next button labels', () => {
+    const t = (k: string, params?: Record<string, unknown>) =>
+      params?.period ? `${k}:${params.period}` : k;
+    const wrapper = mountToolbar('foo', '2026-10-15', t);
+    try {
+      const prevBtn = wrapper.find('.activity-toolbar b-input-group-prepend-stub b-button-stub');
+      const nextBtn = wrapper.find('.activity-toolbar b-input-group-append-stub b-button-stub');
+      expect(prevBtn.attributes('title')).toBe('activity.previousPeriod:day');
+      expect(prevBtn.attributes('aria-label')).toBe('activity.previousPeriod:day');
+      expect(nextBtn.attributes('title')).toBe('activity.nextPeriod:day');
+      expect(nextBtn.attributes('aria-label')).toBe('activity.nextPeriod:day');
+    } finally {
+      wrapper.destroy();
+    }
   });
 
   // ActivityWatch/aw-webui#1412: the day picker was bound to an unset `today`, so it had no max.
