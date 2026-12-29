@@ -946,6 +946,16 @@ function matchesValue(re: RegExp | null, value: unknown): boolean {
   return !!re && typeof value === 'string' && re.test(value.normalize('NFC'));
 }
 
+// A rule's pattern, composed like the values. Composing can break it: the ends of the range
+// [\uf900-\ufa6d] trade places. Then it is used as written.
+function composedRegExp(source: string, flags: string): RegExp {
+  try {
+    return new RegExp(source.normalize('NFC'), flags);
+  } catch {
+    return new RegExp(source, flags);
+  }
+}
+
 // Returns null for a pattern JS cannot compile (e.g. a server-valid `(?i)x` or an
 // unclosed `[` that an import accepted). Such a rule never matches, instead of
 // throwing out of every colouring/filtering call for every event (#1405).
@@ -960,7 +970,7 @@ function ruleRegExp(rule: Rule, source: string): RegExp | null {
   let re = cached.compiled.get(source);
   if (re === undefined) {
     try {
-      re = new RegExp(source.normalize('NFC'), flags);
+      re = composedRegExp(source, flags);
     } catch (e) {
       console.warn(`Skipping category rule with an uncompilable regex: ${source}`, e);
       re = null;
@@ -1018,7 +1028,7 @@ export function matchString(
 // this is used only in tests
 export function classifyEvents(events: IEvent[], categories: Category[]): IEvent[] {
   const regexes: [Category, RegExp][] = categories.filter(hasMatchableRegex).map(c => {
-    const re = RegExp((c.rule.regex ?? '').normalize('NFC'), c.rule.ignore_case ? 'i' : '');
+    const re = composedRegExp(c.rule.regex ?? '', c.rule.ignore_case ? 'i' : '');
     return [c, re];
   });
 

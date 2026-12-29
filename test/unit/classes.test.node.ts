@@ -521,3 +521,17 @@ describe('a rule matches a title that looks the same, however its accents are st
     expect(classes.classifyEvents([event], cats)[0].data.$category).toEqual(['Uncategorized']);
   });
 });
+
+// Often part of a rule for "any kanji"; composed, its second range is no valid range.
+test('a rule that composing would break is used as written', () => {
+  const regex = '^[\u4e00-\u9fa0\uf900-\ufa6d]+$';
+  const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex } }];
+  expect(() => new RegExp(regex.normalize('NFC'))).toThrow();
+  const category = (title: string) =>
+    classes.classifyEvents([{ timestamp: '2026-01-01', duration: 1, data: { title } }], cats)[0]
+      .data.$category;
+  expect(classes.matchString('報告書', cats)?.name).toEqual(['Work']);
+  expect(category('報告書')).toEqual(['Work']);
+  expect(classes.matchString('report', cats)).toBeNull();
+  expect(category('report')).toEqual(['Uncategorized']);
+});
