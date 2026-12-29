@@ -45,6 +45,11 @@ iframe {
   margin-left: 4px;
   margin-right: 4px;
   vertical-align: middle;
+
+  // Font Awesome has its own, and adds its styles after ours.
+  &.svg-inline--fa {
+    vertical-align: middle;
+  }
 }
 
 .aw-container {

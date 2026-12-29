@@ -46,6 +46,8 @@ $list-group-item-padding-x: 1.25rem;
 
 $btn-close-width: 0.75em;
 
+$navbar-light-toggler-border-color: rgba(0, 0, 0, 0.1);
+
 $badge-font-size: 75%;
 $badge-padding-y: 0.25em;
 $badge-padding-x: 0.4em;
@@ -116,6 +118,12 @@ $danger-border-subtle-dark: hsl(355, 60%, 38%);
   .form-group {
     margin-bottom: 0;
   }
+}
+
+// Beside its label where there is room.
+.form-select {
+  display: inline-block;
+  vertical-align: middle;
 }
 
 // Columns are what buttons in a corner of them are placed against.

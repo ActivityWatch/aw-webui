@@ -121,6 +121,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
 
 <style lang="scss">
 .vis-style-dropdown-btn {
+  display: flex;
   position: absolute;
   top: 0.8em;
   right: 0.8em;

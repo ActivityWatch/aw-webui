@@ -1,11 +1,11 @@
 <template>
-  <font-awesome-icon v-if="faIcon" :icon="faIcon" :style="iconStyle" class="me-1" />
+  <font-awesome-icon v-if="faIcon" :icon="faIcon" :style="iconStyle" class="fa-icon" />
   <span v-else class="icon-placeholder" :data-icon="name"></span>
 </template>
 
 <script>
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
-import { library } from '@fortawesome/fontawesome-svg-core';
+import { findIconDefinition, library } from '@fortawesome/fontawesome-svg-core';
 
 // Solid icons
 import {
@@ -252,11 +252,16 @@ export default {
       return iconMap[this.name] || null;
     },
     iconStyle() {
-      const s = parseFloat(this.scale);
-      if (s && s !== 1) {
-        return { fontSize: `${s}em` };
-      }
-      return {};
+      // The longer side is 16px, whatever the size of the text around it.
+      const scale = parseFloat(this.scale) || 1;
+      const [prefix, iconName] = this.faIcon;
+      const [width, height] = findIconDefinition({ prefix, iconName }).icon;
+      const unit = (16 * scale) / Math.max(width, height);
+      return {
+        width: `${width * unit}px`,
+        height: `${height * unit}px`,
+        fontSize: scale === 1 ? undefined : `${scale}em`,
+      };
     },
   },
 };

@@ -8,7 +8,7 @@ div
     :event="editableEvent", :bucket_id="bucket_id",
     @save="(e) => $emit('save', e)", @deleted="removeEvent"
   )
-  b-card.event-container(no-block=true)
+  b-card.event-container
     template(#header)
       h4.card-title {{ $t('ui.eventList.title') }}
       span.pagination-header
@@ -53,7 +53,7 @@ $border-color: #ddd;
     margin-right: 1em;
   }
 
-  .card-body {
+  :deep(.card-body) {
     padding: 0;
   }
 }

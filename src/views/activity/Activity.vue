@@ -1,6 +1,6 @@
 <template lang="pug">
 div
-  h3.mb-0.activity-heading {{ $t('activity.title') }} #[span.d-sm-inline.d-none {{ $t('activity.for') }} ]
+  h3.mb-0.activity-heading {{ $t('activity.title') }} #[span.d-sm-inline.d-none {{ $t('activity.for') + ' ' }}]
     span.text-muted.activity-period(:title="periodReadableRange")
       span(v-if="periodIsBrowseable") {{ friendlyperiod(timeperiod) }}
       span(v-else) {{ periodLengthTitle }}
@@ -257,12 +257,12 @@ div
         b-button.px-2(v-model:pressed="showOptions", variant="outline-dark", :title="$t('activity.filters')" :aria-label="$t('activity.filters')")
           icon(name="filter")
           span.d-none.d-md-inline
-            |  {{ $t('activity.filters') }}
+            | {{ ' ' + $t('activity.filters') }}
             b-badge(pill, variant="secondary" v-if="filters_set > 0").ms-2 {{ filters_set }}
         b-button.px-2(@click="refresh(true)", variant="outline-dark", :title="$t('activity.refresh')" :aria-label="$t('activity.refresh')")
           icon(name="sync")
           span.d-none.d-md-inline
-            |  {{ $t('activity.refresh') }}
+            | {{ ' ' + $t('activity.refresh') }}
 
   div.row.activity-options-row(v-if="showOptions").my-3.py-3
     div.col-md-12
@@ -490,7 +490,7 @@ div
   flex: 1 1 10rem;
 }
 
-.activity-dateinput {
+:deep(.activity-dateinput) {
   // Keep the date picker compact and aligned with the period button-group
   // regardless of mode (day / week / month / year / N days). The full
   // human-readable range remains available via the input's tooltip and the

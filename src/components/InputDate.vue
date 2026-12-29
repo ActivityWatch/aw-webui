@@ -2,7 +2,7 @@
 //- Date picker that honours the "Start of week" setting.
 //- Native <input type="date"> takes its first weekday from the browser
 //- locale and can't be configured, so the calendar is drawn here.
-b-dropdown.input-date(
+b-dropdown(
   ref="dropdown"
   v-model="open"
   size="sm"
@@ -12,7 +12,8 @@ b-dropdown.input-date(
   strategy="fixed"
   role="dialog"
   menu-class="input-date-menu"
-  toggle-class="form-control form-control-sm input-date-toggle"
+  wrapper-class="dropdown input-date"
+  :toggle-class="['form-control', 'form-control-sm', 'input-date-toggle', $attrs.class]"
   :aria-label="toggleLabel"
   :title="title"
   @shown="focusActiveDay"
@@ -76,6 +77,9 @@ const add = (date: string, amount: number, unit: 'days' | 'months') =>
 
 export default {
   name: 'InputDate',
+  // The dropdown draws no element around its button inside an input group, so the
+  // class goes to the button.
+  inheritAttrs: false,
   props: {
     modelValue: { type: String, default: '' },
     min: { type: String, default: null },
@@ -233,6 +237,7 @@ export default {
   text-align: start;
   text-decoration: none;
   white-space: nowrap;
+  border-color: #ced4da;
 }
 
 .input-date-menu {
@@ -242,6 +247,15 @@ export default {
 .input-date-nav {
   display: flex;
   justify-content: space-between;
+
+  .btn {
+    font-size: 1.1rem;
+    line-height: 1.2;
+  }
+
+  .btn:disabled {
+    border-color: transparent;
+  }
 }
 
 .input-date-month {
@@ -251,13 +265,17 @@ export default {
 
 .input-date-week {
   display: grid;
-  grid-template-columns: repeat(7, 2.2rem);
+  grid-template-columns: repeat(7, 1fr);
+  width: 16rem;
   font-size: 0.8rem;
   text-align: center;
 }
 
 .input-date-day {
+  width: 2rem;
+  margin: auto;
   padding: 0.3rem 0;
+  font-weight: bold;
   border-radius: 50%;
 
   &:disabled {
@@ -265,11 +283,13 @@ export default {
   }
 
   &.btn-primary {
+    color: #fff !important;
     background-color: #0062cc;
   }
 }
 
 .input-date-other {
+  font-weight: normal;
   color: var(--bs-secondary-color) !important;
 }
 

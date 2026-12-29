@@ -46,9 +46,9 @@ import asyncErrorCapturedMixin from './mixins/asyncErrorCaptured';
 const app = createApp(App);
 
 // Register plugins
+app.use(router);
 app.use(createBootstrap());
 app.use(bootstrapComponents);
-app.use(router);
 app.use(pinia);
 app.use(i18n);
 
