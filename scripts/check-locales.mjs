@@ -20,6 +20,8 @@ const LOCALES = fs
 // These new messages intentionally use English fallback until translated.
 const ENGLISH_FALLBACK_KEYS = new Set([
   'settings.notifications.moduleConfig',
+  'settings.notifications.suggested',
+  'settings.notifications.categoryMissing',
   'settings.notifications.desktopOptions',
   'settings.notifications.desktopOptionsHelp',
   'settings.notifications.hourly_checkins',

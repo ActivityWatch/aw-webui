@@ -2,6 +2,9 @@ const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockGetBuckets = jest.fn();
 const mockGetEvents = jest.fn();
+const mockCategoryStore = { classes_for_query: [[['Media'], {}]], load: jest.fn() };
+jest.mock('~/stores/categories', () => ({ useCategoryStore: () => mockCategoryStore }));
+const SUGGESTED_ROW = { label: '', category: 'Media', thresholdStr: '45', positive: false };
 
 jest.mock('~/util/awclient', () => ({
   getClient: () => ({
@@ -15,7 +18,7 @@ import { createLocalVue, enableAutoDestroy, mount, shallowMount } from '@vue/tes
 import BootstrapVue from 'bootstrap-vue';
 import AwNotifySettings from '~/views/settings/AwNotifySettings.vue';
 
-// aw-notify's NotificationConfig::default() (aw-notify src/main.rs). It has no alerts.
+// Desktop switches from aw-notify's NotificationConfig::default().
 const NOTIFICATION_DEFAULTS = {
   hourly_checkins: false,
   new_day_greetings: true,
@@ -32,6 +35,8 @@ const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('AwNotifySettings', () => {
   beforeEach(() => {
+    mockCategoryStore.load.mockClear();
+    mockCategoryStore.classes_for_query = [[['Media'], {}]];
     mockGet.mockReset();
     mockPost.mockReset();
     mockPost.mockResolvedValue({});
@@ -194,7 +199,7 @@ describe('AwNotifySettings', () => {
     await flushPromises();
 
     expect(wrapper.vm.error).toBe('');
-    expect(wrapper.vm.alerts).toEqual([]);
+    expect(wrapper.vm.alerts).toEqual([SUGGESTED_ROW]);
   });
 
   test('shows an error for a malformed saved setting', async () => {
@@ -209,7 +214,7 @@ describe('AwNotifySettings', () => {
 
   // The tray toggle stores only `enabled` when nothing was saved before
   // (ActivityWatch/activitywatch#1649).
-  test('an enabled-only setting shows no alerts and says aw-notify uses its own config', async () => {
+  test('an enabled-only setting suggests one alert and says aw-notify uses its own config', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true } });
     const wrapper: any = shallowMount(AwNotifySettings, {
       mocks: { $t: key => key },
@@ -218,7 +223,7 @@ describe('AwNotifySettings', () => {
 
     expect(wrapper.vm.error).toBe('');
     expect(wrapper.vm.enabled).toBe(true);
-    expect(wrapper.vm.alerts).toEqual([]);
+    expect(wrapper.vm.alerts).toEqual([SUGGESTED_ROW]);
     expect(wrapper.vm.usesModuleConfig).toBe(true);
     expect(wrapper.text()).toContain('settings.notifications.moduleConfig');
 
@@ -240,28 +245,54 @@ describe('AwNotifySettings', () => {
     expect(mockPost.mock.calls[0][1]).toEqual({
       ...NOTIFICATION_DEFAULTS,
       enabled: true,
-      alerts: [],
+      alerts: [{ label: null, category: 'Media', thresholds_minutes: [45], positive: false }],
     });
     expect(wrapper.vm.usesModuleConfig).toBe(false);
   });
 
-  test('a new opt-in stores only the reminder the user adds, with one threshold', async () => {
+  test('a new opt-in stores its editable suggested reminder with one threshold', async () => {
     mockGet.mockResolvedValue({ data: null });
     const wrapper: any = shallowMount(AwNotifySettings, {
       mocks: { $t: key => key },
     });
     await flushPromises();
-    expect(wrapper.vm.alerts).toEqual([]);
+    expect(wrapper.vm.alerts).toEqual([SUGGESTED_ROW]);
     expect(wrapper.vm.usesModuleConfig).toBe(false);
 
     wrapper.vm.enabled = true;
-    wrapper.vm.addAlert();
     await wrapper.vm.save();
     expect(mockPost.mock.calls[0][1]).toEqual({
       ...NOTIFICATION_DEFAULTS,
       enabled: true,
       alerts: [{ label: null, category: 'Media', thresholds_minutes: [45], positive: false }],
     });
+  });
+
+  test('warns when the suggested category is absent and lets the user remove it', async () => {
+    mockCategoryStore.classes_for_query = [[['Work'], {}]];
+    mockGet.mockResolvedValue({ data: null });
+    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    await flushPromises();
+    wrapper.vm.enabled = true;
+    await wrapper.vm.$nextTick();
+    expect(mockCategoryStore.load).toHaveBeenCalled();
+    expect(wrapper.text()).toContain('settings.notifications.suggested');
+    expect(wrapper.text()).toContain('settings.notifications.categoryMissing');
+    wrapper.vm.alerts = [];
+    wrapper.vm.enabled = true;
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1].alerts).toEqual([]);
+    mockCategoryStore.classes_for_query = [[['Media'], {}]];
+  });
+
+  test('an explicitly saved empty list is never refilled', async () => {
+    mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    await flushPromises();
+    expect(wrapper.vm.alerts).toEqual([]);
+    expect(wrapper.text()).not.toContain('settings.notifications.suggested');
+    await wrapper.vm.save();
+    expect(mockPost.mock.calls[0][1].alerts).toEqual([]);
   });
 
   test('saved alerts from the earlier defaults stay as they are', async () => {

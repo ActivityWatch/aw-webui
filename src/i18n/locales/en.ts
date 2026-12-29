@@ -302,6 +302,9 @@ export default {
       alertsHelp:
         'Alerts are checked periodically by aw-notify. Each alert fires a notification when the accumulated time crosses a threshold. The same config works in Android and aw-tauri.',
       noAlerts: 'No alerts configured.',
+      suggested: 'Suggested: one limit for one category. Change it to what suits you.',
+      categoryMissing:
+        'Category "{category}" is not in your categorization rules. Choose an existing category or remove this alert; it cannot fire as configured.',
       label: 'Label',
       labelPlaceholder: 'e.g. Work',
       category: 'Category',

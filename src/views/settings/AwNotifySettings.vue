@@ -63,6 +63,8 @@ div
       p.text-muted.small.mb-3
         | {{ $t('settings.notifications.alertsHelp') }}
 
+      p.text-muted.small(v-if="suggested && alerts.length") {{ $t('settings.notifications.suggested') }}
+
       div(v-if="alerts.length === 0")
         p.text-muted.font-italic {{ $t('settings.notifications.noAlerts') }}
 
@@ -79,6 +81,8 @@ div
               )
               small.form-text.text-muted
                 | {{ $t('settings.notifications.categoryHelp') }}
+              small.form-text.text-warning(v-if="!categoryExists(alert.category)")
+                | {{ $t('settings.notifications.categoryMissing', { category: alert.category }) }}
             b-form-group(
               :label="$t('settings.notifications.thresholds')"
               label-cols-sm="3"
@@ -108,6 +112,7 @@ import 'vue-awesome/icons/plus';
 import 'vue-awesome/icons/trash';
 
 import { getClient } from '~/util/awclient';
+import { useCategoryStore } from '~/stores/categories';
 import {
   AW_NOTIFY_BUCKET_PREFIX,
   AwNotifyAlert,
@@ -159,6 +164,8 @@ export default {
     return {
       enabled: false,
       alerts: [] as AlertRow[],
+      suggested: false,
+      categoryStore: useCategoryStore(),
       config: {} as AwNotifyConfig,
       notificationSwitches: {} as AwNotifyConfig,
       httpPort: '0',
@@ -208,6 +215,7 @@ export default {
     },
   },
   async mounted() {
+    this.categoryStore.load();
     await this.load();
     await this.refreshLiveness();
     this.syncLivenessPolling();
@@ -301,6 +309,8 @@ export default {
         this.httpPort = String(config.http_port ?? 0);
         this.enabled = config.enabled ?? false;
         this.alerts = (config.alerts ?? []).map(dtoToRow);
+        this.suggested = config.alerts === undefined;
+        if (this.suggested) this.addAlert();
       } catch (e: any) {
         if (e?.response?.status === 404) {
           this.useDefaults();
@@ -328,6 +338,8 @@ export default {
       this.httpPort = '0';
       this.enabled = false;
       this.alerts = [];
+      this.addAlert();
+      this.suggested = true;
     },
     async save() {
       if (this.loadFailed) {
@@ -368,6 +380,7 @@ export default {
         // Keep this.config in sync so a subsequent disabled save uses the
         // latest saved alerts, not the stale snapshot from page load.
         this.config = payload;
+        if (payload.alerts !== undefined) this.suggested = false;
         this.success = true;
         this.syncLivenessPolling();
         void this.refreshLiveness({ preempt: true });
@@ -382,6 +395,13 @@ export default {
     },
     thresholdState(value: string): boolean | null {
       return parseThresholds(value) === null ? false : null;
+    },
+    categoryExists(category: string): boolean {
+      if (category === 'All') return true;
+      return this.categoryStore.classes_for_query.some(([path]) => {
+        const name = path.join(' > ');
+        return name === category || name.startsWith(`${category} > `);
+      });
     },
     addAlert() {
       this.alerts.push({
