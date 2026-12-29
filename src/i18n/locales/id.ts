@@ -388,6 +388,7 @@ export default {
     importBuckets: 'Impor bucket',
     importPlaceholder: 'Pilih atau letakkan file di sini...',
     importDrop: 'Letakkan file di sini...',
+    importBrowse: 'Telusuri',
     importHelp:
       'File yang valid untuk diimpor adalah file JSON hasil ekspor satu bucket atau ekspor beberapa bucket. Jika ada bucket dengan nama yang sama, impor akan gagal.',
     exportBuckets: 'Ekspor bucket',

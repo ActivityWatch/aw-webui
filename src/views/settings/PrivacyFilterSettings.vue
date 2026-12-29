@@ -11,7 +11,7 @@ div
   p.mt-2.mb-2
     | {{ $t('settings.privacyFilters.help') }}
     = ' '
-    i18n(path="settings.privacyFilters.settingHelp" tag="span")
+    i18n-t(scope="global" keypath="settings.privacyFilters.settingHelp" tag="span")
       template(#setting)
         code privacy_filters
   small.text-muted

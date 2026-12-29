@@ -7,7 +7,7 @@ b-modal(:model-value="visible", :title="title", centered,
   input-date-range(ref="range", v-model:start="from", v-model:end="to",
                    v-model:start-time="fromTime", v-model:end-time="toTime", :allow-time="allowTime", clearable-start)
   p.small.text-muted.mt-2.mb-0 {{ $t('buckets.exportRangeHelp') }}
-  b-form-group.mt-3.mb-0(v-if="bucketId", :label="$t('buckets.exportFormat')")
+  b-form-group.form-group.mt-3.mb-0(v-if="bucketId", :label="$t('buckets.exportFormat')")
     b-form-radio-group.export-format(v-model="format", :options="formats")
   b-alert.mt-3.mb-0(v-if="invalid", variant="warning", :model-value="true")
     | {{ $t('ui.timeInterval.invalidRange') }}

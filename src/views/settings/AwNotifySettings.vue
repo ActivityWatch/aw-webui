@@ -24,7 +24,7 @@ div
   //- Hidden after a failed load: edits there could not be saved, and a
   //- successful Retry would replace them.
   div(v-else-if="!loadFailed")
-    b-form-group.mb-3
+    b-form-group.form-group.mb-3
       b-form-checkbox(v-model="enabled" switch)
         | {{ $t('extraViews.notifications.enabled') }}
         small.text-muted.ms-2 {{ $t('extraViews.notifications.enabledHelp') }}
@@ -32,7 +32,7 @@ div
         | {{ $t(`settings.notifications.liveness${liveness[0].toUpperCase()}${liveness.slice(1)}`) }}
 
     template(v-if="enabled")
-      b-form-group(:label="$t('settings.notifications.desktopOptions')")
+      b-form-group.form-group(:label="$t('settings.notifications.desktopOptions')")
         small.d-block.text-muted.mb-2 {{ $t('settings.notifications.desktopOptionsHelp') }}
         b-form-checkbox(
           v-for="option in notificationOptions"
@@ -41,7 +41,7 @@ div
           :data-testid="option.key"
           switch
         ) {{ $t(option.label) }}
-      b-form-group(
+      b-form-group.form-group(
         :label="$t('settings.notifications.httpPort')"
         label-for="aw-notify-http-port"
         :description="$t('settings.notifications.httpPortHelp')"
@@ -66,9 +66,9 @@ div
       b-card.mb-2(v-for="(alert, idx) in alerts" :key="idx")
         div.d-flex.align-items-start
           div.flex-grow-1
-            b-form-group(:label="$t('settings.notifications.label')" label-cols-sm="3" label-size="sm")
+            b-form-group.form-group(:label="$t('settings.notifications.label')" label-cols-sm="3" label-size="sm")
               b-form-input(v-model="alert.label" size="sm" :placeholder="$t('settings.notifications.labelPlaceholder')")
-            b-form-group(:label="$t('settings.notifications.category')" label-cols-sm="3" label-size="sm")
+            b-form-group.form-group(:label="$t('settings.notifications.category')" label-cols-sm="3" label-size="sm")
               b-form-input(
                 v-model="alert.category"
                 size="sm"
@@ -76,7 +76,7 @@ div
               )
               small.form-text.text-muted
                 | {{ $t('settings.notifications.categoryHelp') }}
-            b-form-group(
+            b-form-group.form-group(
               :label="$t('settings.notifications.thresholds')"
               label-cols-sm="3"
               label-size="sm"
@@ -90,7 +90,7 @@ div
                 :state="thresholdState(alert.thresholdStr)"
               )
               small.form-text.text-muted {{ $t('settings.notifications.thresholdsHelp') }}
-            b-form-group(:label="$t('settings.notifications.type')" label-cols-sm="3" label-size="sm")
+            b-form-group.form-group(:label="$t('settings.notifications.type')" label-cols-sm="3" label-size="sm")
               b-form-radio-group(v-model="alert.positive" :options="goalOptions" size="sm")
           b-button.ms-2(@click="removeAlert(idx)" variant="outline-danger" size="sm" :title="$t('settings.notifications.removeAlert')")
             icon(name="trash")

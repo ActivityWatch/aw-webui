@@ -386,6 +386,7 @@ export default {
     importBuckets: 'Bucket इंपोर्ट करें',
     importPlaceholder: 'फ़ाइल चुनें या यहाँ छोड़ें...',
     importDrop: 'फ़ाइल यहाँ छोड़ें...',
+    importBrowse: 'ब्राउज़ करें',
     importHelp:
       'इंपोर्ट के लिए मान्य फ़ाइल एक JSON फ़ाइल है, जो किसी एक bucket या कई bucket के एक्सपोर्ट से बनी हो। अगर समान नाम वाले bucket मौजूद हैं, तो इंपोर्ट विफल हो जाएगा।',
     exportBuckets: 'Bucket एक्सपोर्ट करें',

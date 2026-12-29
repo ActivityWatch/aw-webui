@@ -7,7 +7,7 @@ div
       :aria-label="$t('ui.score.helpTitle')"
     )
       icon(name="question-circle" scale="0.9")
-    b-tooltip(target="scoreHelp" placement="left" triggers="hover focus")
+    b-tooltip(target="scoreHelp" placement="left")
       | {{ $t('ui.score.help') }}
     div.small.text-muted {{ $t('ui.score.for') }} {{ score_period_label }}
     div.score-value(:class="score >= 0 ? 'text-success' : 'text-danger'")

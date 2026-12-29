@@ -8,6 +8,7 @@ b-form-tags#tags-component-select(
   template(v-slot="{ tags, inputAttrs, inputHandlers, disabled, removeTag }")
     b-form-select(
       v-bind="inputAttrs"
+      :model-value="inputAttrs.value"
       v-on="inputHandlers"
       :disabled="disabled || options.length === 0"
       :options="options"

@@ -4,7 +4,7 @@ div
     | {{ $t('buckets.title') }}
     button#buckets-help.btn.btn-link.p-0.ms-2.text-muted(type="button" :aria-label="$t('common.moreInformation')")
       icon(name="question-circle")
-  b-popover(target="buckets-help" triggers="hover focus click blur" placement="bottom")
+  b-popover(target="buckets-help" placement="bottom")
     | {{ $t('buckets.intro') }}
     p.mb-0.mt-2
       a(href="https://docs.activitywatch.net/en/latest/buckets-and-events.html" target="_blank" rel="noopener") {{ $t('home.documentation') }}
@@ -37,8 +37,7 @@ div
         variant="outline-secondary",
         toggle-class="border-0",
         no-caret,
-        end,
-        boundary="window",
+        placement="bottom-end",
         :title="$t('buckets.moreActionsFor', { hostname: device.hostname })",
         :aria-label="$t('buckets.moreActionsFor', { hostname: device.hostname })"
       )
@@ -65,7 +64,7 @@ div
             span.d-md-none {{ compactRelativeTime(bucket.last_updated, true) }}
             span.d-none.d-md-inline {{ compactRelativeTime(bucket.last_updated) }}
           small.text-muted.bucket-updated(v-else) {{ $t('buckets.noEvents') }}
-        b-dropdown.kebab-dropdown(variant="outline-secondary", toggle-class="border-0", size="sm", end, no-caret, boundary="window", :title="$t('common.more')")
+        b-dropdown.kebab-dropdown(variant="outline-secondary", toggle-class="border-0", size="sm", placement="bottom-end", no-caret, :title="$t('common.more')")
           template(v-slot:button-content)
             icon(name="ellipsis-v")
           b-dropdown-item(@click="open_export(bucket.id)", :title="$t('buckets.exportBucket')")
@@ -131,10 +130,11 @@ div
         | {{ $t('buckets.importSuccess') }}
       b-alert(v-if="import_error" :model-value="true" variant="danger" dismissible @close="import_error = null")
         | {{ import_error }}
-      b-form-file(:model-value="import_file"
-                  @update:model-value="onImportFile"
-                  :placeholder="$t('buckets.importPlaceholder')"
-                  :drop-placeholder="$t('buckets.importDrop')")
+      input-file(:model-value="import_file"
+                 @update:model-value="onImportFile"
+                 :placeholder="$t('buckets.importPlaceholder')"
+                 :drop-placeholder="$t('buckets.importDrop')"
+                 :browse-text="$t('buckets.importBrowse')")
       div.mt-2(v-if="import_file")
         b-spinner.me-2(small)
         small.text-muted {{ $t('buckets.importing') }}
@@ -272,6 +272,7 @@ import {
   exportRangeSuffix,
 } from '~/util/export';
 import ExportDialog from '~/components/ExportDialog.vue';
+import InputFile from '~/components/InputFile.vue';
 import { compact_relative_time } from '~/util/time';
 
 // NOTE: keep this out of the component's `methods`. The global
@@ -307,6 +308,7 @@ async function reconcileHostDeletion(vm, selection) {
 export default {
   name: 'Buckets',
   components: {
+    'input-file': InputFile,
     'aw-bucket-merge': defineAsyncComponent(() => import('~/components/BucketMerge.vue')),
     'aw-bucket-validate': defineAsyncComponent(() => import('~/components/BucketValidate.vue')),
     'aw-export-dialog': ExportDialog,

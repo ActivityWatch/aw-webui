@@ -4,7 +4,7 @@ div
     | {{ $t('timeline.title') }}
     button#timeline-help.btn.btn-link.p-0.ms-2.text-muted(type="button" :aria-label="$t('common.moreInformation')")
       icon(name="question-circle")
-  b-popover(target="timeline-help" triggers="hover focus click blur" placement="bottom")
+  b-popover(target="timeline-help" placement="bottom")
     | {{ $t('timeline.intro') }}
     p.mb-0.mt-2
       a(href="https://docs.activitywatch.net/en/latest/watchers.html" target="_blank" rel="noopener") {{ $t('home.documentation') }}
@@ -31,21 +31,21 @@ div
             th.pt-2.pe-3
               label(for="timeline-filter-host") {{ $t('ui.timeline.host') }}
             td
-              select#timeline-filter-host.form-control.form-control-sm(v-model="filter_hostname")
+              select#timeline-filter-host.form-select.form-select-sm(v-model="filter_hostname")
                 option(:value='null') {{ $t('ui.timeline.all') }}
                 option(v-for="host in hosts", :value="host") {{ host }}
           tr
             th.pt-2.pe-3
               label(for="timeline-filter-client") {{ $t('ui.timeline.client') }}
             td
-              select#timeline-filter-client.form-control.form-control-sm(v-model="filter_client")
+              select#timeline-filter-client.form-select.form-select-sm(v-model="filter_client")
                 option(:value='null') {{ $t('ui.timeline.all') }}
                 option(v-for="client in clients", :value="client") {{ client }}
           tr
             th.pt-2.pe-3
               label(for="timeline-filter-duration") {{ $t('ui.timeline.duration') }}
             td
-              select#timeline-filter-duration.form-control.form-control-sm(v-model="filter_duration")
+              select#timeline-filter-duration.form-select.form-select-sm(v-model="filter_duration")
                 option(:value='null') {{ $t('ui.timeline.all') }}
                 option(:value='2') {{ $t('ui.timeline.seconds', { count: 2 }) }}
                 option(:value='5') {{ $t('ui.timeline.seconds', { count: 5 }) }}
@@ -102,7 +102,7 @@ div
       variant="outline-secondary"
       toggle-class="border-0"
       no-caret
-      end
+      placement="bottom-end"
       :title="$t('ui.timeline.displayOptions')"
       :aria-label="$t('ui.timeline.displayOptions')"
     )

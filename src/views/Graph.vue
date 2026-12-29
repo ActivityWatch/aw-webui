@@ -11,11 +11,11 @@ div
     | {{error}}
 
   // Specify max category depth
-  b-form-group(:label="$t('ui.graph.maxDepth')")
+  b-form-group.form-group(:label="$t('ui.graph.maxDepth')")
     b-form-input(v-model="maxDepth" type="number" min="1")
 
   // Toggle to exclude uncategorized
-  b-form-group(:label="$t('ui.graph.excludeUncategorized')")
+  b-form-group.form-group(:label="$t('ui.graph.excludeUncategorized')")
     b-form-checkbox(v-model="excludeUncategorized")
 
   div.d-flex
@@ -59,7 +59,7 @@ div
 <style scoped lang="scss"></style>
 
 <script lang="ts">
-import { defineAsyncComponent } from 'vue';
+import { defineAsyncComponent, markRaw } from 'vue';
 import _ from 'lodash';
 import moment from 'moment';
 
@@ -104,14 +104,14 @@ export default {
       // Snapshot query/render options so a later Generate cannot steal this
       // request's hostname/filters/depth, and so only this invocation may
       // publish results, errors, or clear the spinner.
-      const request = {
+      const request = markRaw({
         hostname: this.queryOptions.hostname,
         filter_afk: this.queryOptions.filter_afk,
         start: this.queryOptions.start,
         stop: this.queryOptions.stop,
         excludeUncategorized: this.excludeUncategorized,
         maxDepth: this.maxDepth,
-      };
+      });
       this.generateRequest = request;
       this.status = 'searching';
       this.error = '';

@@ -3,17 +3,18 @@ b-modal#api-token-prompt(
   :model-value="state.visible"
   :title="$t('apiToken.title')"
   no-close-on-backdrop
+  @shown="$refs.token.focus()"
   @hide="onHide"
 )
   b-form(@submit.prevent="submit")
     p {{ $t('apiToken.help') }}
     b-alert(v-if="state.rejected" variant="danger" :model-value="true") {{ $t('apiToken.rejected') }}
-    b-form-group(:label="$t('apiToken.label')" label-for="api-token-input")
+    b-form-group.form-group(:label="$t('apiToken.label')" label-for="api-token-input")
       b-form-input#api-token-input(
+        ref="token"
         v-model="token"
         type="password"
         autocomplete="off"
-        autofocus
         required
       )
     small.text-muted {{ $t('apiToken.storageNote') }}

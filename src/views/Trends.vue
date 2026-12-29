@@ -21,7 +21,7 @@ div
       style="width: auto"
     )
 
-    b-form-group.me-2.mb-1(:label="$t('activity.showCategory')" label-for="trends-category")
+    b-form-group.form-group.me-2.mb-1(:label="$t('activity.showCategory')" label-for="trends-category")
       b-form-select#trends-category(
         v-model="selectedCategory"
         :options="categoryStore.category_select(true, $t.bind(this))"
@@ -85,6 +85,7 @@ div
       :items="categoryTrends"
       :fields="categoryFields"
       :sort-by="[{ key: 'absDelta', order: 'desc' }]"
+      @keydown.enter="$event.target.closest('th')?.click()"
     )
       template(#cell(category)="row")
         | {{ categoryPathLabel(row.item.category) || $t('common.uncategorized') }}
@@ -205,25 +206,30 @@ export default {
     },
 
     categoryFields(): object[] {
+      // The column heads can be reached and used with the keyboard.
+      const thAttr = { tabindex: 0 };
       return [
-        { key: 'category', label: this.$t('ui.trends.tableCategory'), sortable: true },
+        { key: 'category', label: this.$t('ui.trends.tableCategory'), sortable: true, thAttr },
         {
           key: 'current',
           label: this.$t('ui.trends.tableCurrent'),
-          class: 'text-right text-nowrap',
+          class: 'text-end text-nowrap',
           sortable: true,
+          thAttr,
         },
         {
           key: 'previous',
           label: this.$t('ui.trends.tablePrevious'),
-          class: 'text-right text-nowrap',
+          class: 'text-end text-nowrap',
           sortable: true,
+          thAttr,
         },
         {
           key: 'delta',
           label: this.$t('ui.trends.tableChange'),
-          class: 'text-right text-nowrap',
+          class: 'text-end text-nowrap',
           sortable: true,
+          thAttr,
         },
         { key: 'absDelta', label: '', class: 'd-none', sortable: true },
       ];

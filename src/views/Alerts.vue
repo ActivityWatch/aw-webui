@@ -21,9 +21,9 @@ div
     b-form-select#alerts-device(
       v-if="hostnames.length > 1"
       size="sm"
-      :value="hostname"
+      :model-value="hostname"
       :options="hostnames"
-      @change="onHostChange"
+      @update:model-value="onHostChange"
       style="width: auto"
     )
     b#alerts-device(v-else) {{ hostname }}
@@ -52,12 +52,12 @@ div
 
   div
     h4 {{ $t('ui.alerts.newAlert') }}
-    b-form-group(:label="$t('ui.alerts.name')" label-cols-md=2)
+    b-form-group.form-group(:label="$t('ui.alerts.name')" label-cols-md=2)
       b-form-input(v-model="editing_alert.name")
-    b-form-group(:label="$t('ui.alerts.category')" label-cols-md=2)
+    b-form-group.form-group(:label="$t('ui.alerts.category')" label-cols-md=2)
       b-form-select(v-model="editing_alert.category")
         option(v-for="category in categories" :value="category.value") {{ category.text }}
-    b-form-group(:label="$t('ui.alerts.goal')" label-cols-md=2)
+    b-form-group.form-group(:label="$t('ui.alerts.goal')" label-cols-md=2)
       b-input-group(:append="$t('ui.alerts.minutes')")
         b-form-input(v-model="editing_alert.goal" type="number")
 

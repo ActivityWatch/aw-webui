@@ -111,7 +111,7 @@ div
     @ok="onCreateSetConfirm"
     @shown="$refs.newSetNameInput && $refs.newSetNameInput.focus()"
   )
-    b-form-group(:label="$t('settings.categorization.newSetNameLabel')")
+    b-form-group.form-group(:label="$t('settings.categorization.newSetNameLabel')")
       b-form-input(
         ref="newSetNameInput"
         v-model="newSetName"

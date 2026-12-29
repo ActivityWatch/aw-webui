@@ -60,7 +60,7 @@ div
     @shown="$refs.saveQueryNameInput && $refs.saveQueryNameInput.focus()"
   )
     div.alert.alert-danger(v-if="saved_query_error" role="alert") {{ saved_query_error }}
-    b-form-group(:label="$t('ui.query.savedNameLabel')")
+    b-form-group.form-group(:label="$t('ui.query.savedNameLabel')")
       b-form-input(
         ref="saveQueryNameInput"
         v-model="saveQueryName"
@@ -79,7 +79,7 @@ div
     @shown="$refs.renameQueryNameInput && $refs.renameQueryNameInput.focus()"
   )
     div.alert.alert-danger(v-if="saved_query_error" role="alert") {{ saved_query_error }}
-    b-form-group(:label="$t('ui.query.newNameLabel')")
+    b-form-group.form-group(:label="$t('ui.query.newNameLabel')")
       b-form-input(
         ref="renameQueryNameInput"
         v-model="renameQueryName"
@@ -96,6 +96,7 @@ div
 </style>
 
 <script lang="ts">
+import { markRaw } from 'vue';
 import { useModalController } from 'bootstrap-vue-next';
 import { msgBoxConfirm } from '~/util/confirm';
 import moment from 'moment';
@@ -383,7 +384,7 @@ RETURN = sort_by_duration(merged_events);
     },
     query: async function () {
       // Even a submission that fails local validation supersedes pending requests.
-      const request = {};
+      const request = markRaw({});
       this.query_request = request;
       let query = this.query_code;
 

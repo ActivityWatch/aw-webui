@@ -10,7 +10,6 @@ div
       icon(name="question-circle")
     b-popover(
       target="stopwatch-help"
-      triggers="hover focus click blur"
       placement="bottom"
       :title="$t('stopwatch.aboutTitle')"
     )

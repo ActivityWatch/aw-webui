@@ -4,7 +4,6 @@
 //- their own eligibility checks; the modal is closed unless the user opens it from the bell.
 b-modal#aw-notices(
   v-model="open"
-  static
   centered
   scrollable
   ok-only

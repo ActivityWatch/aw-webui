@@ -62,12 +62,12 @@ div(v-else-if="view || editing")
     :ok-title="$t('ui.activity.add')"
     @ok="onCustomVisConfirm"
   )
-    b-form-group(:label="$t('ui.activity.watcherName')")
+    b-form-group.form-group(:label="$t('ui.activity.watcherName')")
       b-form-input(
         v-model="customVisWatcherName"
         placeholder="aw-watcher-"
       )
-    b-form-group(:label="$t('ui.activity.visualizationTitle')")
+    b-form-group.form-group(:label="$t('ui.activity.visualizationTitle')")
       b-form-input(
         v-model="customVisTitle"
         :placeholder="$t('ui.activity.myVisualization')"

@@ -394,6 +394,7 @@ export default {
     importBuckets: 'Importar buckets',
     importPlaceholder: 'Escolha ou solte um arquivo aqui...',
     importDrop: 'Solte o arquivo aqui...',
+    importBrowse: 'Procurar',
     importHelp:
       'Um arquivo válido para importação é um arquivo JSON exportado de um único bucket ou de vários buckets. Se houver buckets com o mesmo nome, a importação falhará.',
     exportBuckets: 'Exportar buckets',

@@ -390,6 +390,7 @@ export default {
     importBuckets: 'Importera buckets',
     importPlaceholder: 'Välj eller släpp en fil här...',
     importDrop: 'Släpp filen här...',
+    importBrowse: 'Bläddra',
     importHelp:
       'En giltig fil för import är en JSON-fil från antingen en export av en enskild bucket eller en export av flera buckets. Om det redan finns buckets med samma namn misslyckas importen.',
     exportBuckets: 'Exportera buckets',

@@ -10,7 +10,7 @@ div
           :key="group.id"
           :active="activeGroup === group.id"
           :to="`/settings/${group.id}`"
-          link-classes="settings-nav__link"
+          link-class="settings-nav__link"
           replace
         ) {{ group.label }}
 
@@ -212,7 +212,7 @@ export default {
 }
 
 .settings-section :deep(.form-group),
-.settings-section :deep(.b-form-group) {
+.settings-section :deep(.form-group) {
   margin-bottom: 0;
 }
 

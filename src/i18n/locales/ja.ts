@@ -387,6 +387,7 @@ export default {
     importBuckets: 'バケットをインポート',
     importPlaceholder: 'ファイルを選択、またはここにドロップ...',
     importDrop: 'ここにファイルをドロップ...',
+    importBrowse: '参照',
     importHelp:
       'インポートできるのは、単一バケットまたは複数バケットのエクスポートで作成された JSON ファイルです。同じ名前のバケットがある場合、インポートは失敗します。',
     exportBuckets: 'バケットをエクスポート',

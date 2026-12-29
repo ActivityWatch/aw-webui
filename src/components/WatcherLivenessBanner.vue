@@ -12,7 +12,7 @@ div
     b {{ $t('activity.watcherLiveness.stopped') }}
     //- Explicit space: pug emits no whitespace between this text and the next tag.
     |  {{ $t('activity.watcherLiveness.lastReported', { name: stale.name, ago: reportedAgo(stale) }) }}{{ ' ' }}
-    i18n(path="activity.watcherLiveness.hint" tag="span")
+    i18n-t(scope="global" keypath="activity.watcherLiveness.hint" tag="span")
       template(v-slot:link)
         a(href="https://docs.activitywatch.net/en/latest/troubleshooting.html" target="_blank" rel="noopener") {{ $t('activity.watcherLiveness.restart') }}
 </template>

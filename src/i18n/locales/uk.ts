@@ -382,6 +382,7 @@ export default {
     importBuckets: 'Імпорт bucket-ів',
     importPlaceholder: 'Оберіть або перетягніть файл…',
     importDrop: 'Перетягніть файл сюди…',
+    importBrowse: 'Огляд',
     importHelp:
       'Потрібен JSON: експорт одного bucket-а або кількох. Якщо імена збігаються — імпорт не вдасться.',
     exportBuckets: 'Експорт bucket-ів',

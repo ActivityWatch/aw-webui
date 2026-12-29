@@ -115,7 +115,7 @@ export default {
       this.colorValue = '#' + (0x1000000 + Math.random() * 0xffffff).toString(16).substr(1, 6);
     },
     documentClick(e) {
-      const el = this.$refs.colorpicker;
+      const el = this.$refs.colorpicker.$el;
       const target = e.target;
       if (el !== target && !el.contains(target)) {
         this.hidePicker();

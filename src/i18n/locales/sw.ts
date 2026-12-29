@@ -391,6 +391,7 @@ export default {
     importBuckets: 'Ingiza buckets',
     importPlaceholder: 'Chagua au weka faili hapa...',
     importDrop: 'Weka faili hapa...',
+    importBrowse: 'Vinjari',
     importHelp:
       'Faili halali la kuingiza ni faili la JSON kutoka usafirishaji wa bucket moja au usafirishaji kutoka buckets nyingi. Ikiwa kuna buckets zenye jina sawa uingizaji utashindwa.',
     exportBuckets: 'Safirisha buckets',

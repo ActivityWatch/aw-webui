@@ -2,14 +2,14 @@
 div
   b-row
     b-col(cols="12", md="6").mb-2
-      b-form-group(:label="$t('ui.topBucket.bucket')")
+      b-form-group.form-group(:label="$t('ui.topBucket.bucket')")
         b-form-select(
           v-model="selectedBucketId",
           :options="bucketOptions",
           :disabled="disabled || bucketOptions.length === 0 || loading"
         )
     b-col(cols="12", md="6").mb-2
-      b-form-group
+      b-form-group.form-group
         template(#label="")
           span {{ $t('ui.topBucket.field') }}
           span.info-icon(

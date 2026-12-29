@@ -381,6 +381,7 @@ export default {
     importBuckets: 'استيراد buckets',
     importPlaceholder: 'اختر ملفًا أو أفلته هنا...',
     importDrop: 'أفلت الملف هنا...',
+    importBrowse: 'تصفح',
     importHelp:
       'الملف الصالح للاستيراد هو ملف JSON ناتج عن تصدير bucket واحد أو عدة buckets. إذا وُجدت buckets بالاسم نفسه فسيفشل الاستيراد.',
     exportBuckets: 'تصدير buckets',

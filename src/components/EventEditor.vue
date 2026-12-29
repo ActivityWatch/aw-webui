@@ -44,18 +44,20 @@ b-modal(v-if="event && event.id", :model-value="open", @update:model-value="onOp
           b-form-input(v-if="typeof event.data[k] === typeof 'string'", v-model="editedEvent.data[k]", :disabled="busy", size="sm")
           b-form-input(v-if="typeof event.data[k] === 'number'", v-model.number="editedEvent.data[k]", :disabled="busy", size="sm", type="number")
 
-    b-form-group.mt-2(v-if="editableTags" :label="$t('stopwatch.tagsLabel')" :label-for="'event-tags-' + event.id")
+    b-form-group.form-group.mt-2(v-if="editableTags" :label="$t('stopwatch.tagsLabel')" :label-for="'event-tags-' + event.id")
       b-form-tags(
         :input-id="'event-tags-' + event.id"
         :input-attrs="{ 'data-testid': 'event-tags' }"
-        v-model="tags"
+        :model-value="tags"
+        @update:model-value="setTags"
         :disabled="busy"
         separator=","
         add-on-change
         :placeholder="$t('stopwatch.tagsLabel')"
         :add-button-text="$t('ui.activity.add')"
-        :tag-remove-label="$t('activityView.remove')"
       )
+        template(#tag="{ tag, removeTag }")
+          b-form-tag(:remove-label="$t('activityView.remove')" :disabled="busy" @remove="removeTag(tag)") {{ tag }}
 
     hr
 
@@ -76,6 +78,7 @@ b-modal(v-if="event && event.id", :model-value="open", @update:model-value="onOp
 <style lang="scss"></style>
 
 <script lang="ts">
+import { toRaw } from 'vue';
 // This EventEditor can be used to edit events in a specific bucket.
 //
 // It is used in:
@@ -131,7 +134,7 @@ export default {
       return (
         this.editedEvent !== null &&
         this.draftIdentity === this.selectionIdentity &&
-        this.draftSource === this.event
+        toRaw(this.draftSource) === toRaw(this.event)
       );
     },
     busy() {
@@ -177,6 +180,10 @@ export default {
     this.loadSequence++;
   },
   methods: {
+    // The tag field lets a tag through that is there already.
+    setTags(tags: string[]) {
+      this.tags = _.uniq(tags);
+    },
     friendlyduration,
     async save() {
       if (!this.draftReady || this.disposed || this.endBeforeStart) return;

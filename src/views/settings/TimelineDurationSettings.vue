@@ -48,7 +48,9 @@ export default {
       },
       set(value) {
         const seconds = Number(value);
-        if (Number.isFinite(seconds) && seconds >= 0) {
+        // Leaving the field also ends up here, with the number unchanged.
+        const changed = seconds !== this.timelineGroupGranularity;
+        if (changed && Number.isFinite(seconds) && seconds >= 0) {
           this.saveSetting('timelineGroupGranularity', seconds);
         }
       },

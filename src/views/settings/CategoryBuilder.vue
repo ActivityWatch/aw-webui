@@ -100,14 +100,14 @@ div
 
   b-modal(v-model="showAppendModal" :title="$t('ui.categoryBuilder.appendRule')" @ok="handleOk" :ok-disabled="!valid")
     b-form(ref="form" @submit.stop.prevent="handleSubmit")
-      b-form-group(:label="$t('ui.categoryBuilder.rule')"
+      b-form-group.form-group(:label="$t('ui.categoryBuilder.rule')"
                    label-for="append-category"
                    :invalid-feedback="$t('ui.categoryBuilder.categoryRequired')"
                    :state="validCategory"
                    required)
         b-form-select#append-category(v-model="append.category")
           b-form-select-option(v-for="cat in appendableCategories" :value="cat.value" :key="cat.id") {{ cat.text }}
-      b-form-group(:label="$t('ui.categoryBuilder.word')")
+      b-form-group.form-group(:label="$t('ui.categoryBuilder.word')")
         b-form-input(v-model="append.word")
         small
           div.text-success(v-if="validPattern") {{ $t('ui.categoryBuilder.valid') }}

@@ -3,8 +3,11 @@
 // File names that end with .test.node.ts will be run in the node testEnvironment
 
 // Match @vitejs/plugin-vue: compile pug with the html doctype so that valueless
-// attributes (e.g. `template(#header)`, `v-else`) aren't expanded to `attr="attr"`.
-const vueJestGlobals = { 'vue-jest': { pug: { doctype: 'html' } } };
+// attributes (e.g. `template(#header)`, `v-else`) aren't expanded to `attr="attr"`, and keep
+// the whitespace the templates ask for.
+const vueJestGlobals = {
+  'vue-jest': { pug: { doctype: 'html' }, compilerOptions: { whitespace: 'preserve' } },
+};
 
 module.exports = {
   // CPU-derived defaults overcommit memory in containers on high-core hosts.

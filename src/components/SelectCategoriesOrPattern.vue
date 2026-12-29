@@ -2,7 +2,7 @@
 div
   // Let the user either choose a mode to use for filtering events.
   // Either let the user choose which of the existing categories to include, or use a custom regex.
-  b-form-group
+  b-form-group.form-group
     b-form-select(v-model="mode")
       option(value="custom") {{ $t('ui.selectCategories.customRegex') }}
       option(value="categories") {{ $t('ui.selectCategories.useExisting') }}

@@ -4,12 +4,12 @@ div
 
   div.row.mb-4
     div.col-md-3
-      b-form-group(:label="$t('ui.workReport.hosts')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.workReport.hosts')" label-class="fw-bold")
         b-form-select(v-model="selectedHosts" :options="hostOptions" multiple :select-size="4")
         small.text-muted {{ $t('ui.workReport.selectDevices') }}
 
     div.col-md-3
-      b-form-group(:label="$t('ui.workReport.categories')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.workReport.categories')" label-class="fw-bold")
         b-form-select(
           :model-value="''"
           :options="addableCategoryOptions"
@@ -28,7 +28,7 @@ div
         small.text-muted.d-block.mt-1 {{ $t('ui.workReport.subcategories') }}
 
     div.col-md-3
-      b-form-group(:label="$t('ui.workReport.breakTime')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.workReport.breakTime')" label-class="fw-bold")
         div.d-flex.align-items-center
           b-form-input(
             v-model="breakTime"
@@ -41,7 +41,7 @@ div
         small.text-muted {{ $t('ui.workReport.breakHelp') }}
 
     div.col-md-3
-      b-form-group(:label="$t('ui.workReport.dateRange')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.workReport.dateRange')" label-class="fw-bold")
         b-form-select(v-model="dateRange" :options="dateRangeOptions")
 
   div.mb-3.report-actions

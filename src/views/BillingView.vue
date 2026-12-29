@@ -4,16 +4,16 @@ div
 
   div.row.mb-4
     div.col-md-4
-      b-form-group(:label="$t('ui.billing.hosts')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.billing.hosts')" label-class="fw-bold")
         b-form-select(v-model="selectedHosts" :options="hostOptions" multiple :select-size="4")
         small.text-muted {{ $t('ui.billing.selectDevices') }}
 
     div.col-md-4
-      b-form-group(:label="$t('ui.billing.dateRange')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.billing.dateRange')" label-class="fw-bold")
         b-form-select(v-model="dateRange" :options="dateRangeOptions")
 
     div.col-md-4
-      b-form-group(:label="$t('ui.billing.hourlyRate')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.billing.hourlyRate')" label-class="fw-bold")
         b-input-group(prepend="$")
           b-form-input(
             v-model.number="defaultRate"

@@ -4,13 +4,13 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     icon.handle(name="bars" v-if="editable" style="opacity: 0.6; cursor: grab;")
     | {{ is_known_type ? visualizations[type].title : type }}
   div(v-if="editable").vis-style-dropdown-btn
-    b-dropdown.me-1(size="sm" variant="outline-secondary" end)
+    b-dropdown.me-1(size="sm" variant="outline-secondary" placement="bottom-end")
       template(v-slot:button-content="")
         icon(name="cog")
       b-dropdown-item(v-for="t in types" :key="t" variant="outline-secondary" @click="$emit('onTypeChange', id, t)")
         | {{ visualizations[t].title }} #[span.small.text-warning(v-if="!visualizations[t].available") {{ $t('visualizations.noData') }}]
     //- The clock draws at a fixed size, so it is always full width.
-    b-dropdown.me-1(v-if="type != 'sunburst_clock'" size="sm" variant="outline-secondary" end :title="$t('visualizations.width')")
+    b-dropdown.me-1(v-if="type != 'sunburst_clock'" size="sm" variant="outline-secondary" placement="bottom-end" :title="$t('visualizations.width')")
       template(v-slot:button-content="")
         icon(name="arrows-alt-h")
       b-dropdown-header {{ $t('visualizations.width') }}

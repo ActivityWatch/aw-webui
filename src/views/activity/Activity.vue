@@ -105,8 +105,8 @@ div
           icon.ms-1(:name="showDeviceBreakdown ? 'caret-down' : 'caret-right'" scale="0.8")
         b-popover(
           target="device-breakdown-toggle-btn"
-          placement="bottomright"
-          triggers="click blur"
+          placement="bottom-start"
+          click
           custom-class="device-breakdown-popover"
           @show="showDeviceBreakdown = true"
           @hide="showDeviceBreakdown = false"
@@ -185,7 +185,7 @@ div
         variant="outline-secondary"
         toggle-class="border-0"
         no-caret
-        end
+        placement="bottom-end"
         :title="$t('ui.activity.moreRanges')"
         :aria-label="$t('ui.activity.moreDateRanges')"
       )
@@ -289,9 +289,9 @@ div
         | {{ $t('activity.stopwatchWipNote') }}
 
     div.col-md-6.mt-2.mt-md-0
-      b-form-group(:label="$t('activity.showCategory')" label-cols="5" label-cols-lg="4" style="font-size: 0.88em")
+      b-form-group.form-group(:label="$t('activity.showCategory')" label-cols="5" label-cols-lg="4" style="font-size: 0.88em")
         b-form-select(v-model="filter_category", :options="categoryOptions" size="sm")
-      b-form-group(
+      b-form-group.form-group(
         :label="$t('activity.hideCategories')"
         :description="$t('activity.hideCategoriesHelp')"
         label-cols="5"
@@ -383,8 +383,10 @@ div
   }
 }
 
+// `.nav-link` buttons take the full width otherwise.
 .activity-add-view {
   flex: none;
+  width: auto;
   align-self: stretch;
   padding: 0.25rem 1rem;
   color: inherit;

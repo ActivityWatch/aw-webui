@@ -286,6 +286,7 @@ export default {
     },
   },
   created() {
+    this.unmounted = false;
     this.itemData = new DataSet();
     this.groupData = new DataSet();
     this.itemEvents = new Map();
@@ -297,7 +298,7 @@ export default {
   },
   mounted() {
     this.$nextTick(() => {
-      if (this._isDestroyed || this._isBeingDestroyed) return;
+      if (this.unmounted) return;
       const el = this.$el.querySelector('#visualization');
       el.addEventListener('wheel', this.onHorizontalWheel, {
         capture: true,
@@ -323,6 +324,7 @@ export default {
     });
   },
   beforeUnmount() {
+    this.unmounted = true;
     if (this.viewportFrame != null) cancelAnimationFrame(this.viewportFrame);
     this.itemEvents?.clear();
     this.preparedItems?.clear();

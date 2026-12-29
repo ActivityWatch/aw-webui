@@ -66,6 +66,8 @@ export default defineConfig(({ mode }) => {
         // doesn't work because /logo.png is an absolute runtime path, not a local asset.
         template: {
           transformAssetUrls: false,
+          // Pug leaves no whitespace but what is meant, such as "for " before a date.
+          compilerOptions: { whitespace: 'preserve' },
         },
       }),
       VitePWA({

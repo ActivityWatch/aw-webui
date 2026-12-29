@@ -7,20 +7,20 @@ div
 
   div.row.mb-3
     div.col-md-4
-      b-form-group(:label="$t('ui.aiSummary.host')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.aiSummary.host')" label-class="fw-bold")
         b-form-select(v-model="selectedHost" :options="hostOptions")
 
     div.col-md-4
-      b-form-group(:label="$t('ui.aiSummary.dateRange')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.aiSummary.dateRange')" label-class="fw-bold")
         b-form-select(v-model="dateRange" :options="dateRangeOptions")
 
     div.col-md-4
-      b-form-group(:label="$t('ui.aiSummary.provider')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.aiSummary.provider')" label-class="fw-bold")
         b-form-select(v-model="provider" :options="providerOptions" @update:model-value="onProviderChange")
 
   div.row.mb-3
     div.col-md-6
-      b-form-group(:label="$t('ui.aiSummary.apiKey')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.aiSummary.apiKey')" label-class="fw-bold")
         b-form-input(
           v-model="apiKey"
           type="password"
@@ -30,11 +30,11 @@ div
         )
 
     div.col-md-6
-      b-form-group(:label="$t('ui.aiSummary.model')" label-class="fw-bold")
+      b-form-group.form-group(:label="$t('ui.aiSummary.model')" label-class="fw-bold")
         b-form-input(v-model="model" :placeholder="defaultModel" @blur="persistConfig")
 
   div.mb-3
-    b-form-group(:label="$t('ui.aiSummary.privacyTitle')" label-class="fw-bold")
+    b-form-group.form-group(:label="$t('ui.aiSummary.privacyTitle')" label-class="fw-bold")
       b-form-checkbox(v-model="excludeUncategorized")
         | {{ $t('ui.aiSummary.excludeUncategorized') }}
       b-form-checkbox(v-model="excludePrivateCategories")
@@ -47,7 +47,7 @@ div
         | {{ $t('ui.aiSummary.browserPrivacyHelp') }}
 
   div.mb-3
-    b-form-group(:label="$t('ui.aiSummary.prompt')" label-class="fw-bold")
+    b-form-group.form-group(:label="$t('ui.aiSummary.prompt')" label-class="fw-bold")
       b-form-textarea(v-model="userPrompt" rows="3" max-rows="8")
 
   div.mb-4

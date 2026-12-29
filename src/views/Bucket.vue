@@ -4,7 +4,7 @@ div
     | {{ id }}
     button#bucket-details-help.btn.btn-link.p-0.ms-2.text-muted(v-if="bucket" type="button" :aria-label="$t('common.moreInformation')")
       icon(name="question-circle")
-  b-popover(v-if="bucket" target="bucket-details-help" triggers="hover focus click blur" placement="bottom")
+  b-popover(v-if="bucket" target="bucket-details-help" placement="bottom")
     | {{ $t('ui.bucketDetail.help') }}
     p.mb-0.mt-2
       a(href="https://docs.activitywatch.net/en/latest/buckets-and-events.html" target="_blank" rel="noopener") {{ $t('home.documentation') }}
@@ -96,7 +96,8 @@ export default {
     bucket_with_events() {
       return {
         ...this.bucket,
-        events: this.events,
+        // A copy, so that replacing one event changes what the timeline watches.
+        events: [...this.events],
       };
     },
   },
@@ -209,8 +210,6 @@ export default {
         // A refresh started before this save may contain the old event data.
         // Supersede it so it cannot replace the confirmed edit in either view.
         this.eventsRequestId++;
-        // This is needed instead of this.events[i] because insides of arrays
-        // are not reactive in Vue.
         this.events[i] = event;
       } else {
         console.error(':(');
