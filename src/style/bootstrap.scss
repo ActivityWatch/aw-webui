@@ -1,0 +1,45 @@
+// Bootstrap 5, with the colors and proportions ActivityWatch had with Bootstrap 4.
+$primary: #007bff;
+$success: #28a745;
+$info: #17a2b8;
+// White text on the colors above, as before (the default asks for 4.5).
+$min-contrast-ratio: 3;
+
+// Links are underlined on hover only.
+$link-decoration: none;
+$link-hover-decoration: underline;
+
+// Headings have the same size on phones as on larger screens.
+$enable-rfs: false;
+
+// Tables show the page behind them.
+$table-bg: transparent;
+
+// Visible on white, also when unchecked.
+$form-check-input-border: 1px solid #adb5bd;
+
+@import 'bootstrap/scss/bootstrap';
+
+// Bootstrap 5 dropped .form-group and .form-inline, which the forms are laid out with.
+.form-group {
+  margin-bottom: 1rem;
+}
+
+.form-inline {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+
+  .form-group {
+    margin-bottom: 0;
+  }
+}
+
+label {
+  margin-bottom: 0.5rem;
+}
+
+.form-check-label,
+.btn {
+  margin-bottom: 0;
+}

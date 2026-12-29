@@ -127,11 +127,14 @@ mixin navNative
 div(:class="{'fixed-top-padding': fixedTopMenu}")
   b-navbar.aw-navbar(toggleable="lg" :fixed="fixedTopMenu ? 'top' : null")
     // Brand on mobile
-    b-navbar-nav.d-block.d-lg-none
+    b-navbar-nav.aw-brand-phone.d-block.d-lg-none
       b-navbar-brand(to="/" style="background-color: transparent;")
         img.aligh-middle(src="/logo.png" style="height: 1.5em;")
         span.ms-2.align-middle(style="font-size: 1em; color: #000;") {{ $t('app.name') }}
         b-badge.ms-2.align-middle(v-if="researchEdition" variant="info" data-testid="research-edition-badge") {{ $t('app.researchEdition') }}
+
+    // Phone/tablet: the bell sits beside the drawer toggle, not inside the drawer
+    notice-bell.ms-auto.d-lg-none
 
     // Opens the drawer. Not a `target` toggle: the lazy offcanvas has no
     // element to find by id until it is first shown.
@@ -156,6 +159,7 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
 
       b-navbar-nav.ms-auto
         +navTools(true)
+        notice-bell
 
     // Phone/tablet: modal side drawer. Closes on route change, Escape and
     // backdrop tap; traps focus while open and returns it to the toggle.
@@ -314,6 +318,20 @@ export default {
   background-color: white;
   border: solid $lightBorderColor;
   border-width: 0 0 1px 0;
+  // A second row would cover the top of the page, which only leaves room for one.
+  flex-wrap: nowrap;
+}
+
+// With large text on a narrow phone, shorten the name rather than wrap the menu button.
+.aw-brand-phone {
+  min-width: 0;
+
+  .navbar-brand {
+    display: block;
+    margin-right: 0.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .nav-item {
@@ -328,15 +346,15 @@ export default {
   }
 }
 
-.aw-nav-drawer ::v-deep {
-  .nav-link,
-  .dropdown-item {
+.aw-nav-drawer {
+  :deep(.nav-link),
+  :deep(.dropdown-item) {
     display: flex;
     align-items: center;
     min-height: 48px;
   }
 
-  .nav-item {
+  :deep(.nav-item) {
     margin-left: 0;
     margin-right: 0;
   }

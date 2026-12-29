@@ -26,6 +26,8 @@ export default {
     syncSettings: 'সিঙ্ক সেটিংস',
     apiAuthentication: 'API প্রমাণীকরণ',
     openInBrowser: 'ব্রাউজারে খুলুন',
+    pauseLogging: 'ওয়েব ও মিডিয়া লগিং বিরতি দিন',
+    resumeLogging: 'ওয়েব ও মিডিয়া লগিং আবার চালু করুন',
     app: 'অ্যাপ',
   },
   footer: {
@@ -72,6 +74,20 @@ export default {
     requiresAfk: 'aw-watcher-afk প্রয়োজন',
     unknown: 'অজানা',
   },
+  categoryNames: {
+    work: 'কাজ',
+    programming: 'প্রোগ্রামিং',
+    image: 'ছবি',
+    video: 'ভিডিও',
+    audio: 'অডিও',
+    media: 'মিডিয়া',
+    games: 'গেম',
+    socialMedia: 'সোশ্যাল মিডিয়া',
+    music: 'সংগীত',
+    comms: 'যোগাযোগ',
+    im: 'মেসেজিং',
+    email: 'ইমেইল',
+  },
   notFound: {
     title: 'ওহ, এই পাতাটি পাওয়া যায়নি!',
     hint: 'যেখান থেকে এসেছিলেন সেখানে ফিরে যাওয়ার চেষ্টা করুন।',
@@ -96,6 +112,13 @@ export default {
     timelineDuration: {
       title: 'ডিফল্ট সময়কাল',
       help: "টাইমলাইন ভিউতে 'সর্বশেষ দেখান' এর জন্য ব্যবহৃত ডিফল্ট সময়কাল।",
+      groupGranularity: 'ছোট ইভেন্ট গোষ্ঠীবদ্ধ করুন (সেকেন্ড)',
+      groupGranularityHelp:
+        'পরপর ছোট ইভেন্টগুলোকে এই সময়কালের গোষ্ঠীতে একত্র করে। গোষ্ঠীবদ্ধকরণ বন্ধ করতে 0 দিন। টাইমলাইনের সময়কাল ফিল্টার স্বাধীনভাবে কাজ করে এবং গোষ্ঠীবদ্ধ করার আগে ইভেন্ট সরিয়ে দেয়।',
+      timeFormat: 'সময়ের বিন্যাস',
+      timeFormat24h: '২৪-ঘণ্টা (13:00)',
+      timeFormat12h: '১২-ঘণ্টা (1:00 PM)',
+      timeFormatHelp: 'টাইমলাইনের অক্ষে এবং ইভেন্টের টুলটিপে সময় কীভাবে দেখানো হবে।',
     },
     landingPage: {
       title: 'ল্যান্ডিং পেজ',
@@ -139,6 +162,7 @@ export default {
       help1: 'এই রেগুলার এক্সপ্রেশনের সাথে মেলে এমন অ্যাপ বা শিরোনাম কখনও AFK হিসেবে গণ্য হবে না।',
       help2:
         'কোনো ইনপুট না থাকলেও সময়কে সক্রিয় হিসেবে গণ্য করতে ব্যবহার করা যায় (যেমন মিটিং, বা কন্ট্রোলার দিয়ে গেম)। খালি স্ট্রিং এটি বন্ধ করে দেয়।',
+      caseSensitive: 'বড় ও ছোট হাতের অক্ষর হুবহু মিলতে হবে: zoom দিয়ে Zoom মেলে না।',
       example: 'উদাহরণ এক্সপ্রেশন:',
       invalid: 'অবৈধ প্যাটার্ন',
       tooBroad: 'প্যাটার্ন অতি ব্যাপক',
@@ -190,6 +214,10 @@ export default {
       deleteSetConfirm: 'বিভাগ সেট "{id}" মুছবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।',
       switchUnsavedConfirm:
         'আপনার অসংরক্ষিত পরিবর্তন আছে। তবুও সেট পরিবর্তন করবেন? (পরিবর্তনগুলি বাতিল হবে)',
+    },
+    supporter: {
+      title: 'আমি ইতিমধ্যে ActivityWatch সমর্থন করি',
+      help: 'ActivityWatch সমর্থন করার অনুরোধ জানানো অ্যাপের বার্তাগুলো লুকায়। বিশ্বাসভিত্তিক: কেবল আপনার স্থানীয় সার্ভারে সংরক্ষিত, কখনো যাচাই করা হয় না, কিছুই পাঠানো হয় না।',
     },
     developer: {
       title: 'ডেভেলপার সেটিংস',
@@ -244,14 +272,18 @@ export default {
       loadFailed: 'সেটিংস লোড করতে ব্যর্থ: {error}',
       saveFailed: 'সেটিংস সংরক্ষণ করতে ব্যর্থ: {error}',
       thresholdsInvalid: 'সীমা অবশ্যই কমা দিয়ে আলাদা করা ধনাত্মক পূর্ণ মিনিট হতে হবে।',
+      livenessRunning: 'aw-notify চলছে।',
+      livenessStopped:
+        'গত ৩০ সেকেন্ডে aw-notify কোনো সংকেত পাঠায়নি। বিজ্ঞপ্তি চালু থাকলে এটি ActivityWatch-এর সঙ্গে শুরু হয়; বন্ধ থাকলে ActivityWatch পুনরায় চালু করুন।',
+      livenessNever:
+        'aw-notify এখনও এই সার্ভারে কোনো সংকেত পাঠায়নি। ActivityWatch পুনরায় চালু করুন, অথবা এর ট্রে মেনুতে Enable notifications চালু করুন।',
     },
     privacyFilters: {
       title: 'গোপনীয়তা ফিল্টার',
       discard: 'বাতিল করুন',
       save: 'সংরক্ষণ',
       help: 'রেজেক্স-ভিত্তিক নিয়ম যা সংবেদনশীল ইভেন্ট ডেটা সংরক্ষণের আগে বাদ দেয় বা গোপন করে।',
-      settingHelp: 'নিয়মগুলি সার্ভার সেটিংয়ে সংরক্ষিত হয়',
-      serverHelp: 'এবং aw-server-rust ব্যবহার করে।',
+      settingHelp: 'নিয়মগুলি সার্ভার সেটিং {setting}-এ সংরক্ষিত হয়।',
       disabledHelp: 'ফিচারটি বন্ধ করতে এডিটর খালি রাখুন বা [] সংরক্ষণ করুন।',
       unsavedChanges: 'আপনার অসংরক্ষিত পরিবর্তন আছে।',
       ruleHelp: 'প্রতিটি নিয়মে প্রয়োজন',
@@ -336,10 +368,9 @@ export default {
     importing: 'ইমপোর্ট হচ্ছে...',
     importSuccess: 'ইমপোর্ট সফলভাবে সম্পন্ন হয়েছে!',
     importFailedGeneric: 'ইমপোর্ট ব্যর্থ হয়েছে, আরও তথ্যের জন্য aw-server লগ দেখুন',
-    importHelpNew:
-      'একটি বাকেট বা একাধিক বাকেট থেকে এক্সপোর্ট করা একটি JSON ফাইল দিন। একই ID এর বাকেট আগে থেকে থাকলে ইমপোর্ট ব্যর্থ হবে।',
+    importHelpNew: 'একটি বাকেট বা একাধিক বাকেট থেকে এক্সপোর্ট করা একটি JSON ফাইল দিন।',
     exportHelp:
-      'এই সার্ভারের সব বাকেট একটি JSON ফাইল হিসেবে ডাউনলোড করুন। ব্যাকআপের জন্য এটি ব্যবহার করুন।',
+      'এই সার্ভারের সব বাকেট একটি JSON ফাইল হিসেবে ডাউনলোড করুন। ব্যাকআপের জন্য এটি ব্যবহার করুন। ক্যাটাগরি ও সেটিংস এতে থাকে না। সেটিংস > বিভাগীকরণ থেকে ক্যাটাগরি এক্সপোর্ট করুন।',
     currentDevice: '(বর্তমান ডিভাইস)',
     lastUpdated: 'সর্বশেষ আপডেট:',
     firstSeen: 'প্রথম দেখা গেছে:',
@@ -358,11 +389,25 @@ export default {
     exportBuckets: 'বাকেট এক্সপোর্ট করুন',
     exportAllJson: 'সব বাকেট JSON হিসেবে এক্সপোর্ট করুন',
     exporting: 'এক্সপোর্ট হচ্ছে...',
+    exportBucket: 'এক্সপোর্ট…',
+    exportAll: 'সব বাকেট এক্সপোর্ট করুন…',
+    exportBucketTitle: '{bucket} এক্সপোর্ট করুন',
+    exportAllTitle: 'সব বাকেট এক্সপোর্ট করুন',
+    exportFormat: 'ফরম্যাট',
+    exportRangeHelp:
+      'সময় আপনার স্থানীয় সময় অঞ্চল ব্যবহার করে। সংশ্লিষ্ট সীমা না রাখতে যেকোনো ঘর খালি রাখুন; সবকিছু এক্সপোর্ট করতে দুটোই খালি রাখুন।',
+    exportTimeNeedsDate: 'সময়ের জন্য একটি তারিখ বেছে নিন, অথবা সময়টি মুছে দিন।',
     tools: 'টুলস',
     deleteFailed: 'মুছে ফেলা ব্যর্থ হয়েছে। কিছু বাকেট হয়তো মুছে যায়নি।',
     exportFailed: 'এক্সপোর্ট ব্যর্থ হয়েছে: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'ওয়াচার বন্ধ হয়ে গেছে:',
+      lastReported: '{name} শেষবার রিপোর্ট করেছে {ago}।',
+      hint: 'ট্রে আইকন পরীক্ষা করুন অথবা {link}।',
+      restart: 'ওয়াচার পুনরায় চালু করুন',
+    },
     title: 'কার্যকলাপ',
     browserAllowlistMiss:
       'এই সময়কালের জন্য কোনো মিলে যাওয়া ব্রাউজার উইন্ডো পাওয়া যায়নি। আপনি যদি Chromium/Firefox এর কোনো ফর্কে ব্রাউজ করে থাকেন, তবে এর অ্যাপের নাম হয়তো এখনও চেনা যায়নি।',
@@ -372,7 +417,15 @@ export default {
     allDevices: 'সব ডিভাইস',
     allDevicesCount: 'সব ডিভাইস ({count})',
     onlyThisDevice: 'শুধু এটি',
-    multideviceNote: 'ব্রাউজার ও স্টপওয়াচ ডেটা শুধুমাত্র একটি ডিভাইস দেখার সময় পাওয়া যায়।',
+    multideviceNote: 'স্টপওয়াচ ডেটা শুধুমাত্র একটি ডিভাইস দেখার সময় পাওয়া যায়।',
+    deviceBreakdownTooltip:
+      'প্রতিটি ডিভাইসের সক্রিয় সময়। ডিভাইসগুলোর সময় ওভারল্যাপ করলে, তালিকার প্রথম ডিভাইসের জন্য সময় একবারই গণনা করা হয়।',
+    overlapPriority: 'ওভারল্যাপের অগ্রাধিকার',
+    overlapPriorityHint:
+      'তালিকায় উপরের ডিভাইস ওভারল্যাপে অগ্রাধিকার পায়। অগ্রাধিকার বদলাতে তীর ব্যবহার করুন।',
+    moveDeviceUp: '{host} উপরে সরান',
+    moveDeviceDown: '{host} নিচে সরান',
+    overlap: 'ওভারল্যাপ',
     timeActive: 'সক্রিয় সময়:',
     timeActiveTooltip:
       'নিচের ফিল্টার প্রয়োগের পর কোয়েরি করা সময়সীমায় সক্রিয় উইন্ডোর সময়। সময়কাল চার্টের বারগুলি ডিভাইসের কাঁচা সক্রিয় সময় দেখায়, তাই সেগুলি কিছুটা বেশি হতে পারে।',
@@ -385,6 +438,12 @@ export default {
     includeStopwatch: 'ম্যানুয়ালি লগ করা ইভেন্ট অন্তর্ভুক্ত করুন (স্টপওয়াচ)',
     newView: 'নতুন ভিউ',
     loadDemo: 'ডেমো ডেটা লোড করুন',
+    colorPeriodCategories: 'বারগুলো বিভাগ অনুযায়ী রঙ করুন',
+    periodCategoryHint:
+      'বারের উচ্চতা ডিভাইসের সক্রিয় সময়ই থাকে। ধূসর অংশ শ্রেণিবদ্ধ নয় বা অনুপলব্ধ অংশ বোঝায়। সক্রিয় সময়ের চেয়ে বেশি বিভাগের মোট সময় ছোট করে মেলানো হয়।',
+    periodCategoryNormalized: 'ডিভাইসের সক্রিয় সময়ের সঙ্গে মেলাতে বিভাগের অংশ ছোট করা হয়েছে',
+    periodCategoryError:
+      'বিভাগের রঙ লোড করা যায়নি। আবার চেষ্টা করতে বিকল্পটি বন্ধ করে আবার চালু করুন।',
     periodDay: 'দিন',
     periodWeek: 'সপ্তাহ',
     periodMonth: 'মাস',
@@ -397,6 +456,17 @@ export default {
     rangeStart: 'শুরুর তারিখ',
     rangeEnd: 'শেষের তারিখ',
     invalidRange: 'URL এ তারিখের সময়সীমা অবৈধ, তাই আজকের তারিখ দেখানো হচ্ছে।',
+    invalidUrlPeriod: 'URL এ তারিখ বা সময়কাল অবৈধ।',
+    periodExactInterval: 'সঠিক সময়',
+    intervalStart: 'শুরুর সময়',
+    intervalEnd: 'শেষের সময় (অন্তর্ভুক্ত নয়)',
+    invalidInterval: 'URL-এ সময়ের ব্যবধান অবৈধ, পরিবর্তে আজ দেখানো হচ্ছে।',
+    intervalNonexistentTime: 'এই সময়টি আপনার সময় অঞ্চলে নেই (ঘড়ি এগিয়ে দেওয়া হয়)।',
+    intervalAmbiguousTime:
+      'এই সময়টি আপনার সময় অঞ্চলে দুবার আসে (ঘড়ি পিছিয়ে দেওয়া হয়)। কোনটি ব্যবহার করবেন তা বেছে নিন:',
+    intervalTooLong:
+      'একটি সঠিক ব্যবধান সর্বোচ্চ 92 দিনের হতে পারে; দীর্ঘ সময়ের জন্য তারিখের পরিসর ব্যবহার করুন।',
+    intervalEndAfterStart: 'শেষের সময় অবশ্যই শুরুর সময়ের পরে হতে হবে।',
     diagnosticMissingWindow:
       '{host} এর জন্য কোনো উইন্ডো বাকেট নেই। aw-watcher-window চালু করুন, তারপর এই পাতা রিফ্রেশ করুন।',
     diagnosticMissingAfk:
@@ -416,6 +486,9 @@ export default {
     filterAudibleTooltip:
       'সক্রিয় উইন্ডো যদি শব্দ হচ্ছে এমন ব্রাউজার ট্যাব হয়, তবে সক্রিয় হিসেবে গণ্য করুন। ব্রাউজার ওয়াচার প্রয়োজন।',
     showCategory: 'বিভাগ দেখান',
+    hideCategories: 'বিভাগ লুকান',
+    hideCategoriesHelp:
+      'লুকানো বিভাগ এবং তাদের উপবিভাগ কার্যকলাপের মোট সময় এবং অ্যাপ ও বিভাগের তালিকা থেকে বাদ যায়। Android-এ ব্রাউজারের ডোমেইন ও URL তালিকা ফিল্টার করা হয় না। এটি আপনার ডিফল্ট হিসেবে সংরক্ষিত হয়।',
     newViewTitle: 'নতুন ভিউ',
     viewId: 'ID',
     viewName: 'নাম',
@@ -424,6 +497,7 @@ export default {
     invalidForm: 'ফর্মের ইনপুট অবৈধ: {errors}',
     errIdNotUnique: 'ID অনন্য নয়',
     errMissingId: 'ID নেই',
+    errIdReserved: '"default" সংরক্ষিত',
     errMissingName: 'নাম নেই',
   },
   activityView: {
@@ -453,9 +527,14 @@ export default {
     periodThisWeek: 'এই সপ্তাহের',
     periodThisMonth: 'এই মাসের',
     periodThisYear: 'এই বছরের',
+    periodSelectedDay: 'নির্বাচিত দিনের',
+    periodSelectedWeek: 'নির্বাচিত সপ্তাহের',
+    periodSelectedMonth: 'নির্বাচিত মাসের',
+    periodSelectedYear: 'নির্বাচিত বছরের',
     periodLast7d: 'গত 7 দিনের',
     periodLast30d: 'গত 30 দিনের',
     periodCustomRange: 'নির্বাচিত সময়সীমার',
+    periodExactInterval: 'নির্বাচিত সময়ের ব্যবধানে',
     periodAllTime: 'সর্বকালের',
   },
   visualizations: {
@@ -463,6 +542,11 @@ export default {
     unsupportedPeriod: 'এই ফিচার বর্তমান সময়কাল সমর্থন করে না।',
     missingWatcher: 'এই ফিচারের জন্য প্রয়োজনীয় ওয়াচারের ডেটা নেই।',
     docLink: 'ডকুমেন্টেশন',
+    width: 'প্রস্থ',
+    widthAuto: 'স্বয়ংক্রিয়',
+    widthFull: 'পূর্ণ প্রস্থ',
+    widthHalf: 'অর্ধেক প্রস্থ',
+    widthThird: 'এক-তৃতীয়াংশ',
     allCategories: 'সব',
     topApps: 'শীর্ষ অ্যাপ্লিকেশন',
     topTitles: 'শীর্ষ উইন্ডো শিরোনাম',
@@ -475,9 +559,9 @@ export default {
     topCategories: 'শীর্ষ বিভাগ',
     categoryTree: 'বিভাগ ট্রি',
     categorySunburst: 'বিভাগ সানবার্স্ট',
-    timelineBarchart: 'টাইমলাইন (বার চার্ট)',
+    timelineBarchart: 'টাইমবার',
     sunburstClock: 'সানবার্স্ট ঘড়ি',
-    dailyTimeline: 'দৈনিক টাইমলাইন (কালানুক্রমিক)',
+    dailyTimeline: 'টাইমলাইন',
     customVis: 'কাস্টম ভিজ্যুয়ালাইজেশন',
     score: 'স্কোর',
     topStopwatches: 'শীর্ষ স্টপওয়াচ ইভেন্ট',
@@ -493,6 +577,9 @@ export default {
     scrollHint:
       'জুম করতে স্ক্রল করুন, প্যান করতে সোয়াইপ/অনুভূমিক স্ক্রল করুন, নেভিগেট করতে অ্যারো কী ব্যবহার করুন',
     loading: 'লোড হচ্ছে...',
+    categorizedRow: 'বিভাগযুক্ত',
+    loadError: 'এই পরিসরের ইভেন্টগুলি লোড করা যায়নি।',
+    retry: 'আবার চেষ্টা করুন',
   },
   stopwatch: {
     title: 'স্টপওয়াচ',
@@ -501,6 +588,7 @@ export default {
     aboutBody:
       'স্বয়ংক্রিয় ট্র্যাকিংয়ের পাশাপাশি ম্যানুয়ালি লগ করা সেশন ট্র্যাক করুন। ড্যাশবোর্ডে আপনার স্টপওয়াচের মোট সময় দেখতে একটি কার্যকলাপ ভিউ খুলুন, ভিউ সম্পাদনা করুন-এ ক্লিক করুন, তারপর ভিজ্যুয়ালাইজেশন যোগ করুন-এ গিয়ে শীর্ষ স্টপওয়াচ ইভেন্ট বেছে নিন।',
     placeholder: 'আপনি কী নিয়ে কাজ করছেন?',
+    tagsLabel: 'ট্যাগ (কমা দিয়ে আলাদা)',
     noRunning: 'কোনো স্টপওয়াচ চলছে না। মনোযোগী কাজ ট্র্যাক করতে উপরে একটি শুরু করুন।',
     start: 'শুরু',
     running: 'চলছে',
@@ -549,6 +637,19 @@ export default {
     bucketLabel: 'বাকেট:',
     eventsLabel: 'ইভেন্ট:',
   },
+  datepicker: {
+    noDateSelected: 'কোনো তারিখ নির্বাচিত হয়নি',
+    resetButton: 'রিসেট',
+    calendar: 'ক্যালেন্ডার',
+    nav: 'ক্যালেন্ডার নেভিগেশন',
+    prevYear: 'আগের বছর',
+    prevMonth: 'আগের মাস',
+    currentMonth: 'বর্তমান মাস',
+    nextMonth: 'পরের মাস',
+    nextYear: 'পরের বছর',
+    today: 'আজ',
+    selected: 'নির্বাচিত তারিখ',
+  },
   ui: {
     activity: {
       missingView: 'এই ড্যাশবোর্ডে এই ভিউ ("{view}") নেই।',
@@ -570,7 +671,7 @@ export default {
     },
     categoryTree: { showPercent: 'শতাংশ দেখান' },
     selectCategories: {
-      chooseTag: 'একটি ট্যাগ বেছে নিন...',
+      chooseTag: 'একটি বিভাগ বেছে নিন...',
       customRegex: 'কাস্টম রেজেক্স',
       useExisting: 'বিদ্যমান বিভাগ ব্যবহার করুন',
     },
@@ -621,6 +722,10 @@ export default {
       quickDurations: 'দ্রুত সময়কাল',
       startDate: 'শুরুর তারিখ',
       endDate: 'শেষের তারিখ (ঐচ্ছিক)',
+      startTime: 'শুরুর সময়',
+      endTime: 'শেষের সময়',
+      unresolvableTime:
+        'ডেলাইট সেভিং পরিবর্তনের কারণে নির্বাচিত সময়গুলোর একটি নেই অথবা দুবার আসে। এটি সামঞ্জস্য করুন।',
       optional: '(ঐচ্ছিক)',
       apply: 'প্রয়োগ করুন',
       refresh: 'রিফ্রেশ',
@@ -637,6 +742,7 @@ export default {
       duration: 'সময়কাল',
       key: 'কী',
       value: 'মান',
+      endBeforeStart: 'শেষের সময় শুরুর আগে। সংরক্ষণ করতে সময় ঠিক করুন।',
     },
     visualizations: { bundleIds: 'বান্ডল ID' },
     eventList: {
@@ -645,8 +751,12 @@ export default {
       expand: 'তালিকা প্রসারিত করুন',
       condense: 'তালিকা সংকুচিত করুন',
       edit: 'সম্পাদনা',
+      showMore: 'আরও {count}টি দেখান',
     },
     calendar: {
+      source: 'উৎস:',
+      categories: 'বিভাগসমূহ',
+      rawBucket: 'কাঁচা বাকেট',
       bucket: 'বাকেট:',
       show: 'দেখান:',
       day: 'দিন',
@@ -796,6 +906,9 @@ export default {
       mostActiveDay: 'সবচেয়ে সক্রিয় দিন',
       onThisDay: 'এই দিনে',
       timePerDay: 'প্রতিদিনের সময়',
+      timePerWeek: 'প্রতি সপ্তাহের সময়',
+      groupByDay: 'দিন',
+      groupByWeek: 'সপ্তাহ',
       topChanges: 'বিভাগ অনুযায়ী শীর্ষ পরিবর্তন',
       noData: 'তুলনা করার মতো বিভাগীকৃত ডেটা নেই।',
       uncategorized: 'বিভাগহীন',
@@ -871,7 +984,11 @@ export default {
       rule: 'নিয়ম',
       type: 'ধরন',
       pattern: 'প্যাটার্ন',
+      addPattern: 'প্যাটার্ন যোগ করুন',
+      removePattern: 'প্যাটার্ন {number} সরান',
       caseInsensitive: 'বড়/ছোট হাতের অক্ষর নির্বিশেষে',
+      byField: 'প্রতিটি ফিল্ডের জন্য একটি প্যাটার্ন, সবগুলো মিলতে হবে',
+      byFieldHelp: 'যেমন app "mstsc" এবং title "office"। খালি রাখা ফিল্ড যাচাই করা হয় না।',
       matchFields: 'মেলানোর ফিল্ড',
       matchFieldsHelp: 'প্রতিটি স্ট্রিং ফিল্ডের সাথে মেলাতে খালি রাখুন (ডিফল্ট)।',
       color: 'রং',
@@ -879,6 +996,10 @@ export default {
       productivityScore: 'উৎপাদনশীলতার স্কোর',
       inheritScore: 'অভিভাবকের স্কোর উত্তরাধিকার করুন',
       score: 'স্কোর',
+      invalidScore:
+        'একটি সসীম সংখ্যা লিখুন অথবা “অভিভাবকের স্কোর উত্তরাধিকার করুন” বেছে নিন। 1,125 এর পরিবর্তে দশমিক সংখ্যার জন্য 1.125 অথবা পূর্ণসংখ্যার জন্য 1125 লিখুন।',
+      scoreHint:
+        'স্কোরগুলো “{score}” ভিজ্যুয়ালাইজেশনে যোগ হয়। এটি “{activity}” পৃষ্ঠায় দেখাতে “{editView}”, তারপর “{addVisualization}” ক্লিক করুন, এবং নতুন প্যানেলের সেটিংস মেনু থেকে “{score}” বেছে নিন। এটি রাখতে “{save}” ক্লিক করুন।',
       remove: 'বিভাগ সরান',
       noRule: 'কোনো নিয়ম নেই',
       none: 'কিছুই নয়',
@@ -892,6 +1013,13 @@ export default {
       hide: 'লুকান',
       bucketTools: 'এই অংশটি এখনও উন্নয়নাধীন',
       timelineExperiment: 'প্রোডাকশনের জন্য প্রস্তুত নয়, এখনও পরীক্ষা চলছে',
+    },
+    notices: {
+      title: 'বিজ্ঞপ্তি',
+      bell: 'বিজ্ঞপ্তি',
+      bellUnseen: 'বিজ্ঞপ্তি, নতুন',
+      close: 'বন্ধ করুন',
+      empty: 'এখন নতুন কিছু নেই।',
     },
     release: {
       newAvailable: 'নতুন রিলিজ v{version} পাওয়া যাচ্ছে:',
@@ -931,21 +1059,24 @@ export default {
       none: 'কিছুই নয়',
       groupByCategory: 'বিভাগ অনুযায়ী গ্রুপ করুন',
       groupByBucketType: 'বাকেটের ধরন অনুযায়ী গ্রুপ করুন',
+      showCategorizedRow: '"বিভাগযুক্ত" সারি দেখান',
+      groupedEvents: '{count}টি ইভেন্ট · {duration}',
+      collapseGroups: 'গোষ্ঠী সংকুচিত করুন',
+      groupBreakdown: 'কার্যকলাপের বিবরণ',
       totalTime: 'মোট সময়',
       bucketsNoEvents: 'কোয়েরি করা সময়সীমায় ইভেন্ট নেই এমন বাকেট লুকানো থাকবে।',
       editSaved: 'আপনার সম্পাদনা সংরক্ষিত হয়েছে। প্রতিফলন দেখতে টাইমলাইন রিফ্রেশ করুন।',
       editSavedTitle: 'জেনে রাখুন',
+      list: 'তালিকা',
+      listShowing: '{total}টির মধ্যে {shown}টি ইভেন্ট দেখানো হচ্ছে',
+      showMore: 'আরও দেখান',
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'নমস্কার! আপনি কিছুদিন ধরে ActivityWatch ব্যবহার করছেন। 1-10 স্কেলে (10 সবচেয়ে বেশি সম্ভাবনা) আপনি এটি কোনো বন্ধু/সহকর্মীকে কতটা সুপারিশ করবেন?',
       dontShowAgain: 'আর দেখাবেন না',
-      submit: 'জমা দিন',
       positiveIntro:
         'ActivityWatch ব্যবহার করে আপনি আনন্দ পাচ্ছেন জেনে আমরা খুশি, কিন্তু আমরা আরও ভালো করতে পারি!',
-      positiveHelp: 'আমাদের সাহায্য করতে আপনি এই কাজগুলি করতে পারেন:',
-      support: 'আমাদের সমর্থন করুন:',
+      supportLink: 'ActivityWatch কে সমর্থন করুন',
       tellFriends: 'আপনার বন্ধু ও সহকর্মীদের বলুন!',
       social: 'সোশ্যাল মিডিয়ায় পোস্ট করুন; আমরা আছি:',
       rate: 'আমাদের রেটিং দিন:',
@@ -955,7 +1086,6 @@ export default {
         'ActivityWatch আপনার ভালো লাগেনি জেনে আমরা দুঃখিত, কিন্তু আমরা উন্নতি করতে চাই! আপনি যদি নিচের উপায়ে সাহায্য করেন তবে আমরা কৃতজ্ঞ থাকব:',
       feedback: 'পূরণ করুন:',
       vote: 'নতুন ফিচারের জন্য ভোট দিন:',
-      feedbackPrefix: 'পূরণ করুন:',
       feedbackForm: 'মতামত ফর্ম',
     },
   },

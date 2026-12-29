@@ -1,15 +1,9 @@
-// Label fitting for the category sunburst (vue-d3-sunburst).
-//
-// The library clips each ring's labels to the ring plus `maxLabelText` px and,
-// for labels on the left half, shifts an over-long label by its measured
-// overflow. When that measurement is missed the label keeps its outer end and
-// loses its start ("ivityWatch"); when it works the end is cut at the inner
-// edge instead. Fitting the text to the available space up front means no
-// label ever needs shifting or clipping.
+// Label fitting for the category sunburst: names are cut to the radial space their
+// slice has, so no label needs shifting or clipping.
 
 const ELLIPSIS = '…';
 
-// Mirrors `svg .slice-N text.node-info { font-size }` in vue-d3-sunburst.css.
+// Inner rings get slightly larger labels.
 export function sunburstLabelFontPx(relativeDepth: number): number {
   return { 1: 11, 2: 10, 3: 9 }[relativeDepth] ?? 8;
 }

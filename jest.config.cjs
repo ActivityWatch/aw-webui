@@ -15,9 +15,9 @@ module.exports = {
   projects: [
     {
       displayName: 'jsdom',
+      globals: vueJestGlobals,
       testEnvironment: 'jsdom',
       setupFilesAfterEnv: ['<rootDir>/test/jest-setup.js'],
-      globals: vueJestGlobals,
       testEnvironmentOptions: {
         customExportConditions: ['node', 'node-addons'],
       },

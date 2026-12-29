@@ -4,7 +4,7 @@ div
     div
       h5.mt-1.mb-2.mb-sm-0 {{ $t('settings.daystart.startOfDay') }}
     div
-      b-form-input(type="time" size="sm" v-model.lazy="startOfDay")
+      b-form-input(type="time" size="sm" :key="startOfDayInputKey" v-model.lazy="startOfDay" @blur="resetInvalidStartOfDay")
   small.text-muted
     | {{ $t('settings.daystart.startOfDayHelp') }}
 
@@ -15,15 +15,24 @@ div
       b-form-select(:text="startOfWeekLabel" size="sm" v-model="startOfWeek" variant="outline-dark" :options="weekOptions")
   small.text-muted
     | {{ $t('settings.daystart.startOfWeekHelp') }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 <script lang="ts">
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
+
+const VALID_TIME = /^\d{2}:\d{2}(:\d{2})?$/;
 
 export default {
   name: 'DaystartSettings',
+  mixins: [settingsSave],
   data() {
     return {
       settingsStore: useSettingsStore(),
+      // Bumped on blur to reset the input to the stored value after an invalid
+      // entry. Not bumped on change: browsers emit change with '' as soon as a
+      // segment is blanked mid-edit, and remounting then would drop focus.
+      startOfDayInputKey: 0,
     };
   },
   computed: {
@@ -32,8 +41,11 @@ export default {
         return this.settingsStore.startOfDay;
       },
       set: function (value) {
+        // Clearing the time input yields '', which would save a start of day
+        // that get_hour_offset() parses as NaN ("NaN" hour labels).
+        if (!VALID_TIME.test(value)) return;
         console.log('Set start of day to ' + value);
-        this.settingsStore.update({ startOfDay: value });
+        this.saveSetting('startOfDay', value);
       },
     },
     startOfWeek: {
@@ -42,7 +54,7 @@ export default {
       },
       set: function (value) {
         console.log('Set start of week to ' + value);
-        this.settingsStore.update({ startOfWeek: value });
+        this.saveSetting('startOfWeek', value);
       },
     },
     weekOptions() {
@@ -55,6 +67,12 @@ export default {
     startOfWeekLabel() {
       const option = this.weekOptions.find(item => item.value === this.startOfWeek);
       return option?.text || this.startOfWeek;
+    },
+  },
+  methods: {
+    resetInvalidStartOfDay(event: FocusEvent) {
+      const value = (event.target as HTMLInputElement).value;
+      if (!VALID_TIME.test(value)) this.startOfDayInputKey++;
     },
   },
 };

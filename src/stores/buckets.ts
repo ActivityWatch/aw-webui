@@ -5,6 +5,7 @@ import { defineStore } from 'pinia';
 import { getClient } from '~/util/awclient';
 import { useServerStore } from '~/stores/server';
 import { deviceHostnames } from '~/util/hostnames';
+import { separateSameNameDevices } from '~/util/syncedDevices';
 
 function select_buckets(
   buckets: IBucket[],
@@ -276,11 +277,19 @@ export const useBucketsStore = defineStore('buckets', {
       await this.loadBuckets();
     },
 
-    async deleteBucketsByHost({ bucketIds }: { bucketIds: string[] }): Promise<string[]> {
+    async deleteBucketsByHost({
+      bucketIds,
+      onDeleted,
+    }: {
+      bucketIds: string[];
+      onDeleted?: (bucketId: string) => void;
+    }): Promise<string[]> {
       console.log(`Deleting ${bucketIds.length} buckets`);
       try {
         for (const bucketId of bucketIds) {
           await getClient().deleteBucket(bucketId);
+          // Report acknowledgements before the next deletion or catalogue refresh can fail.
+          onDeleted?.(bucketId);
         }
       } finally {
         await this.loadBuckets().catch(err => {
@@ -292,7 +301,7 @@ export const useBucketsStore = defineStore('buckets', {
 
     // mutations
     update_buckets(this: State, buckets: IBucket[]): void {
-      this.buckets = _.orderBy(buckets, [b => b.id], ['asc']).map(b => {
+      const harmonized = _.orderBy(buckets, [b => b.id], ['asc']).map(b => {
         // Some harmonization as aw-server-rust and aw-server-python APIs diverge slightly
         if (!b.last_updated && b.metadata && b.metadata.end) {
           b.last_updated = b.metadata.end;
@@ -306,6 +315,7 @@ export const useBucketsStore = defineStore('buckets', {
 
         return b;
       });
+      this.buckets = separateSameNameDevices(harmonized);
     },
   },
 });

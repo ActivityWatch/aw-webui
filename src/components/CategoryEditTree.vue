@@ -2,13 +2,13 @@
 div
   div.row.py-2.class
     div.col-8.col-md-4
-      span(:style="{ marginLeft: (1.5 * depth) + 'em', cursor: _class.children.length > 0 ? 'pointer' : null}" @click="expanded = !expanded")
+      span(:style="{ marginLeft: (1.5 * depth) + 'em', cursor: _class.children.length > 0 ? 'pointer' : null }" @click="expanded = !expanded")
         span(v-if="_class.children.length > 0" style="opacity: 0.8")
           icon(:name="expanded ? 'regular/minus-square' : 'regular/plus-square'" scale="0.8")
         span(v-else style="opacity: 0.6")
           icon(name="circle" scale="0.4" style="margin-left: 1em; margin-right: 1.22em;")
         | {{ _class.name.slice(depth).join(" ➤ ")}}
-        icon.ms-1(v-if="_class.data && _class.data.color" name="circle" :style="'color: ' + _class.data.color")
+        icon.ms-1(v-if="_class.data && _class.data.color" name="circle" :style="{ color: _class.data.color }")
         span.ms-1(v-if="_class.children.length > 0" style="opacity: 0.5") ({{totalChildren}})
         span.d-none.d-md-inline
           span(v-if="_class.data && _class.data.score !== undefined" :style="'color: ' + (_class.data.score > 0 ? 'green' : 'red')")
@@ -17,12 +17,16 @@ div
     div.col-4.col-md-8
       span.d-none.d-md-inline
         span(v-if="_class.rule.type === 'regex'")
-          | {{ $t('ui.categoryEditor.rule') }} ({{_class.rule.type}}): #[code {{_class.rule.regex}}]
+          | {{ $t('ui.categoryEditor.rule') }} ({{_class.rule.type}}):
+          |
+          span(v-if="_class.rule.fields")
+            span.me-2(v-for="(pattern, field) in _class.rule.fields" :key="field") {{ field }}: #[code {{ pattern }}]
+          code(v-else) {{_class.rule.regex}}
           span.text-muted(v-if="_class.rule.select_keys && _class.rule.select_keys.length")
             |  [{{ _class.rule.select_keys.join(', ') }}]
         span.text-muted(v-else) {{ $t('ui.categoryEditor.noRule') }}
       span.float-end
-        b-button.ms-1.border-0(size="sm", variant="outline-secondary", @click="showEditModal(_class.id)" pill)
+        b-button.ms-1.border-0(size="sm", variant="outline-secondary", :disabled="_class.id === undefined || _class.id === null", @click="showEditModal(_class.id)" pill)
           icon(name="edit")
         b-button.ms-1.border-0(size="sm", variant="outline-success", @click="addSubclass(_class); expanded = true" pill)
           icon(name="plus")
@@ -88,6 +92,9 @@ export default {
       this.editingId = lastId;
     },
     showEditModal: function () {
+      if (this._class.id === undefined || this._class.id === null) {
+        return;
+      }
       this.editingId = this._class.id;
     },
     hideEditModal: function () {

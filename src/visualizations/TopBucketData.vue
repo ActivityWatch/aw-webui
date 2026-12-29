@@ -6,11 +6,11 @@ div
         b-form-select(
           v-model="selectedBucketId",
           :options="bucketOptions",
-          :disabled="bucketOptions.length === 0 || loading"
+          :disabled="disabled || bucketOptions.length === 0 || loading"
         )
     b-col(cols="12", md="6").mb-2
       b-form-group
-        template(#label)
+        template(#label="")
           span {{ $t('ui.topBucket.field') }}
           span.info-icon(
             :title="$t('ui.topBucket.fieldHelp')"
@@ -18,13 +18,13 @@ div
         b-form-select(
           v-model="selectedField",
           :options="fieldSelectOptions",
-          :disabled="!selectedBucketId || loading"
+          :disabled="disabled || !selectedBucketId || loading"
         )
         b-form-input.mt-2(
           v-if="selectedField === '__custom' || fieldOptions.length === 0",
           v-model="customField",
           :placeholder="$t('ui.topBucket.fieldPlaceholder')",
-          :disabled="loading"
+          :disabled="disabled || loading"
         )
   b-alert.mt-2(v-if="error", :model-value="true", variant="danger") {{ error }}
   b-alert.mt-2(v-else-if="!selectedBucketId" :model-value="true" variant="info")
@@ -50,11 +50,12 @@ div
 
 <script lang="ts">
 import _ from 'lodash';
-import moment from 'moment';
 import { earliestEventInBucket, rangeCoveringEarliest } from '~/util/earliestEvent';
 import { useActivityStore } from '~/stores/activity';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
+import { bucketPrefixChoices, bucketsForSelection } from '~/util/bucketPrefix';
+import { timeperiodEnd } from '~/util/timeperiod';
 interface AggregatedEvent {
   duration: number;
   data: Record<string, any>;
@@ -65,12 +66,28 @@ function formatValue(value: unknown): string {
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }
+// Watcher values are JSON-like. Keep type and structure separate from presentation;
+// object property insertion order is not part of value identity, array order is.
+function valueIdentity(value: unknown): unknown {
+  if (value === null || value === undefined) return ['unknown'];
+  if (Array.isArray(value)) return ['array', value.map(valueIdentity)];
+  if (typeof value === 'object') {
+    return [
+      'object',
+      Object.keys(value)
+        .sort()
+        .map(key => [key, valueIdentity(value[key])]),
+    ];
+  }
+  return [typeof value, value];
+}
 export default {
   name: 'aw-top-bucket-data',
   props: {
     initialBucketId: { type: String, default: '' },
     initialField: { type: String, default: '' },
     initialCustomField: { type: String, default: '' },
+    disabled: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -86,14 +103,35 @@ export default {
       earliestByBucket: {} as Record<string, Date | null>,
       loading: false,
       error: '',
+      loadGeneration: 0,
     };
   },
   computed: {
-    bucketOptions(): { value: string; text: string }[] {
-      return this.bucketsStore.buckets.map(b => ({
+    bucketOptions(): ({ value: string; text: string } | { label: string; options: any[] })[] {
+      const buckets = this.bucketsStore.buckets;
+      const single = buckets.map(b => ({
         value: b.id,
         text: `${b.id} (${b.type || this.$t('common.unknown')})`,
       }));
+      // A watcher that runs on several devices can be selected by its prefix,
+      // which combines all of them and keeps a saved view host-independent.
+      const prefixes = bucketPrefixChoices(buckets, this.selectedBucketId);
+      if (prefixes.length === 0) return single;
+      return [
+        {
+          label: this.$t('activity.allDevices'),
+          options: prefixes.map(({ prefix, count }) => ({
+            value: prefix,
+            text: `${prefix}* (${count})`,
+          })),
+        },
+        ...single,
+      ];
+    },
+    // Bucket ids the current selection loads: one bucket, or every bucket
+    // matching a prefix.
+    selectedBucketIds(): string[] {
+      return bucketsForSelection(this.selectedBucketId, this.bucketsStore.buckets || []);
     },
     fieldSelectOptions(): { value: string; text: string }[] {
       const options = this.fieldOptions.map(f => ({ value: f, text: f }));
@@ -108,9 +146,7 @@ export default {
       const opts = this.activityStore.query_options;
       if (!opts || !opts.timeperiod) return null;
       const start = opts.timeperiod.start;
-      const end = moment(start)
-        .add(...opts.timeperiod.length)
-        .toISOString();
+      const end = timeperiodEnd(opts.timeperiod).toISOString();
       return { start, end };
     },
     namefunc(): (e: AggregatedEvent) => string {
@@ -124,13 +160,18 @@ export default {
     },
   },
   watch: {
+    disabled(value) {
+      // Field discovery can finish during a save. Forward the resulting
+      // selection once the parent accepts draft updates again.
+      if (!value) this.emitSelection();
+    },
     selectedBucketId: function () {
       this.emitSelection();
-      // Drop the cached earliest for the newly selected bucket: it may have
-      // gained older events since it was last viewed (an import while the page
-      // stayed open), and a plain switch should reflect that without a Refresh.
+      // Drop the cached earliest for the newly selected buckets: they may have
+      // gained older events since they were last viewed (an import while the
+      // page stayed open), and a plain switch should reflect that without a Refresh.
       const rest = { ...this.earliestByBucket };
-      delete rest[this.selectedBucketId];
+      for (const bucketId of this.selectedBucketIds) delete rest[bucketId];
       this.earliestByBucket = rest;
       this.loadEvents();
     },
@@ -170,7 +211,10 @@ export default {
     // The shared range, widened for All time to the selected bucket's own
     // earliest event: the All time start only considers the host's standard
     // buckets, so e.g. an older imported bucket would otherwise be cut off.
-    async queryRange(bucketId: string): Promise<{ start: string; end: string } | null> {
+    async queryRange(
+      bucketId: string,
+      generation: number
+    ): Promise<{ start: string; end: string } | null> {
       const range = this.timeRange;
       const opts = this.activityStore.query_options;
       if (!range || !opts || !opts.all_time) return range;
@@ -188,29 +232,40 @@ export default {
         const earliest = await earliestEventInBucket(bucket, (id, params) =>
           client.getEvents(id, params)
         );
+        if (generation !== this.loadGeneration) return null;
         this.earliestByBucket = { ...this.earliestByBucket, [bucketId]: earliest };
       }
       return rangeCoveringEarliest(range, this.earliestByBucket[bucketId]);
     },
     async loadEvents() {
-      // Capture the bucket at call time: the earliest-event lookup below can
-      // await, and the selectedBucketId watcher may fire a newer loadEvents in
-      // the meantime. Reusing the captured id keeps the widened range and the
-      // fetched events in agreement, and drops this run if it was superseded.
-      const bucketId = this.selectedBucketId;
-      if (!bucketId || !this.timeRange) return;
-      this.loading = true;
+      // A bucket can have overlapping date/refresh requests, or be selected
+      // again after A -> B -> A. Bucket equality alone cannot identify its owner.
+      const generation = ++this.loadGeneration;
+      const bucketIds = bucketsForSelection(this.selectedBucketId, this.bucketsStore.buckets || []);
       this.error = '';
       this.aggregated = [];
+      this.events = [];
+      this.fieldOptions = [];
+      if (!this.selectedBucketId || !this.timeRange) {
+        this.loading = false;
+        return;
+      }
+      this.loading = true;
       try {
-        const range = await this.queryRange(bucketId);
-        if (!range || bucketId !== this.selectedBucketId) return;
-        this.events = await getClient().getEvents(bucketId, {
-          start: range.start,
-          end: range.end,
-          limit: -1,
-        });
-        if (bucketId !== this.selectedBucketId) return;
+        // A prefix covers several buckets; each gets its own All time range.
+        const results = await Promise.all(
+          bucketIds.map(async bucketId => {
+            const range = await this.queryRange(bucketId, generation);
+            if (!range || generation !== this.loadGeneration) return null;
+            return getClient().getEvents(bucketId, {
+              start: range.start,
+              end: range.end,
+              limit: -1,
+            });
+          })
+        );
+        if (generation !== this.loadGeneration || results.includes(null)) return;
+        this.events = [].concat(...results);
         this.fieldOptions = this.extractFields(this.events);
         if (!this.selectedField && this.fieldOptions.length > 0) {
           this.selectedField = this.fieldOptions[0];
@@ -219,16 +274,15 @@ export default {
         }
         this.aggregate();
       } catch (err) {
-        console.error(err);
         // A superseded run must not clobber the results of a newer one.
-        if (bucketId !== this.selectedBucketId) return;
+        if (generation !== this.loadGeneration) return;
+        console.error(err);
         this.events = [];
         this.fieldOptions = [];
         this.error = err?.message || this.$t('ui.topBucket.loadError');
       } finally {
-        // Only clear the spinner for the run that is still the selected bucket;
-        // a superseded run must not hide a newer in-flight load.
-        if (bucketId === this.selectedBucketId) this.loading = false;
+        // A superseded run must not hide a newer in-flight load.
+        if (generation === this.loadGeneration) this.loading = false;
       }
     },
     extractFields(events: any[]): string[] {
@@ -252,7 +306,7 @@ export default {
       this.events.forEach(e => {
         const value = _.get(e, path);
         const display = formatValue(value);
-        const key = Array.isArray(value) ? JSON.stringify(value) : String(display);
+        const key = JSON.stringify(valueIdentity(value));
         if (!grouped.has(key)) {
           grouped.set(key, {
             duration: 0,
@@ -262,7 +316,27 @@ export default {
         const entry = grouped.get(key);
         entry.duration += e.duration || 0;
       });
-      this.aggregated = Array.from(grouped.values()).sort((a, b) => b.duration - a.duration);
+      const rows = Array.from(grouped.values());
+      const labelCounts = new Map<string, number>();
+      rows.forEach(e =>
+        labelCounts.set(e.data.display, (labelCounts.get(e.data.display) || 0) + 1)
+      );
+      // Reserve original labels so generated annotations cannot hide a literal
+      // string with that same spelling. Ordinary string names stay unchanged.
+      const usedLabels = new Set(rows.map(e => e.data.display));
+      rows.forEach(e => {
+        if (labelCounts.get(e.data.display) < 2 || typeof e.data.raw === 'string') return;
+        const raw = e.data.raw;
+        const type = raw == null ? 'unknown' : Array.isArray(raw) ? 'array' : typeof raw;
+        const text = Array.isArray(raw) ? JSON.stringify(raw) : e.data.display;
+        const base = `${text} (${type})`;
+        let label = base;
+        let suffix = 2;
+        while (usedLabels.has(label)) label = `${base} #${suffix++}`;
+        usedLabels.add(label);
+        e.data.display = label;
+      });
+      this.aggregated = rows.sort((a, b) => b.duration - a.duration);
     },
     emitSelection() {
       this.$emit('update-props', {

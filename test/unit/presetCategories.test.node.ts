@@ -8,6 +8,8 @@ import {
 } from '~/util/presetCategories';
 import {
   loadCategories,
+  loadClasses,
+  matchString,
   mergeCategorySets,
   getDefaultClasses,
   classifyEvents,
@@ -326,6 +328,54 @@ describe('getDefaultClasses', () => {
 });
 
 describe('loadCategories with presets', () => {
+  const PRE_KATE_FIX =
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code';
+  const PRE_WORD_BOUNDARY = PRE_KATE_FIX.replace('kate', '^kate$');
+  test.each([
+    ['pre-Kate-fix', PRE_KATE_FIX, false],
+    ['pre-Kate-fix', PRE_KATE_FIX, true],
+    ['pre-word-boundary', PRE_WORD_BOUNDARY, false],
+    ['pre-word-boundary', PRE_WORD_BOUNDARY, true],
+  ])(
+    '%s defaults (%s) preserve preset activation unless customized (edited=%s)',
+    (_name, programming, edited) => {
+      setPresetGlobal([presetSet]);
+      const oldRules: Record<string, string> = {
+        Work: 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian',
+        'Work>Programming': programming + (edited ? '|Overleaf' : ''),
+        'Work>Programming>ActivityWatch': 'ActivityWatch|aw-',
+        'Work>Image': 'GIMP|Inkscape',
+        'Media>Video': 'YouTube|Plex|VLC',
+        'Comms>IM':
+          'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
+      };
+      const legacy = defaultCategories.map(c => {
+        const regex = oldRules[c.name.join('>')];
+        return regex !== undefined ? { ...c, rule: { ...c.rule, regex } } : c;
+      });
+      const expected = JSON.parse(JSON.stringify(legacy));
+      const settingsStore = useSettingsStore();
+      settingsStore.$patch({
+        classes: legacy,
+        category_sets: [],
+        active_set_ids: ['default'],
+        _storedKeys: ['classes', 'category_sets', 'active_set_ids'],
+      });
+
+      const { sets, activeIds } = loadCategories();
+      expect(activeIds).toEqual(edited ? ['default'] : ['study']);
+      if (edited) {
+        // The edited rule is kept; the untouched `aw-` rule beside it is repaired.
+        const cats = sets.find(s => s.id === 'default').categories;
+        const loaded = Object.fromEntries(cats.map(c => [c.name.join('>'), c.rule.regex]));
+        expect(loaded['Work>Programming']).toBe(programming + '|Overleaf');
+        expect(loaded['Work>Programming>ActivityWatch']).toBe('ActivityWatch|\\baw-');
+      }
+      // Detection must not rewrite persisted rules, even when activating a preset.
+      expect(settingsStore.classes).toEqual(expected);
+    }
+  );
+
   test('first run with no stored settings activates the presets', () => {
     setPresetGlobal([presetSet]);
     const { sets, activeIds } = loadCategories();
@@ -836,4 +886,136 @@ describe('default palette change (#1058)', () => {
     expect(colorOf(cats, 'Media')).toBe('#123456');
     expect(colorOf(cats, 'Work')).toBe(colorOf(defaultCategories, 'Work'));
   });
+});
+
+// Saving any category stores all of them, so the old `vim` and `aw-` rules live
+// on in the settings of people who never touched them.
+describe('stored copies of the old vim and aw- rules', () => {
+  const PROGRAMMING = [
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite',
+  ];
+  const rule = (name: string[], regex: string, extra = {}): Category => ({
+    name,
+    rule: { type: 'regex', regex, ...extra },
+  });
+  const load = (categories: Category[], asSet: boolean) => {
+    useSettingsStore().$patch(
+      asSet
+        ? {
+            category_sets: [{ id: 'default', categories }],
+            active_set_ids: ['default'],
+            _storedKeys: ['category_sets', 'active_set_ids'],
+          }
+        : { classes: categories, _storedKeys: ['classes'] }
+    );
+    return loadCategories().sets.find(s => s.id === 'default').categories;
+  };
+  const nameOf = (title: string, cats: Category[]) => matchString(title, cats)?.name ?? null;
+
+  test.each(PROGRAMMING.flatMap(r => [true, false].map((s): [string, boolean] => [r, s])))(
+    'match whole words once loaded: %s (as a set: %s)',
+    (programming, asSet) => {
+      const reddit = rule(['Reddit'], 'reddit\\.com');
+      const aw = rule(['Work', 'Programming', 'ActivityWatch'], 'ActivityWatch|aw-', {
+        ignore_case: true,
+      });
+      const cats = load([rule(['Work', 'Programming'], programming), aw, reddit], asSet);
+
+      expect(nameOf('https://vimeo.com/123', cats)).toBeNull();
+      expect(nameOf('https://example.com/the-law-of-x', cats)).toBeNull();
+      expect(nameOf('nvim', cats)).toEqual(['Work', 'Programming']);
+      expect(nameOf('~/.vimrc', cats)).toEqual(['Work', 'Programming']);
+      expect(nameOf('AW-server', cats)).toEqual(['Work', 'Programming', 'ActivityWatch']);
+      expect(cats[2]).toEqual(reddit);
+      // Only `vim` changes; the rest of the stored rule stays.
+      expect(cats[0].rule.regex.replace('vim(rc|diff|tutor)?\\b', 'vim')).toBe(programming);
+    }
+  );
+
+  test('a renamed category and its other rule settings are kept', () => {
+    const stored = rule(['Coding'], PROGRAMMING[0], { priority: 5, select_keys: ['title'] });
+    const [cat] = load([stored], true);
+    expect(cat).toEqual({ ...stored, rule: { ...stored.rule, regex: cat.rule.regex } });
+    expect(nameOf('vimeo.com', [cat])).toBeNull();
+  });
+
+  test('rules the user edited are left alone', () => {
+    const mine = [
+      rule(['Work', 'Programming'], PROGRAMMING[0] + '|PyCharm'),
+      rule(['Editors'], 'vim'),
+      rule(['ActivityWatch'], 'aw-'),
+    ];
+    expect(load(mine, true)).toEqual(mine);
+  });
+
+  test('colors in other views use the repaired rules too', () => {
+    useSettingsStore().$patch({ classes: [rule(['Work', 'Programming'], PROGRAMMING[0])] });
+    expect(nameOf('vimeo.com', loadClasses())).toBeNull();
+  });
+});
+
+// Frozen pre-#495 regexes: comparing a fixture copied from the current defaults
+// would miss upgrade regressions whenever an install default changes.
+const preCommonAppRules = new Map<string, string>([
+  ['Work', 'Google Docs|libreoffice|ReText'],
+  ['Work>Programming', 'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite'],
+  ['Work>Programming>ActivityWatch', 'ActivityWatch|aw-'],
+  ['Work>Image', 'GIMP|Inkscape'],
+  ['Media>Video', 'YouTube|Plex|VLC'],
+  ['Media>Social Media', 'reddit|Facebook|Twitter|Instagram|devRant'],
+  ['Media>Music', 'Spotify|Deezer'],
+  [
+    'Comms>IM',
+    'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost',
+  ],
+  ['Comms>Email', 'Gmail|Thunderbird|mutt|alpine'],
+]);
+
+function preCommonAppDefaults(): Category[] {
+  return JSON.parse(JSON.stringify(defaultCategories)).map((cat: Category) => {
+    const oldRegex = preCommonAppRules.get(cat.name.join('>'));
+    if (oldRegex !== undefined) cat.rule.regex = oldRegex;
+    return cat;
+  });
+}
+
+describe('persisted defaults from before the common-app expansion', () => {
+  test('still activate a shipped preset without rewriting the saved classes', () => {
+    setPresetGlobal([presetSet]);
+    const stored = preCommonAppDefaults();
+    const settingsStore = useSettingsStore();
+    settingsStore.$patch({ classes: stored, _storedKeys: ['classes'] });
+    const before = JSON.stringify(settingsStore.classes);
+
+    expect(loadCategories().activeIds).toEqual(['study']);
+    expect(JSON.stringify(settingsStore.classes)).toBe(before);
+  });
+
+  test.each(['regex', 'color', 'priority', 'score'])(
+    'keeps a legacy taxonomy with a %s edit',
+    field => {
+      setPresetGlobal([presetSet]);
+      const stored = preCommonAppDefaults();
+      const work = stored.find(cat => cat.name.join('>') === 'Work');
+      if (field === 'regex') work.rule.regex += '|MyPrivateApp';
+      if (field === 'color') work.data.color = '#123456';
+      if (field === 'priority') work.rule.priority = 99;
+      if (field === 'score') work.data.score = -7;
+      const settingsStore = useSettingsStore();
+      settingsStore.$patch({ classes: stored, _storedKeys: ['classes'] });
+
+      const loaded = loadCategories();
+      expect(loaded.activeIds).toEqual(['default']);
+      // The edit is kept. Only the untouched `vim` and `aw-` rules get their word boundaries.
+      const expected = JSON.parse(JSON.stringify(stored));
+      const byName = (name: string) => expected.find(cat => cat.name.join('>') === name);
+      byName('Work>Programming').rule.regex =
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc|diff|tutor)?\\b|Spyder|kate|Ghidra|Scite';
+      byName('Work>Programming>ActivityWatch').rule.regex = 'ActivityWatch|\\baw-';
+      expect(loaded.sets.find(set => set.id === 'default').categories).toEqual(expected);
+      expect(settingsStore.classes).toEqual(stored);
+    }
+  );
 });

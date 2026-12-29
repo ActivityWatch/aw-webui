@@ -55,6 +55,7 @@ describe('Header research edition badge', () => {
           $t: key => key,
         },
         stubs: {
+          'notice-bell': true,
           'b-navbar': passthroughStub,
           'b-navbar-nav': passthroughStub,
           'b-navbar-brand': passthroughStub,
@@ -126,7 +127,7 @@ describe('Header phone navigation drawer', () => {
           $t: key => key,
         },
         // Render the drawer in place instead of teleporting it to <body>.
-        stubs: { icon: true, teleport: true },
+        stubs: { icon: true, 'notice-bell': true, teleport: true },
       },
     });
   }
@@ -154,6 +155,7 @@ describe('Header phone navigation drawer', () => {
       global: {
         mocks: { $isAndroid: false, $t: key => key },
         stubs: {
+          'notice-bell': true,
           'b-navbar': passthroughStub,
           'b-navbar-nav': passthroughStub,
           'b-collapse': passthroughStub,
@@ -285,7 +287,7 @@ describe('Header native Android actions', () => {
       global: {
         plugins: [createBootstrap(), bootstrapComponents, makeRouter()],
         mocks: { $isAndroid: false, $t: key => key },
-        stubs: { icon: true, teleport: true },
+        stubs: { icon: true, 'notice-bell': true, teleport: true },
       },
     });
   }
@@ -338,6 +340,7 @@ describe('Header native Android actions', () => {
       global: {
         mocks: { $isAndroid: false, $t: key => key },
         stubs: {
+          'notice-bell': true,
           'b-navbar': passthroughStub,
           'b-navbar-nav': passthroughStub,
           'b-collapse': passthroughStub,
@@ -381,6 +384,22 @@ describe('Header native Android actions', () => {
     const wrapper = mountWithDrawer();
     await flushPromises();
     expect(wrapper.find('[data-testid="navbar-native-menu"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  test('the logging entry follows what the app reports after a toggle', async () => {
+    installBridge({ actions: ['pause-logging'] });
+    const wrapper = mountWithDrawer();
+    await wrapper.setData({ drawerOpen: true });
+    await flushPromises();
+    expect(wrapper.find('[data-testid="navbar-native-pause-logging"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="navbar-native-resume-logging"]').exists()).toBe(false);
+
+    await wrapper.find('[data-testid="navbar-native-pause-logging"]').trigger('click');
+    bridge.emit(JSON.stringify({ type: 'capabilities', version: 1, actions: ['resume-logging'] }));
+    await flushPromises();
+    expect(wrapper.find('[data-testid="navbar-native-pause-logging"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="navbar-native-resume-logging"]').exists()).toBe(true);
     wrapper.unmount();
   });
 

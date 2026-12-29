@@ -37,10 +37,12 @@ import CategorizationSettings from '~/views/settings/CategorizationSettings.vue'
 import LandingPageSettings from '~/views/settings/LandingPageSettings.vue';
 import DeveloperSettings from '~/views/settings/DeveloperSettings.vue';
 import Theme from '~/views/settings/Theme.vue';
+import LayoutSettings from '~/views/settings/LayoutSettings.vue';
 import ColorSettings from '~/views/settings/ColorSettings.vue';
 import ActivePatternSettings from '~/views/settings/ActivePatternSettings.vue';
 import PrivacyFilterSettings from '~/views/settings/PrivacyFilterSettings.vue';
 import AwNotifySettings from '~/views/settings/AwNotifySettings.vue';
+import SupporterSettings from '~/views/settings/SupporterSettings.vue';
 
 interface Group {
   id: string;
@@ -60,11 +62,13 @@ export default {
     CategorizationSettings,
     LandingPageSettings,
     Theme,
+    LayoutSettings,
     ColorSettings,
     DeveloperSettings,
     ActivePatternSettings,
     PrivacyFilterSettings,
     AwNotifySettings,
+    SupporterSettings,
   },
   async beforeRouteLeave(to, from, next) {
     const categoryStore = useCategoryStore();
@@ -107,6 +111,7 @@ export default {
           { name: 'TimelineDurationSettings' },
           { name: 'LandingPageSettings' },
           { name: 'UncategorizedHintSettings' },
+          { name: 'SupporterSettings' },
           ...(this.$isAndroid ? [] : [{ name: 'ReleaseNotificationSettings' }]),
         ],
       };
@@ -114,7 +119,7 @@ export default {
         id: 'appearance',
         label: this.$t('settings.groups.appearance'),
         help: this.$t('settings.groups.appearanceHelp'),
-        components: [{ name: 'Theme' }, { name: 'ColorSettings' }],
+        components: [{ name: 'Theme' }, { name: 'LayoutSettings' }, { name: 'ColorSettings' }],
       };
       const categorization: Group = {
         id: 'categorization',
@@ -173,19 +178,19 @@ export default {
   align-self: start;
 }
 
-::v-deep .settings-nav .nav-link {
+:deep(.settings-nav .nav-link) {
   color: #495057;
   border-radius: 0.25rem;
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.125rem;
 }
 
-::v-deep .settings-nav .nav-link:hover {
+:deep(.settings-nav .nav-link:hover) {
   background-color: #f0f1f3;
 }
 
-::v-deep .settings-nav .nav-link.active,
-::v-deep .settings-nav .nav-link.active:hover {
+:deep(.settings-nav .nav-link.active),
+:deep(.settings-nav .nav-link.active:hover) {
   background-color: #495057 !important;
   color: #fff !important;
 }
@@ -202,16 +207,16 @@ export default {
   margin-bottom: 0.25rem;
 }
 
-.settings-section ::v-deep > * + * {
+.settings-section :deep(> * + *) {
   margin-top: 1.25rem;
 }
 
-.settings-section ::v-deep .form-group,
-.settings-section ::v-deep .b-form-group {
+.settings-section :deep(.form-group),
+.settings-section :deep(.b-form-group) {
   margin-bottom: 0;
 }
 
-.settings-section ::v-deep hr {
+.settings-section :deep(hr) {
   margin: 1.5rem 0;
 }
 
@@ -227,13 +232,13 @@ export default {
     max-width: 100%;
   }
 
-  ::v-deep .settings-nav .nav {
+  :deep(.settings-nav .nav) {
     flex-direction: row !important;
     flex-wrap: wrap;
     gap: 0.25rem;
   }
 
-  ::v-deep .settings-nav .nav-link {
+  :deep(.settings-nav .nav-link) {
     white-space: nowrap;
     padding: 0.375rem 0.625rem;
   }

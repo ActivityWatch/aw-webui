@@ -1,0 +1,134 @@
+import { shallowMount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
+import moment from 'moment';
+import UncategorizedNotification from '~/components/UncategorizedNotification.vue';
+import { useActivityStore } from '~/stores/activity';
+
+function mount(propsData) {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  return shallowMount(UncategorizedNotification, {
+    props: propsData,
+    global: {
+      plugins: [pinia],
+      mocks: { $t: (key: string) => key, $route: { query: {} } },
+      stubs: { 'router-link': true },
+    },
+  } as any);
+}
+
+describe('UncategorizedNotification period wording', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('flips from today to the selected day when the day ends while open', () => {
+    jest.useFakeTimers();
+    const start = moment('2026-12-01T00:00:00');
+    jest.setSystemTime(start.clone().add(23, 'hours').add(59, 'minutes').toDate());
+    const wrapper = mount({
+      periodLength: 'day',
+      timeperiod: { start: start.format(), length: [1, 'day'] },
+    });
+    const vm: any = wrapper.vm;
+    expect(vm.periodText).toBe('uncategorized.periodToday');
+
+    jest.advanceTimersByTime(2 * 60 * 1000);
+    expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
+    wrapper.unmount();
+  });
+
+  test('flips from the selected day to today when a future day arrives while open', () => {
+    jest.useFakeTimers();
+    const start = moment('2026-12-01T00:00:00');
+    jest.setSystemTime(start.clone().subtract(1, 'minute').toDate());
+    const wrapper = mount({
+      periodLength: 'day',
+      timeperiod: { start: start.format(), length: [1, 'day'] },
+    });
+    const vm: any = wrapper.vm;
+    expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
+
+    jest.advanceTimersByTime(2 * 60 * 1000);
+    expect(vm.periodText).toBe('uncategorized.periodToday');
+    wrapper.unmount();
+  });
+
+  test('re-syncs the clock on focus after the machine slept through the boundary', () => {
+    jest.useFakeTimers();
+    const start = moment('2026-12-01T00:00:00');
+    jest.setSystemTime(start.clone().add(22, 'hours').toDate());
+    const wrapper = mount({
+      periodLength: 'day',
+      timeperiod: { start: start.format(), length: [1, 'day'] },
+    });
+    const vm: any = wrapper.vm;
+    expect(vm.periodText).toBe('uncategorized.periodToday');
+
+    // Suspend: the wall clock moves past midnight but the monotonic timer that
+    // was armed for the boundary never fires.
+    jest.setSystemTime(start.clone().add(1, 'day').add(9, 'hours').toDate());
+    expect(vm.periodText).toBe('uncategorized.periodToday');
+
+    window.dispatchEvent(new Event('focus'));
+    expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
+    wrapper.unmount();
+  });
+
+  test('a year-long current period does not fire its clock immediately', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-02-01T12:00:00').toDate());
+    const wrapper = mount({
+      periodLength: 'year',
+      timeperiod: { start: moment('2026-01-01T00:00:00').format(), length: [1, 'year'] },
+    });
+    const vm: any = wrapper.vm;
+    jest.advanceTimersByTime(1000);
+    expect(vm.periodText).toBe('uncategorized.periodThisYear');
+    wrapper.unmount();
+  });
+});
+
+describe('UncategorizedNotification during a refresh', () => {
+  const day = (date: string) => ({ start: `${date}T04:00:00+01:00`, length: [1, 'day'] });
+  const categories = (uncategorized: number, work: number) =>
+    [
+      { duration: uncategorized, data: { $category: ['Uncategorized'] } },
+      { duration: work, data: { $category: ['Work'] } },
+    ] as any;
+
+  test('stays while the same day loads again, then shows the new numbers', async () => {
+    const wrapper = mount({ periodLength: 'day', timeperiod: day('2026-12-01') });
+    const vm: any = wrapper.vm;
+    const store = useActivityStore();
+    expect(vm.isVisible).toBe(false);
+
+    store.category.top = categories(6000, 4000);
+    await vm.$nextTick();
+    expect(vm.isVisible).toBe(true);
+
+    store.category.top = null; // what a refresh does first
+    await vm.$nextTick();
+    expect(vm.isVisible).toBe(true);
+    expect(vm.ratio).toBeCloseTo(0.6);
+
+    store.category.top = categories(1000, 9000);
+    await vm.$nextTick();
+    expect(vm.isVisible).toBe(false);
+    wrapper.unmount();
+  });
+
+  test('does not carry the numbers over to another day', async () => {
+    const wrapper = mount({ periodLength: 'day', timeperiod: day('2026-12-01') });
+    const vm: any = wrapper.vm;
+    const store = useActivityStore();
+    store.category.top = categories(6000, 4000);
+    await vm.$nextTick();
+
+    await wrapper.setProps({ timeperiod: day('2026-12-02') });
+    store.category.top = null;
+    await vm.$nextTick();
+    expect(vm.isVisible).toBe(false);
+    wrapper.unmount();
+  });
+});

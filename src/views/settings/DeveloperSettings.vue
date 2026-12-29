@@ -28,12 +28,15 @@ div
 
   div.mt-3
     | {{ $t('settings.developer.commitHash') }} {{ COMMIT_HASH }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 
 <script lang="ts">
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 
 export default {
+  mixins: [settingsSave],
   data() {
     return {
       showSettings: false,
@@ -45,7 +48,7 @@ export default {
         return useSettingsStore().devmode;
       },
       set(devmode) {
-        useSettingsStore().update({ devmode });
+        this.saveSetting('devmode', devmode);
       },
     },
     requestTimeout: {
@@ -53,7 +56,7 @@ export default {
         return useSettingsStore().requestTimeout;
       },
       set(requestTimeout) {
-        useSettingsStore().update({ requestTimeout });
+        this.saveSetting('requestTimeout', requestTimeout);
       },
     },
     hideUnsupportedVisualizations: {
@@ -61,7 +64,7 @@ export default {
         return useSettingsStore().hideUnsupportedVisualizations;
       },
       set(hideUnsupportedVisualizations) {
-        useSettingsStore().update({ hideUnsupportedVisualizations });
+        this.saveSetting('hideUnsupportedVisualizations', hideUnsupportedVisualizations);
       },
     },
   },

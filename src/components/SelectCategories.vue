@@ -1,7 +1,7 @@
 <template lang="pug">
 // Based on https://bootstrap-vue.org/docs/components/form-tags#using-custom-form-components
 b-form-tags#tags-component-select(
-  v-model="value"
+  v-model="selectedTags"
   add-on-change
   no-outer-focus
 )
@@ -12,44 +12,69 @@ b-form-tags#tags-component-select(
       :disabled="disabled || options.length === 0"
       :options="options"
     )
-      template(#first)
+      template(v-slot:first="")
         // This is required to prevent bugs with Safari
         option(disabled value="") {{ $t('ui.selectCategories.chooseTag') }}
     ul.list-inline.d-inline-block.my-2(v-if="tags.length > 0")
       li.list-inline-item(v-for="tag in tags" :key="tag")
         b-form-tag(
           @remove="removeTag(tag)"
-          :title="tag"
+          :title="tagLabel(tag)"
           :disabled="disabled"
           variant="info"
         )
-          | {{ tag }}
+          | {{ tagLabel(tag) }}
 </template>
 
-<script lang="typescript">
-import { defineComponent } from 'vue';
+<script lang="ts">
+import _ from 'lodash';
+import { defineComponent, type PropType } from 'vue';
 import { useCategoryStore } from '~/stores/categories';
+import { categoryPathLabel } from '~/util/categoryLabels';
 
-const SEP = " > ";
+const SEP = ' > ';
+const UNCATEGORIZED = ['Uncategorized'];
 
 export default defineComponent({
-  data() {
-    return {
-      value: [],
-    };
+  props: {
+    modelValue: {
+      type: Array as PropType<string[][]>,
+      default: () => [],
+    },
+    // Offer Uncategorized even when it is not a configured category: events
+    // that match no rule are categorized as ['Uncategorized'].
+    includeUncategorized: {
+      type: Boolean,
+      default: false,
+    },
   },
-
   computed: {
+    // Bootstrap tags require strings; serialize paths, never their display labels.
+    selectedTags: {
+      get(): string[] {
+        return this.modelValue.map(path => JSON.stringify(path));
+      },
+      set(tags: string[]) {
+        this.$emit(
+          'update:modelValue',
+          tags.map(tag => JSON.parse(tag))
+        );
+      },
+    },
     options() {
-      const classes = useCategoryStore().classes;
-      return classes.map(category => category.name.join(SEP));
-    }
+      const names = useCategoryStore().classes.map(category => category.name);
+      if (this.includeUncategorized && !names.some(name => _.isEqual(name, UNCATEGORIZED))) {
+        names.push(UNCATEGORIZED);
+      }
+      return names.map(name => ({
+        value: JSON.stringify(name),
+        text: categoryPathLabel(name, SEP),
+      }));
+    },
   },
-
-  watch: {
-    value(val) {
-      const category_names = val.map(v => v.split(SEP))
-      this.$emit('update:modelValue', category_names);
+  methods: {
+    tagLabel(tag: string): string {
+      return categoryPathLabel(JSON.parse(tag), SEP);
     },
   },
 });

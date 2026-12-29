@@ -13,6 +13,10 @@ import {
   faAnglesUp,
   faArrowLeft,
   faArrowRight,
+  faArrowsLeftRight,
+  faBell,
+  faCaretDown,
+  faPause,
   faBars,
   faBug,
   faCalendar,
@@ -72,17 +76,26 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 
 // Regular icons
-import { faSquareMinus, faSquarePlus } from '@fortawesome/free-regular-svg-icons';
+import {
+  faCalendar as faCalendarRegular,
+  faSquareMinus,
+  faSquarePlus,
+} from '@fortawesome/free-regular-svg-icons';
 
 // Brand icons
 import { faGithub, faReddit, faTwitter } from '@fortawesome/free-brands-svg-icons';
 
 // Register all icons with the library
 library.add(
+  faCalendarRegular,
   faAnglesDown,
   faAnglesUp,
   faArrowLeft,
   faArrowRight,
+  faArrowsLeftRight,
+  faBell,
+  faCaretDown,
+  faPause,
   faBars,
   faBug,
   faCalendar,
@@ -152,6 +165,10 @@ const iconMap = {
   'angle-double-up': ['fas', 'angles-up'],
   'arrow-left': ['fas', 'arrow-left'],
   'arrow-right': ['fas', 'arrow-right'],
+  'arrows-alt-h': ['fas', 'arrows-left-right'],
+  bell: ['fas', 'bell'],
+  'caret-down': ['fas', 'caret-down'],
+  pause: ['fas', 'pause'],
   bars: ['fas', 'bars'],
   'brands/github': ['fab', 'github'],
   'brands/reddit': ['fab', 'reddit'],
@@ -197,6 +214,7 @@ const iconMap = {
   'project-diagram': ['fas', 'diagram-project'],
   question: ['fas', 'question'],
   'question-circle': ['fas', 'circle-question'],
+  'regular/calendar': ['far', 'calendar'],
   'regular/minus-square': ['far', 'square-minus'],
   'regular/plus-square': ['far', 'square-plus'],
   robot: ['fas', 'robot'],

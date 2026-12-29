@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import { shallowMount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import BucketComponent from '~/views/Bucket.vue';
 
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
@@ -49,6 +50,8 @@ function mountBucket(id): any {
         'input-timeinterval': InputTimeIntervalStub,
         'vis-timeline': true,
         'aw-eventlist': true,
+        'b-popover': true,
+        icon: true,
       },
       mocks: { friendlytime: v => v },
     },
@@ -79,6 +82,34 @@ describe('Bucket view', () => {
     expect(mockGetBucketWithEvents).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'aw-watcher-window_host' })
     );
+  });
+
+  test('keeps metadata compact, help on demand, and empty data hidden', async () => {
+    mockState.buckets = [{ ...knownBucket, data: {} }];
+    mockCountEvents.mockResolvedValue(0);
+    const wrapper = mountBucket(knownBucket.id);
+    await flush();
+
+    const helpButton = wrapper.find('#bucket-details-help');
+    expect(helpButton.attributes('type')).toBe('button');
+    expect(helpButton.attributes('aria-label')).toBe('More information');
+    const help = wrapper.find('b-popover-stub');
+    expect(help.attributes('target')).toBe('bucket-details-help');
+    expect(help.attributes('triggers')).toBe('hover focus click blur');
+    expect(help.find('a').attributes('href')).toContain('buckets-and-events.html');
+    expect(wrapper.findAll('th').map(row => row.text())).toEqual([
+      'Type:',
+      'Client:',
+      'Device:',
+      'Created:',
+      'Event count:',
+    ]);
+    expect(wrapper.findAll('tr').at(4).find('td').text()).toBe('0');
+
+    mockState.buckets = [{ ...knownBucket, data: { source: 'import' } }];
+    await nextTick();
+    expect(wrapper.findAll('tr').at(5).text()).toContain('import');
+    wrapper.unmount();
   });
 
   test('shows a count of 0 when aw-client returns the raw response', async () => {

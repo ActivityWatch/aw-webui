@@ -1,24 +1,77 @@
 import { isEqual } from 'lodash';
 import { setActivePinia, createPinia } from 'pinia';
 
+import { i18n } from '~/i18n';
 import { useCategoryStore } from '~/stores/categories';
-import { createMissingParents, defaultCategories, Category } from '~/util/classes';
+import {
+  createMissingParents,
+  defaultCategories,
+  Category,
+  Rule,
+  matchString,
+} from '~/util/classes';
 
 describe('categories store', () => {
   setActivePinia(createPinia());
   const categoryStore = useCategoryStore();
 
   beforeEach(() => {
+    // Node's navigator.language follows the OS, so a supported OS language
+    // (e.g. ko-KR) would otherwise translate the default category names.
+    i18n.global.locale.value = 'en';
     categoryStore.clearAll();
   });
 
-  test('loads default categories', () => {
+  test('category_select lists categories alphabetically', () => {
+    categoryStore.load(
+      ['Work', 'Admin', 'Media', 'Media > Games'].map(n => ({
+        name: n.split(' > '),
+        rule: { type: 'none' as const },
+      }))
+    );
+    expect(categoryStore.category_select(false).map(o => o.text)).toEqual([
+      'Admin',
+      'Media',
+      'Media > Games',
+      'Work',
+    ]);
+    // The meta entries stay first, ahead of the sorted categories.
+    expect(categoryStore.category_select(true).map(o => o.text)).toEqual([
+      'All',
+      'Uncategorized',
+      'Admin',
+      'Media',
+      'Media > Games',
+      'Work',
+    ]);
+  });
+
+  test('category_select lists Uncategorized once and translates default names', () => {
+    categoryStore.restoreDefaultClasses();
+    const isUncategorized = o => isEqual(o.value, ['Uncategorized']);
+    expect(categoryStore.category_select(true).filter(isUncategorized)).toHaveLength(1);
+    // Without the meta entries it is an ordinary category and stays listed.
+    expect(categoryStore.category_select(false).filter(isUncategorized)).toHaveLength(1);
+
+    i18n.global.setLocaleMessage('sv', { categoryNames: { work: 'Arbete' } });
+    i18n.global.locale.value = 'sv';
+    try {
+      expect(categoryStore.category_select(true)).toContainEqual({
+        text: 'Arbete',
+        value: ['Work'],
+      });
+    } finally {
+      i18n.global.locale.value = 'en';
+    }
+  });
+
+  test('loads default categories', async () => {
     // Load categories
     expect(categoryStore.classes).toHaveLength(0);
     categoryStore.restoreDefaultClasses();
 
     expect(categoryStore.classes_unsaved_changes).toBeTruthy();
-    categoryStore.save();
+    await categoryStore.save();
 
     expect(categoryStore.classes_unsaved_changes).toBeFalsy();
     expect(categoryStore.classes).not.toHaveLength(0);
@@ -204,6 +257,38 @@ describe('categories store', () => {
     expect(encoded).toEqual(42);
   });
 
+  test('score and color lookups keep a stored name that contains a literal %XX', () => {
+    // The stored name is already decoded; decoding it again would miss it.
+    categoryStore.load([
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales' },
+        data: { color: '#654321', score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_color(['Sales%20Q4'])).toEqual('#654321');
+  });
+
+  test('an exact stored name wins over its decoded form', () => {
+    categoryStore.load([
+      {
+        name: ['Sales Q4'],
+        rule: { type: 'regex', regex: 'sales q4' },
+        data: { score: 1 },
+      } as Category,
+      {
+        name: ['Sales%20Q4'],
+        rule: { type: 'regex', regex: 'sales%20q4' },
+        data: { score: 7 },
+      } as Category,
+    ]);
+
+    expect(categoryStore.get_category_score(['Sales%20Q4'])).toEqual(7);
+    expect(categoryStore.get_category_score(['Sales Q4'])).toEqual(1);
+  });
+
   test('addClass after clearAll assigns id 0, not NaN/null', () => {
     // Regression test for #427: _.max([]) returns undefined, so
     // `_.max(_.map(this.classes, 'id')) + 1` evaluated to NaN for an empty
@@ -229,7 +314,7 @@ describe('categories store', () => {
     expect(id).toBe(maxBefore + 1);
   });
 
-  test('import syncs classes into a primary set so save does not persist defaults', () => {
+  test('import syncs classes into a primary set so save does not persist defaults', async () => {
     categoryStore.category_sets = [];
     categoryStore.active_set_ids = ['default'];
     categoryStore.import([{ name: ['Work', 'Coding'], rule: { type: 'regex', regex: 'code' } }]);
@@ -239,7 +324,7 @@ describe('categories store', () => {
     const names = categoryStore.category_sets[0].categories.map(c => c.name);
     expect(names).toContainEqual(['Work']);
     expect(names).toContainEqual(['Work', 'Coding']);
-    categoryStore.save();
+    await categoryStore.save();
     expect(categoryStore.classes_unsaved_changes).toBeFalsy();
   });
 
@@ -274,6 +359,73 @@ describe('categories store', () => {
     categoryStore.switchToSet('setA');
 
     expect(categoryStore.classes_unsaved_changes).toBe(false);
+  });
+
+  test('removing a parent also removes its descendants (#1483)', () => {
+    categoryStore.load([
+      { name: ['Work'], rule: { type: 'regex', regex: 'work' } },
+      { name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+      { name: ['Work', 'Code', 'Python'], rule: { type: 'regex', regex: 'python' } },
+      { name: ['Workshop'], rule: { type: 'regex', regex: 'workshop' } },
+      { name: ['Media'], rule: { type: 'regex', regex: 'media' } },
+    ]);
+    const workId = categoryStore.get_category(['Work']).id;
+    categoryStore.removeClass(workId);
+
+    expect(categoryStore.classes.map(c => c.name)).toEqual([['Workshop'], ['Media']]);
+    const work = categoryStore.classes_hierarchy.find(c => isEqual(c.name, ['Work']));
+    expect(work).toBeUndefined();
+  });
+
+  test('removing a leaf does not remove its parent or siblings', () => {
+    categoryStore.load([
+      { name: ['Work'], rule: { type: 'regex', regex: 'work' } },
+      { name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+      { name: ['Work', 'Email'], rule: { type: 'regex', regex: 'mail' } },
+    ]);
+    categoryStore.removeClass(categoryStore.get_category(['Work', 'Code']).id);
+
+    expect(categoryStore.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Email']]);
+  });
+
+  test('removeClass with cascade=false keeps descendants (draft cleanup)', () => {
+    // 'Work' is only implied by 'Work > Code' (no explicit entry), like the
+    // CategoryBuilder's rule suggestions for a word that is already a parent.
+    categoryStore.classes = [
+      { id: 0, name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+    ];
+    const draftId = categoryStore.addClass({
+      name: ['Work'],
+      rule: { type: 'regex', regex: 'Work' },
+    });
+    categoryStore.removeClass(draftId, false);
+
+    expect(categoryStore.classes.map(c => c.name)).toEqual([['Work', 'Code']]);
+  });
+
+  test('removing one of two same-named entries keeps the subtree', () => {
+    // A draft named like an existing category, or an override next to its
+    // merged copy: the other 'Work' keeps the subtree's parent alive.
+    categoryStore.classes = [
+      { id: 0, name: ['Work'], rule: { type: 'regex', regex: 'work' } },
+      { id: 1, name: ['Work'], rule: { type: 'regex', regex: 'draft' } },
+      { id: 2, name: ['Work', 'Code'], rule: { type: 'regex', regex: 'code' } },
+    ];
+    expect(categoryStore.removal_descendants(1)).toEqual([]);
+    categoryStore.removeClass(1);
+
+    expect(categoryStore.classes.map(c => c.id)).toEqual([0, 2]);
+    // Now the only 'Work' goes, and the subtree with it.
+    expect(categoryStore.removal_descendants(0).map(c => c.id)).toEqual([2]);
+  });
+
+  test('get_category_by_id does not throw for a missing id (#1483)', () => {
+    categoryStore.load([{ name: ['Work'], rule: { type: 'none' } }]);
+    expect(() => categoryStore.get_category_by_id(undefined as unknown as number)).not.toThrow();
+    expect(categoryStore.get_category_by_id(undefined as unknown as number).name).toEqual([
+      'Uncategorized',
+    ]);
+    expect(categoryStore.get_category_by_id(999999).name).toEqual(['Uncategorized']);
   });
 });
 
@@ -524,5 +676,51 @@ describe('import add-on-top via setActiveSets', () => {
     expect(store.active_set_ids).toEqual(['mine', 'shared']);
     store.discardChanges();
     expect(store.get_category(['Dev'])?.rule.regex).toBe('editor');
+  });
+});
+
+describe('categories store: append rule', () => {
+  test.each<Rule>([
+    { type: 'none' },
+    { type: null },
+    { type: 'regex', regex: '' },
+    { type: 'regex', regex: 'browser' },
+  ])('appends a first or additional pattern to %j without matching unrelated titles', rule => {
+    const store = useCategoryStore(createPinia());
+    store.load([{ name: ['Work'], rule }]);
+
+    store.appendClassRule(store.classes[0].id, 'editor\\.exe');
+
+    expect(matchString('editor.exe', store.classes)?.name).toEqual(['Work']);
+    expect(matchString('totally unrelated', store.classes)).toBeNull();
+    expect(matchString('editorXexe', store.classes)).toBeNull();
+    if (rule.regex === 'browser') {
+      expect(matchString('browser', store.classes)?.name).toEqual(['Work']);
+    }
+    expect(store.classes_unsaved_changes).toBe(true);
+    expect(store.classes_for_query[0][1]).toEqual(store.classes[0].rule);
+  });
+
+  test.each([false, true])('retains rule options including ignore_case=%s', ignore_case => {
+    const store = useCategoryStore(createPinia());
+    const options = { ignore_case, select_keys: ['title'], priority: 7, weight: 3 };
+    store.load([{ name: ['Work'], rule: { type: 'regex', regex: '', ...options } }]);
+
+    store.appendClassRule(store.classes[0].id, 'editor');
+
+    expect(store.classes[0].rule).toEqual({ type: 'regex', regex: 'editor', ...options });
+    expect(Boolean(matchString('EDITOR', store.classes))).toBe(ignore_case);
+    expect(matchString('totally unrelated', store.classes)).toBeNull();
+  });
+
+  test.each([' ', 'browser|', '|browser', '.*'])('preserves authored nonempty regex %j', regex => {
+    const store = useCategoryStore(createPinia());
+    store.load([{ name: ['Work'], rule: { type: 'regex', regex } }]);
+
+    store.appendClassRule(store.classes[0].id, 'editor');
+
+    expect(store.classes[0].rule.regex).toBe(regex + '|editor');
+    expect(matchString('editor', store.classes)?.name).toEqual(['Work']);
+    expect(matchString('totally unrelated', store.classes)?.name).toEqual(['Work']);
   });
 });

@@ -1,6 +1,8 @@
 import _ from 'lodash';
 import { IEvent } from './interfaces';
+import { RenameStep, saveRenamedPaths } from '~/util/categoryRenames';
 import { useSettingsStore } from '~/stores/settings';
+import { getClient } from '~/util/awclient';
 import { getPresetCategorySets } from '~/util/presetCategories';
 
 const level_sep = '>';
@@ -21,6 +23,20 @@ export interface Rule {
   weight?: number;
   /** When set, only these event.data keys are tested. Absent = all string fields. */
   select_keys?: string[];
+  /**
+   * One pattern per event.data key, all of which have to match. `regex` is then empty and
+   * `select_keys` absent; the servers reject the combination.
+   */
+  fields?: Record<string, string>;
+}
+
+/** The usable part of a rule's `fields`: named, non-empty text patterns. Undefined if none. */
+export function normalizeRuleFields(fields: unknown): Record<string, string> | undefined {
+  if (!_.isPlainObject(fields)) return undefined;
+  const entries = Object.entries(fields as Record<string, unknown>).filter(
+    ([key, pattern]) => key && typeof pattern === 'string' && pattern
+  );
+  return entries.length > 0 ? (Object.fromEntries(entries) as Record<string, string>) : undefined;
 }
 
 /** Drop empty/invalid select_keys so the rust parser never sees `[]`. */
@@ -101,21 +117,34 @@ const LEGACY_DEFAULT_COLORS = new Map<string, string>([
 export const defaultCategories: Category[] = [
   {
     name: ['Work'],
-    rule: { type: 'regex', regex: 'Google Docs|libreoffice|ReText' },
+    rule: {
+      type: 'regex',
+      regex:
+        'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian|Microsoft Word|WINWORD|Microsoft Excel|EXCEL\\.EXE|PowerPoint|POWERPNT|Adobe Acrobat|^Acrobat( Reader|\\.exe)?$|AcroRd|Zotero|^Notion(\\.exe)?$',
+    },
     data: { color: '#4ADE80', score: 10 },
   },
   {
     name: ['Work', 'Programming'],
     rule: {
       type: 'regex',
-      regex: 'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite',
+      // Word boundaries, so that vimeo.com is not Vim (and, below, "law-abiding" not ActivityWatch).
+      regex:
+        'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc|diff|tutor)?\\b|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code|^(Windows)?Terminal(\\.exe)?$|^kitty$|Alacritty|alacritty|WezTerm|wezterm|JetBrains|jetbrains|PyCharm|pycharm|IntelliJ|^idea(64)?\\.exe$|WebStorm|webstorm|DBeaver|dbeaver|^[Pp]ostman(\\.exe)?$',
     },
   },
   {
     name: ['Work', 'Programming', 'ActivityWatch'],
-    rule: { type: 'regex', regex: 'ActivityWatch|aw-', ignore_case: true },
+    rule: { type: 'regex', regex: 'ActivityWatch|\\baw-', ignore_case: true },
   },
-  { name: ['Work', 'Image'], rule: { type: 'regex', regex: 'GIMP|Inkscape' } },
+  {
+    name: ['Work', 'Image'],
+    rule: {
+      type: 'regex',
+      regex:
+        'GIMP|Inkscape|^Figma(\\.exe)?$|– Figma|^(Adobe )?(Photoshop|Illustrator)( \\d+|\\.exe)?$',
+    },
+  },
   { name: ['Work', 'Video'], rule: { type: 'regex', regex: 'Kdenlive' } },
   { name: ['Work', 'Audio'], rule: { type: 'regex', regex: 'Audacity' } },
   { name: ['Work', '3D'], rule: { type: 'regex', regex: 'Blender' } },
@@ -131,14 +160,14 @@ export const defaultCategories: Category[] = [
   },
   {
     name: ['Media', 'Video'],
-    rule: { type: 'regex', regex: 'YouTube|Plex|VLC' },
+    rule: { type: 'regex', regex: 'YouTube|Plex|VLC|Netflix' },
     data: { color: '#F87171' },
   },
   {
     name: ['Media', 'Social Media'],
     rule: {
       type: 'regex',
-      regex: 'reddit|Facebook|Twitter|Instagram|devRant',
+      regex: 'reddit|Facebook|Twitter|Instagram|devRant|LinkedIn|Hacker News',
       ignore_case: true,
     },
     data: { color: '#FACC15' },
@@ -147,7 +176,7 @@ export const defaultCategories: Category[] = [
     name: ['Media', 'Music'],
     rule: {
       type: 'regex',
-      regex: 'Spotify|Deezer',
+      regex: 'Spotify|Deezer|Amazon Music',
       ignore_case: true,
     },
     data: { color: '#A3E635' },
@@ -162,12 +191,69 @@ export const defaultCategories: Category[] = [
     rule: {
       type: 'regex',
       regex:
-        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost',
+        'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$|^(Zoom|zoom\\.us|Zoom\\.exe|zoom)$|Zoom Workplace|Microsoft Teams',
     },
   },
-  { name: ['Comms', 'Email'], rule: { type: 'regex', regex: 'Gmail|Thunderbird|mutt|alpine' } },
+  {
+    name: ['Comms', 'Email'],
+    rule: { type: 'regex', regex: 'Gmail|Thunderbird|mutt|alpine|Superhuman' },
+  },
   { name: ['Uncategorized'], rule: { type: null }, data: { color: COLOR_UNCAT } },
 ];
+
+// The defaults as shipped before adding common office, design, terminal, and
+// meeting apps. Only used to recognize untouched saved defaults.
+const PRE_OFFICE_DESIGN_RULES = new Map<string, string>([
+  ['Work', 'Google Docs|Google Sheets|libreoffice|ReText|TextEdit|^Pages$|Obsidian'],
+  [
+    'Work>Programming',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim(rc|diff|tutor)?\\b|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+  ],
+  ['Work>Image', 'GIMP|Inkscape'],
+  ['Media>Video', 'YouTube|Plex|VLC'],
+  [
+    'Comms>IM',
+    'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost|^Texts$',
+  ],
+]);
+const preOfficeDesignDefaults = defaultCategories.map(cat => {
+  const regex = PRE_OFFICE_DESIGN_RULES.get(cat.name.join('>'));
+  return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
+});
+
+// The defaults as shipped before `vim` and `aw-` got word boundaries. Used to
+// recognize untouched saved defaults, and to repair saved copies of these two
+// rules (see migrateLegacyDefaults).
+const PRE_WORD_BOUNDARY_RULES = new Map<string, string>([
+  [
+    'Work>Programming',
+    'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|^kate$|Ghidra|Scite|iTerm|Visual Studio Code',
+  ],
+  ['Work>Programming>ActivityWatch', 'ActivityWatch|aw-'],
+]);
+const preWordBoundaryDefaults = preOfficeDesignDefaults.map(cat => {
+  const regex = PRE_WORD_BOUNDARY_RULES.get(cat.name.join('>'));
+  return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
+});
+
+// First-run settings saves persisted these exact rules before #495. Recognize
+// the complete old taxonomy for preset activation, without rewriting user data
+// or accepting arbitrary edits as defaults.
+const PRE_COMMON_APP_RULES = new Map<string, string>([
+  ['Work', 'Google Docs|libreoffice|ReText'],
+  ['Work>Programming', 'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite'],
+  ['Media>Social Media', 'reddit|Facebook|Twitter|Instagram|devRant'],
+  ['Media>Music', 'Spotify|Deezer'],
+  [
+    'Comms>IM',
+    'Messenger|Telegram|Signal|WhatsApp|Rambox|Slack|Riot|Element|Discord|Nheko|NeoChat|Mattermost',
+  ],
+  ['Comms>Email', 'Gmail|Thunderbird|mutt|alpine'],
+]);
+const preCommonAppCategories = preWordBoundaryDefaults.map(cat => {
+  const regex = PRE_COMMON_APP_RULES.get(cat.name.join('>'));
+  return regex === undefined ? cat : { ...cat, rule: { ...cat.rule, regex } };
+});
 
 /**
  * The categories a set starts out with — what "restore defaults" restores.
@@ -203,18 +289,23 @@ export function annotate(c: Category) {
   return c;
 }
 
+/** Only rule-less parents without stored metadata may be replaced by a move. */
+export function isEmptyCategoryParent(c: Category): boolean {
+  return c.rule.type === null && Object.values(c.data || {}).every(v => v == null);
+}
+
 export function createMissingParents(classes: Category[]): Category[] {
   // Creates parents for categories that are missing theirs (implicit parents)
   classes = _.cloneDeep(classes);
   classes = classes.slice().map(c => annotate(c));
-  const all_full_names = new Set(classes.map(c => c.name.join(level_sep)));
+  const all_full_names = new Set(classes.map(c => JSON.stringify(c.name)));
 
   function _createMissing(children: Category[]) {
     children
       .map(c => c.parent)
       .filter(p => !!p)
       .map(p => {
-        const name = p.join(level_sep);
+        const name = JSON.stringify(p);
         if (p && !all_full_names.has(name)) {
           const new_parent = annotate({ name: p, rule: { type: null } });
           //console.log('Creating missing parent:', new_parent);
@@ -291,21 +382,130 @@ export function cleanCategory(cat: Category): Category {
     } else {
       delete cat.rule.select_keys;
     }
+    if (!cat.rule.fields) delete cat.rule.fields;
   }
   return cat;
+}
+
+const isDamaged = (c: Category) => Array.isArray(c?.name) && c.name.some(s => s == null);
+const named = (path: string[]) => path.filter(s => s != null);
+// Neither a name of its own nor a pattern: nothing to keep
+const isEmpty = (c: Category) => c.name[c.name.length - 1] == null && !c.rule?.regex;
+
+// The new name for each damaged one, keyed by the old one
+function repairedNames(categories: Category[], hidden: string[]): Map<string, string[]> {
+  const taken = new Set([
+    ...categories.filter(c => !isDamaged(c)).map(c => JSON.stringify(c?.name)),
+    ...hidden,
+  ]);
+  const renames = new Map<string, string[]>();
+  // Parents first, so that their subcategories can follow them
+  const damaged = categories
+    .filter(c => isDamaged(c) && !isEmpty(c))
+    .sort((a, b) => a.name.length - b.name.length);
+
+  for (const { name } of damaged) {
+    const key = JSON.stringify(name);
+    if (renames.has(key)) continue;
+    let path = named(name);
+    for (let n = name.length - 1; n > 0; n--) {
+      const renamed = renames.get(JSON.stringify(name.slice(0, n)));
+      // A parent without a name of its own was not really a parent
+      if (renamed && name[n - 1] != null) {
+        path = [...renamed, ...named(name.slice(n))];
+        break;
+      }
+    }
+    if (name[name.length - 1] == null) path.push('Unnamed');
+    // Sets are merged by name and the first one wins, so a repaired name must
+    // not hide a category that the user has created again in the meantime.
+    const leaf = path[path.length - 1];
+    let unique = path;
+    for (let i = 2; taken.has(JSON.stringify(unique)); i++) {
+      unique = [...path.slice(0, -1), `${leaf} (${i})`];
+    }
+    taken.add(JSON.stringify(unique));
+    renames.set(key, unique);
+  }
+  return renames;
+}
+
+/**
+ * Repair what an earlier category editor saved (activitywatch#1355): names with
+ * `null` in them, such as `[null, "Programming"]`, and rules without a type.
+ * The servers read that `null` as an unknown variable, aw-server-rust also
+ * refuses the untyped rule, and either one fails the whole query, so a single
+ * such category empties Activity, Timeline and Trends.
+ *
+ * A category without a name of its own is dropped, unless it has a pattern to
+ * keep; then it is called "Unnamed".
+ * All sets are repaired together, so that they agree on the new names, and a
+ * category that was deleted from the merged view stays deleted. `classes` is a
+ * copy of that view, saved separately: it gets the names that the sets got, but
+ * its own names are not taken for the sets.
+ * Settings that are not there stay absent.
+ */
+export function repairCategorySettings<T extends Record<string, any>>(settings: T): T {
+  const classes: Category[] | undefined = Array.isArray(settings.classes)
+    ? settings.classes
+    : undefined;
+  const sets: CategorySet[] | undefined = Array.isArray(settings.category_sets)
+    ? settings.category_sets
+    : undefined;
+  const presets = getPresetCategorySets().flatMap(set => set.categories);
+
+  const repair = (categories: Category[], renames: Map<string, string[]>) =>
+    categories.flatMap(c => {
+      if (c?.rule && c.rule.type === undefined) {
+        c = { ...c, rule: { ...c.rule, type: c.rule.regex ? 'regex' : 'none' } };
+      }
+      if (!isDamaged(c)) return [c];
+      return isEmpty(c) ? [] : [{ ...c, name: renames.get(JSON.stringify(c.name)) }];
+    });
+
+  const repaired: Record<string, any> = { ...settings };
+  const setRenames = repairedNames(
+    [
+      ...(sets || []).flatMap(set => (Array.isArray(set.categories) ? set.categories : [])),
+      ...presets,
+    ],
+    (sets || []).flatMap(set => set.tombstones || [])
+  );
+  if (classes) {
+    const renames = new Map([...repairedNames([...classes, ...presets], []), ...setRenames]);
+    repaired.classes = repair(classes, renames);
+  }
+  if (sets) {
+    repaired.category_sets = sets.map(set => {
+      if (!Array.isArray(set.categories)) return set;
+      const fixed = { ...set, categories: repair(set.categories, setRenames) };
+      if (set.tombstones) {
+        fixed.tombstones = set.tombstones.map(key =>
+          setRenames.has(key) ? JSON.stringify(setRenames.get(key)) : key
+        );
+      }
+      return fixed;
+    });
+  }
+  return repaired as T;
 }
 
 export function loadClasses(): Category[] {
   const settingsStore = useSettingsStore();
   const classes = settingsStore.classes;
-  return classes ? migrateLegacyDefaultColors(classes) : classes;
+  return classes ? migrateLegacyDefaults(classes) : classes;
 }
 
 /**
  * Persist category sets and active set IDs to the settings store.
- * Also updates the legacy `classes` field for backwards compatibility with external readers.
+ * Also updates the legacy `classes` field for backwards compatibility with external readers,
+ * and then the settings that refer to a category in `renames` by its old path.
  */
-export function saveCategories(sets: CategorySet[], activeIds: string[]) {
+export async function saveCategories(
+  sets: CategorySet[],
+  activeIds: string[],
+  renames: RenameStep[] = []
+) {
   if (areWeTesting()) {
     console.log('Not saving categories in test mode');
     return;
@@ -317,11 +517,44 @@ export function saveCategories(sets: CategorySet[], activeIds: string[]) {
     .map(id => sets.find(s => s.id === id))
     .filter((s): s is CategorySet => !!s);
   const effectiveClasses = mergeCategorySets(orderedSets).map(cleanCategory);
-  return settingsStore.update({
-    category_sets: cleanSets,
-    active_set_ids: activeIds,
-    classes: effectiveClasses,
-  });
+  // settingsStore.update patches its state before persisting. On rejection the
+  // settings store must not keep the draft, or the category store's Reset would
+  // reload it as if it had been saved.
+  const confirmed = JSON.parse(
+    JSON.stringify({
+      category_sets: settingsStore.category_sets,
+      active_set_ids: settingsStore.active_set_ids,
+      classes: settingsStore.classes,
+    })
+  );
+  try {
+    await settingsStore.update({
+      category_sets: cleanSets,
+      active_set_ids: activeIds,
+      classes: effectiveClasses,
+    });
+  } catch (error) {
+    // Put the confirmed copy back at once, so nothing reads the draft while the
+    // server is asked. save() writes each key separately, so the rejection may
+    // come after some of them were written: then show what the server holds for
+    // these three fields (also keeping a concurrent write that succeeded). Other
+    // settings are left alone, e.g. a rejected preference kept for a retry.
+    const keys = ['category_sets', 'active_set_ids', 'classes'] as const;
+    for (const key of keys) settingsStore[key] = confirmed[key];
+    try {
+      const server = repairCategorySettings(await getClient().get_settings());
+      for (const key of keys) {
+        if (server[key] === undefined) continue;
+        settingsStore[key] = server[key];
+        // As load() would: a stored value is not the shipped preset any more.
+        if (!settingsStore._storedKeys.includes(key)) settingsStore._storedKeys.push(key);
+      }
+    } catch (reloadError) {
+      console.warn('Could not reload settings after a rejected category save', reloadError);
+    }
+    throw error;
+  }
+  if (renames.length > 0) await saveRenamedPaths(renames);
 }
 
 /**
@@ -343,6 +576,7 @@ function ruleSignature(c: Category): string {
     c.rule?.type === 'regex' ? c.rule?.regex ?? null : null,
     Boolean(c.rule?.ignore_case),
     c.rule?.select_keys ?? null,
+    c.rule?.fields ?? null,
     c.rule?.priority ?? c.rule?.weight ?? null,
   ]);
 }
@@ -365,6 +599,36 @@ export function migrateLegacyDefaultColors(classes: Category[]): Category[] {
     const ref = defaultCategories.find(d => categoryNameKey(d) === categoryNameKey(c));
     const color = ref && categoryColor(ref);
     return color ? { ...c, data: { ...c.data, color } } : c;
+  });
+}
+
+// The programming rule as shipped before Kate became a whole-field match, and
+// before iTerm and Visual Studio Code were added.
+const OLDER_PROGRAMMING_RULES = [
+  'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code',
+  'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite',
+];
+// Stored regex -> the same regex with whole-word `vim` and `aw-`.
+const WORD_BOUNDARY_REPAIRS = new Map<string, string>(
+  [...PRE_WORD_BOUNDARY_RULES.values(), ...OLDER_PROGRAMMING_RULES].map(regex => [
+    regex,
+    regex.replace('|vim|', '|vim(rc|diff|tutor)?\\b|').replace('|aw-', '|\\baw-'),
+  ])
+);
+
+/**
+ * Bring stored copies of old install defaults up to date when they are loaded:
+ * the colors (see migrateLegacyDefaultColors), and the `vim` and `aw-` rules,
+ * which also matched inside other words (vimeo.com, "law-abiding").
+ *
+ * Saving any category stores all of them, so most people with categories of
+ * their own have these two rules stored without ever having touched them. Only
+ * an exact copy is replaced; a rule the user edited is kept as it is.
+ */
+export function migrateLegacyDefaults(classes: Category[]): Category[] {
+  return migrateLegacyDefaultColors(classes).map(c => {
+    const regex = c.rule?.type === 'regex' && WORD_BOUNDARY_REPAIRS.get(c.rule.regex);
+    return regex ? { ...c, rule: { ...c.rule, regex } } : c;
   });
 }
 
@@ -415,11 +679,30 @@ function matchesInstallDefault(
   return true;
 }
 
+// Retain the install-default signature from before the Kate whole-field fix.
+// This is only a detection reference; persisted rules are never rewritten.
+const preKateFixDefaults: Category[] = preWordBoundaryDefaults.map(c =>
+  categoryNameKey(c) === 'Work>Programming'
+    ? {
+        ...c,
+        rule: {
+          ...c.rule,
+          regex:
+            'GitHub|Stack Overflow|BitBucket|Gitlab|vim|Spyder|kate|Ghidra|Scite|iTerm|Visual Studio Code',
+        },
+      }
+    : c
+);
+
 export function classesLookUnconfigured(classes: Category[] | undefined | null): boolean {
   // Empty array is a deliberate "no categories" save, not an install default.
   if (classes == null) return true;
   if (classes.length === 0) return false;
   if (matchesInstallDefault(classes, defaultCategories, true)) return true;
+  if (matchesInstallDefault(classes, preOfficeDesignDefaults, true)) return true;
+  if (matchesInstallDefault(classes, preWordBoundaryDefaults, true)) return true;
+  if (matchesInstallDefault(classes, preCommonAppCategories, true)) return true;
+  if (matchesInstallDefault(classes, preKateFixDefaults, true)) return true;
   return getPresetCategorySets().some(p => matchesInstallDefault(classes, p.categories));
 }
 
@@ -455,7 +738,7 @@ export function loadCategories(): { sets: CategorySet[]; activeIds: string[] } {
     !classesLookUnconfigured(settingsStore.classes);
 
   if (storedOwnSets) {
-    sets = storedSets.map(s => ({ ...s, categories: migrateLegacyDefaultColors(s.categories) }));
+    sets = storedSets.map(s => ({ ...s, categories: migrateLegacyDefaults(s.categories) }));
     activeIds =
       storedActiveIds && storedActiveIds.length > 0 ? [...storedActiveIds] : [storedSets[0].id];
   } else if (presets.length > 0 && !storedCustomClasses) {
@@ -474,7 +757,7 @@ export function loadCategories(): { sets: CategorySet[]; activeIds: string[] } {
   } else {
     // Migration path: no sets defined yet — wrap the existing flat classes into a "default" set
     const legacyClasses = settingsStore.classes || defaultCategories;
-    sets = [{ id: DEFAULT_SET_ID, categories: migrateLegacyDefaultColors(legacyClasses) }];
+    sets = [{ id: DEFAULT_SET_ID, categories: migrateLegacyDefaults(legacyClasses) }];
     activeIds = [DEFAULT_SET_ID];
   }
 
@@ -498,16 +781,21 @@ export function loadCategories(): { sets: CategorySet[]; activeIds: string[] } {
   return { sets, activeIds };
 }
 
+/** Rank of a category without an explicit priority: 10 per level of depth. */
+export function defaultCategoryRank(depth: number): number {
+  return depth * 10;
+}
+
 function categoryRank(category: Category): number {
   const explicit = category.rule.priority ?? category.rule.weight;
   if (typeof explicit === 'number' && Number.isInteger(explicit)) {
     return explicit;
   }
-  return category.name.length * 10;
+  return defaultCategoryRank(category.name.length);
 }
 
 /**
- * True if the category has a regex rule that can actually match.
+ * True if the category has a regex rule that can actually match: a pattern, or `fields`.
  *
  * A blank regex would match every string, so it is treated as "no rule", the
  * same as aw-core's server-side categorize() does. Without this, views that
@@ -516,7 +804,132 @@ function categoryRank(category: Category): number {
  * Timeline, Top Categories) ignore it (#382).
  */
 export function hasMatchableRegex(c: Category): boolean {
-  return c.rule.type == 'regex' && !!c.rule.regex;
+  return c.rule.type == 'regex' && (!!c.rule.regex || !!normalizeRuleFields(c.rule.fields));
+}
+
+/**
+ * True if the regex rule's pattern, or each of its `fields`, can be compiled at all (#1482).
+ *
+ * aw-server rejects the whole categorize query with HTTP 400 when one rule's
+ * regex does not compile, so a single malformed rule that an import or an old
+ * save left behind breaks every categorized view. The servers (Rust `regex`,
+ * Python `re`) accept some syntax JS does not, and those rules must keep
+ * reaching the server. Before compiling, the pattern is rewritten into JS
+ * syntax for this check only (the stored rule is never changed):
+ *  - comment groups `(?#...)` are dropped;
+ *  - standalone flag groups anywhere, e.g. `(?i)`, `(?-i)`, `(?i-s)`, `(?i)(?m)`;
+ *  - scoped flag groups `(?i:x)` become `(?:x)`;
+ *  - Python named groups `(?P<n>x)` and `(?P=n)` become `(?<n>x)` and `\k<n>`;
+ *  - atomic groups `(?>x)` become `(?:x)`;
+ *  - possessive quantifiers such as `++` and `*+` become greedy ones.
+ * A pattern that turns on verbose mode (`x`) cannot be checked this way, since
+ * its comments and whitespace are ignored by the server but not by JS, so it is
+ * left for the server to judge. Other differences (e.g. Rust rejecting
+ * lookahead that JS accepts) are not detected.
+ */
+function rewriteRegexForJs(pattern: string): string | null {
+  let out = '';
+  let inCharClass = false;
+  let classStart = -1;
+  let i = 0;
+
+  while (i < pattern.length) {
+    const ch = pattern[i];
+    if (ch === '\\') {
+      // Preserve escape pairs verbatim so escaped `(` or quantifiers are not
+      // mistaken for server-only group openers or possessive quantifiers.
+      out += pattern.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+
+    if (inCharClass) {
+      out += ch;
+      if (ch === ']' && i > classStart) {
+        inCharClass = false;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (ch === '[') {
+      inCharClass = true;
+      classStart = pattern[i + 1] === '^' ? i + 2 : i + 1;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '(' && pattern[i + 1] === '?') {
+      const rest = pattern.slice(i);
+      // Verbose mode (`x`) and conditional groups have no JS equivalent: let the server decide.
+      if (/^\(\?[a-wyzA-Z]*x[a-zA-Z-]*[:)]/.test(rest) || rest.startsWith('(?(')) {
+        return null;
+      }
+      const comment = rest.match(/^\(\?#[^)]*\)/);
+      if (comment) {
+        i += comment[0].length;
+        continue;
+      }
+      const standaloneFlags = rest.match(/^\(\?(?:[a-zA-Z]+(?:-[a-zA-Z]+)?|-[a-zA-Z]+)\)/);
+      if (standaloneFlags) {
+        i += standaloneFlags[0].length;
+        continue;
+      }
+      const scopedFlags = rest.match(/^\(\?[a-zA-Z]*(?:-[a-zA-Z]+)?:/);
+      if (scopedFlags) {
+        out += '(?:';
+        i += scopedFlags[0].length;
+        continue;
+      }
+      const pyNamedGroup = rest.match(/^\(\?P<([A-Za-z_]\w*)>/);
+      if (pyNamedGroup) {
+        out += `(?<${pyNamedGroup[1]}>`;
+        i += pyNamedGroup[0].length;
+        continue;
+      }
+      const pyBackref = rest.match(/^\(\?P=([A-Za-z_]\w*)\)/);
+      if (pyBackref) {
+        out += `\\k<${pyBackref[1]}>`;
+        i += pyBackref[0].length;
+        continue;
+      }
+      if (rest.startsWith('(?>')) {
+        out += '(?:';
+        i += 3;
+        continue;
+      }
+    }
+
+    if ((ch === '*' || ch === '+' || ch === '?' || ch === '}') && pattern[i + 1] === '+') {
+      out += ch;
+      i += 2;
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
+export function hasCompilableRegex(c: Category): boolean {
+  if (c.rule.type != 'regex') return true;
+  return [c.rule.regex, ...Object.values(normalizeRuleFields(c.rule.fields) ?? {})].every(
+    pattern => !pattern || compiles(pattern)
+  );
+}
+
+function compiles(pattern: string): boolean {
+  const jsPattern = rewriteRegexForJs(pattern);
+  if (jsPattern === null) return true;
+  try {
+    new RegExp(jsPattern);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function pickHighestRanked(categories: Category[]) {
@@ -524,16 +937,42 @@ function pickHighestRanked(categories: Category[]) {
 }
 
 // Rules can be edited in place by the category editor, so a cached regex is
-// only reused while the rule's pattern and flags are unchanged.
-const regexCache = new WeakMap<Rule, { source: string; flags: string; re: RegExp }>();
-function ruleRegExp(rule: Rule): RegExp {
+// only reused while the pattern and the rule's flags are unchanged.
+const regexCache = new WeakMap<Rule, { flags: string; compiled: Map<string, RegExp | null> }>();
+// Returns null for a pattern JS cannot compile (e.g. a server-valid `(?i)x` or an
+// unclosed `[` that an import accepted). Such a rule never matches, instead of
+// throwing out of every colouring/filtering call for every event (#1405).
+function ruleRegExp(rule: Rule, source: string): RegExp | null {
   // using 'm' flag to make `$` and `^` in rules work
   const flags = (rule.ignore_case ? 'i' : '') + 'm';
-  const cached = regexCache.get(rule);
-  if (cached && cached.source === rule.regex && cached.flags === flags) return cached.re;
-  const re = new RegExp(rule.regex, flags);
-  regexCache.set(rule, { source: rule.regex, flags, re });
+  let cached = regexCache.get(rule);
+  if (!cached || cached.flags !== flags) {
+    cached = { flags, compiled: new Map() };
+    regexCache.set(rule, cached);
+  }
+  let re = cached.compiled.get(source);
+  if (re === undefined) {
+    try {
+      re = new RegExp(source, flags);
+    } catch (e) {
+      console.warn(`Skipping category rule with an uncompilable regex: ${source}`, e);
+      re = null;
+    }
+    cached.compiled.set(source, re);
+  }
   return re;
+}
+
+// Whether an event satisfies a `fields` rule: every named field is text and matches its pattern.
+function fieldsMatch(rule: Rule, data: IEvent['data']): boolean {
+  const { regex, select_keys, fields } = rule;
+  // The servers match nothing for a rule that mixes the two forms or has an unusable entry.
+  const usable = normalizeRuleFields(fields);
+  if (regex || select_keys?.length || !usable || !_.isEqual(usable, fields)) return false;
+  return Object.entries(usable).every(([key, pattern]) => {
+    const value = data[key];
+    return typeof value === 'string' && !!ruleRegExp(rule, pattern)?.test(value);
+  });
 }
 
 export function matchString(
@@ -548,14 +987,13 @@ export function matchString(
     categories = loadClasses();
   }
 
-  // Compile regexes
-  const regexes: [Category, RegExp][] = categories.filter(hasMatchableRegex).map(c => {
-    return [c, ruleRegExp(c.rule)];
-  });
-
   // Find the matching category.
   // If several categories match, explicit priority wins; otherwise depth wins.
-  const matchingCats: [Category, RegExp][] = regexes.filter(([category, re]) => {
+  const matchingCats = categories.filter(hasMatchableRegex).filter(category => {
+    // Without the event there is no telling which field `str` came from.
+    if (category.rule.fields) return !!event && fieldsMatch(category.rule, event.data);
+    const re = ruleRegExp(category.rule, category.rule.regex);
+    if (!re) return false;
     const selectKeys = normalizeSelectKeys(category.rule.select_keys);
     if (event && selectKeys) {
       return selectKeys.some(key => {
@@ -566,7 +1004,7 @@ export function matchString(
     return re.test(str);
   });
   if (matchingCats.length > 0) {
-    return pickHighestRanked(matchingCats.map(c => c[0]));
+    return pickHighestRanked(matchingCats);
   }
   return null;
 }
@@ -574,12 +1012,13 @@ export function matchString(
 // this is used only in tests
 export function classifyEvents(events: IEvent[], categories: Category[]): IEvent[] {
   const regexes: [Category, RegExp][] = categories.filter(hasMatchableRegex).map(c => {
-    const re = RegExp(c.rule.regex, c.rule.ignore_case ? 'i' : '');
+    const re = RegExp(c.rule.regex ?? '', c.rule.ignore_case ? 'i' : '');
     return [c, re];
   });
 
   return events.map((e: IEvent) => {
     const matchingCats = regexes.filter(([category, re]) => {
+      if (category.rule.fields) return fieldsMatch(category.rule, e.data);
       const keys = normalizeSelectKeys(category.rule.select_keys) || CLASSIFY_KEYS;
       return keys.some(key => {
         const value = e.data[key];

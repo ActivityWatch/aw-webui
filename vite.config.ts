@@ -1,7 +1,18 @@
+import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
+
+// A JavaScript expression, like every value in `define`.
+const commitHash = (): string => {
+  if (process.env.COMMIT_HASH) return process.env.COMMIT_HASH;
+  try {
+    return JSON.stringify(execSync('git rev-parse --short HEAD').toString().trim());
+  } catch {
+    return JSON.stringify('unknown');
+  }
+};
 
 export default defineConfig(({ mode }) => {
   const PRODUCTION = mode === 'production';
@@ -17,6 +28,7 @@ export default defineConfig(({ mode }) => {
         if (!html.includes(pattern)) {
           throw new Error(`Could not find pattern ${pattern} in the html file`);
         }
+        // index.html uses the placeholder in both default-src and connect-src.
         return html.replaceAll(pattern, CSP);
       },
     };
@@ -45,12 +57,6 @@ export default defineConfig(({ mode }) => {
 
   // Return the configuration
   return {
-    build: {
-      // Temporary compat knob for #867/#869: the forced esbuild 0.28.x security
-      // upgrade cannot lower one destructuring pattern to the old default targets.
-      // Drop this once Vite can consume a patched esbuild line without overrides.
-      target: 'es2022',
-    },
     plugins: [
       setCsp(),
       autoInject(),
@@ -71,6 +77,11 @@ export default defineConfig(({ mode }) => {
         },
         // NOTE: logo.png is gitignored — it is copied from the aw-media package at release build
         // time. The PWA manifest references it but it doesn't need to be present during dev builds.
+        // aw-server-rust serves a fixed list of paths, which has manifest.json but not
+        // manifest.webmanifest or registerSW.js. The service worker is not registered:
+        // it would keep showing the old interface after an ActivityWatch update.
+        manifestFilename: 'manifest.json',
+        injectRegister: false,
         manifest: {
           name: 'ActivityWatch',
           short_name: 'ActivityWatch',
@@ -105,6 +116,46 @@ export default defineConfig(({ mode }) => {
       //  'Content-Security-Policy': PRODUCTION ? "default-src 'self'" : "default-src 'self' *:5666",
       //},
     },
+    css: {
+      preprocessorOptions: {
+        scss: {
+          // Bootstrap 5 still uses @import and the older color functions.
+          quietDeps: true,
+          silenceDeprecations: ['import', 'global-builtin', 'color-functions'],
+        },
+      },
+    },
+    build: {
+      // The WebView that Android 10 came with is Chromium 74, which can't read newer
+      // syntax (tested in aw-android's CI and by scripts/check-bundle-syntax.mjs).
+      target: ['es2019', 'chrome74'],
+      rollupOptions: {
+        output: {
+          // The folders aw-server-rust serves. It answers 404 for vite's default assets/.
+          entryFileNames: 'js/[name]-[hash].js',
+          chunkFileNames: 'js/[name]-[hash].js',
+          assetFileNames: asset => {
+            if (asset.names.some(name => name.endsWith('.css')))
+              return 'css/[name]-[hash][extname]';
+            if (asset.names.some(name => /\.(woff2?|ttf|eot|otf)$/.test(name)))
+              return 'fonts/[name]-[hash][extname]';
+            return 'static/[name]-[hash][extname]';
+          },
+          // Split the large vendor libraries out of the entry chunk. Without this the
+          // `index` chunk is ~2.1 MB, which exceeds workbox's default 2 MiB
+          // `maximumFileSizeToCacheInBytes` and makes vite-plugin-pwa fail the build.
+          manualChunks(id: string) {
+            if (!id.includes('/node_modules/')) return;
+            if (/\/node_modules\/(bootstrap-vue|bootstrap|popper\.js|portal-vue)\//.test(id))
+              return 'vendor-bootstrap';
+            if (/\/node_modules\/(core-js|regenerator-runtime)\//.test(id))
+              return 'vendor-polyfills';
+            if (/\/node_modules\/(moment|luxon|vue-datetime)\//.test(id)) return 'vendor-datetime';
+            if (/\/node_modules\/lodash\//.test(id)) return 'vendor-lodash';
+          },
+        },
+      },
+    },
     publicDir: './static',
     resolve: {
       alias: { '~': path.resolve(__dirname, 'src') },
@@ -112,7 +163,7 @@ export default defineConfig(({ mode }) => {
     define: {
       PRODUCTION,
       AW_SERVER_URL: process.env.AW_SERVER_URL,
-      COMMIT_HASH: process.env.COMMIT_HASH,
+      COMMIT_HASH: commitHash(),
       AW_RESEARCH_EDITION: process.env.AW_RESEARCH_EDITION === 'true',
       // Optional JSON preset category sets shipped by this build (see src/util/presetCategories.ts)
       AW_PRESET_CATEGORY_SETS: JSON.stringify(process.env.AW_PRESET_CATEGORY_SETS || ''),

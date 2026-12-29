@@ -13,15 +13,18 @@ div
         .aw-loading {{ $t('common.loading') }}
   small.text-muted
     | {{ $t('settings.landingPage.help') }}
+  p.small.text-danger.mt-1.mb-0(v-if="saveError" role="alert") {{ $t('settings.notifications.saveFailed', { error: saveError }) }}
 </template>
 
 <script lang="ts">
+import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
 import { useBucketsStore } from '~/stores/buckets';
 import { formatHostParam } from '~/util/multidevice';
 
 export default {
   name: 'LandingPageSettings',
+  mixins: [settingsSave],
   data: () => {
     return {
       bucketsStore: useBucketsStore(),
@@ -36,8 +39,7 @@ export default {
         return settingsStore.landingpage || '/home';
       },
       set: function (val) {
-        const settingsStore = useSettingsStore();
-        settingsStore.update({ landingpage: val });
+        this.saveSetting('landingpage', val);
       },
     },
     hostnames() {

@@ -1,7 +1,8 @@
 name: Dependabot Auto-merge
 
-# Run in the trusted `workflow_run` context and merge Dependabot PRs directly
-# with the repository token instead of depending on an external PAT.
+# Run in the trusted `workflow_run` context and put Dependabot's minor and patch
+# updates in the merge queue, with the repository token instead of an external PAT.
+# The queue runs Build and Lint again and merges. Major updates stay open for a person.
 
 on:
   workflow_run:
@@ -41,21 +42,46 @@ jobs:
             });
 
             if (pull.state !== "open") {
-              core.info(`PR #${pull.number} is already ${pull.state}; nothing to do.`);
+              core.info(`PR #${pull.number} is already closed; nothing to do.`);
               return;
             }
-
             if (pull.draft) {
               core.info(`PR #${pull.number} is a draft; skipping.`);
               return;
             }
 
-            await github.rest.pulls.merge({
+            // Dependabot's signed commit names every update. Compare the versions:
+            // `update-type` is missing for security updates, and
+            // dependabot/fetch-metadata doesn't support workflow_run.
+            const { data: head } = await github.rest.repos.getCommit({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              pull_number: pull.number,
-              merge_method: "squash",
-              sha: context.payload.workflow_run.head_sha,
+              ref: context.payload.workflow_run.head_sha,
             });
+            if (head.author?.login !== "dependabot[bot]" || !head.commit.verification?.verified) {
+              core.info(`The last commit of PR #${pull.number} isn't Dependabot's; leaving it open.`);
+              return;
+            }
+            const message = head.commit.message;
+            const listed = message.match(/^- dependency-name: /gm)?.length ?? 0;
+            const updates = [
+              ...message.matchAll(/^(?:Bumps|Updates) .* from v?(\d+)\S* to v?(\d+)\S*$/gm),
+            ];
+            if (
+              listed === 0 ||
+              updates.length < listed ||
+              updates.some(([, from, to]) => from !== to)
+            ) {
+              core.info(`PR #${pull.number} isn't only minor and patch updates; leaving it open.`);
+              return;
+            }
 
-            core.info(`Merged Dependabot PR #${pull.number}.`);
+            await github.graphql(
+              `mutation($id: ID!, $sha: GitObjectID!) {
+                enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $sha }) {
+                  mergeQueueEntry { position }
+                }
+              }`,
+              { id: pull.node_id, sha: context.payload.workflow_run.head_sha },
+            );
+            core.info(`Put Dependabot PR #${pull.number} in the merge queue.`);

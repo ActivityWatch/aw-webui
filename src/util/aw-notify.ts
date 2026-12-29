@@ -7,7 +7,9 @@ export interface AwNotifyAlert {
 
 export interface AwNotifyConfig {
   enabled?: boolean;
-  alerts: AwNotifyAlert[];
+  // Absent when only the tray toggle has written the setting; aw-notify then
+  // uses its built-in alerts.
+  alerts?: AwNotifyAlert[];
   hourly_checkins?: boolean;
   new_day_greetings?: boolean;
   server_monitoring?: boolean;
@@ -71,11 +73,11 @@ function isLegacyAlert(value: unknown): value is LegacyAwNotifyAlert {
 }
 
 export function parseAwNotifyConfig(value: unknown): AwNotifyConfig | null {
-  if (typeof value === 'object' && value !== null) {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     const config = value as Record<string, unknown>;
     if (
-      Array.isArray(config.alerts) &&
-      config.alerts.every(isAwNotifyAlert) &&
+      (config.alerts === undefined ||
+        (Array.isArray(config.alerts) && config.alerts.every(isAwNotifyAlert))) &&
       hasOptionalBoolean(config, 'enabled') &&
       hasOptionalBoolean(config, 'hourly_checkins') &&
       hasOptionalBoolean(config, 'new_day_greetings') &&
@@ -104,4 +106,43 @@ export function parseAwNotifyConfig(value: unknown): AwNotifyConfig | null {
   }
 
   return null;
+}
+
+/** aw-notify-rs writes heartbeats to `aw-notify_<hostname>`. */
+export const AW_NOTIFY_BUCKET_PREFIX = 'aw-notify_';
+
+/**
+ * aw-notify-rs heartbeats every 5 s with a 10 s pulsetime, so a running
+ * daemon's last event always ends within seconds of now. Allow several missed
+ * beats before reporting it as stopped.
+ */
+export const AW_NOTIFY_STALE_AFTER_MS = 30_000;
+
+export type AwNotifyLiveness = 'running' | 'stopped' | 'never';
+
+interface HeartbeatEvent {
+  timestamp: string | Date;
+  duration?: number;
+}
+
+/**
+ * Liveness from the latest event of each `aw-notify_*` bucket (null for an
+ * empty bucket). Running if any heartbeat ended within the stale window;
+ * `never` if no heartbeat bucket or event exists at all.
+ *
+ * Saving the setting in the web UI starts nothing: aw-qt and aw-tauri read it
+ * when they start, and otherwise only their tray item starts aw-notify. So an
+ * old heartbeat right after enabling does mean it is not running.
+ */
+export function awNotifyLiveness(
+  latestEvents: (HeartbeatEvent | null)[],
+  now: Date = new Date()
+): AwNotifyLiveness {
+  const events = latestEvents.filter((e): e is HeartbeatEvent => e !== null);
+  if (events.length === 0) return 'never';
+  const fresh = events.some(e => {
+    const end = new Date(e.timestamp).getTime() + (e.duration || 0) * 1000;
+    return now.getTime() - end <= AW_NOTIFY_STALE_AFTER_MS;
+  });
+  return fresh ? 'running' : 'stopped';
 }

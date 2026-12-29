@@ -1,4 +1,6 @@
-import { shallowMount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import { createPinia, setActivePinia } from 'pinia';
 import moment from 'moment';
 
@@ -7,10 +9,11 @@ import { useSettingsStore } from '~/stores/settings';
 import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 import { getDefaultAlertGoals } from '~/util/alerts';
+import { seconds_to_duration } from '~/util/time';
 
 // Mounts the view with a stubbed $aw client. Buckets are pre-seeded so
 // mounted() resolves a hostname without reaching for the global AWClient.
-function mountAlerts({ startOfDay = '04:00', storedAlerts = undefined }: any = {}) {
+function mountAlerts({ startOfDay = '04:00', storedAlerts = undefined, full = false }: any = {}) {
   const query = jest.fn().mockResolvedValue([[]]);
 
   const settingsStore = useSettingsStore();
@@ -31,7 +34,13 @@ function mountAlerts({ startOfDay = '04:00', storedAlerts = undefined }: any = {
     { id: 'aw-watcher-afk_testhost', type: 'afkstatus', hostname: 'testhost', data: {} },
   ]);
 
-  const wrapper: any = shallowMount(Alerts, {
+  const viewVue = full ? createLocalVue() : localVue;
+  if (full) {
+    viewVue.use(BootstrapVue);
+    viewVue.filter('friendlyduration', seconds_to_duration);
+    viewVue.filter('friendlytime', v => String(v));
+  }
+  const wrapper: any = (full ? mount : shallowMount)(Alerts, {
     global: {
       mocks: {
         $aw: { query },
@@ -152,9 +161,125 @@ describe('Alerts query range', () => {
     ]);
     await wrapper.vm.check();
 
-    expect(wrapper.vm.alert_times).toEqual({ Work: 60, 'Work,Code': 30 });
+    expect(wrapper.vm.alertTime(['Work'])).toBe(90);
+    expect(wrapper.vm.alertTime(['Work', 'Code'])).toBe(30);
     expect(wrapper.vm.last_updated).not.toBeNull();
     expect(wrapper.vm.error).toBe('');
+  });
+});
+
+describe('Alerts goal progress', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  async function checkEvents(events, storedAlerts = []) {
+    const mounted = mountAlerts({ storedAlerts });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    mounted.query.mockResolvedValueOnce([events]);
+    await mounted.wrapper.vm.check();
+    await mounted.wrapper.vm.$nextTick();
+    return mounted;
+  }
+
+  test('sums exact and descendant paths without prefix siblings or ancestors', async () => {
+    const { wrapper } = await checkEvents([
+      { duration: 60, data: { $category: ['Work'] } },
+      { duration: 120, data: { $category: ['Work', 'Code'] } },
+      { duration: 30, data: { $category: ['Work', 'Code', 'Review'] } },
+      { duration: 15, data: { $category: ['Work', 'Code'] } },
+      { duration: 600, data: { $category: ['Workout'] } },
+      { duration: 900, data: { $category: ['Work', 'Codec'] } },
+      { duration: 1000, data: {} },
+      { duration: 1000, data: { $category: [] } },
+    ]);
+
+    expect(wrapper.vm.alertTime(['Work'])).toBe(1125);
+    expect(wrapper.vm.alertTime(['Work', 'Code'])).toBe(165);
+    expect(wrapper.vm.alertTime(['Work', 'Code', 'Review'])).toBe(30);
+    expect(wrapper.vm.alertTime(['Workout'])).toBe(600);
+    expect(wrapper.vm.alertTime(['Missing'])).toBe(0);
+    expect(wrapper.vm.alertTime(['undefined'])).toBe(0);
+    wrapper.unmount();
+  });
+
+  test('keeps delimiter-bearing names distinct from multi-segment paths', async () => {
+    const { wrapper } = await checkEvents([
+      { duration: 10, data: { $category: ['Work,Code'] } },
+      { duration: 20, data: { $category: ['Work', 'Code'] } },
+      { duration: 30, data: { $category: ['Work,Code', 'Review'] } },
+      { duration: 40, data: { $category: ['Work', 'Code,Review'] } },
+      { duration: 50, data: { $category: ['Work', 'Code', 'Review'] } },
+      { duration: 60, data: { $category: ['Work,Codec'] } },
+      { duration: 70, data: { $category: ['Work', 'Code,Reviewer'] } },
+    ]);
+
+    expect(wrapper.vm.alertTime(['Work,Code'])).toBe(40);
+    expect(wrapper.vm.alertTime(['Work'])).toBe(180);
+    expect(wrapper.vm.alertTime(['Work', 'Code'])).toBe(70);
+    expect(wrapper.vm.alertTime(['Work', 'Code,Review'])).toBe(40);
+    expect(wrapper.vm.alertTime(['Work', 'Code', 'Review'])).toBe(50);
+    wrapper.unmount();
+  });
+
+  test('mounted cards show real duration formatting and switch completion at the minute boundary', async () => {
+    const { wrapper, query } = mountAlerts({
+      full: true,
+      storedAlerts: [{ name: 'Work goal', category: ['Work'], goal: 1 }],
+    });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    query.mockResolvedValueOnce([
+      [
+        { duration: 29, data: { $category: ['Work'] } },
+        { duration: 30, data: { $category: ['Work', 'Code'] } },
+        { duration: 600, data: { $category: ['Workout'] } },
+      ],
+    ]);
+    await wrapper.vm.check();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.card').text()).toContain('59s / 1 minutes');
+    expect(wrapper.find('.card .text-success').exists()).toBe(false);
+    expect(wrapper.find('.card .text-muted[name="times"]').exists()).toBe(true);
+
+    query.mockResolvedValueOnce([
+      [
+        { duration: 30, data: { $category: ['Work'] } },
+        { duration: 30, data: { $category: ['Work', 'Code'] } },
+      ],
+    ]);
+    await wrapper.vm.check();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.card').text()).toContain('1m 0s / 1 minutes');
+    expect(wrapper.find('.card .text-success').exists()).toBe(true);
+    expect(wrapper.find('.card .text-muted[name="times"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  test.each([
+    [1, 1, false],
+    [1, 59, false],
+    [1, 60, true],
+    [1, 61, true],
+    [0.5, 29, false],
+    [0.5, 30, true],
+    [0.5, 31, true],
+    [0, 0, true],
+  ])('a %s-minute goal at %s seconds has completion %s', async (goal, seconds, complete) => {
+    const stored = [{ name: 'Code', category: ['Work', 'Code'], goal }];
+    const { wrapper, settingsStore, update } = await checkEvents(
+      [{ duration: seconds, data: { $category: ['Work', 'Code'] } }],
+      stored
+    );
+    useCategoryStore().load([{ name: ['Work', 'Code'], rule: { type: 'none' } }]);
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.find('.text-success').exists()).toBe(complete);
+    expect(wrapper.find('.text-muted[name="times"]').exists()).toBe(!complete);
+    // The filter receives seconds; only the completion comparison converts minutes.
+    expect(wrapper.text()).toContain(`${seconds} / ${goal} minutes`);
+    expect(settingsStore.alerts).toEqual(stored);
+    expect(update).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 });
 
@@ -210,6 +335,21 @@ describe('Alerts goal persistence', () => {
     // The form is cleared only on success.
     expect(wrapper.vm.editing_alert).toEqual({});
     expect(wrapper.vm.error).toBe('');
+  });
+
+  test('refuses a goal whose name is already taken, so a delete cannot remove both', async () => {
+    const stored = [{ name: 'Focus', category: ['Work'], goal: 60 }];
+    const { wrapper, update } = mountAlerts({ storedAlerts: stored });
+    await settle();
+
+    wrapper.vm.editing_alert = { name: ' Focus ', category: ['Media'], goal: 30 };
+    await wrapper.vm.addAlert();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(wrapper.vm.alerts).toEqual(stored);
+    expect(wrapper.vm.error).toContain('"Focus" already exists');
+    // The form keeps the user's input so the name can be corrected.
+    expect(wrapper.vm.editing_alert.category).toEqual(['Media']);
   });
 
   test('an added goal survives a remount', async () => {
@@ -271,6 +411,19 @@ describe('Alerts goal persistence', () => {
     expect(wrapper.vm.error).not.toBe('');
     // Input is retained so the user can correct it.
     expect(wrapper.vm.editing_alert.name).toBe('Everything');
+  });
+
+  test('rejects a cleared minutes field without persisting a zero-minute goal', async () => {
+    const { wrapper, update } = mountAlerts({ storedAlerts: [] });
+    await settle();
+
+    wrapper.vm.editing_alert = { name: 'Work', category: ['Work'], goal: '' };
+    await wrapper.vm.addAlert();
+
+    expect(update).not.toHaveBeenCalled();
+    expect(wrapper.vm.alerts).toEqual([]);
+    expect(wrapper.vm.error).not.toBe('');
+    expect(wrapper.vm.editing_alert.goal).toBe('');
   });
 
   test('restores the previous list and surfaces an error when the save fails', async () => {
@@ -352,4 +505,180 @@ describe('Alerts goal persistence', () => {
       expect(Object.keys(goal).sort()).toEqual(['category', 'goal', 'name']);
     }
   });
+});
+
+describe('Alerts auto-refresh', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const flush = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+
+  test('stops querying once the view is destroyed', async () => {
+    const { wrapper, query } = mountAlerts();
+    await flush();
+    wrapper.setData({ autorefresh: true });
+    wrapper.vm.toggleAutoRefresh();
+
+    jest.advanceTimersByTime(10000);
+    await flush();
+    const callsWhileMounted = query.mock.calls.length;
+    expect(callsWhileMounted).toBeGreaterThan(0);
+
+    wrapper.unmount();
+    jest.advanceTimersByTime(30000);
+    await flush();
+    expect(query).toHaveBeenCalledTimes(callsWhileMounted);
+    expect(wrapper.vm.running_interval).toBeNull();
+  });
+});
+
+describe('Alerts goal on a deleted category', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  test('says the category is gone instead of showing no time', async () => {
+    const { wrapper } = mountAlerts({
+      full: true,
+      storedAlerts: [
+        { name: 'kept', category: ['Work'], goal: 10 },
+        { name: 'gone', category: ['Work', 'Deleted'], goal: 10 },
+        { name: 'rest', category: ['Uncategorized'], goal: 10 },
+      ],
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    useCategoryStore().load([{ name: ['Work', 'Code'], rule: { type: 'none' } }]);
+    await wrapper.vm.$nextTick();
+
+    const cards = wrapper.findAll('.card').map(card => card.text());
+    expect(cards.map(text => text.includes('no longer exists'))).toEqual([false, true, false]);
+    expect(cards.map(text => text.includes('Current'))).toEqual([true, false, true]);
+
+    // A category kept in an inactive set comes back with that set: don't ask to delete it.
+    useCategoryStore().category_sets = [
+      { id: 'other', categories: [{ name: ['Work', 'Deleted'], rule: { type: 'none' } }] },
+    ];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').map(c => c.text().includes('exists'))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    // Not when that set is active: a category deleted there is hidden by a tombstone.
+    useCategoryStore().active_set_ids = ['default', 'other'];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').map(c => c.text().includes('exists'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    useCategoryStore().category_sets = [];
+
+    // An empty list is loaded too: then every goal on a category is orphaned.
+    useCategoryStore().load([]);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('.card').map(c => c.text().includes('exists'))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+});
+
+describe('Alerts device', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+
+  const settle = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  };
+
+  const bucketsFor = (...hosts) =>
+    hosts.flatMap(h => [
+      { id: `aw-watcher-window_${h}`, type: 'currentwindow', hostname: h, data: {} },
+      { id: `aw-watcher-afk_${h}`, type: 'afkstatus', hostname: h, data: {} },
+    ]);
+
+  async function mountWithHosts(...hosts) {
+    const mounted = mountAlerts({ full: true, storedAlerts: [] });
+    useBucketsStore().update_buckets(<any[]>bucketsFor(...hosts));
+    await settle();
+    // mountAlerts() presets a hostname that these buckets do not have.
+    await mounted.wrapper.setData({ hostname: mounted.wrapper.vm.hostnames[0] });
+    return mounted;
+  }
+
+  const work = duration => [[{ duration, data: { $category: ['Work'] } }]];
+
+  test('names the only device without offering a choice', async () => {
+    const { wrapper } = await mountWithHosts('laptop');
+    expect(wrapper.find('b#alerts-device').text()).toBe('laptop');
+    expect(wrapper.find('select#alerts-device').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  test('counts another device once it is chosen', async () => {
+    const { wrapper, query } = await mountWithHosts('desktop', 'laptop', 'unknown');
+    const select = wrapper.find('select#alerts-device');
+    expect(select.element.value).toBe('desktop');
+    expect(select.findAll('option').map(o => o.text())).toEqual(['desktop', 'laptop']);
+
+    query.mockResolvedValueOnce(work(60));
+    await wrapper.vm.check();
+    expect(query.mock.calls[0][1].join()).toContain('aw-watcher-window_desktop');
+    expect(wrapper.vm.alertTime(['Work'])).toBe(60);
+
+    let finish;
+    query.mockReturnValueOnce(new Promise(resolve => (finish = () => resolve(work(600)))));
+    await select.setValue('laptop');
+    // The desktop's time must not stay on screen under the laptop's name.
+    expect(wrapper.vm.alertTime(['Work'])).toBe(0);
+    finish();
+    await settle();
+    expect(query.mock.calls[1][1].join()).toContain('aw-watcher-window_laptop');
+    expect(wrapper.vm.alertTime(['Work'])).toBe(600);
+    wrapper.unmount();
+  });
+
+  test.each(['resolves', 'rejects'])(
+    'ignores a check from before the device was changed that %s late',
+    async outcome => {
+      const { wrapper, query } = await mountWithHosts('desktop', 'laptop');
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      let finish;
+      query.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          finish = () =>
+            outcome === 'resolves' ? resolve(work(60)) : reject(new Error('desktop'));
+        })
+      );
+      const desktopCheck = wrapper.vm.check();
+
+      query.mockResolvedValueOnce(work(600));
+      await wrapper.find('select#alerts-device').setValue('laptop');
+      await settle();
+      expect(wrapper.vm.alertTime(['Work'])).toBe(600);
+
+      // Back on the desktop, the first desktop check is still out of date.
+      query.mockResolvedValueOnce(work(120));
+      await wrapper.find('select#alerts-device').setValue('desktop');
+      await settle();
+      finish();
+      await desktopCheck;
+
+      expect(wrapper.vm.alertTime(['Work'])).toBe(120);
+      expect(wrapper.vm.error).toBe('');
+      logged.mockRestore();
+      wrapper.unmount();
+    }
+  );
 });

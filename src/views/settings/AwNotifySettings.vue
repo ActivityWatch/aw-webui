@@ -4,22 +4,59 @@ div
     div
       h5.mb-1 {{ $t('settings.notifications.activityTitle') }}
       small.text-muted {{ $t('settings.notifications.activityHelp') }}
-    b-button(@click="save" size="sm" variant="primary" :disabled="saving || loading")
+    b-button(@click="save" size="sm" variant="primary" :disabled="saving || loading || loadFailed")
       | {{ saving ? $t('settings.notifications.saving') : $t('common.save') }}
 
-  b-alert(v-if="error" :model-value="true" variant="danger") {{ error }}
+  b-alert(v-if="error" :model-value="true" variant="danger")
+    | {{ error }}
+    b-button.ms-2(
+      v-if="loadFailed"
+      size="sm"
+      variant="outline-danger"
+      :disabled="loading"
+      @click="retryLoad"
+    ) {{ $t('common.retry') }}
   b-alert(v-if="success" :model-value="true" variant="success" dismissible @close="success = false") {{ $t('settings.notifications.saved') }}
 
   div(v-if="loading")
     b-spinner(small) {{ $t('common.loading') }}
 
-  div(v-else)
+  //- Hidden after a failed load: edits there could not be saved, and a
+  //- successful Retry would replace them.
+  div(v-else-if="!loadFailed")
     b-form-group.mb-3
       b-form-checkbox(v-model="enabled" switch)
         | {{ $t('extraViews.notifications.enabled') }}
         small.text-muted.ms-2 {{ $t('extraViews.notifications.enabledHelp') }}
+      p.small.mb-0.mt-1(v-if="config.enabled && liveness" :class="livenessClass" data-test="aw-notify-liveness")
+        | {{ $t(`settings.notifications.liveness${liveness[0].toUpperCase()}${liveness.slice(1)}`) }}
 
     template(v-if="enabled")
+      b-form-group(:label="$t('settings.notifications.desktopOptions')")
+        small.d-block.text-muted.mb-2 {{ $t('settings.notifications.desktopOptionsHelp') }}
+        b-form-checkbox(
+          v-for="option in notificationOptions"
+          :key="option.key"
+          v-model="notificationSwitches[option.key]"
+          :data-testid="option.key"
+          switch
+        ) {{ $t(option.label) }}
+      b-form-group(
+        :label="$t('settings.notifications.httpPort')"
+        label-for="aw-notify-http-port"
+        :description="$t('settings.notifications.httpPortHelp')"
+      )
+        b-form-input#aw-notify-http-port(
+          v-model="httpPort"
+          data-testid="http_port"
+          type="text"
+          inputmode="numeric"
+          :state="validHttpPort ? null : false"
+          :aria-invalid="!validHttpPort"
+          class="w-auto"
+        )
+        b-form-invalid-feedback {{ $t('settings.notifications.httpPortInvalid') }}
+      p.text-muted.small.mb-3 {{ $t('settings.notifications.restartHelp') }}
       p.text-muted.small.mb-3
         | {{ $t('settings.notifications.alertsHelp') }}
 
@@ -66,8 +103,11 @@ div
 <script lang="ts">
 import { getClient } from '~/util/awclient';
 import {
+  AW_NOTIFY_BUCKET_PREFIX,
   AwNotifyAlert,
   AwNotifyConfig,
+  AwNotifyLiveness,
+  awNotifyLiveness,
   parseAwNotifyConfig,
   parseThresholds,
 } from '~/util/aw-notify';
@@ -103,6 +143,10 @@ function rowToDto(row: AlertRow): AwNotifyAlert {
   };
 }
 
+// aw-notify-rs heartbeats every few seconds; poll often enough that starting or
+// stopping it (e.g. from the tray) shows up without a page reload.
+const LIVENESS_POLL_MS = 15_000;
+
 export default {
   name: 'AwNotifySettings',
   data() {
@@ -110,22 +154,115 @@ export default {
       enabled: false,
       alerts: [] as AlertRow[],
       config: {} as AwNotifyConfig,
+      notificationSwitches: {} as AwNotifyConfig,
+      httpPort: '0',
+      notificationOptions: [
+        { key: 'hourly_checkins', label: 'settings.notifications.hourly_checkins' },
+        { key: 'new_day_greetings', label: 'settings.notifications.new_day_greetings' },
+        { key: 'server_monitoring', label: 'settings.notifications.server_monitoring' },
+        { key: 'productivity_score', label: 'settings.notifications.productivity_score' },
+      ],
       loading: false,
+      // Set when the saved config could not be read: the form then holds empty
+      // defaults, and saving it would overwrite the stored alerts.
+      loadFailed: false,
       saving: false,
       error: '',
       success: false,
+      liveness: null as AwNotifyLiveness | null,
+      livenessRequest: 0,
+      livenessInFlight: false,
+      livenessTimer: null as ReturnType<typeof setInterval> | null,
+      destroyed: false,
       goalOptions: [
         { text: this.$t('settings.notifications.goalWarning'), value: false },
         { text: this.$t('settings.notifications.goalReached'), value: true },
       ],
     };
   },
+  computed: {
+    validHttpPort(): boolean {
+      return /^\d+$/.test(this.httpPort) && Number(this.httpPort) <= 65535;
+    },
+    livenessClass(): string {
+      return this.liveness === 'running' ? 'text-success' : 'text-muted';
+    },
+  },
   async mounted() {
     await this.load();
+    await this.refreshLiveness();
+    this.syncLivenessPolling();
+  },
+  beforeUnmount() {
+    this.destroyed = true;
+    this.stopLivenessPolling();
   },
   methods: {
+    // Poll only while the saved config is enabled (the status line is hidden
+    // otherwise). mounted() is async, so guard against starting a timer after
+    // the component was destroyed mid-load.
+    syncLivenessPolling() {
+      this.stopLivenessPolling();
+      if (this.destroyed || this.$isAndroid || !this.config.enabled) return;
+      this.livenessTimer = setInterval(() => this.refreshLiveness(), LIVENESS_POLL_MS);
+    },
+    stopLivenessPolling() {
+      if (this.livenessTimer !== null) {
+        clearInterval(this.livenessTimer);
+        this.livenessTimer = null;
+      }
+    },
+    async refreshLiveness(opts: { preempt?: boolean } = {}) {
+      // On Android the app posts notifications itself; there is no aw-notify
+      // heartbeat to read.
+      if (this.$isAndroid) return;
+      // Poll ticks skip while a read is in flight. Otherwise a 15 s interval
+      // overlapping a 15–30 s getBuckets/getEvents pair increments
+      // livenessRequest forever and every completion is discarded, so the
+      // status line freezes. Save still preempts: it must replace an in-flight
+      // poll, and the request number still drops the older result.
+      if (this.livenessInFlight && !opts.preempt) return;
+      this.livenessInFlight = true;
+      const request = ++this.livenessRequest;
+      // Classify against the moment the read started, not when the responses
+      // arrive: a slow bucket/event read must not age a fresh heartbeat into
+      // "stopped" on the way back.
+      const requestedAt = new Date();
+      // Best effort: liveness is informational and must never block the form.
+      try {
+        const client = getClient();
+        const ids = Object.keys(await client.getBuckets()).filter(id =>
+          id.startsWith(AW_NOTIFY_BUCKET_PREFIX)
+        );
+        const latest = await Promise.all(
+          ids.map(async id => (await client.getEvents(id, { limit: 1 }))[0] ?? null)
+        );
+        if (!this.destroyed && request === this.livenessRequest) {
+          this.liveness = awNotifyLiveness(latest, requestedAt);
+        }
+      } catch (e) {
+        if (!this.destroyed && request === this.livenessRequest) {
+          console.warn('Could not determine aw-notify liveness:', e);
+          this.liveness = null;
+        }
+      } finally {
+        if (request === this.livenessRequest) {
+          this.livenessInFlight = false;
+        }
+      }
+    },
+    async retryLoad() {
+      // mounted() is the only other path that follows load() with a liveness
+      // refresh and poll. Retry after a failed GET must do the same, or an
+      // enabled config recovered here never starts the 15 s timer.
+      await this.load();
+      if (this.destroyed || this.loadFailed) return;
+      await this.refreshLiveness();
+      this.syncLivenessPolling();
+    },
     async load() {
       this.loading = true;
+      this.loadFailed = false;
       this.error = '';
       try {
         const client = getClient();
@@ -141,55 +278,81 @@ export default {
           throw new Error('The saved aw-notify setting has an unsupported format.');
         }
         this.config = config;
+        this.notificationSwitches = this.withNotificationDefaults(config);
+        this.httpPort = String(config.http_port ?? 0);
         this.enabled = config.enabled ?? false;
-        this.alerts = config.alerts.map(dtoToRow);
+        this.alerts = config.alerts?.map(dtoToRow) ?? this.defaultAlerts();
       } catch (e: any) {
         if (e?.response?.status === 404) {
           this.useDefaults();
         } else {
+          this.loadFailed = true;
           this.error = this.$t('settings.notifications.loadFailed', { error: e?.message ?? e });
         }
       } finally {
         this.loading = false;
       }
     },
+    // NotificationConfig::default() in aw-notify-rs/src/main.rs. These desktop
+    // options are enabled unless explicitly disabled; port 0 disables HTTP.
+    withNotificationDefaults(config: AwNotifyConfig): AwNotifyConfig {
+      return {
+        hourly_checkins: true,
+        new_day_greetings: true,
+        server_monitoring: true,
+        productivity_score: true,
+        ...config,
+      };
+    },
     useDefaults() {
-      this.config = {} as AwNotifyConfig;
+      this.config = {};
+      this.notificationSwitches = this.withNotificationDefaults({});
+      this.httpPort = '0';
       this.enabled = false;
       this.alerts = this.defaultAlerts();
     },
     async save() {
+      if (this.loadFailed) {
+        // Keep the load error visible; there is nothing safe to save.
+        return;
+      }
       this.error = '';
       this.success = false;
-      // When disabling, skip form validation and use the last-saved alerts so a
-      // pending invalid edit in a hidden field cannot block the toggle.
-      let alertDtos: AwNotifyAlert[];
+      // Spread config first to preserve unknown future fields.
+      const payload: AwNotifyConfig = { ...this.config, enabled: this.enabled };
+      // When disabling, skip form validation and leave the last-saved alerts as they
+      // are, so a pending invalid edit in a hidden field cannot block the toggle. If
+      // none were saved, none are written and aw-notify keeps its built-in alerts.
       if (this.enabled) {
+        if (!this.validHttpPort) {
+          this.error = this.$t('settings.notifications.httpPortInvalid');
+          return;
+        }
+        for (const option of this.notificationOptions) {
+          payload[option.key] = this.notificationSwitches[option.key];
+        }
+        payload.http_port = Number(this.httpPort);
         if (this.alerts.some(row => parseThresholds(row.thresholdStr) === null)) {
           this.error = 'Thresholds must be comma-separated positive whole minutes.';
           return;
         }
-        alertDtos = this.alerts.map(rowToDto);
-      } else {
-        alertDtos = this.config.alerts ?? [];
+        payload.alerts = this.alerts.map(rowToDto);
       }
       this.saving = true;
       try {
         const client = getClient();
-        // Spread config first to preserve unknown keys (e.g. http_port, future fields),
-        // then override enabled and alerts with the form values.
-        const payload: AwNotifyConfig = {
-          ...this.config,
-          enabled: this.enabled,
-          alerts: alertDtos,
-        };
         await client.req.post(`/0/settings/${SETTINGS_KEY}`, payload, {
           headers: { 'Content-Type': 'application/json' },
         });
+        // The line was hidden until now, so its last reading may be old: show
+        // nothing until the refresh below answers.
+        if (!this.config.enabled) this.liveness = null;
         // Keep this.config in sync so a subsequent disabled save uses the
         // latest saved alerts, not the stale snapshot from page load.
         this.config = payload;
         this.success = true;
+        this.syncLivenessPolling();
+        void this.refreshLiveness({ preempt: true });
       } catch (e: any) {
         this.error = `Failed to save settings: ${e?.message ?? e}`;
       } finally {
@@ -213,10 +376,25 @@ export default {
     removeAlert(idx: number) {
       this.alerts.splice(idx, 1);
     },
+    // Mirrors NotificationConfig::default() in aw-notify (src/main.rs), which is what
+    // actually fires while the setting has no `alerts` key. Keep the two in sync:
+    // test/unit/AwNotifySettings.test.ts pins this list.
     defaultAlerts(): AlertRow[] {
       return [
-        { label: 'All', category: 'All', thresholdStr: '60, 240, 480', positive: false },
-        { label: '💼 Work', category: 'Work', thresholdStr: '60, 120, 240', positive: true },
+        { label: 'All', category: 'All', thresholdStr: '60, 120, 240, 360, 480', positive: false },
+        {
+          label: '🐦 Social Media',
+          category: 'Media > Social Media',
+          thresholdStr: '15, 30, 60',
+          positive: false,
+        },
+        { label: '📺 Media', category: 'Media', thresholdStr: '30, 60, 120, 240', positive: false },
+        {
+          label: '💼 Work',
+          category: 'Work',
+          thresholdStr: '15, 30, 60, 120, 240',
+          positive: true,
+        },
       ];
     },
   },

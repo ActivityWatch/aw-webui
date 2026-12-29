@@ -18,7 +18,6 @@ svg {
 //       Code should generally go in the framework-independent file.
 
 import periodusage from './periodusage';
-import { hasFetchedHistory } from '~/stores/activity';
 
 export default {
   name: 'aw-periodusage',
@@ -27,26 +26,34 @@ export default {
       type: Array,
       default: () => [],
     },
+    category_history: { type: Object, default: () => ({}) },
+    show_categories: { type: Boolean, default: false },
   },
   watch: {
-    periodusage_arr: function () {
-      periodusage.update(this.$el, this.periodusage_arr, this.onPeriodClicked, this.chartLabels());
-    },
+    periodusage_arr: 'redraw',
+    category_history: 'redraw',
+    show_categories: 'redraw',
   },
   mounted: function () {
     periodusage.create(this.$el);
-    // The data may already have loaded before this (async) component mounted,
-    // in which case the watcher won't fire for it. Placeholders for periods
-    // that are still being fetched don't count: they'd draw as no activity.
-    if (this.periodusage_arr && hasFetchedHistory(this.periodusage_arr)) {
-      periodusage.update(this.$el, this.periodusage_arr, this.onPeriodClicked, this.chartLabels());
-    } else {
-      periodusage.update(this.$el, this.periodusage_arr, this.onPeriodClicked, this.chartLabels());
-    }
+    this.redraw();
   },
   methods: {
+    redraw() {
+      periodusage.update(
+        this.$el,
+        this.periodusage_arr,
+        this.onPeriodClicked,
+        this.chartLabels(),
+        this.show_categories ? this.category_history : {}
+      );
+    },
     chartLabels() {
-      return { noData: this.$t('visualizations.noData'), today: this.$t('common.today') };
+      return {
+        noData: this.$t('visualizations.noData'),
+        today: this.$t('common.today'),
+        normalized: this.$t('activity.periodCategoryNormalized'),
+      };
     },
     onPeriodClicked: function (period) {
       this.$emit('update', period);

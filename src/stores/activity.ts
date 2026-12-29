@@ -6,7 +6,7 @@ import { map, filter, values, groupBy, sortBy, flow, reverse } from 'lodash/fp';
 import { IEvent } from '~/util/interfaces';
 
 import { window_events } from '~/util/fakedata';
-import queries, { ActivityQuerySource, MultiQueryParams } from '~/queries';
+import queries, { ActivityQuerySource, EditorQuerySource, MultiQueryParams } from '~/queries';
 import { get_day_start_with_offset, get_offset_duration } from '~/util/time';
 import {
   TimePeriod,
@@ -28,8 +28,11 @@ import { getClient } from '~/util/awclient';
 import {
   buildMultideviceHostParams,
   eligibleMultideviceHosts,
+  hostDurationBreakdown,
+  HostDuration,
   isMultiHostSelection,
   parseHostParam,
+  orderMultideviceHosts,
   resolveHostSelection,
 } from '~/util/multidevice';
 import {
@@ -37,6 +40,7 @@ import {
   FullDesktopQueryResult,
   categoryByPeriodFromChunks,
   mergeEventsByKeys,
+  fullDesktopMerger,
   mergeFullDesktopResults,
   periodsForFullDesktopQuery,
 } from '~/util/desktopQuerySplit';
@@ -44,6 +48,47 @@ import {
 // The history request started by ensure_category_history, shared so that
 // switching views back and forth doesn't repeat it.
 let historyRequest: { query_options: QueryOptions; promise: Promise<void> } | null = null;
+
+// Whether the load that called this is still the one the page waits for: no
+// newer load replaced its query_options, and nothing (a newer load, reset()
+// when leaving Activity, an All time refresh) aborted its requests. Capture it
+// at the start of the load: the client replaces its controller on abort.
+function loadGuard(store: { query_options: QueryOptions | null }): () => boolean {
+  const current = store.query_options;
+  const signal = getClient().controller.signal;
+  return () => store.query_options === current && !signal.aborted;
+}
+
+// aw-client caches query results for ended periods for the lifetime of the page.
+// Clear it on explicit refresh so edited, deleted, or newly synced events appear
+// without a full page reload.
+function clearClientQueryCache(): void {
+  const client = getClient() as unknown as { queryCache?: Record<string, unknown> };
+  if (client && client.queryCache && typeof client.queryCache === 'object') {
+    client.queryCache = {};
+  }
+}
+
+// Runs the independent sections of a load in order. A failing section (e.g. a
+// Year-view chunk timing out) does not skip the later ones, which would leave
+// their panels on "Loading…"; the first error is rethrown once all have run,
+// and subsequent errors are logged so independent failures remain diagnosable.
+// Once the load is no longer current it starts no further section, whether
+// the previous one failed or completed.
+async function runLoadSections(isCurrent: () => boolean, sections: (() => Promise<unknown>)[]) {
+  const errors: unknown[] = [];
+  for (const section of sections) {
+    if (!isCurrent()) return;
+    try {
+      await section();
+    } catch (e) {
+      if (!isCurrent()) throw e;
+      if (errors.length > 0) console.error('Activity load section failed', e);
+      errors.push(e);
+    }
+  }
+  if (errors.length > 0) throw errors[0];
+}
 
 function timeperiodStrsAroundTimeperiod(timeperiod: TimePeriod): string[] {
   return timeperiodsAroundTimeperiod(timeperiod).map(timeperiodToStr);
@@ -90,6 +135,7 @@ async function queryDesktopPeriods(
   const client = getClient();
   const signal = client.controller.signal;
   const chunks: [string, FullDesktopQueryResult][] = [];
+  const merger = fullDesktopMerger();
   for (const period of periods) {
     if (signal.aborted) {
       throw signal['reason'] || 'unknown reason';
@@ -97,10 +143,11 @@ async function queryDesktopPeriods(
     const data = await client.query([period], query, { name, verbose: true });
     if (data && data[0]) {
       chunks.push([period, data[0]]);
+      merger.add(data[0]);
     }
     if (onProgress) onProgress();
   }
-  return { merged: mergeFullDesktopResults(chunks.map(([, r]) => r)), chunks };
+  return { merged: merger.result(), chunks };
 }
 
 /**
@@ -230,6 +277,8 @@ export interface QueryOptions {
   // slowest part of a load, so views that don't show it can skip it.
   include_category_history?: boolean;
   filter_categories?: string[][];
+  // Category paths (with descendants) to hide from the results.
+  exclude_categories?: string[][];
   dont_query_inactive?: boolean;
   // Skip the active-time history around the period (the period-usage bars),
   // e.g. for custom ranges and All time where neighbouring periods aren't shown.
@@ -244,6 +293,8 @@ export interface QueryOptions {
 
 interface State {
   loaded: boolean;
+  periodCategoryHistory: Record<string, IEvent[]>;
+  periodCategoryGeneration: number;
 
   window: {
     available: boolean;
@@ -252,6 +303,8 @@ interface State {
     // Unfiltered window-bucket activity (see queries.ts). Zero when no events
     // exist for the period, whatever the AFK/category filters did.
     raw_duration: number;
+    // Multidevice only: active time credited to each selected device.
+    host_durations: HostDuration[];
   };
 
   browser: {
@@ -289,6 +342,9 @@ interface State {
     // Bumped whenever the cache is invalidated, so a response that was already
     // in flight for the previous context cannot populate the new one.
     history_generation: number;
+    // When each cached period's query was issued (ms). A period fetched before
+    // it ended is partial and gets refetched once it has closed.
+    history_fetched_at: Record<string, number>;
   };
 
   android: {
@@ -348,6 +404,7 @@ export const useActivityStore = defineStore('activity', {
       top_apps: [],
       top_titles: [],
       raw_duration: 0,
+      host_durations: [],
     },
 
     browser: {
@@ -381,6 +438,7 @@ export const useActivityStore = defineStore('activity', {
       history: {},
       history_key: null,
       history_generation: 0,
+      history_fetched_at: {},
     },
 
     android: {
@@ -397,6 +455,8 @@ export const useActivityStore = defineStore('activity', {
     },
 
     query_options: null,
+    periodCategoryHistory: {},
+    periodCategoryGeneration: 0,
     query_hosts: [],
     progress: null,
 
@@ -440,6 +500,72 @@ export const useActivityStore = defineStore('activity', {
   },
 
   actions: {
+    // Opt-in only: neighbouring category queries must not slow the default
+    // active-time chart. Never overwrite active.history or its cache identity.
+    async ensure_period_category_history(timeperiod: TimePeriod) {
+      const options = this.query_options;
+      const generation = ++this.periodCategoryGeneration;
+      if (!options || options.skip_active_history) return;
+      const contextCurrent = loadGuard(this);
+      const isCurrent = () => contextCurrent() && generation === this.periodCategoryGeneration;
+      this.periodCategoryHistory = {};
+      const mobile =
+        this.buckets.window.length && this.buckets.afk.length
+          ? null
+          : this.android_history_bucket();
+      if (
+        this.query_hosts.length < 2 &&
+        !mobile &&
+        !(this.buckets.window.length && this.buckets.afk.length)
+      )
+        return;
+      const unfiltered = { ...options, filter_categories: null, exclude_categories: null };
+      const params =
+        this.query_hosts.length > 1
+          ? this.multidevice_params(unfiltered, this.query_hosts)
+          : {
+              ...unfiltered,
+              categories: useCategoryStore().classes_for_query,
+              bid_browsers: this.buckets.browser,
+              // The Android total (query_android) has no stopwatch time either.
+              bid_stopwatch:
+                options.include_stopwatch && !mobile ? this.buckets.stopwatch[0] : undefined,
+              ...(mobile
+                ? { bid_android: mobile, isIos: mobile.startsWith('aw-import-screentime') }
+                : { bid_window: this.buckets.window[0], bid_afk: this.buckets.afk[0] }),
+            };
+      const query = queries.categoryQuery(params);
+      const periods = timeperiodsAroundTimeperiod(timeperiod);
+      const errors: unknown[] = [];
+      for (const period of periods) {
+        const key = timeperiodToStr(period);
+        if (!selectPeriodsToQuery([key], {}).length) continue;
+        const events: IEvent[] = [];
+        try {
+          // Bound each request just like the existing category timeline. A
+          // neighbouring Year bar must not become one year-sized query.
+          for (const chunk of periodsForFullDesktopQuery(period)) {
+            if (!isCurrent()) return;
+            const result = await getClient().query([chunk], query);
+            if (!isCurrent()) return;
+            events.push(...(result[0].cat_events || []));
+          }
+        } catch (error) {
+          if (!isCurrent()) return;
+          // Leave the entire failed period grey, never publish partial totals.
+          // Independent neighbours can still load after one day times out.
+          errors.push(error);
+          continue;
+        }
+        this.periodCategoryHistory = {
+          ...this.periodCategoryHistory,
+          [key]: colorCategories(mergeEventsByKeys(events, ['$category'])),
+        };
+      }
+      // Preserve the view's error feedback after publishing healthy neighbours.
+      if (errors.length && isCurrent()) throw errors[0];
+    },
+
     async ensure_loaded(query_options: QueryOptions) {
       await useSettingsStore().ensureLoaded();
 
@@ -473,17 +599,24 @@ export const useActivityStore = defineStore('activity', {
       const settingsStore = useSettingsStore();
       const bucketsStore = useBucketsStore();
       this.start_loading(query_options);
+      const isCurrent = loadGuard(this);
+      if (query_options.force) {
+        clearClientQueryCache();
+      }
       if (!query_options.timeperiod) {
         query_options.timeperiod = dateToTimeperiod(query_options.date, settingsStore.startOfDay);
       }
 
       await bucketsStore.ensureLoaded();
+      // A newer load may have started while the buckets loaded: change no
+      // shared state (hosts, availability, cached bars) for this one.
+      if (!isCurrent()) return;
 
       // The `host` option is the Activity route's `:host` param: a single
       // hostname, a comma-separated list, or "@all" (see util/multidevice.ts).
       const multiHosts = this.resolve_multidevice_hosts(query_options.host);
       if (multiHosts.length > 1) {
-        await this.ensure_loaded_multidevice(query_options, multiHosts);
+        await this.ensure_loaded_multidevice(query_options, multiHosts, isCurrent);
         return;
       }
       // A selection that resolves to a single device (e.g. "all devices"
@@ -494,57 +627,119 @@ export const useActivityStore = defineStore('activity', {
       this.query_hosts = [query_options.host];
 
       await this.get_buckets(query_options);
+      if (!isCurrent()) return;
 
       // TODO: These queries can actually run in parallel, but since server won't process them in parallel anyway we won't.
       this.set_available();
 
-      if (this.window.available) {
-        await this.query_desktop_full(query_options);
-      } else if (this.android.available) {
-        // Browser enrichment (when aw-watcher-web is present) is handled
-        // inside query_android via androidBrowserQuery.
-        await this.query_android(query_options);
-      } else if (this.browser.available) {
-        // Browser-only mode: device with aw-watcher-web but no window/afk/android watcher.
-        await this.query_browser_only(query_options);
-        this.query_window_completed();
-        this.query_category_time_by_period_completed();
-      } else {
-        console.log(
-          'Cannot query windows as we are missing either an afk/window bucket pair or an android bucket'
-        );
-        this.query_window_completed();
-        this.query_category_time_by_period_completed();
+      // Drop the previous context's period-usage bars now rather than when
+      // the history query runs, after the (slow) main query: otherwise the
+      // newly selected host shows the previous host's bars meanwhile.
+      if (!query_options.skip_active_history) {
+        this.invalidate_active_history({
+          cache_key: this.active_history_cache_key(query_options),
+        });
       }
 
-      if (query_options.skip_active_history) {
-        // Period-usage bars not shown
-      } else if (this.active.available) {
-        await this.query_active_history(query_options);
-      } else if (this.android.available) {
-        await this.query_active_history_android(query_options);
-      } else {
-        console.log('Cannot call query_active_history as we do not have an afk bucket');
-        // No query will run to invalidate the previous host's cache. Also
-        // reject any response still arriving for that previous host.
-        this.invalidate_active_history({ cache_key: null, force: true });
-        await this.query_active_history_completed();
-      }
+      await runLoadSections(isCurrent, [
+        async () => {
+          if (this.window.available) {
+            await this.query_desktop_full(query_options);
+          } else if (this.android.available) {
+            // Browser enrichment (when aw-watcher-web is present) is handled
+            // inside query_android via androidBrowserQuery.
+            await this.query_android(query_options);
+          } else if (this.browser.available) {
+            // Browser-only mode: device with aw-watcher-web but no window/afk/android watcher.
+            await this.query_browser_only(query_options);
+            this.query_window_completed();
+            this.query_category_time_by_period_completed();
+          } else {
+            console.log(
+              'Cannot query windows as we are missing either an afk/window bucket pair or an android bucket'
+            );
+            this.query_window_completed();
+            this.query_category_time_by_period_completed();
+          }
+        },
+        async () => {
+          if (query_options.skip_active_history) {
+            // Period-usage bars not shown
+          } else if (this.active.available) {
+            await this.query_active_history(query_options);
+          } else if (this.android.available) {
+            await this.query_active_history_android(query_options);
+          } else {
+            console.log('Cannot call query_active_history as we do not have an afk bucket');
+            // No query will run to invalidate the previous host's cache. Also
+            // reject any response still arriving for that previous host.
+            this.invalidate_active_history({ cache_key: null, force: true });
+            await this.query_active_history_completed();
+          }
+        },
+        async () => {
+          if (this.editor.available) {
+            await this.query_editor(query_options);
+          } else {
+            console.log('Cannot call query_editor as we do not have any editor buckets');
+            await this.query_editor_completed();
+          }
+        },
+        // Perform this last, as it takes the longest.
+        async () => {
+          if (
+            query_options.include_category_history !== false &&
+            this.queries_category_history(query_options)
+          ) {
+            await this.query_category_time_by_period(query_options);
+          }
+        },
+      ]);
+    },
 
-      if (this.editor.available) {
-        await this.query_editor(query_options);
-      } else {
-        console.log('Cannot call query_editor as we do not have any editor buckets');
-        await this.query_editor_completed();
-      }
+    // The period-usage cache key the history query of this load uses, or
+    // null when no history query runs (no afk or Android bucket).
+    active_history_cache_key(query_options: QueryOptions): string | null {
+      if (this.active.available) return this.desktop_active_history_cache_key(query_options);
+      if (this.android.available) return this.android_active_history_cache_key(query_options);
+      return null;
+    },
 
-      // Perform this last, as it takes the longest.
-      if (
-        query_options.include_category_history !== false &&
-        this.queries_category_history(query_options)
-      ) {
-        await this.query_category_time_by_period(query_options);
-      }
+    desktop_active_history_cache_key(query_options: QueryOptions): string {
+      const settingsStore = useSettingsStore();
+      return activeHistoryCacheKey(
+        {
+          platform: 'desktop',
+          host: query_options.host,
+          useMultidevice: false,
+          startOfDay: settingsStore.startOfDay,
+          filter_afk: query_options.filter_afk,
+          include_audible: query_options.include_audible,
+          always_active_pattern: query_options.always_active_pattern,
+        },
+        activeHistorySources(this)
+      );
+    },
+
+    // Prefer ScreenTime bucket over Android watcher for consistency with query_android
+    android_history_bucket(): string {
+      return (
+        this.buckets.android.find((id: string) => id.startsWith('aw-import-screentime')) ||
+        this.buckets.android[0]
+      );
+    },
+
+    android_active_history_cache_key(query_options: QueryOptions): string {
+      const settingsStore = useSettingsStore();
+      return activeHistoryCacheKey(
+        {
+          platform: 'android',
+          host: query_options.host,
+          useMultidevice: false,
+          startOfDay: settingsStore.startOfDay,
+        },
+        [this.android_history_bucket()]
+      );
     },
 
     // Whether category.by_period is queried separately. Long ranges (and Year)
@@ -603,18 +798,28 @@ export const useActivityStore = defineStore('activity', {
         // fakedata hosts only take part when explicitly selected
         { includeFakedata: selection.hosts.some(h => h.startsWith('fakedata')) }
       );
-      return resolveHostSelection(selection, eligible);
+      const ordered = orderMultideviceHosts(
+        eligible,
+        useSettingsStore().multideviceHostOrder,
+        bucketsStore.bucketsWindow,
+        bucketsStore.bucketsAFK,
+        bucketsStore.bucketsAndroid
+      );
+      return resolveHostSelection(selection, ordered);
     },
 
-    async ensure_loaded_multidevice(query_options: QueryOptions, hosts: string[]) {
+    async ensure_loaded_multidevice(
+      query_options: QueryOptions,
+      hosts: string[],
+      isCurrent: () => boolean = loadGuard(this)
+    ) {
       console.info('Querying multiple devices: ', hosts);
       this.query_hosts = hosts;
       this.get_buckets_multidevice(hosts);
 
-      // The multidevice query supports window/app, category and active-time
-      // data. Browser (and audible-as-active) and stopwatch data are
-      // single-device only for now: browser buckets often have no usable
-      // hostname, so they can't be attributed to a device.
+      // The multidevice query supports window/app, host-attributed browser,
+      // category and active-time data. Stopwatch data (and legacy 'unknown'-host
+      // browser buckets) remain single-device only.
       // With only mobile hosts selected, behave like the single-device
       // Android view: their events have no window titles.
       const bucketsStore = useBucketsStore();
@@ -622,7 +827,7 @@ export const useActivityStore = defineStore('activity', {
         h => bucketsStore.bucketsWindow(h).length > 0 && bucketsStore.bucketsAFK(h).length > 0
       );
       this.window.available = hasDesktop;
-      this.browser.available = false;
+      this.browser.available = this.buckets.browser.length > 0;
       this.active.available = true;
       this.editor.available = this.buckets.editor.length > 0;
       this.android.available = !hasDesktop;
@@ -630,23 +835,55 @@ export const useActivityStore = defineStore('activity', {
       this.category.available = true;
       this.stopwatch.available = false;
 
-      await this.query_multidevice_full(query_options, hosts);
+      // As in load(): drop the previous selection's period-usage bars before
+      // the (slow) combined query instead of when the history query runs.
       if (!query_options.skip_active_history) {
-        // Period-usage bars (not shown for custom ranges and All time)
-        await this.query_active_history_multidevice(query_options, hosts);
+        this.invalidate_active_history({
+          cache_key: this.multidevice_active_history_cache_key(query_options, hosts),
+        });
       }
-      if (this.editor.available) {
-        await this.query_editor(query_options);
-      } else {
-        await this.query_editor_completed();
-      }
-      // Long ranges derive it from the chunk results in query_multidevice_full
-      if (
-        query_options.include_category_history !== false &&
-        this.queries_category_history(query_options)
-      ) {
-        await this.query_category_time_by_period(query_options);
-      }
+
+      await runLoadSections(isCurrent, [
+        () => this.query_multidevice_full(query_options, hosts),
+        async () => {
+          if (!query_options.skip_active_history) {
+            // Period-usage bars (not shown for custom ranges and All time)
+            await this.query_active_history_multidevice(query_options, hosts);
+          }
+        },
+        async () => {
+          if (this.editor.available) {
+            await this.query_editor(query_options);
+          } else {
+            await this.query_editor_completed();
+          }
+        },
+        // Long ranges derive it from the chunk results in query_multidevice_full
+        async () => {
+          if (
+            query_options.include_category_history !== false &&
+            this.queries_category_history(query_options)
+          ) {
+            await this.query_category_time_by_period(query_options);
+          }
+        },
+      ]);
+    },
+
+    multidevice_active_history_cache_key(query_options: QueryOptions, hosts: string[]): string {
+      const settingsStore = useSettingsStore();
+      const { host_params, hosts: resolvedHosts } = this.multidevice_params(query_options, hosts);
+      return activeHistoryCacheKey(
+        {
+          platform: 'multidevice',
+          host: JSON.stringify(resolvedHosts),
+          useMultidevice: true,
+          startOfDay: settingsStore.startOfDay,
+          filter_afk: query_options.filter_afk,
+          always_active_pattern: query_options.always_active_pattern,
+        },
+        resolvedHosts.map(host => host_params[host])
+      );
     },
 
     get_buckets_multidevice(this: State, hosts: string[]) {
@@ -655,14 +892,19 @@ export const useActivityStore = defineStore('activity', {
       this.buckets.afk = collect(bucketsStore.bucketsAFK);
       this.buckets.window = collect(bucketsStore.bucketsWindow);
       this.buckets.android = collect(bucketsStore.bucketsAndroid);
-      this.buckets.browser = [];
+      // Match only browser buckets explicitly attributed to each selected host
+      // (no 'unknown' host fallback) so legacy 'unknown' buckets are never
+      // misattributed to another device or queried multiple times.
+      this.buckets.browser = collect(host =>
+        bucketsStore.bucketsByType(host, 'web.tab.current', false)
+      );
       this.buckets.editor = collect(bucketsStore.bucketsEditor);
       this.buckets.stopwatch = [];
       this.buckets.loaded = true;
     },
 
     multidevice_params(
-      { filter_categories, filter_afk, always_active_pattern }: QueryOptions,
+      { filter_categories, exclude_categories, filter_afk, always_active_pattern }: QueryOptions,
       hosts: string[]
     ): MultiQueryParams {
       const bucketsStore = useBucketsStore();
@@ -677,19 +919,21 @@ export const useActivityStore = defineStore('activity', {
         hosts,
         host => bucketsStore.bucketsWindow(host),
         host => bucketsStore.bucketsAFK(host),
-        host => bucketsStore.bucketsAndroid(host)
+        host => bucketsStore.bucketsAndroid(host),
+        host => bucketsStore.bucketsByType(host, 'web.tab.current', false)
       );
       return {
         hosts: hosts_with_buckets,
         filter_afk,
         categories: useCategoryStore().classes_for_query,
         filter_categories,
+        exclude_categories,
         host_params,
         always_active_pattern,
       };
     },
 
-    async query_android({ timeperiod, filter_categories }: QueryOptions) {
+    async query_android({ timeperiod, filter_categories, exclude_categories }: QueryOptions) {
       // One aggregate per request; long periods (All time) are split so each
       // request stays well under the request timeout, then merged.
       const periods = splitTimeperiodStrs(timeperiod, ANDROID_MAX_DAYS_PER_REQUEST);
@@ -709,7 +953,8 @@ export const useActivityStore = defineStore('activity', {
         categoryStore.classes_for_query,
         filter_categories,
         isIos,
-        periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined
+        periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined,
+        exclude_categories
       );
       this.progress_add(periods.length);
       const chunks = [];
@@ -831,11 +1076,19 @@ export const useActivityStore = defineStore('activity', {
       const periods = periodsForFullDesktopQuery(query_options.timeperiod);
       this.progress_add(periods.length);
       const params = this.multidevice_params(query_options, hosts);
-      const q = queries.multideviceQuery(params);
+      const q = queries.multideviceQuery(
+        params,
+        periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined
+      );
       const { merged, chunks } = await queryDesktopPeriods(periods, q, 'multidevice', () =>
         this.progress_tick()
       );
-      const windowResult = merged.window || {};
+      const windowResult: Record<string, any> = merged.window || {};
+      windowResult.host_durations = hostDurationBreakdown(
+        params.hosts,
+        windowResult.host_cumulative_durations,
+        windowResult.host_raw_durations
+      );
       if (usesMonthlyBuckets(query_options.timeperiod)) {
         // As in query_desktop_full: long ranges don't keep years of active
         // events in state, and build the monthly barchart from the chunks.
@@ -875,11 +1128,13 @@ export const useActivityStore = defineStore('activity', {
         applyScreentimeNames(windowResult.title_events || [], bundleIdToName);
       }
       this.query_window_completed(windowResult);
+      this.query_browser_completed(merged.browser || {});
     },
 
     async query_desktop_full({
       timeperiod,
       filter_categories,
+      exclude_categories,
       filter_afk,
       include_audible,
       include_stopwatch,
@@ -889,20 +1144,24 @@ export const useActivityStore = defineStore('activity', {
       this.progress_add(periods.length);
       const categories = useCategoryStore().classes_for_query;
 
-      const q = queries.fullDesktopQuery({
-        bid_window: this.buckets.window[0],
-        bid_afk: this.buckets.afk[0],
-        bid_browsers: this.buckets.browser,
-        bid_stopwatch:
-          include_stopwatch && this.buckets.stopwatch.length > 0
-            ? this.buckets.stopwatch[0]
-            : undefined,
-        filter_afk,
-        categories,
-        filter_categories,
-        include_audible,
-        always_active_pattern,
-      });
+      const q = queries.fullDesktopQuery(
+        {
+          bid_window: this.buckets.window[0],
+          bid_afk: this.buckets.afk[0],
+          bid_browsers: this.buckets.browser,
+          bid_stopwatch:
+            include_stopwatch && this.buckets.stopwatch.length > 0
+              ? this.buckets.stopwatch[0]
+              : undefined,
+          filter_afk,
+          categories,
+          filter_categories,
+          exclude_categories,
+          include_audible,
+          always_active_pattern,
+        },
+        periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined
+      );
       const { merged, chunks } = await queryDesktopPeriods(periods, q, 'fullDesktopQuery', () =>
         this.progress_tick()
       );
@@ -927,10 +1186,42 @@ export const useActivityStore = defineStore('activity', {
       }
     },
 
-    async query_editor({ timeperiod }) {
-      const periods = splitTimeperiodStrs(timeperiod, EDITOR_MAX_DAYS_PER_REQUEST);
+    // Each selected device's editor buckets, with the buckets that tell when
+    // the user was there.
+    editor_sources(query_options: QueryOptions): EditorQuerySource[] {
+      if (this.query_hosts.length > 1) {
+        const { host_params } = this.multidevice_params(query_options, this.query_hosts);
+        return this.query_hosts.map(host => ({
+          ...(host_params[host] as ActivityQuerySource),
+          bid_editors: useBucketsStore().bucketsEditor(host),
+        }));
+      }
+      return [
+        {
+          bid_window: this.buckets.window[0],
+          bid_afk: this.buckets.afk[0],
+          bid_browsers: this.buckets.browser,
+          bid_editors: this.buckets.editor,
+        },
+      ];
+    },
+
+    async query_editor(query_options: QueryOptions) {
+      const { timeperiod, filter_afk, include_audible, always_active_pattern } = query_options;
+      const sources = this.editor_sources(query_options);
+      const options = {
+        filter_afk,
+        // Like the combined window query, which doesn't count audible tabs
+        include_audible: include_audible && this.query_hosts.length <= 1,
+        always_active_pattern,
+      };
+      // Reading window events is slow, so then split like the window query does.
+      const periods = sources.some(source => queries.editorQueryReadsWindows(source, options))
+        ? periodsForFullDesktopQuery(timeperiod)
+        : splitTimeperiodStrs(timeperiod, EDITOR_MAX_DAYS_PER_REQUEST);
       const q = queries.editorActivityQuery(
-        this.buckets.editor,
+        sources,
+        options,
         periods.length > 1 ? CHUNKED_QUERY_LIMIT : undefined
       );
       this.progress_add(periods.length);
@@ -941,7 +1232,12 @@ export const useActivityStore = defineStore('activity', {
           verbose: true,
         });
         this.progress_tick();
-        if (data && data[0]) chunks.push(data[0]);
+        if (!(data && data[0])) {
+          // Don't show some days' totals as if they covered the whole period
+          this.query_editor_completed();
+          return;
+        }
+        chunks.push(data[0]);
       }
       this.query_editor_completed(chunks.length === 1 ? chunks[0] : mergeEditorResults(chunks));
     },
@@ -1008,38 +1304,31 @@ export const useActivityStore = defineStore('activity', {
     },
 
     async query_active_history({ timeperiod, ...query_options }: QueryOptions) {
-      const settingsStore = useSettingsStore();
       const sources = activeHistorySources(this);
 
       // Drop anything fetched for a different question before deciding what is
       // still missing, so incompatible periods can never be reused.
       const generation = this.invalidate_active_history({
-        cache_key: activeHistoryCacheKey(
-          {
-            platform: 'desktop',
-            host: query_options.host,
-            useMultidevice: false,
-            startOfDay: settingsStore.startOfDay,
-            filter_afk: query_options.filter_afk,
-            include_audible: query_options.include_audible,
-            always_active_pattern: query_options.always_active_pattern,
-          },
-          sources
-        ),
+        cache_key: this.desktop_active_history_cache_key(query_options as QueryOptions),
         force: query_options.force,
       });
 
       const periods = selectPeriodsToQuery(
         timeperiodStrsAroundTimeperiod(timeperiod),
-        this.active.history
+        this.active.history,
+        new Date(),
+        this.active.history_fetched_at
       );
       // Nothing missing: no request at all.
       if (periods.length === 0) return;
+      // Record when the query is issued, not when it returns: a response that
+      // lands after the period closed was still measured before it ended.
+      const queried_at = Date.now();
 
       const query = queries.activeDurationQuery(sources, query_options);
       const client = getClient();
       const signal = client.controller.signal;
-      const data: IEvent[][] = [];
+      const data: number[] = [];
       const chunks = chunkPeriodsBySpan(periods);
       this.progress_add(chunks.length);
       for (const chunk of chunks) {
@@ -1055,9 +1344,15 @@ export const useActivityStore = defineStore('activity', {
       if (this.active.history_generation !== generation) return;
       const active_history = _.zipObject(
         periods,
-        data.map(events => events.map(e => ({ ...e, data: { ...e.data, status: 'not-afk' } })))
+        periods.map((period, i) => [
+          {
+            timestamp: period.split('/')[0],
+            duration: data[i] || 0,
+            data: { status: 'not-afk' },
+          },
+        ])
       );
-      this.query_active_history_completed({ active_history });
+      this.query_active_history_completed({ active_history, fetched_at: queried_at });
     },
 
     async query_category_time_by_period(
@@ -1066,7 +1361,9 @@ export const useActivityStore = defineStore('activity', {
       const {
         timeperiod,
         filter_categories,
+        exclude_categories,
         filter_afk,
+        include_audible,
         include_stopwatch,
         dontQueryInactive,
         always_active_pattern,
@@ -1125,7 +1422,9 @@ export const useActivityStore = defineStore('activity', {
           id.startsWith('aw-import-screentime')
         );
         const iosOrAndroidBucket = iosBucketForCategory || this.buckets.android[0];
-        const isAndroid = iosOrAndroidBucket !== undefined;
+        // Desktop first, like the total (load) and ensure_period_category_history.
+        const hasDesktop = this.buckets.window.length > 0 && this.buckets.afk.length > 0;
+        const isAndroid = !hasDesktop && iosOrAndroidBucket !== undefined;
         // ScreenTime (iOS) buckets carry a "title" key; aw-watcher-android buckets do not.
         // Pass isIos so canonicalEvents uses the correct merge keys and titles are preserved.
         const isIosForCategory = !!iosBucketForCategory;
@@ -1136,13 +1435,17 @@ export const useActivityStore = defineStore('activity', {
           ? queries.categoryQuery(multideviceParams)
           : queries.categoryQuery({
               bid_browsers: this.buckets.browser,
+              // The Android total (query_android) has no stopwatch time either.
               bid_stopwatch:
-                include_stopwatch && this.buckets.stopwatch.length > 0
+                include_stopwatch && !isAndroid && this.buckets.stopwatch.length > 0
                   ? this.buckets.stopwatch[0]
                   : undefined,
               categories,
               filter_categories,
+              exclude_categories,
               filter_afk,
+              // Same active-time definition as the category totals (fullDesktopQuery).
+              include_audible,
               always_active_pattern,
               ...(isAndroid
                 ? {
@@ -1175,28 +1478,26 @@ export const useActivityStore = defineStore('activity', {
       { timeperiod, ...query_options }: QueryOptions,
       hosts: string[]
     ) {
-      const settingsStore = useSettingsStore();
       const { host_params, hosts: resolvedHosts } = this.multidevice_params(query_options, hosts);
-      const sources: ActivityQuerySource[] = resolvedHosts.map(host => host_params[host]);
+      const sources: ActivityQuerySource[] = resolvedHosts.map(host => {
+        const source = { ...host_params[host] };
+        delete source.bid_browsers;
+        return source;
+      });
       const generation = this.invalidate_active_history({
-        cache_key: activeHistoryCacheKey(
-          {
-            platform: 'multidevice',
-            host: JSON.stringify(resolvedHosts),
-            useMultidevice: true,
-            startOfDay: settingsStore.startOfDay,
-            filter_afk: query_options.filter_afk,
-            always_active_pattern: query_options.always_active_pattern,
-          },
-          sources
-        ),
+        cache_key: this.multidevice_active_history_cache_key(query_options as QueryOptions, hosts),
         force: query_options.force,
       });
       const periods = selectPeriodsToQuery(
         timeperiodStrsAroundTimeperiod(timeperiod),
-        this.active.history
+        this.active.history,
+        new Date(),
+        this.active.history_fetched_at
       );
       if (periods.length === 0) return;
+      // Record when the query is issued, not when it returns: a response that
+      // lands after the period closed was still measured before it ended.
+      const queried_at = Date.now();
 
       // Browser/audible evidence is unavailable in the multidevice view.
       const query = queries.activeDurationQuery(sources, {
@@ -1205,7 +1506,7 @@ export const useActivityStore = defineStore('activity', {
       });
       const client = getClient();
       const signal = client.controller.signal;
-      const data: IEvent[][] = [];
+      const data: number[] = [];
       const chunks = chunkPeriodsBySpan(periods);
       this.progress_add(chunks.length);
       for (const chunk of chunks) {
@@ -1221,37 +1522,36 @@ export const useActivityStore = defineStore('activity', {
       if (this.active.history_generation !== generation) return;
       const active_history = _.zipObject(
         periods,
-        data.map(events => events.map(e => ({ ...e, data: { ...e.data, status: 'not-afk' } })))
+        periods.map((period, i) => [
+          {
+            timestamp: period.split('/')[0],
+            duration: data[i] || 0,
+            data: { status: 'not-afk' },
+          },
+        ])
       );
-      this.query_active_history_completed({ active_history });
+      this.query_active_history_completed({ active_history, fetched_at: queried_at });
     },
 
     async query_active_history_android({ timeperiod, ...query_options }: QueryOptions) {
-      const settingsStore = useSettingsStore();
-      // Prefer ScreenTime bucket over Android watcher for consistency with query_android
-      const iosOrAndroidBucket =
-        this.buckets.android.find((id: string) => id.startsWith('aw-import-screentime')) ||
-        this.buckets.android[0];
+      const iosOrAndroidBucket = this.android_history_bucket();
 
       const generation = this.invalidate_active_history({
-        cache_key: activeHistoryCacheKey(
-          {
-            platform: 'android',
-            host: query_options.host,
-            useMultidevice: false,
-            startOfDay: settingsStore.startOfDay,
-          },
-          [iosOrAndroidBucket]
-        ),
+        cache_key: this.android_active_history_cache_key(query_options as QueryOptions),
         force: query_options.force,
       });
 
       // Same freshness policy as desktop, including skipping future periods.
       const periods = selectPeriodsToQuery(
         timeperiodStrsAroundTimeperiod(timeperiod),
-        this.active.history
+        this.active.history,
+        new Date(),
+        this.active.history_fetched_at
       );
       if (periods.length === 0) return;
+      // Record when the query is issued, not when it returns: a response that
+      // lands after the period closed was still measured before it ended.
+      const queried_at = Date.now();
 
       const data = await getClient().query(
         periods,
@@ -1265,7 +1565,10 @@ export const useActivityStore = defineStore('activity', {
           return [{ timestamp: key.split('/')[0], duration, data: { status: 'not-afk' } }];
         }
       );
-      this.query_active_history_completed({ active_history: active_history_events });
+      this.query_active_history_completed({
+        active_history: active_history_events,
+        fetched_at: queried_at,
+      });
     },
 
     set_available(this: State) {
@@ -1389,6 +1692,7 @@ export const useActivityStore = defineStore('activity', {
       // Resets the store state while waiting for new query to finish
       this.window.top_apps = null;
       this.window.top_titles = null;
+      this.window.host_durations = [];
 
       this.browser.duration = 0;
       this.browser.top_domains = null;
@@ -1402,9 +1706,14 @@ export const useActivityStore = defineStore('activity', {
 
       this.category.top = null;
       this.category.by_period = null;
+      this.periodCategoryHistory = {};
 
       this.active.duration = null;
       this.progress = null;
+
+      // Only the desktop query writes this, and the stopwatch bucket (host
+      // 'unknown') is available for every host, so clear it per load.
+      this.stopwatch.top_stopwatches = [];
 
       // active.history is deliberately preserved here so navigating dates
       // reuses periods already fetched for the same context. Clearing it is
@@ -1431,6 +1740,7 @@ export const useActivityStore = defineStore('activity', {
       this.window.top_apps = withDominantCategory(data.app_events, data.app_cat_events);
       this.window.top_titles = data.title_events;
       this.window.raw_duration = data.raw_duration || 0;
+      this.window.host_durations = data.host_durations || [];
       this.category.top = data.cat_events;
       this.active.duration = data.duration;
       this.active.events = data.active_events;
@@ -1480,17 +1790,30 @@ export const useActivityStore = defineStore('activity', {
     invalidate_active_history(this: State, { cache_key, force = false }) {
       if (force || this.active.history_key !== cache_key) {
         this.active.history = {};
+        this.active.history_fetched_at = {};
         this.active.history_key = cache_key;
         this.active.history_generation += 1;
       }
       return this.active.history_generation;
     },
 
-    query_active_history_completed(this: State, { active_history } = { active_history: {} }) {
+    query_active_history_completed(
+      this: State,
+      {
+        active_history,
+        fetched_at,
+      }: { active_history: Record<string, IEvent[]>; fetched_at?: number } = {
+        active_history: {},
+      }
+    ) {
       this.active.history = {
         ...this.active.history,
         ...active_history,
       };
+      if (fetched_at !== undefined) {
+        const stamped = _.mapValues(active_history, () => fetched_at);
+        this.active.history_fetched_at = { ...this.active.history_fetched_at, ...stamped };
+      }
     },
 
     query_category_time_by_period_completed(this: State, { by_period } = { by_period: [] }) {

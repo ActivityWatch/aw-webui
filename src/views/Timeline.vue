@@ -1,8 +1,22 @@
 <template lang="pug">
 div
-  h3 {{ $t('timeline.title') }}
+  h3
+    | {{ $t('timeline.title') }}
+    button#timeline-help.btn.btn-link.p-0.ms-2.text-muted(type="button" :aria-label="$t('common.moreInformation')")
+      icon(name="question-circle")
+  b-popover(target="timeline-help" triggers="hover focus click blur" placement="bottom")
+    | {{ $t('timeline.intro') }}
+    p.mb-0.mt-2
+      a(href="https://docs.activitywatch.net/en/latest/watchers.html" target="_blank" rel="noopener") {{ $t('home.documentation') }}
 
-  input-timeinterval(v-model="daterange", :defaultDuration="timeintervalDefaultDuration", :maxDuration="maxDuration").mb-3
+  input-timeinterval(
+    v-model="daterange",
+    :defaultDuration="timeintervalDefaultDuration",
+    :maxDuration="maxDuration",
+    :allowTime="true",
+    :initialStart="urlRange.start",
+    :initialEnd="urlRange.end"
+  ).mb-3
 
   // Toolbar: filters (primary), display kebab (swimlanes etc.), event count,
   // and keyboard hint. Flex-wrap so it doesn't overlap at narrow widths.
@@ -46,13 +60,13 @@ div
                 option(:value='2 * 60 * 60') {{ $t('ui.timeline.hours', { count: 2 }) }}
           tr
             th.pt-2.pe-3
-              label {{ $t('activity.excludeAfk') }}：
+              label {{ $t('activity.excludeAfk') }}:
             td
               b-form-checkbox(v-model="filter_afk" size="sm" switch)
                 | {{ $t('timeline.filterAfk') }}
           tr
             th.pt-2.pe-3
-              label {{ $t('ui.timeline.merge') }}：
+              label {{ $t('ui.timeline.merge') }}
             td
               b-form-checkbox(v-model="filter_merge_similar" size="sm" switch)
                 | {{ $t('timeline.mergeByApp') }}
@@ -60,17 +74,30 @@ div
             th.pt-2.pe-3
               label(for="timeline-filter-categories") {{ $t('ui.timeline.categories') }}
             td
-              select#timeline-filter-categories.form-control.form-control-sm(@change="onCategorySelect($event)", :value="''")
+              select#timeline-filter-categories.form-select.form-select-sm(@change="onCategorySelect($event)", :value="''")
                 option(value="" disabled) {{ filter_categories.length > 0 ? $t('ui.workReport.addCategory') : $t('ui.timeline.all') }}
                 option(v-for="cat in category_options", :key="cat.text", :value="cat.text") {{ cat.text }}
               div.mt-1(v-if="filter_categories.length > 0")
                 span.badge.text-bg-info.me-1(v-for="(cat, idx) in filter_categories", :key="idx")
-                  | {{ cat.join(' > ') }}
+                  | {{ categoryPathLabel(cat) }}
                   button.btn-close.btn-close-white.ms-1(@click="removeCategory(idx)", type="button", :aria-label="$t('ui.workReport.removeCategory')", style="font-size: 0.5rem")
+
+    b-button-group.me-2(size="sm")
+      b-button(
+        variant="outline-secondary"
+        :pressed="view_mode === 'timeline'"
+        @click="view_mode = 'timeline'"
+      ) {{ $t('timeline.title') }}
+      b-button(
+        variant="outline-secondary"
+        :pressed="view_mode === 'list'"
+        @click="view_mode = 'list'"
+      ) {{ $t('ui.timeline.list') }}
 
     // Display options (swimlanes, future visual toggles) tucked behind a
     // ghost kebab so they don't compete visually with Filters.
     b-dropdown.kebab-dropdown.me-2(
+      v-if="view_mode === 'timeline'"
       size="sm"
       variant="outline-secondary"
       toggle-class="border-0"
@@ -88,12 +115,23 @@ div
         :active="swimlane === opt.value"
         @click="swimlane = opt.value"
       ) {{ opt.text }}
+      b-dropdown-divider
+      // Off skips the categorization query, which dominates load time with
+      // many regex rules (ActivityWatch/aw-webui#1451).
+      b-dropdown-item-button(
+        :active="showCategorized"
+        @click="toggleCategorized"
+      ) {{ $t('ui.timeline.showCategorizedRow') }}
 
     div.timeline-chip.me-2.text-muted
       | {{ num_events }} {{ $t('timeline.eventsShown') }}
 
-    small.text-muted.ms-auto
+    small.text-muted.ms-auto(v-if="view_mode === 'timeline'")
       | {{ $t('timeline.scrollHint') }}
+
+  b-alert.mb-2(v-if="loadError", variant="danger", :model-value="true", role="alert")
+    | {{ $t('timeline.loadError') }}
+    b-button.ms-2(size="sm", variant="outline-danger", @click="getBuckets()") {{ $t('timeline.retry') }}
 
   b-alert.mb-2(v-if="buckets !== null && num_events === 0", variant="warning", :model-value="true")
     | {{ $t('timeline.noEvents') }}
@@ -101,12 +139,16 @@ div
   b-alert.mb-2(v-if="categoryError", variant="warning", :model-value="true")
     | Categorized timeline unavailable. Raw bucket events are still shown.
 
-  div(v-if="buckets !== null")
-    vis-timeline(:buckets="buckets", :categorizedEvents="categorizedEvents", :showRowLabels='true', :queriedInterval="daterange", :swimlane="swimlane", :updateTimelineWindow='updateTimelineWindow', @event-saved="onEventSaved")
+  div(v-if="buckets !== null && view_mode === 'list'")
+    // Same filtered buckets as the timeline, one chronological row per event.
+    aw-timeline-event-list(:buckets="buckets", :range="daterange")
+  div(v-else-if="buckets !== null")
+    vis-timeline(:buckets="buckets", :categorizedEvents="categorizedEvents", :showRowLabels='true', :queriedInterval="daterange", :swimlane="swimlane", :groupGranularity="timelineGroupGranularity", :updateTimelineWindow='updateTimelineWindow', @event-saved="onEventSaved")
 
     aw-devonly(:reason="$t('ui.devOnly.timelineExperiment')")
-      aw-calendar(:buckets="buckets")
-  div(v-else)
+      aw-calendar(:buckets="buckets", :categorizedEvents="categorizedEvents")
+  // No range yet means a link asked for one that can't be shown: the control above says why.
+  div(v-else-if="!loadError && daterange !== null")
     h1.aw-loading {{ $t('common.loading') }}
 </template>
 
@@ -121,10 +163,13 @@ import { useCategoryStore } from '~/stores/categories';
 import { matchString } from '~/util/classes';
 import { getCategorizationStringFromEvent } from '~/util/color';
 import { seconds_to_duration } from '~/util/time';
+import { categoryPathLabel } from '~/util/categoryLabels';
 import { categoryTimelineQuery, mergeCategoryIntervals } from '~/util/timelineCategories';
+import TimelineEventList from '~/visualizations/TimelineEventList.vue';
 
 export default {
   name: 'Timeline',
+  components: { 'aw-timeline-event-list': TimelineEventList },
   data() {
     return {
       all_buckets: null,
@@ -132,6 +177,7 @@ export default {
       buckets: null,
       categorizedEvents: [],
       categoryError: false,
+      loadError: false,
       clients: null,
       fetchSeq: 0,
       daterange: null,
@@ -143,17 +189,30 @@ export default {
       filter_merge_similar: false,
       filter_categories: [],
       swimlane: null,
+      view_mode: 'timeline',
       updateTimelineWindow: true,
     };
   },
   computed: {
     ...mapState(useSettingsStore, ['always_active_pattern']),
+    // Range to open on, from the `start` and `end` URL query parameters.
+    urlRange() {
+      const query = this.$route ? this.$route.query : {};
+      const param = value => (typeof value === 'string' ? value : null);
+      return { start: param(query.start), end: param(query.end) };
+    },
     swimlaneOptions() {
       return [
         { value: null, text: this.$t('ui.timeline.none') },
         { value: 'category', text: this.$t('ui.timeline.groupByCategory') },
         { value: 'bucketType', text: this.$t('ui.timeline.groupByBucketType') },
       ];
+    },
+    timelineGroupGranularity() {
+      return Number(useSettingsStore().timelineGroupGranularity);
+    },
+    showCategorized() {
+      return useSettingsStore().timelineShowCategorized !== false;
     },
     timeintervalDefaultDuration() {
       const settingsStore = useSettingsStore();
@@ -227,11 +286,21 @@ export default {
       this.updateTimelineWindow = false;
       this.getBuckets();
     },
+    showCategorized() {
+      this.updateTimelineWindow = false;
+      this.getBuckets();
+    },
   },
   created() {
     useCategoryStore().load();
   },
   methods: {
+    categoryPathLabel,
+    toggleCategorized() {
+      useSettingsStore()
+        .update({ timelineShowCategorized: !this.showCategorized })
+        .catch(e => console.error('Failed to save the Categorized row setting', e));
+    },
     onCategorySelect(event) {
       const text = event.target.value;
       if (!text) return;
@@ -257,18 +326,52 @@ export default {
       const range = this.daterange;
       if (this.fetchedRange !== range) {
         this.fetchedRange = range;
-        this.bucketsRequest = useBucketsStore().getBucketsWithEvents({
-          start: range[0].format(),
-          end: range[1].format(),
-        });
+        const refreshBuckets = this.loadError;
+        this.loadError = false;
+        const store = useBucketsStore();
+        const fetchEvents = () =>
+          store.getBucketsWithEvents({
+            start: range[0].format(),
+            end: range[1].format(),
+          });
+        // A bucket may have been deleted in another tab. Retrying events against
+        // the cached catalogue would fail again even though the server recovered.
+        if (refreshBuckets && !this.bucketsRefreshRequest) {
+          this.bucketsRefreshRequest = store.loadBuckets().finally(() => {
+            this.bucketsRefreshRequest = null;
+          });
+        }
+        // Range changes during Retry must also wait for the fresh catalogue.
+        this.bucketsRequest = this.bucketsRefreshRequest
+          ? this.bucketsRefreshRequest.then(() =>
+              // An empty refreshed catalogue is valid; ensureLoaded would fetch it again.
+              store.buckets.length === 0 ? [] : fetchEvents()
+            )
+          : fetchEvents();
         // Let the next call retry a failed fetch
         this.bucketsRequest.catch(() => {
           if (this.fetchedRange === range) this.fetchedRange = null;
         });
       }
-      const fetched = await this.bucketsRequest;
+      let fetched;
+      try {
+        fetched = await this.bucketsRequest;
+      } catch (error) {
+        if (seq !== this.fetchSeq) return;
+        console.error('Could not load timeline events', error);
+        // Don't keep showing the previous range's events under the new range.
+        this.all_buckets = null;
+        this.hosts = null;
+        this.clients = null;
+        this.buckets = null;
+        this.categorizedEvents = [];
+        this.categoryError = false;
+        this.loadError = true;
+        return;
+      }
       // A newer call (range or filter change) took over while this one was loading
       if (seq !== this.fetchSeq) return;
+      this.loadError = false;
       this.all_buckets = Object.freeze(fetched);
 
       this.hosts = this.all_buckets
@@ -292,11 +395,15 @@ export default {
         events: ReturnType<typeof mergeCategoryIntervals>;
         error: boolean;
       }>;
-      const categoryQuery = categoryTimelineQuery(buckets, this.all_buckets, {
-        categories: useCategoryStore().classes_for_query,
-        filter_categories: this.filter_categories,
-        always_active_pattern: this.always_active_pattern || undefined,
-      });
+      // `!== false`: a caller without the computed (tests) keeps the row on.
+      const categoryQuery =
+        this.showCategorized !== false
+          ? categoryTimelineQuery(buckets, this.all_buckets, {
+              categories: useCategoryStore().classes_for_query,
+              filter_categories: this.filter_categories,
+              always_active_pattern: this.always_active_pattern || undefined,
+            })
+          : null;
       if (categoryQuery) {
         categoryPromise = getClient()
           .query([`${this.daterange[0].format()}/${this.daterange[1].format()}`], categoryQuery)
@@ -315,10 +422,11 @@ export default {
         categoryPromise = Promise.resolve({ events: [], error: false });
       }
 
-      if (this.filter_duration > 0) {
-        for (const bucket of buckets) {
-          bucket.events = _.filter(bucket.events, e => e.duration >= this.filter_duration);
-        }
+      // AFK filtering: use query engine to filter window events by AFK status.
+      // It replaces window events with a fresh query result, so it must run
+      // before the duration/category filters or it would undo them.
+      if (this.filter_afk) {
+        buckets = await this._applyAfkFilter(buckets);
       }
 
       if (this.filter_categories.length > 0) {
@@ -341,17 +449,22 @@ export default {
         }
       }
 
-      // AFK filtering: use query engine to filter window events by AFK status
-      if (this.filter_afk) {
-        buckets = await this._applyAfkFilter(buckets);
-      }
-
       // Merge adjacent events by app name for window buckets.
-      // Runs after AFK filtering so merges operate on already-filtered events.
+      // Runs after the AFK and category filters so merges operate on
+      // already-filtered events.
       // Reduces visual clutter from apps that produce many small events (e.g.
       // Adobe Illustrator's TAB key toggling UI panels). See: activitywatch#1165
       if (this.filter_merge_similar) {
         buckets = this._applyMergeSimilar(buckets);
+      }
+
+      // Duration filter last, on the events actually drawn, as the categorized
+      // row does (merge, then filter). Filtering before Merge similar dropped
+      // short events that merge into a long block (#1343 item 3).
+      if (this.filter_duration > 0) {
+        for (const bucket of buckets) {
+          bucket.events = _.filter(bucket.events, e => e.duration >= this.filter_duration);
+        }
       }
 
       if (seq !== this.fetchSeq) return;
@@ -395,6 +508,10 @@ export default {
             const nextEnd = nextStart + next.duration * 1000;
             current.duration =
               (Math.max(currentEnd, nextEnd) - new Date(current.timestamp).getTime()) / 1000;
+            // A merged bar spans several stored events, so it must not carry
+            // the first one's id: clicking it would open the editor for that
+            // event alone. Without an id the timeline skips the editor.
+            delete current.id;
           } else {
             merged.push(current);
             current = { ...next };
@@ -411,6 +528,15 @@ export default {
     _applyAfkFilter: async function (buckets) {
       const bucketsStore = useBucketsStore();
       const result = [];
+      // A host's window bucket carries the always-active rule into not_afk,
+      // so every row on that host is cut by the same active periods. Look it
+      // up before display filters: a browser-only view hides the window row.
+      const windowByHost = {};
+      for (const bucket of this.all_buckets) {
+        if (bucket.type === 'currentwindow' && bucket.hostname) {
+          windowByHost[bucket.hostname] = windowByHost[bucket.hostname] || bucket.id;
+        }
+      }
 
       for (const bucket of buckets) {
         // Hide AFK status buckets when AFK filtering is active
@@ -418,14 +544,30 @@ export default {
           continue;
         }
 
-        // For window buckets, replace events with AFK-filtered query results
-        if (bucket.type === 'currentwindow' && bucket.hostname) {
+        // Window rows and every other watcher row on a host with an AFK bucket
+        // (browser, editor, ...) are cut to not-afk time. Stopwatch rows are
+        // deliberate user entries, so they stay as recorded.
+        if (bucket.hostname && bucket.type !== 'general.stopwatch') {
           const afkBucketIds = bucketsStore.bucketsAFK(bucket.hostname);
           if (afkBucketIds.length > 0) {
             try {
-              const filteredEvents = await this._queryAfkFilteredEvents(bucket.id, afkBucketIds[0]);
-              // Create a copy with filtered events to avoid mutating frozen all_buckets
-              result.push({ ...bucket, events: filteredEvents });
+              const filteredEvents =
+                bucket.type === 'currentwindow'
+                  ? await this._queryAfkFilteredEvents(bucket.id, afkBucketIds[0])
+                  : await this._queryAfkFilteredBucket(
+                      bucket.id,
+                      afkBucketIds[0],
+                      windowByHost[bucket.hostname]
+                    );
+              // Intersected bars may be clipped or split copies of stored events.
+              // Strip ids so the editor cannot save a fragment over the original.
+              // Copy events to avoid mutating frozen query results/all_buckets.
+              const displayEvents = filteredEvents.map(event => {
+                const copy = { ...event };
+                delete copy.id;
+                return copy;
+              });
+              result.push({ ...bucket, events: displayEvents });
               continue;
             } catch (e) {
               console.warn('AFK filter query failed, falling back to raw events:', e);
@@ -438,6 +580,32 @@ export default {
       }
 
       return result;
+    },
+
+    // Events of a non-window bucket, cut to the host's not-afk periods. With a
+    // window bucket the periods come from canonicalEvents, so always_active
+    // apps count as active here too; without one, from the AFK bucket alone.
+    _queryAfkFilteredBucket: async function (bucketId, afkBucketId, windowBucketId) {
+      const notAfk = windowBucketId
+        ? canonicalEvents({
+            bid_window: windowBucketId,
+            bid_afk: afkBucketId,
+            filter_afk: true,
+            always_active_pattern: this.always_active_pattern || undefined,
+            categories: [],
+            filter_categories: null,
+          })
+        : `not_afk = filter_keyvals(flood(query_bucket(${JSON.stringify(
+            afkBucketId
+          )})), "status", ["not-afk"]);`;
+      const queryCode =
+        notAfk +
+        `\nRETURN = filter_period_intersect(query_bucket(${JSON.stringify(bucketId)}), not_afk);`;
+
+      const start = this.daterange[0].format();
+      const end = this.daterange[1].format();
+      const data = await getClient().query([`${start}/${end}`], querystr_to_array(queryCode));
+      return data[0] || [];
     },
 
     // Runs a canonicalEvents query to get window events filtered by AFK status,

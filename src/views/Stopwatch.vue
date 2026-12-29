@@ -23,9 +23,29 @@ div
       :aria-label="$t('stopwatch.placeholder')"
       @keyup.enter="startTimer(label)"
     )
+    b-form-input.stopwatch-tags-input(
+      id="stopwatch-tags"
+      data-testid="stopwatch-tags"
+      v-model="tags"
+      placeholder="work, meeting"
+      :aria-label="$t('stopwatch.tagsLabel')"
+      :title="$t('stopwatch.tagsLabel')"
+      @keyup.enter="startTimer(label)"
+    )
     b-button(@click="startTimer(label)", variant="success")
       icon(name="play")
       | {{ $t('stopwatch.start') }}
+
+  div.mt-1(v-if="recentTags.length > 0" data-testid="stopwatch-recent-tags")
+    b-button.stopwatch-recent-tag(
+      v-for="t in recentTags"
+      :key="t"
+      size="sm"
+      pill
+      :variant="draftTags.includes(t) ? 'primary' : 'outline-dark'"
+      :aria-pressed="draftTags.includes(t) ? 'true' : 'false'"
+      @click="toggleTag(t)"
+    ) {{ t }}
 
   hr
 
@@ -56,7 +76,7 @@ div
         h5.mt-3.mb-1 {{ k }}
         div(v-for="e in timersByDate[k]" :key="e.id")
           stopwatch-entry(:event="e", :bucket_id="bucket_id", :now="now",
-            @delete="removeTimer", @update="updateTimer", @new="startTimer(e.data.label)")
+            @delete="removeTimer", @update="updateTimer", @new="startTimer(e.data.label, e.data.tags || [])")
       b-button.mt-3(
         v-if="hasMoreHistory" :disabled="refreshing"
         @click="getEvents(runningLimit, historyLimit + 100)"
@@ -65,6 +85,16 @@ div
 </template>
 
 <style scoped lang="scss">
+// The title input keeps twice the width of the optional tags input
+.input-group > .stopwatch-tags-input {
+  flex: 0.5 1 0;
+  max-width: 14em;
+}
+
+.btn.stopwatch-recent-tag {
+  margin: 0 0.25em 0.25em 0;
+}
+
 .btn {
   margin-right: 0.5em;
 
@@ -78,6 +108,9 @@ div
 <script lang="ts">
 import _ from 'lodash';
 import moment from 'moment';
+import { parseTags } from '../util/tags';
+
+const RECENT_TAG_LIMIT = 8;
 
 import StopwatchEntry from '../components/StopwatchEntry.vue';
 
@@ -101,6 +134,7 @@ export default {
       bucket_id: 'aw-stopwatch',
       events: [],
       label: '',
+      tags: '',
       now: moment(),
     };
   },
@@ -111,11 +145,32 @@ export default {
     stoppedTimers() {
       return _.filter(this.events, e => !e.data.running);
     },
+    draftTags(): string[] {
+      return parseTags(this.tags);
+    },
+    // Most recently used first. Old events may carry comma-separated text; a tag
+    // that itself contains a comma cannot round-trip through the input, so it
+    // gets no chip.
+    recentTags(): string[] {
+      const newestFirst = _.orderBy(this.events, e => new Date(e.timestamp).getTime(), 'desc');
+      const tags = _.flatMap(newestFirst, e => {
+        const t = e.data.tags;
+        return Array.isArray(t) ? t : typeof t === 'string' ? parseTags(t) : [];
+      })
+        .filter(t => typeof t === 'string' && !t.includes(','))
+        .map(t => t.trim())
+        .filter(Boolean);
+      return _.uniq(tags).slice(0, RECENT_TAG_LIMIT);
+    },
     timersByDate() {
       return _.groupBy(this.stoppedTimers, e => moment(e.timestamp).format('YYYY-MM-DD'));
     },
   },
   mounted: async function () {
+    // Start the clock before any await so beforeUnmount can always clear it,
+    // even if the view is left while the initial load is still pending.
+    this.clockInterval = setInterval(() => (this.now = moment()), 1000);
+
     // TODO: List all possible timer buckets
     //this.getBuckets();
 
@@ -123,16 +178,26 @@ export default {
     await this.$aw.ensureBucket(this.bucket_id, 'general.stopwatch', 'unknown');
 
     await this.getEvents();
-
-    setInterval(() => (this.now = moment()), 1000);
+  },
+  beforeUnmount: function () {
+    clearInterval(this.clockInterval);
   },
   methods: {
-    startTimer: async function (label) {
+    toggleTag: function (tag: string) {
+      const tags = this.draftTags;
+      this.tags = (tags.includes(tag) ? _.without(tags, tag) : [...tags, tag]).join(', ');
+    },
+
+    startTimer: async function (label, tags = parseTags(this.tags)) {
+      // Old events may carry comma-separated text or an unsupported shape.
+      // Normalize only the new timer; never rewrite the historical event.
+      tags = Array.isArray(tags) ? tags : typeof tags === 'string' ? parseTags(tags) : [];
       const event = {
         timestamp: new Date(),
         data: {
           running: true,
           label: label,
+          tags: [...tags],
         },
       };
       await this.$aw.heartbeat(this.bucket_id, 1, event);

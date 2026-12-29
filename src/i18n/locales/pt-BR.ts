@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Configurações de sincronização',
     apiAuthentication: 'Autenticação da API',
     openInBrowser: 'Abrir no navegador',
+    pauseLogging: 'Pausar o registro de web e mídia',
+    resumeLogging: 'Retomar o registro de web e mídia',
     app: 'App',
   },
   footer: {
@@ -72,6 +74,20 @@ export default {
     requiresAfk: 'requer aw-watcher-afk',
     unknown: 'desconhecido',
   },
+  categoryNames: {
+    work: 'Trabalho',
+    programming: 'Programação',
+    image: 'Imagem',
+    video: 'Vídeo',
+    audio: 'Áudio',
+    media: 'Mídia',
+    games: 'Jogos',
+    socialMedia: 'Redes sociais',
+    music: 'Música',
+    comms: 'Comunicação',
+    im: 'Mensagens',
+    email: 'E-mail',
+  },
   notFound: {
     title: 'Ops, esta página não foi encontrada!',
     hint: 'Tente voltar para o lugar de onde você veio.',
@@ -96,6 +112,14 @@ export default {
     timelineDuration: {
       title: 'Duração padrão',
       help: 'A duração padrão usada em “mostrar últimos” na visualização de linha do tempo.',
+      groupGranularity: 'Agrupar eventos curtos (segundos)',
+      groupGranularityHelp:
+        'Combina eventos curtos consecutivos em grupos com esta duração. Defina 0 para desativar o agrupamento. O filtro de duração da linha do tempo permanece independente e remove eventos antes do agrupamento.',
+      timeFormat: 'Formato de hora',
+      timeFormat24h: '24 horas (13:00)',
+      timeFormat12h: '12 horas (1:00 PM)',
+      timeFormatHelp:
+        'Como os horários são exibidos no eixo da linha do tempo e nas dicas dos eventos.',
     },
     landingPage: {
       title: 'Página inicial',
@@ -143,6 +167,7 @@ export default {
         'Apps ou títulos que correspondam a esta expressão regular nunca serão contados como AFK.',
       help2:
         'Pode ser usado para contar o tempo como ativo mesmo sem entrada do usuário (como reuniões ou jogos com controle). Uma string vazia desativa o recurso.',
+      caseSensitive: 'Maiúsculas e minúsculas devem coincidir: zoom não corresponde a Zoom.',
       example: 'Exemplo de expressão:',
       invalid: 'Padrão inválido',
       tooBroad: 'Padrão muito abrangente',
@@ -198,6 +223,10 @@ export default {
       switchUnsavedConfirm:
         'Você tem alterações não salvas. Deseja trocar de conjunto mesmo assim? (As alterações serão descartadas)',
     },
+    supporter: {
+      title: 'Já apoio o ActivityWatch',
+      help: 'Oculta os avisos no aplicativo pedindo apoio ao ActivityWatch. Por confiança: fica salvo apenas no seu servidor local, nunca é verificado e nada é enviado.',
+    },
     developer: {
       title: 'Configurações de desenvolvedor',
       note: 'Observação:',
@@ -239,7 +268,7 @@ export default {
       category: 'Categoria',
       all: 'Todas',
       categoryHelp:
-        'Use o nome da categoria nas suas regras de categorização do AW ou escolha Todas para o tempo total.',
+        'Use o nome da categoria nas suas regras de categorização do AW ou use "All" para o tempo total.',
       thresholds: 'Limites',
       thresholdsPlaceholder: 'ex.: 60, 120, 240',
       thresholdsHelp:
@@ -253,14 +282,18 @@ export default {
       loadFailed: 'Falha ao carregar as configurações: {error}',
       saveFailed: 'Falha ao salvar as configurações: {error}',
       thresholdsInvalid: 'Os limites devem ser minutos inteiros positivos separados por vírgula.',
+      livenessRunning: 'O aw-notify está em execução.',
+      livenessStopped:
+        'O aw-notify não deu sinal nos últimos 30 segundos. Ele inicia com o ActivityWatch enquanto as notificações estiverem ativadas; se continuar parado, reinicie o ActivityWatch.',
+      livenessNever:
+        'O aw-notify ainda não deu sinal a este servidor. Reinicie o ActivityWatch ou ative Enable notifications no menu da bandeja.',
     },
     privacyFilters: {
       title: 'Filtros de privacidade',
       discard: 'Descartar',
       save: 'Salvar',
       help: 'Regras baseadas em regex que descartam ou ocultam dados sensíveis dos eventos antes de serem armazenados.',
-      settingHelp: 'As regras são salvas na configuração do servidor',
-      serverHelp: 'e usadas pelo aw-server-rust.',
+      settingHelp: 'As regras são salvas na configuração do servidor {setting}.',
       disabledHelp: 'Deixe o editor vazio ou salve [] para desativar o recurso.',
       unsavedChanges: 'Você tem alterações não salvas.',
       ruleHelp: 'Cada regra precisa de',
@@ -345,10 +378,9 @@ export default {
     importing: 'Importando...',
     importSuccess: 'Importação concluída com sucesso!',
     importFailedGeneric: 'Falha na importação. Veja os logs do aw-server para mais informações',
-    importHelpNew:
-      'Selecione um arquivo JSON exportado de um único bucket ou de vários buckets. A importação falha se já existir um bucket com o mesmo ID.',
+    importHelpNew: 'Selecione um arquivo JSON exportado de um único bucket ou de vários buckets.',
     exportHelp:
-      'Baixe todos os buckets deste servidor em um único arquivo JSON. Use para fazer backups.',
+      'Baixe todos os buckets deste servidor em um único arquivo JSON. Use para fazer backups. Categorias e configurações não são incluídas. Exporte suas categorias em Configurações > Categorização.',
     currentDevice: '(o dispositivo atual)',
     lastUpdated: 'Última atualização:',
     firstSeen: 'Visto pela primeira vez:',
@@ -367,11 +399,25 @@ export default {
     exportBuckets: 'Exportar buckets',
     exportAllJson: 'Exportar todos os buckets como JSON',
     exporting: 'Exportando...',
+    exportBucket: 'Exportar…',
+    exportAll: 'Exportar todos os buckets…',
+    exportBucketTitle: 'Exportar {bucket}',
+    exportAllTitle: 'Exportar todos os buckets',
+    exportFormat: 'Formato',
+    exportRangeHelp:
+      'Os horários usam seu fuso horário local. Deixe um campo vazio para não limitar esse extremo; deixe ambos vazios para exportar tudo.',
+    exportTimeNeedsDate: 'Escolha uma data para o horário ou limpe o horário.',
     tools: 'Ferramentas',
     deleteFailed: 'Falha na exclusão. Alguns buckets podem não ter sido excluídos.',
     exportFailed: 'Falha na exportação: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher parado:',
+      lastReported: '{name} enviou o último relatório {ago}.',
+      hint: 'Verifique o ícone na bandeja do sistema ou {link}.',
+      restart: 'reinicie o watcher',
+    },
     title: 'Atividade',
     browserAllowlistMiss:
       'Nenhuma janela de navegador correspondente neste período. Se você estava navegando em um fork do Chromium/Firefox, o nome do aplicativo pode ainda não ser reconhecido.',
@@ -382,7 +428,15 @@ export default {
     allDevicesCount: 'Todos os dispositivos ({count})',
     onlyThisDevice: 'somente',
     multideviceNote:
-      'Os dados do navegador e do cronômetro só estão disponíveis ao visualizar um único dispositivo.',
+      'Os dados do cronômetro só estão disponíveis ao visualizar um único dispositivo.',
+    deviceBreakdownTooltip:
+      'Tempo ativo por dispositivo. Quando dispositivos se sobrepõem, o tempo é contado uma vez, para o dispositivo listado primeiro.',
+    overlapPriority: 'Prioridade de sobreposição',
+    overlapPriorityHint:
+      'Dispositivos mais acima vencem as sobreposições. Use as setas para alterar a prioridade.',
+    moveDeviceUp: 'Mover {host} para cima',
+    moveDeviceDown: 'Mover {host} para baixo',
+    overlap: 'sobreposição',
     timeActive: 'Tempo ativo:',
     timeActiveTooltip:
       'Tempo de janela ativa no intervalo consultado, após os filtros abaixo. As barras do gráfico do período mostram o tempo ativo bruto do dispositivo, então podem ser um pouco maiores.',
@@ -395,6 +449,12 @@ export default {
     includeStopwatch: 'Incluir eventos registrados manualmente (cronômetro)',
     newView: 'Nova visualização',
     loadDemo: 'Carregar dados de demonstração',
+    colorPeriodCategories: 'Colorir as barras por categoria',
+    periodCategoryHint:
+      'A altura das barras continua sendo o tempo ativo do dispositivo. O cinza mostra a parte não classificada ou indisponível. Totais de categoria acima do tempo ativo são reduzidos para caber.',
+    periodCategoryNormalized: 'Partes das categorias ajustadas ao tempo ativo do dispositivo',
+    periodCategoryError:
+      'Não foi possível carregar as cores das categorias. Desative a opção e ative de novo para tentar outra vez.',
     periodDay: 'dia',
     periodWeek: 'semana',
     periodMonth: 'mês',
@@ -407,6 +467,17 @@ export default {
     rangeStart: 'Data de início',
     rangeEnd: 'Data de término',
     invalidRange: 'Intervalo de datas inválido na URL; exibindo hoje no lugar.',
+    invalidUrlPeriod: 'Data ou período inválido na URL.',
+    periodExactInterval: 'horários exatos',
+    intervalStart: 'Horário de início',
+    intervalEnd: 'Horário de término (exclusivo)',
+    invalidInterval: 'Intervalo de tempo inválido na URL, mostrando hoje em vez disso.',
+    intervalNonexistentTime: 'Esse horário não existe no seu fuso horário (o relógio é adiantado).',
+    intervalAmbiguousTime:
+      'Esse horário ocorre duas vezes no seu fuso horário (o relógio é atrasado). Escolha qual usar:',
+    intervalTooLong:
+      'Um intervalo exato pode ter no máximo 92 dias; use um intervalo de datas para períodos mais longos.',
+    intervalEndAfterStart: 'O horário de término deve ser posterior ao horário de início.',
     diagnosticMissingWindow:
       'Nenhum bucket de janela para {host}. Inicie o aw-watcher-window e atualize esta página.',
     diagnosticMissingAfk:
@@ -426,6 +497,9 @@ export default {
     filterAudibleTooltip:
       'Se a janela ativa for uma aba do navegador com áudio, considera como ativa. Requer um watcher de navegador.',
     showCategory: 'Mostrar categoria',
+    hideCategories: 'Ocultar categorias',
+    hideCategoriesHelp:
+      'Categorias ocultas e suas subcategorias ficam de fora dos totais de atividade e das listas de aplicativos e categorias. No Android, as listas de domínios e URLs do navegador não são filtradas. Salvo como padrão.',
     newViewTitle: 'Nova visualização',
     viewId: 'ID',
     viewName: 'Nome',
@@ -434,6 +508,7 @@ export default {
     invalidForm: 'Dados do formulário inválidos: {errors}',
     errIdNotUnique: 'O ID não é único',
     errMissingId: 'ID ausente',
+    errIdReserved: '"default" é reservado',
     errMissingName: 'Nome ausente',
   },
   activityView: {
@@ -463,9 +538,14 @@ export default {
     periodThisWeek: 'esta semana',
     periodThisMonth: 'este mês',
     periodThisYear: 'este ano',
+    periodSelectedDay: 'no dia selecionado',
+    periodSelectedWeek: 'na semana selecionada',
+    periodSelectedMonth: 'no mês selecionado',
+    periodSelectedYear: 'no ano selecionado',
     periodLast7d: 'nos últimos 7 dias',
     periodLast30d: 'nos últimos 30 dias',
     periodCustomRange: 'no intervalo selecionado',
+    periodExactInterval: 'no intervalo de tempo selecionado',
     periodAllTime: 'no total',
   },
   visualizations: {
@@ -473,6 +553,11 @@ export default {
     unsupportedPeriod: 'Este recurso não é compatível com o período atual.',
     missingWatcher: 'Este recurso não tem dados de um watcher necessário.',
     docLink: 'documentação',
+    width: 'Largura',
+    widthAuto: 'Automática',
+    widthFull: 'Largura total',
+    widthHalf: 'Meia largura',
+    widthThird: 'Um terço',
     allCategories: 'Todas',
     topApps: 'Principais aplicativos',
     topTitles: 'Principais títulos de janela',
@@ -485,9 +570,9 @@ export default {
     topCategories: 'Principais categorias',
     categoryTree: 'Árvore de categorias',
     categorySunburst: 'Sunburst de categorias',
-    timelineBarchart: 'Linha do tempo (gráfico de barras)',
+    timelineBarchart: 'Barras de tempo',
     sunburstClock: 'Relógio sunburst',
-    dailyTimeline: 'Linha do tempo diária (cronológica)',
+    dailyTimeline: 'Linha do tempo',
     customVis: 'Visualização personalizada',
     score: 'Pontuação',
     topStopwatches: 'Principais eventos do cronômetro',
@@ -504,6 +589,9 @@ export default {
     scrollHint:
       'Role para dar zoom, deslize/role na horizontal para mover, use as setas para navegar',
     loading: 'Carregando...',
+    categorizedRow: 'Categorizado',
+    loadError: 'Não foi possível carregar os eventos deste intervalo.',
+    retry: 'Tentar novamente',
   },
   stopwatch: {
     title: 'Cronômetro',
@@ -512,6 +600,7 @@ export default {
     aboutBody:
       'Acompanhe sessões registradas manualmente junto com o rastreamento automático. Para ver os totais do cronômetro em um painel, abra uma visualização de Atividade, clique em Editar visualização, depois em Adicionar visualização e escolha Principais eventos do cronômetro.',
     placeholder: 'No que você está trabalhando?',
+    tagsLabel: 'Tags (separadas por vírgula)',
     noRunning: 'Nenhum cronômetro em execução. Inicie um acima para acompanhar o trabalho focado.',
     start: 'Iniciar',
     running: 'Em execução',
@@ -561,6 +650,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'Eventos:',
   },
+  datepicker: {
+    noDateSelected: 'Nenhuma data selecionada',
+    resetButton: 'Redefinir',
+    calendar: 'Calendário',
+    nav: 'Navegação do calendário',
+    prevYear: 'Ano anterior',
+    prevMonth: 'Mês anterior',
+    currentMonth: 'Mês atual',
+    nextMonth: 'Próximo mês',
+    nextYear: 'Próximo ano',
+    today: 'Hoje',
+    selected: 'Data selecionada',
+  },
   ui: {
     activity: {
       missingView: 'Esta visualização ("{view}") não existe neste painel.',
@@ -582,7 +684,7 @@ export default {
     },
     categoryTree: { showPercent: 'Mostrar porcentagem' },
     selectCategories: {
-      chooseTag: 'Escolha uma tag...',
+      chooseTag: 'Escolha uma categoria...',
       customRegex: 'Regex personalizada',
       useExisting: 'Usar categorias existentes',
     },
@@ -633,6 +735,10 @@ export default {
       quickDurations: 'Durações rápidas',
       startDate: 'Data de início',
       endDate: 'Data de término (opcional)',
+      startTime: 'Horário de início',
+      endTime: 'Horário de término',
+      unresolvableTime:
+        'Um dos horários selecionados não existe, ou ocorre duas vezes, devido a uma mudança de horário de verão. Ajuste-o.',
       optional: '(opcional)',
       apply: 'Aplicar',
       refresh: 'Atualizar',
@@ -649,6 +755,7 @@ export default {
       duration: 'Duração',
       key: 'Chave',
       value: 'Valor',
+      endBeforeStart: 'O fim está antes do início. Corrija os horários para salvar.',
     },
     visualizations: { bundleIds: 'IDs de pacote' },
     eventList: {
@@ -657,8 +764,12 @@ export default {
       expand: 'Expandir lista',
       condense: 'Recolher lista',
       edit: 'Editar',
+      showMore: 'Mostrar mais {count}',
     },
     calendar: {
+      source: 'Fonte:',
+      categories: 'Categorias',
+      rawBucket: 'Bucket bruto',
       bucket: 'Bucket:',
       show: 'Mostrar:',
       day: 'Dia',
@@ -810,6 +921,9 @@ export default {
       mostActiveDay: 'Dia mais ativo',
       onThisDay: 'neste dia',
       timePerDay: 'Tempo por dia',
+      timePerWeek: 'Tempo por semana',
+      groupByDay: 'Dia',
+      groupByWeek: 'Semana',
       topChanges: 'Maiores mudanças por categoria',
       noData: 'Nenhum dado categorizado para comparar.',
       uncategorized: 'Sem categoria',
@@ -888,7 +1002,11 @@ export default {
       rule: 'Regra',
       type: 'Tipo',
       pattern: 'Padrão',
+      addPattern: 'Adicionar padrão',
+      removePattern: 'Remover padrão {number}',
       caseInsensitive: 'Sem diferenciar maiúsculas de minúsculas',
+      byField: 'Um padrão por campo, todos devem corresponder',
+      byFieldHelp: 'Por exemplo, app "mstsc" e title "office". Um campo vazio não é verificado.',
       matchFields: 'Campos de correspondência',
       matchFieldsHelp: 'Deixe em branco para corresponder a todos os campos de texto (padrão).',
       color: 'Cor',
@@ -896,7 +1014,15 @@ export default {
       productivityScore: 'Pontuação de produtividade',
       inheritScore: 'Herdar pontuação da categoria pai',
       score: 'Pontuação',
+      invalidScore:
+        'Insira um número finito ou escolha “Herdar pontuação da categoria pai”. Em vez de 1,125, use 1.125 para um decimal ou 1125 para um número inteiro.',
+      scoreHint:
+        'As pontuações são somadas na visualização “{score}”. Para exibi-la na página “{activity}”, clique em “{editView}”, depois em “{addVisualization}”, e escolha “{score}” no menu de configurações do novo painel. Clique em “{save}” para mantê-la.',
+      descendantTaken:
+        'Uma subcategoria seria movida para {path}, que já existe. Renomeie ou mova essa categoria primeiro.',
       remove: 'Remover categoria',
+      removeWithSubcategories:
+        'Remover "{name}" e sua subcategoria? | Remover "{name}" e suas {count} subcategorias?',
       noRule: 'Sem regra',
       none: 'Nenhum',
       regularExpression: 'Expressão regular',
@@ -909,6 +1035,13 @@ export default {
       hide: 'Ocultar',
       bucketTools: 'Esta seção ainda está em desenvolvimento',
       timelineExperiment: 'Não está pronto para produção, ainda em experimentação',
+    },
+    notices: {
+      title: 'Avisos',
+      bell: 'Avisos',
+      bellUnseen: 'Avisos, novo',
+      close: 'Fechar',
+      empty: 'Nada de novo por enquanto.',
     },
     release: {
       newAvailable: 'Uma nova versão, v{version}, está disponível para',
@@ -948,21 +1081,24 @@ export default {
       none: 'nenhuma',
       groupByCategory: 'Agrupar por categoria',
       groupByBucketType: 'Agrupar por tipo de bucket',
+      showCategorizedRow: 'Mostrar a linha "Categorizado"',
+      groupedEvents: '{count} eventos · {duration}',
+      collapseGroups: 'Recolher grupos',
+      groupBreakdown: 'Detalhamento das atividades',
       totalTime: 'Tempo total',
       bucketsNoEvents: 'Buckets sem eventos no intervalo consultado serão ocultados.',
       editSaved: 'Sua edição foi salva. Atualize a linha do tempo para vê-la refletida.',
       editSavedTitle: 'Atenção',
+      list: 'Lista',
+      listShowing: 'Mostrando {shown} de {total} eventos',
+      showMore: 'Mostrar mais',
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'Olá! Você já usa o ActivityWatch há um tempo. Qual a probabilidade de você recomendá-lo a um amigo ou colega, em uma escala de 1 a 10? (sendo 10 a mais provável)',
       dontShowAgain: 'Não mostrar novamente',
-      submit: 'Enviar',
       positiveIntro:
         'Ficamos felizes em saber que você gosta de usar o ActivityWatch, mas podemos melhorar!',
-      positiveHelp: 'Para nos ajudar a ajudar você, aqui estão algumas coisas que você pode fazer:',
-      support: 'Apoie-nos no',
+      supportLink: 'Apoiar o ActivityWatch',
       tellFriends: 'Conte aos seus amigos e colegas!',
       social: 'Publique sobre nós nas redes sociais; estamos no',
       rate: 'Avalie-nos no',
@@ -972,7 +1108,6 @@ export default {
         'Lamentamos saber que você não gostou do ActivityWatch, mas queremos melhorar! Ficaríamos muito agradecidos se você nos ajudasse:',
       feedback: 'Preencha a',
       vote: 'Vote em novos recursos no',
-      feedbackPrefix: 'Preencha o',
       feedbackForm: 'formulário de feedback',
     },
   },

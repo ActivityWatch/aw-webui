@@ -2,7 +2,14 @@ name: Lint
 
 on:
   push:
-    branches: [ master ]
+    branches:
+      - master
+      # The merge queue tests each entry on a branch it pushes itself, and that
+      # push starts this workflow. Don't use `merge_group` for it: that event
+      # starts nothing when GITHUB_TOKEN queued the PR, as
+      # dependabot-automerge.yml does, and the entry blocks the queue until it
+      # times out.
+      - gh-readonly-queue/master/**
   pull_request:
     branches: [ master ]
 
@@ -16,6 +23,7 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     strategy:
       matrix:
@@ -29,9 +37,28 @@ jobs:
       uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
+        cache: 'npm'
     - name: Install
       run: npm ci
     - name: Run linting
       run: make lint
     - name: Check locales
       run: npm run check:locales
+
+  # One stable name for branch rules. GitHub appends the matrix value to a
+  # matrix job's check name (`lint (<node-version>)`), so requiring the job
+  # directly would block every PR on a node version bump.
+  required:
+    name: Lint / required
+    needs: [lint]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Check needed jobs
+      env:
+        RESULTS: ${{ toJSON(needs.*.result) }}
+        PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+      run: |
+        echo "Needed job results: $RESULTS"
+        [[ "$PASSED" == "true" ]]

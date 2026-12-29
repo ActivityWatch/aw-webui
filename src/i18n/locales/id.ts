@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Pengaturan sinkronisasi',
     apiAuthentication: 'Autentikasi API',
     openInBrowser: 'Buka di browser',
+    pauseLogging: 'Jeda pencatatan web dan media',
+    resumeLogging: 'Lanjutkan pencatatan web dan media',
     app: 'Aplikasi',
   },
   footer: {
@@ -72,6 +74,20 @@ export default {
     requiresAfk: 'membutuhkan aw-watcher-afk',
     unknown: 'tidak diketahui',
   },
+  categoryNames: {
+    work: 'Kerja',
+    programming: 'Pemrograman',
+    image: 'Gambar',
+    video: 'Video',
+    audio: 'Audio',
+    media: 'Media',
+    games: 'Gim',
+    socialMedia: 'Media Sosial',
+    music: 'Musik',
+    comms: 'Komunikasi',
+    im: 'Pesan Instan',
+    email: 'Surel',
+  },
   notFound: {
     title: 'Ups, halaman ini tidak ditemukan!',
     hint: 'Coba kembali ke halaman sebelumnya.',
@@ -96,6 +112,13 @@ export default {
     timelineDuration: {
       title: 'Nilai durasi bawaan',
       help: "Durasi bawaan yang digunakan untuk 'tampilkan terakhir' pada tampilan garis waktu.",
+      groupGranularity: 'Kelompokkan event singkat (detik)',
+      groupGranularityHelp:
+        'Menggabungkan event singkat berturut-turut menjadi kelompok dengan durasi ini. Atur ke 0 untuk menonaktifkan pengelompokan. Filter durasi linimasa tetap terpisah dan menghapus event sebelum pengelompokan.',
+      timeFormat: 'Format waktu',
+      timeFormat24h: '24 jam (13:00)',
+      timeFormat12h: '12 jam (1:00 PM)',
+      timeFormatHelp: 'Cara waktu ditampilkan pada sumbu linimasa dan tooltip event.',
     },
     landingPage: {
       title: 'Halaman awal',
@@ -142,6 +165,7 @@ export default {
         'Aplikasi atau judul yang cocok dengan ekspresi reguler ini tidak akan pernah dihitung sebagai AFK.',
       help2:
         'Dapat digunakan untuk menghitung waktu sebagai aktif meski tanpa input (seperti rapat, atau permainan dengan kontroler). String kosong menonaktifkannya.',
+      caseSensitive: 'Huruf besar dan kecil harus sama: zoom tidak cocok dengan Zoom.',
       example: 'Contoh ekspresi:',
       invalid: 'Pola tidak valid',
       tooBroad: 'Pola terlalu luas',
@@ -195,6 +219,10 @@ export default {
       switchUnsavedConfirm:
         'Anda memiliki perubahan yang belum disimpan. Tetap ganti set? (Perubahan akan dibuang)',
     },
+    supporter: {
+      title: 'Saya sudah mendukung ActivityWatch',
+      help: 'Menyembunyikan ajakan dalam aplikasi untuk mendukung ActivityWatch. Berbasis kepercayaan: hanya disimpan di server lokal Anda, tidak pernah diverifikasi, tidak ada yang dikirim.',
+    },
     developer: {
       title: 'Pengaturan pengembang',
       note: 'Catatan:',
@@ -234,7 +262,7 @@ export default {
       category: 'Kategori',
       all: 'Semua',
       categoryHelp:
-        'Cocokkan nama kategori di aturan pengategorian AW Anda, atau gunakan Semua untuk total waktu.',
+        'Cocokkan nama kategori di aturan pengategorian AW Anda, atau gunakan "All" untuk total waktu.',
       thresholds: 'Ambang batas',
       thresholdsPlaceholder: 'mis. 60, 120, 240',
       thresholdsHelp:
@@ -248,14 +276,18 @@ export default {
       loadFailed: 'Gagal memuat pengaturan: {error}',
       saveFailed: 'Gagal menyimpan pengaturan: {error}',
       thresholdsInvalid: 'Ambang batas harus berupa menit bulat positif dipisahkan koma.',
+      livenessRunning: 'aw-notify sedang berjalan.',
+      livenessStopped:
+        'aw-notify tidak memberi sinyal dalam 30 detik terakhir. aw-notify dimulai bersama ActivityWatch selama notifikasi diaktifkan; jika tetap berhenti, mulai ulang ActivityWatch.',
+      livenessNever:
+        'aw-notify belum memberi sinyal ke server ini. Mulai ulang ActivityWatch, atau aktifkan Enable notifications di menu baki sistemnya.',
     },
     privacyFilters: {
       title: 'Filter privasi',
       discard: 'Buang',
       save: 'Simpan',
       help: 'Aturan berbasis regex yang membuang atau menyamarkan data event sensitif sebelum disimpan.',
-      settingHelp: 'Aturan disimpan ke pengaturan server',
-      serverHelp: 'dan digunakan oleh aw-server-rust.',
+      settingHelp: 'Aturan disimpan ke pengaturan server {setting}.',
       disabledHelp: 'Biarkan editor kosong atau simpan [] untuk menonaktifkan fitur ini.',
       unsavedChanges: 'Anda memiliki perubahan yang belum disimpan.',
       ruleHelp: 'Setiap aturan membutuhkan',
@@ -340,10 +372,9 @@ export default {
     importing: 'Mengimpor...',
     importSuccess: 'Impor berhasil diselesaikan!',
     importFailedGeneric: 'Impor gagal, lihat log aw-server untuk info lebih lanjut',
-    importHelpNew:
-      'Berikan file JSON yang diekspor dari satu bucket atau dari beberapa bucket. Impor gagal jika sudah ada bucket dengan ID yang sama.',
+    importHelpNew: 'Berikan file JSON yang diekspor dari satu bucket atau dari beberapa bucket.',
     exportHelp:
-      'Unduh semua bucket di server ini sebagai satu file JSON. Gunakan ini untuk pencadangan.',
+      'Unduh semua bucket di server ini sebagai satu file JSON. Gunakan ini untuk pencadangan. Kategori dan pengaturan tidak disertakan. Ekspor kategori Anda di Pengaturan > Pengategorian.',
     currentDevice: '(perangkat saat ini)',
     lastUpdated: 'Terakhir diperbarui:',
     firstSeen: 'Pertama terlihat:',
@@ -362,11 +393,25 @@ export default {
     exportBuckets: 'Ekspor bucket',
     exportAllJson: 'Ekspor semua bucket sebagai JSON',
     exporting: 'Mengekspor...',
+    exportBucket: 'Ekspor…',
+    exportAll: 'Ekspor semua bucket…',
+    exportBucketTitle: 'Ekspor {bucket}',
+    exportAllTitle: 'Ekspor semua bucket',
+    exportFormat: 'Format berkas',
+    exportRangeHelp:
+      'Waktu menggunakan zona waktu lokal Anda. Kosongkan salah satu kolom agar batas tersebut tidak dibatasi; kosongkan keduanya untuk mengekspor semuanya.',
+    exportTimeNeedsDate: 'Pilih tanggal untuk waktu tersebut, atau hapus waktunya.',
     tools: 'Alat',
     deleteFailed: 'Penghapusan gagal. Beberapa bucket mungkin belum terhapus.',
     exportFailed: 'Ekspor gagal: {error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'Watcher berhenti:',
+      lastReported: '{name} terakhir melapor {ago}.',
+      hint: 'Periksa ikon baki sistem atau {link}.',
+      restart: 'mulai ulang watcher',
+    },
     title: 'Aktivitas',
     browserAllowlistMiss:
       'Tidak ada jendela browser yang cocok untuk periode ini. Jika Anda menjelajah dengan fork Chromium/Firefox, nama aplikasinya mungkin belum dikenali.',
@@ -376,7 +421,15 @@ export default {
     allDevices: 'Semua perangkat',
     allDevicesCount: 'Semua perangkat ({count})',
     onlyThisDevice: 'saja',
-    multideviceNote: 'Data browser dan stopwatch hanya tersedia saat melihat satu perangkat.',
+    multideviceNote: 'Data stopwatch hanya tersedia saat melihat satu perangkat.',
+    deviceBreakdownTooltip:
+      'Waktu aktif per perangkat. Saat perangkat tumpang tindih, waktu dihitung sekali, untuk perangkat yang tercantum pertama.',
+    overlapPriority: 'Prioritas tumpang tindih',
+    overlapPriorityHint:
+      'Perangkat yang lebih atas diutamakan saat tumpang tindih. Gunakan panah untuk mengubah prioritas.',
+    moveDeviceUp: 'Pindahkan {host} ke atas',
+    moveDeviceDown: 'Pindahkan {host} ke bawah',
+    overlap: 'tumpang tindih',
     timeActive: 'Waktu aktif:',
     timeActiveTooltip:
       'Waktu jendela aktif dalam rentang yang dikueri, setelah filter di bawah. Batang pada grafik periode menunjukkan waktu aktif perangkat mentah, sehingga bisa sedikit lebih tinggi.',
@@ -389,6 +442,12 @@ export default {
     includeStopwatch: 'Sertakan event yang dicatat manual (stopwatch)',
     newView: 'Tampilan baru',
     loadDemo: 'Muat data demo',
+    colorPeriodCategories: 'Warnai batang menurut kategori',
+    periodCategoryHint:
+      'Tinggi batang tetap berupa waktu aktif perangkat. Abu-abu menunjukkan bagian yang belum dikategorikan atau tidak tersedia. Total kategori yang melebihi waktu aktif diperkecil agar pas.',
+    periodCategoryNormalized: 'Porsi kategori diperkecil agar sesuai dengan waktu aktif perangkat',
+    periodCategoryError:
+      'Tidak dapat memuat warna kategori. Matikan lalu nyalakan lagi opsi ini untuk mencoba lagi.',
     periodDay: 'hari',
     periodWeek: 'minggu',
     periodMonth: 'bulan',
@@ -401,6 +460,17 @@ export default {
     rangeStart: 'Tanggal mulai',
     rangeEnd: 'Tanggal akhir',
     invalidRange: 'Rentang tanggal di URL tidak valid, menampilkan hari ini sebagai gantinya.',
+    invalidUrlPeriod: 'Tanggal atau periode di URL tidak valid.',
+    periodExactInterval: 'waktu tepat',
+    intervalStart: 'Waktu mulai',
+    intervalEnd: 'Waktu akhir (tidak termasuk)',
+    invalidInterval: 'Interval waktu di URL tidak valid, menampilkan hari ini sebagai gantinya.',
+    intervalNonexistentTime: 'Waktu tersebut tidak ada di zona waktu Anda (jam dimajukan).',
+    intervalAmbiguousTime:
+      'Waktu tersebut terjadi dua kali di zona waktu Anda (jam dimundurkan). Pilih yang akan digunakan:',
+    intervalTooLong:
+      'Interval tepat paling lama 92 hari; gunakan rentang tanggal untuk periode yang lebih panjang.',
+    intervalEndAfterStart: 'Waktu akhir harus setelah waktu mulai.',
     diagnosticMissingWindow:
       'Tidak ada bucket jendela untuk {host}. Jalankan aw-watcher-window, lalu segarkan halaman ini.',
     diagnosticMissingAfk:
@@ -420,6 +490,9 @@ export default {
     filterAudibleTooltip:
       'Jika jendela aktif adalah tab browser yang bersuara, hitung sebagai aktif. Memerlukan watcher browser.',
     showCategory: 'Tampilkan kategori',
+    hideCategories: 'Sembunyikan kategori',
+    hideCategoriesHelp:
+      'Kategori yang disembunyikan beserta subkategorinya dikecualikan dari total aktivitas serta daftar aplikasi dan kategori. Di Android, daftar domain dan URL browser tidak difilter. Disimpan sebagai default.',
     newViewTitle: 'Tampilan baru',
     viewId: 'ID',
     viewName: 'Nama',
@@ -428,6 +501,7 @@ export default {
     invalidForm: 'Input formulir tidak valid: {errors}',
     errIdNotUnique: 'ID tidak unik',
     errMissingId: 'ID belum diisi',
+    errIdReserved: '"default" dicadangkan',
     errMissingName: 'Nama belum diisi',
   },
   activityView: {
@@ -457,9 +531,14 @@ export default {
     periodThisWeek: 'minggu ini',
     periodThisMonth: 'bulan ini',
     periodThisYear: 'tahun ini',
+    periodSelectedDay: 'pada hari yang dipilih',
+    periodSelectedWeek: 'dalam minggu yang dipilih',
+    periodSelectedMonth: 'dalam bulan yang dipilih',
+    periodSelectedYear: 'dalam tahun yang dipilih',
     periodLast7d: '7 hari terakhir',
     periodLast30d: '30 hari terakhir',
     periodCustomRange: 'dalam rentang yang dipilih',
+    periodExactInterval: 'dalam interval waktu yang dipilih',
     periodAllTime: 'secara keseluruhan',
   },
   visualizations: {
@@ -467,6 +546,11 @@ export default {
     unsupportedPeriod: 'Fitur ini tidak mendukung periode waktu saat ini.',
     missingWatcher: 'Fitur ini kekurangan data dari watcher yang diperlukan.',
     docLink: 'dokumentasi',
+    width: 'Lebar',
+    widthAuto: 'Otomatis',
+    widthFull: 'Lebar penuh',
+    widthHalf: 'Setengah lebar',
+    widthThird: 'Sepertiga',
     allCategories: 'Semua',
     topApps: 'Aplikasi Teratas',
     topTitles: 'Judul Jendela Teratas',
@@ -479,9 +563,9 @@ export default {
     topCategories: 'Kategori Teratas',
     categoryTree: 'Pohon Kategori',
     categorySunburst: 'Sunburst Kategori',
-    timelineBarchart: 'Garis Waktu (diagram batang)',
+    timelineBarchart: 'Batang Waktu',
     sunburstClock: 'Jam sunburst',
-    dailyTimeline: 'Garis Waktu Harian (Kronologis)',
+    dailyTimeline: 'Garis Waktu',
     customVis: 'Visualisasi Kustom',
     score: 'Skor',
     topStopwatches: 'Event Stopwatch Teratas',
@@ -497,6 +581,9 @@ export default {
     scrollHint:
       'Gulir untuk zoom, geser/gulir horizontal untuk menggeser, tombol panah untuk bernavigasi',
     loading: 'Memuat...',
+    categorizedRow: 'Terkategori',
+    loadError: 'Tidak dapat memuat peristiwa untuk rentang ini.',
+    retry: 'Coba lagi',
   },
   stopwatch: {
     title: 'Stopwatch',
@@ -505,6 +592,7 @@ export default {
     aboutBody:
       'Lacak sesi yang dicatat manual berdampingan dengan pelacakan otomatis. Untuk melihat total stopwatch Anda di dasbor, buka tampilan Aktivitas, klik Ubah tampilan, lalu Tambah visualisasi dan pilih Event Stopwatch Teratas.',
     placeholder: 'Sedang mengerjakan apa?',
+    tagsLabel: 'Tag (dipisahkan koma)',
     noRunning:
       'Tidak ada stopwatch yang berjalan. Mulai satu di atas untuk melacak pekerjaan terfokus.',
     start: 'Mulai',
@@ -554,6 +642,19 @@ export default {
     bucketLabel: 'Bucket:',
     eventsLabel: 'Event:',
   },
+  datepicker: {
+    noDateSelected: 'Tidak ada tanggal dipilih',
+    resetButton: 'Atur ulang',
+    calendar: 'Kalender',
+    nav: 'Navigasi kalender',
+    prevYear: 'Tahun sebelumnya',
+    prevMonth: 'Bulan sebelumnya',
+    currentMonth: 'Bulan ini',
+    nextMonth: 'Bulan berikutnya',
+    nextYear: 'Tahun berikutnya',
+    today: 'Hari ini',
+    selected: 'Tanggal yang dipilih',
+  },
   ui: {
     activity: {
       missingView: 'Tampilan ini ("{view}") tidak ada di dasbor ini.',
@@ -575,7 +676,7 @@ export default {
     },
     categoryTree: { showPercent: 'Tampilkan persen' },
     selectCategories: {
-      chooseTag: 'Pilih tag...',
+      chooseTag: 'Pilih kategori...',
       customRegex: 'Regex kustom',
       useExisting: 'Gunakan kategori yang ada',
     },
@@ -626,6 +727,10 @@ export default {
       quickDurations: 'Durasi cepat',
       startDate: 'Tanggal mulai',
       endDate: 'Tanggal akhir (opsional)',
+      startTime: 'Waktu mulai',
+      endTime: 'Waktu akhir',
+      unresolvableTime:
+        'Salah satu waktu yang dipilih tidak ada, atau terjadi dua kali, karena perubahan waktu musim panas. Sesuaikan waktunya.',
       optional: '(opsional)',
       apply: 'Terapkan',
       refresh: 'Segarkan',
@@ -642,6 +747,7 @@ export default {
       duration: 'Durasi',
       key: 'Kunci',
       value: 'Nilai',
+      endBeforeStart: 'Akhir berada sebelum awal. Perbaiki waktunya untuk menyimpan.',
     },
     visualizations: { bundleIds: 'ID Bundle' },
     eventList: {
@@ -650,8 +756,12 @@ export default {
       expand: 'Perluas daftar',
       condense: 'Ringkas daftar',
       edit: 'Ubah',
+      showMore: 'Tampilkan {count} lagi',
     },
     calendar: {
+      source: 'Sumber:',
+      categories: 'Kategori',
+      rawBucket: 'Bucket mentah',
       bucket: 'Bucket:',
       show: 'Tampilkan:',
       day: 'Hari',
@@ -801,6 +911,9 @@ export default {
       mostActiveDay: 'Hari paling aktif',
       onThisDay: 'pada hari ini',
       timePerDay: 'Waktu per hari',
+      timePerWeek: 'Waktu per minggu',
+      groupByDay: 'Hari',
+      groupByWeek: 'Minggu',
       topChanges: 'Perubahan terbesar per kategori',
       noData: 'Tidak ada data berkategori untuk dibandingkan.',
       uncategorized: 'Tanpa kategori',
@@ -878,7 +991,11 @@ export default {
       rule: 'Aturan',
       type: 'Tipe',
       pattern: 'Pola',
+      addPattern: 'Tambah pola',
+      removePattern: 'Hapus pola {number}',
       caseInsensitive: 'Tidak peka huruf besar/kecil',
+      byField: 'Satu pola per kolom, semuanya harus cocok',
+      byFieldHelp: 'Misalnya app "mstsc" dan title "office". Kolom yang kosong tidak diperiksa.',
       matchFields: 'Kolom yang dicocokkan',
       matchFieldsHelp: 'Biarkan kosong untuk mencocokkan semua kolom string (default).',
       color: 'Warna',
@@ -886,6 +1003,10 @@ export default {
       productivityScore: 'Skor produktivitas',
       inheritScore: 'Gunakan skor induk',
       score: 'Skor',
+      invalidScore:
+        'Masukkan angka berhingga atau pilih “Gunakan skor induk”. Gunakan 1.125 untuk desimal atau 1125 untuk bilangan bulat, bukan 1,125.',
+      scoreHint:
+        'Skor dijumlahkan dalam visualisasi “{score}”. Untuk menampilkannya di halaman “{activity}”, klik “{editView}”, lalu “{addVisualization}”, dan pilih “{score}” dari menu pengaturan panel baru. Klik “{save}” untuk menyimpannya.',
       remove: 'Hapus kategori',
       noRule: 'Tanpa aturan',
       none: 'Tidak ada',
@@ -899,6 +1020,13 @@ export default {
       hide: 'Sembunyikan',
       bucketTools: 'Bagian ini masih dalam pengembangan',
       timelineExperiment: 'Belum siap untuk produksi, masih bereksperimen',
+    },
+    notices: {
+      title: 'Pemberitahuan',
+      bell: 'Pemberitahuan',
+      bellUnseen: 'Pemberitahuan, baru',
+      close: 'Tutup',
+      empty: 'Belum ada yang baru.',
     },
     release: {
       newAvailable: 'Rilis baru, v{version}, tersedia untuk',
@@ -938,21 +1066,23 @@ export default {
       none: 'tidak ada',
       groupByCategory: 'Kelompokkan menurut kategori',
       groupByBucketType: 'Kelompokkan menurut tipe bucket',
+      showCategorizedRow: 'Tampilkan baris "Terkategori"',
+      groupedEvents: '{count} event · {duration}',
+      collapseGroups: 'Ciutkan kelompok',
+      groupBreakdown: 'Rincian aktivitas',
       totalTime: 'Total waktu',
       bucketsNoEvents: 'Bucket tanpa event dalam rentang yang diminta akan disembunyikan.',
       editSaved: 'Perubahan Anda tersimpan. Segarkan garis waktu untuk melihatnya.',
       editSavedTitle: 'Perhatian',
+      list: 'Daftar',
+      listShowing: 'Menampilkan {shown} dari {total} peristiwa',
+      showMore: 'Tampilkan lebih banyak',
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'Halo! Anda sudah cukup lama menggunakan ActivityWatch. Seberapa besar kemungkinan Anda merekomendasikannya kepada teman/kolega, dalam skala 1-10? (10 berarti sangat mungkin)',
       dontShowAgain: 'Jangan tampilkan lagi',
-      submit: 'Kirim',
       positiveIntro: 'Kami senang Anda menikmati ActivityWatch, tetapi kami bisa lebih baik lagi!',
-      positiveHelp:
-        'Agar kami dapat membantu Anda lebih baik, berikut beberapa hal yang bisa Anda lakukan:',
-      support: 'Dukung kami di',
+      supportLink: 'Dukung ActivityWatch',
       tellFriends: 'Ceritakan kepada teman dan kolega Anda!',
       social: 'Bagikan di media sosial; kami ada di',
       rate: 'Beri kami nilai di',
@@ -962,7 +1092,6 @@ export default {
         'Kami menyesal mendengar Anda kurang menyukai ActivityWatch, tetapi kami ingin menjadi lebih baik! Kami akan sangat berterima kasih jika Anda membantu kami dengan:',
       feedback: 'Isi',
       vote: 'Pilih fitur baru di',
-      feedbackPrefix: 'Isi',
       feedbackForm: 'formulir masukan',
     },
   },

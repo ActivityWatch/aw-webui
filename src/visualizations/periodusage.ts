@@ -35,7 +35,11 @@ function update(
   svg_elem: SVGElement,
   usage_arr: { period: TimePeriod; events: IEvent[] }[],
   onPeriodClicked: (period: TimePeriod) => void,
-  labels: { noData: string; today: string } = { noData: 'No data', today: 'Today' }
+  labels: { noData: string; today: string; normalized?: string } = {
+    noData: 'No data',
+    today: 'Today',
+  },
+  categoryHistory: Record<string, IEvent[]> = {}
 ) {
   const dateformat = 'YYYY-MM-DD';
 
@@ -66,8 +70,9 @@ function update(
   const center_elem = Math.floor(usage_arr.length / 2);
 
   const now = moment();
-  _.each(usage_arr, ({ period, events }, i: number) => {
-    const usage_time = get_usage_time(events);
+  let todayLabelX: number | null = null;
+  _.each(usage_arr, ({ period }, i: number) => {
+    const usage_time = usage_times[i];
     const height = 85 * (usage_time / longest_usage);
     const [start, end] = timeperiodToStr(period)
       .split('/')
@@ -77,7 +82,12 @@ function update(
       period.length[0] === 1 && period.length[1].startsWith('day')
         ? date
         : `${date} – ${end.clone().subtract(1, 'day').format(dateformat)}`;
-    const color = i === center_elem ? diagramcolor_selected : diagramcolor;
+    const categoryEvents = categoryHistory[timeperiodToStr(period)];
+    const color = categoryEvents
+      ? diagramcolor
+      : i === center_elem
+      ? diagramcolor_selected
+      : diagramcolor;
     const offset = 50;
 
     const x = i * padding + i * width + 0.25 * width;
@@ -92,12 +102,8 @@ function update(
         .attr('style', 'stroke: #888; stroke-width: 2px;')
         .attr('stroke-dasharray', '4, 2');
 
-      svg
-        .append('text')
-        .attr('x', x + width / 2 + '%')
-        .attr('text-anchor', 'middle')
-        .attr('y', '30')
-        .text(labels.today);
+      // Preserve the original placement to the right of today's bar.
+      todayLabelX = x + 1.5 * width;
     }
 
     const rect = svg
@@ -128,10 +134,76 @@ function update(
     // usage events on mobile), independent of category filters;
     // the "Time active" headline additionally intersects with window events and
     // applies the active filters (see #722), so bars can be slightly higher.
-    rect
-      .append('title')
-      .text(label + '\n' + seconds_to_duration(usage_time) + '\n(device active time)');
+    const activeTimeTitle =
+      label + '\n' + seconds_to_duration(usage_time) + '\n(device active time)';
+    rect.append('title').text(activeTimeTitle);
+
+    // Keep active-duration heights comparable. Missing category coverage stays
+    // grey; overlapping or rounded category totals cannot exceed the bar.
+    const positive = (categoryEvents || []).filter(
+      e => Number.isFinite(e.duration) && e.duration > 0
+    );
+    const total = _.sumBy(positive, 'duration');
+    const normalized = total > usage_time;
+    const scale = usage_time > 0 ? height / Math.max(usage_time, total) : 0;
+    let stacked = 0;
+    for (const event of positive) {
+      const segmentHeight = event.duration * scale;
+      if (segmentHeight <= 0) continue;
+      stacked += segmentHeight;
+      const segment = svg
+        .append('rect')
+        .attr('class', 'period-category')
+        .attr('x', x + '%')
+        .attr('width', width + '%')
+        .attr('y', 101 - stacked + '%')
+        .attr('height', segmentHeight + '%')
+        .attr('fill', event.data['$color'] || diagramcolor)
+        .on('mouseover', () => segment.attr('opacity', 0.75))
+        .on('mouseout', () => segment.attr('opacity', 1))
+        .on('click', () => onPeriodClicked(period));
+      segment
+        .append('title')
+        .text(
+          activeTimeTitle +
+            '\n' +
+            (event.data['$category'] || ['Uncategorized']).join(' > ') +
+            '\n' +
+            seconds_to_duration(event.duration) +
+            (normalized
+              ? '\n' + (labels.normalized || 'Category shares scaled to fit device active time')
+              : '')
+        );
+    }
   });
+
+  // Category fills replace the amber selected fill, so retain a distinct,
+  // non-interactive marker above every segment (including missing coverage).
+  if (Object.keys(categoryHistory).length > 0) {
+    const selectedX = center_elem * (padding + width) + 0.25 * width;
+    svg
+      .append('line')
+      .attr('class', 'period-selected')
+      .attr('x1', selectedX + '%')
+      .attr('x2', selectedX + width + '%')
+      .attr('y1', '96%')
+      .attr('y2', '96%')
+      .attr('stroke', diagramcolor_selected)
+      .attr('stroke-width', 4)
+      .attr('pointer-events', 'none');
+  }
+
+  // Drawn after every bar so no bar is painted over it.
+  if (todayLabelX !== null) {
+    svg
+      .append('text')
+      .attr('x', todayLabelX + '%')
+      .attr('text-anchor', 'start')
+      // It may overlap a neighbouring bar; let clicks and hovers reach the bar.
+      .attr('pointer-events', 'none')
+      .attr('y', '30')
+      .text(labels.today);
+  }
 }
 
 export default {

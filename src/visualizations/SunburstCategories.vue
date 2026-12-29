@@ -5,6 +5,23 @@
 div.sunburst(ref="container", @mouseleave="hovered = null")
   svg(:width="width", :height="height")
     g(:transform="`translate(${width / 2},${height / 2})`")
+      //- An outermost label can run past its slice onto the page. Where the two
+        need different colours, a gradient with a hard edge switches at the rim.
+      defs
+        linearGradient(
+          v-for="node in labelledNodes.filter(n => n.gradient)",
+          :id="node.gradient.id",
+          :key="'gradient-' + node.key",
+          gradientUnits="userSpaceOnUse",
+          :x1="-node.gradient.ring",
+          :x2="node.gradient.ring"
+        )
+          stop(
+            v-for="(stop, i) in node.gradient.stops",
+            :key="i",
+            :offset="i < 2 ? 0 : 1",
+            :stop-color="stop"
+          )
       path.sunburst-arc(
         v-for="node in visibleNodes",
         :key="node.key",
@@ -21,13 +38,14 @@ div.sunburst(ref="container", @mouseleave="hovered = null")
         :transform="node.labelTransform",
         :text-anchor="node.labelAnchor",
         :dx="node.labelAnchor === 'start' ? 5 : -5",
-        dy=".35em"
+        dy=".35em",
+        :style="{ fontSize: node.labelPx + 'px', fill: node.labelFill }"
       ) {{ node.label }}
 
   div.info
     div(v-if="hovered")
-      div.parent {{ hovered.data.parent ? hovered.data.parent.join(' > ') : ' ' }}
-      div.name {{ hovered.data.name }}
+      div.parent {{ hovered.data.parent ? categoryPathLabel(hovered.data.parent) : ' ' }}
+      div.name {{ categorySegmentLabel(hovered.data.name) }}
       div {{ friendlyduration(hovered.value) }}
       div(v-if="root") ({{ Math.round((100 * hovered.value) / root.value) }}%)
 </template>
@@ -35,8 +53,9 @@ div.sunburst(ref="container", @mouseleave="hovered = null")
 <script lang="ts">
 import { markRaw } from 'vue';
 import { arc, hierarchy, interpolate, partition, scaleLinear, scaleSqrt, timer } from 'd3';
-import { getColorFromCategory } from '~/util/color';
-import { fitLabel, measureText } from '~/util/sunburstLabels';
+import { categoryPathLabel, categorySegmentLabel } from '~/util/categoryLabels';
+import { getColorFromCategory, getReadableTextColor } from '~/util/color';
+import { fitLabel, measureText, sunburstLabelFontPx } from '~/util/sunburstLabels';
 import { friendlyduration } from '~/util/filters';
 
 import { useCategoryStore } from '~/stores/categories';
@@ -72,8 +91,9 @@ const SEP = '>';
 const MIN_ANGLE = 0.005;
 // Used before the container has been measured (and in jsdom, which has no layout).
 const FALLBACK_SIZE = 320;
-// Matches the .sunburst-label font-size below.
-const LABEL_FONT_PX = 10;
+// How far labels on the outermost ring may extend past the chart. Matches the
+// horizontal padding of .sunburst below.
+const LABEL_OVERFLOW = 45;
 const ZOOM_DURATION = 750;
 
 function nodeKey(d): string {
@@ -186,10 +206,15 @@ export default {
   },
   methods: {
     friendlyduration,
+    // Display-only: arc text and hover info show translated default-category
+    // names, while categoryForColor/colorfunc keep the stored names, which are
+    // the category store's lookup keys.
+    categoryPathLabel,
+    categorySegmentLabel,
     measure() {
       const el = this.$refs.container;
       if (!el) return;
-      this.width = el.clientWidth || FALLBACK_SIZE;
+      this.width = el.clientWidth - 2 * LABEL_OVERFLOW || FALLBACK_SIZE;
       this.height = el.clientHeight || FALLBACK_SIZE;
       this.fontFamily = getComputedStyle(el).fontFamily || this.fontFamily;
     },
@@ -218,20 +243,38 @@ export default {
     labelFor(d) {
       if (d.depth === 0) return { label: null };
       const { x, y } = this.scales;
-      const angle = x(d.x1) - x(d.x0);
       const r0 = y(d.y0);
-      const thickness = y(d.y1) - r0;
-      // Needs room for roughly one line of text along the arc, and a few characters radially.
-      if (angle * (r0 + thickness / 2) < 12 || thickness < 24) return { label: null };
-
-      // Fit the name to the ring, measured at the label font size.
-      const label = fitLabel(d.data.name, thickness - 8, t =>
-        measureText(t, LABEL_FONT_PX, this.fontFamily)
+      const ring = y(d.y1) - r0;
+      const fontPx = sunburstLabelFontPx(d.depth - (this.zoomed ? this.zoomed.depth : 0));
+      // Skip slices too thin for a line of text, where labels would overlap.
+      if ((x(d.x1) - x(d.x0)) * (r0 + ring) < fontPx * 0.8) return { label: null };
+      // Truncate to the radial space where the name stays visible: the ring itself
+      // when child arcs are drawn over the next ring, otherwise the ring plus the
+      // margin around the chart. Translate first, so the text shown is what's measured.
+      const maxWidth = ring + (d.children ? 0 : LABEL_OVERFLOW) - 6;
+      const label = fitLabel(categorySegmentLabel(d.data.name), maxWidth, t =>
+        measureText(t, fontPx, this.fontFamily)
       );
       if (!label) return { label: null };
+
+      const onSlice = getReadableTextColor(this.colorfunc(this.categoryForColor(d.data)));
+      const onPage = getReadableTextColor(this.colorfunc('All'));
+      // A label starts at x = 0 on the inner rim and runs right, or left on the
+      // left half of the chart, so the gradient covers both directions.
+      const gradient =
+        !d.children && onSlice !== onPage
+          ? {
+              id: `sunburst-label-${this.$.uid}-${this.root.descendants().indexOf(d)}`,
+              ring,
+              stops: [onPage, onSlice, onSlice, onPage],
+            }
+          : null;
       const textAngle = (((x(d.x0) + x(d.x1)) / 2) * 180) / Math.PI;
       return {
         label,
+        labelPx: fontPx,
+        labelFill: gradient ? `url(#${gradient.id})` : onSlice,
+        gradient,
         labelTransform: `rotate(${textAngle - 90}) translate(${r0},0) rotate(${
           textAngle < 180 ? 0 : 180
         })`,
@@ -259,6 +302,8 @@ export default {
 <style lang="scss" scoped>
 .sunburst {
   position: relative;
+  // Room for the outermost labels, which would be clipped in a narrow container.
+  padding: 0 45px;
   width: 100%;
   height: 100%;
   min-height: 12em;
@@ -278,8 +323,9 @@ export default {
 }
 
 .sunburst-label {
-  font-size: 10px;
   pointer-events: none;
+  // Beats the dark theme's generic `svg text` rule.
+  text-shadow: none !important;
 }
 
 .info {

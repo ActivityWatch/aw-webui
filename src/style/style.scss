@@ -21,6 +21,11 @@ h1, h2, h3, h4, h5, h6, nav {
   font-family: 'Varela Round', sans-serif;
 }
 
+// One long word, as in German, can be wider than a phone.
+h1, h2, h3, h4, h5, h6 {
+  overflow-wrap: break-word;
+}
+
 body {
   background-color: $backgroundColor;
 }
@@ -34,15 +39,6 @@ iframe {
   color-scheme: normal;
 }
 
-// Bootstrap 5 underlines links by default; keep Bootstrap 4's look (underline on hover)
-a {
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
 // To make icons a little less crowded
 .fa-icon {
   margin-top: -0.125em;
@@ -51,16 +47,69 @@ a {
   vertical-align: middle;
 }
 
+// Bootstrap gives form controls a fixed height in em. Android's text size
+// enlarges the text but not em lengths, so large text was cut in half. Keep the
+// usual height as the minimum and let larger text make the control higher.
+@media (any-pointer: coarse) {
+  .form-select,
+  .form-control {
+    height: auto;
+    min-height: calc(1.5em + 0.75rem + 2px);
+  }
+  .form-select-sm,
+  .form-control-sm,
+  .input-group-sm > .form-select,
+  .input-group-sm > .form-control:not(textarea) {
+    height: auto;
+    min-height: calc(1.5em + 0.5rem + 2px);
+  }
+  .form-select-lg,
+  .form-control-lg,
+  .input-group-lg > .form-select,
+  .input-group-lg > .form-control:not(textarea) {
+    height: auto;
+    min-height: calc(1.5em + 1rem + 2px);
+  }
+  // Chromium pads dates and times by a pixel, which would make them higher than the rest.
+  .form-control::-webkit-datetime-edit-fields-wrapper {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
 .aw-container {
   background-color: #fff;
   border: 1px solid $lightBorderColor;
   border-radius: 5px;
 }
 
-// Bootstrap 4 is LTR-only. Under dir="rtl": its reboot pins `body` to
-// text-align: left, and its auto-margin utilities are physical, so they push
-// items toward the wrong edge (the navbar's right-hand group collided with the
-// centered brand). Mirror both; Bootstrap 5's ms-auto/me-auto do this natively.
+// Compact alerts: Bootstrap's .py-1/.px-2 utilities use !important, which
+// overrides .alert-dismissible's end padding, while .alert-dismissible .btn-close
+// keeps Bootstrap's default 0.75rem 1.25rem padding and 1.5rem font-size
+// (pushing the close button past the bottom edge of a single-line alert).
+.alert.alert-compact {
+  padding: 0.25rem 0.5rem;
+
+  &.alert-dismissible {
+    padding-inline: 0.5rem 2.25rem;
+
+    .btn-close {
+      top: 0;
+      bottom: 0;
+      inset-inline-start: auto;
+      inset-inline-end: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 0.5rem;
+      background-size: 0.75em;
+    }
+  }
+}
+
+// The stylesheet is Bootstrap's left-to-right build. Under dir="rtl" its
+// auto-margin utilities push items toward the wrong edge (the navbar's right-hand
+// group collided with the centered brand), so mirror them.
 [dir='rtl'] {
   body {
     text-align: right;
@@ -74,11 +123,11 @@ a {
   svg text {
     unicode-bidi: plaintext;
   }
-  .ml-auto {
+  .ms-auto {
     margin-left: 0 !important;
     margin-right: auto !important;
   }
-  .mr-auto {
+  .me-auto {
     margin-right: 0 !important;
     margin-left: auto !important;
   }

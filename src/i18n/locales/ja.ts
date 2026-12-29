@@ -26,6 +26,8 @@ export default {
     syncSettings: '同期設定',
     apiAuthentication: 'API 認証',
     openInBrowser: 'ブラウザで開く',
+    pauseLogging: 'ウェブとメディアの記録を一時停止',
+    resumeLogging: 'ウェブとメディアの記録を再開',
     app: 'アプリ',
   },
   footer: {
@@ -72,6 +74,20 @@ export default {
     requiresAfk: 'aw-watcher-afk が必要です',
     unknown: '不明',
   },
+  categoryNames: {
+    work: '仕事',
+    programming: 'プログラミング',
+    image: '画像',
+    video: '動画',
+    audio: '音声',
+    media: 'メディア',
+    games: 'ゲーム',
+    socialMedia: 'ソーシャルメディア',
+    music: '音楽',
+    comms: 'コミュニケーション',
+    im: 'チャット',
+    email: 'メール',
+  },
   notFound: {
     title: 'ページが見つかりませんでした。',
     hint: '元のページに戻ってお試しください。',
@@ -96,6 +112,13 @@ export default {
     timelineDuration: {
       title: '期間のデフォルト値',
       help: 'タイムラインビューの「直近を表示」で使用するデフォルトの期間です。',
+      groupGranularity: '短いイベントをまとめる（秒）',
+      groupGranularityHelp:
+        '連続する短いイベントをこの長さのグループにまとめます。0にすると無効になります。タイムラインの時間フィルターは独立して動作し、グループ化する前にイベントを除外します。',
+      timeFormat: '時刻の形式',
+      timeFormat24h: '24時間制 (13:00)',
+      timeFormat12h: '12時間制 (1:00 PM)',
+      timeFormatHelp: 'タイムラインの時間軸とイベントのツールチップでの時刻の表示方法です。',
     },
     landingPage: {
       title: '起動時のページ',
@@ -140,6 +163,7 @@ export default {
       help1: 'この正規表現に一致するアプリやタイトルは、AFK として扱われません。',
       help2:
         '会議やコントローラーを使うゲームなど、入力がなくてもアクティブな時間として扱いたい場合に使用できます。空の文字列を指定すると無効になります。',
+      caseSensitive: '大文字と小文字は区別されます。zoom は Zoom に一致しません。',
       example: '式の例:',
       invalid: '無効なパターン',
       tooBroad: 'パターンが広すぎます',
@@ -194,6 +218,10 @@ export default {
       switchUnsavedConfirm:
         '未保存の変更があります。それでもセットを切り替えますか？(変更は破棄されます)',
     },
+    supporter: {
+      title: 'すでに ActivityWatch を支援しています',
+      help: 'ActivityWatch の支援を求めるアプリ内の案内を非表示にします。信頼ベース：ローカルサーバーにのみ保存され、検証も送信も行われません。',
+    },
     developer: {
       title: '開発者向け設定',
       note: '注意:',
@@ -233,7 +261,7 @@ export default {
       category: 'カテゴリ',
       all: 'すべて',
       categoryHelp:
-        'AW のカテゴリ分けルールにあるカテゴリ名を指定するか、合計時間には「すべて」を使用します。',
+        'AW のカテゴリ分けルールにあるカテゴリ名を指定するか、合計時間には「All」を使用します。',
       thresholds: 'しきい値',
       thresholdsPlaceholder: '例: 60, 120, 240',
       thresholdsHelp:
@@ -247,14 +275,18 @@ export default {
       loadFailed: '設定の読み込みに失敗しました: {error}',
       saveFailed: '設定の保存に失敗しました: {error}',
       thresholdsInvalid: 'しきい値は、正の整数の分数をカンマ区切りで指定してください。',
+      livenessRunning: 'aw-notify は実行中です。',
+      livenessStopped:
+        'aw-notify から過去 30 秒間応答がありません。通知が有効な間は ActivityWatch と一緒に起動します。停止したままの場合は ActivityWatch を再起動してください。',
+      livenessNever:
+        'aw-notify はまだこのサーバーに応答していません。ActivityWatch を再起動するか、トレイメニューで Enable notifications をオンにしてください。',
     },
     privacyFilters: {
       title: 'プライバシーフィルター',
       discard: '破棄',
       save: '保存',
       help: '機密性の高いイベントデータを、保存前に削除または伏せ字にする正規表現ベースのルールです。',
-      settingHelp: 'ルールはサーバー設定',
-      serverHelp: 'に保存され、aw-server-rust で使用されます。',
+      settingHelp: 'ルールはサーバー設定 {setting} に保存されます。',
       disabledHelp: 'この機能を無効にするには、エディターを空にするか [] を保存してください。',
       unsavedChanges: '未保存の変更があります。',
       ruleHelp: '各ルールには次が必要です:',
@@ -339,10 +371,9 @@ export default {
     importing: 'インポート中...',
     importSuccess: 'インポートが完了しました！',
     importFailedGeneric: 'インポートに失敗しました。詳細は aw-server のログを確認してください',
-    importHelpNew:
-      '1つまたは複数のバケットからエクスポートした JSON ファイルを指定してください。同じ ID のバケットがすでに存在する場合、インポートは失敗します。',
+    importHelpNew: '1つまたは複数のバケットからエクスポートした JSON ファイルを指定してください。',
     exportHelp:
-      'このサーバー上のすべてのバケットを1つの JSON ファイルとしてダウンロードします。バックアップにご利用ください。',
+      'このサーバー上のすべてのバケットを1つの JSON ファイルとしてダウンロードします。バックアップにご利用ください。カテゴリと設定は含まれません。カテゴリは「設定」>「カテゴリ分け」からエクスポートしてください。',
     currentDevice: '（現在のデバイス）',
     lastUpdated: '最終更新：',
     firstSeen: '初回検出：',
@@ -361,11 +392,25 @@ export default {
     exportBuckets: 'バケットをエクスポート',
     exportAllJson: 'すべてのバケットを JSON でエクスポート',
     exporting: 'エクスポート中...',
+    exportBucket: 'エクスポート…',
+    exportAll: 'すべてのバケットをエクスポート…',
+    exportBucketTitle: '{bucket} をエクスポート',
+    exportAllTitle: 'すべてのバケットをエクスポート',
+    exportFormat: '形式',
+    exportRangeHelp:
+      '時刻にはローカルのタイムゾーンを使用します。空欄の側には制限がかかりません。両方を空欄にすると、すべてをエクスポートします。',
+    exportTimeNeedsDate: '時刻に対応する日付を選ぶか、時刻を消去してください。',
     tools: 'ツール',
     deleteFailed: '削除に失敗しました。一部のバケットが削除されていない可能性があります。',
     exportFailed: 'エクスポートに失敗しました：{error}',
   },
   activity: {
+    watcherLiveness: {
+      stopped: 'ウォッチャーが停止しました:',
+      lastReported: '{name} の最終報告は{ago}です。',
+      hint: 'トレイアイコンを確認するか、{link}。',
+      restart: 'ウォッチャーを再起動してください',
+    },
     title: 'アクティビティ',
     browserAllowlistMiss:
       'この期間に該当するブラウザウィンドウがありません。Chromium や Firefox の派生ブラウザを使用していた場合、そのアプリ名がまだ認識されていない可能性があります。',
@@ -376,7 +421,15 @@ export default {
     allDevicesCount: 'すべてのデバイス（{count}）',
     onlyThisDevice: 'のみ',
     multideviceNote:
-      'ブラウザとストップウォッチのデータは、単一のデバイスを表示している場合のみ利用できます。',
+      'ストップウォッチのデータは、単一のデバイスを表示している場合のみ利用できます。',
+    deviceBreakdownTooltip:
+      'デバイスごとのアクティブ時間。デバイスの時間が重なる場合は、先に表示されているデバイスに一度だけ計上されます。',
+    overlapPriority: '重複時の優先度',
+    overlapPriorityHint:
+      '上に表示されたデバイスが重複時に優先されます。矢印で優先度を変更できます。',
+    moveDeviceUp: '{host} を上に移動',
+    moveDeviceDown: '{host} を下に移動',
+    overlap: '重複',
     timeActive: 'アクティブ時間：',
     timeActiveTooltip:
       '以下のフィルターを適用した、クエリ範囲内のアクティブウィンドウの時間です。期間チャートの棒グラフはデバイスの生のアクティブ時間を表すため、わずかに大きくなる場合があります。',
@@ -389,6 +442,12 @@ export default {
     includeStopwatch: '手動で記録したイベント（ストップウォッチ）を含める',
     newView: '新しいビュー',
     loadDemo: 'デモデータを読み込む',
+    colorPeriodCategories: 'バーをカテゴリごとに色分け',
+    periodCategoryHint:
+      'バーの高さはデバイスのアクティブ時間のままです。灰色は未分類または利用できない部分を示します。アクティブ時間を超えるカテゴリの合計は収まるよう縮小されます。',
+    periodCategoryNormalized: 'カテゴリの割合をデバイスのアクティブ時間に合わせて縮小しました',
+    periodCategoryError:
+      'カテゴリの色を読み込めませんでした。オプションを一度オフにしてからオンにすると再試行します。',
     periodDay: '日',
     periodWeek: '週',
     periodMonth: '月',
@@ -401,6 +460,18 @@ export default {
     rangeStart: '開始日',
     rangeEnd: '終了日',
     invalidRange: 'URL の日付範囲が無効なため、代わりに今日を表示しています。',
+    invalidUrlPeriod: 'URL の日付または期間が無効です。',
+    periodExactInterval: '正確な時刻',
+    intervalStart: '開始時刻',
+    intervalEnd: '終了時刻（含まない）',
+    invalidInterval: 'URL の時間間隔が無効なため、代わりに今日を表示しています。',
+    intervalNonexistentTime:
+      'その時刻はお使いのタイムゾーンには存在しません（時計が進められます）。',
+    intervalAmbiguousTime:
+      'その時刻はお使いのタイムゾーンで 2 回発生します（時計が戻されます）。使用する方を選択してください:',
+    intervalTooLong:
+      '正確な時間間隔は最大 92 日までです。これより長い期間には日付範囲を使用してください。',
+    intervalEndAfterStart: '終了時刻は開始時刻より後である必要があります。',
     diagnosticMissingWindow:
       '{host} のウィンドウバケットがありません。aw-watcher-window を起動してから、このページを更新してください。',
     diagnosticMissingAfk:
@@ -420,6 +491,9 @@ export default {
     filterAudibleTooltip:
       'アクティブなウィンドウが音声の出ているブラウザタブの場合、アクティブとして扱います。ブラウザウォッチャーが必要です。',
     showCategory: 'カテゴリを表示',
+    hideCategories: 'カテゴリを非表示',
+    hideCategoriesHelp:
+      '非表示にしたカテゴリとそのサブカテゴリは、アクティビティの合計とアプリ・カテゴリの一覧から除外されます。Android ではブラウザのドメインと URL の一覧は絞り込まれません。既定の設定として保存されます。',
     newViewTitle: '新しいビュー',
     viewId: 'ID',
     viewName: '名前',
@@ -428,6 +502,7 @@ export default {
     invalidForm: 'フォームの入力が無効です：{errors}',
     errIdNotUnique: 'ID が重複しています',
     errMissingId: 'ID がありません',
+    errIdReserved: '"default" は予約されています',
     errMissingName: '名前がありません',
   },
   activityView: {
@@ -457,9 +532,14 @@ export default {
     periodThisWeek: '今週',
     periodThisMonth: '今月',
     periodThisYear: '今年',
+    periodSelectedDay: '選択した日',
+    periodSelectedWeek: '選択した週',
+    periodSelectedMonth: '選択した月',
+    periodSelectedYear: '選択した年',
     periodLast7d: '過去7日間',
     periodLast30d: '過去30日間',
     periodCustomRange: '選択した期間',
+    periodExactInterval: '選択した時間間隔',
     periodAllTime: '全期間',
   },
   visualizations: {
@@ -467,6 +547,11 @@ export default {
     unsupportedPeriod: 'この機能は現在の期間には対応していません。',
     missingWatcher: 'この機能に必要なウォッチャーのデータがありません。',
     docLink: 'ドキュメント',
+    width: '幅',
+    widthAuto: '自動',
+    widthFull: '全幅',
+    widthHalf: '半分の幅',
+    widthThird: '3分の1',
     allCategories: 'すべて',
     topApps: '上位アプリケーション',
     topTitles: '上位ウィンドウタイトル',
@@ -479,9 +564,9 @@ export default {
     topCategories: '上位カテゴリ',
     categoryTree: 'カテゴリツリー',
     categorySunburst: 'カテゴリサンバースト',
-    timelineBarchart: 'タイムライン（棒グラフ）',
+    timelineBarchart: 'タイムバー',
     sunburstClock: 'サンバーストクロック',
-    dailyTimeline: '日別タイムライン（時系列）',
+    dailyTimeline: 'タイムライン',
     customVis: 'カスタムビジュアライゼーション',
     score: 'スコア',
     topStopwatches: '上位ストップウォッチイベント',
@@ -496,6 +581,9 @@ export default {
     noEvents: '選択した条件に一致するイベントがありません。タイムラインは更新されません。',
     scrollHint: 'スクロールでズーム、スワイプまたは横スクロールでパン、矢印キーで移動',
     loading: '読み込み中...',
+    categorizedRow: '分類済み',
+    loadError: 'この範囲のイベントを読み込めませんでした。',
+    retry: '再試行',
   },
   stopwatch: {
     title: 'ストップウォッチ',
@@ -504,6 +592,7 @@ export default {
     aboutBody:
       '自動トラッキングに加えて、手動で記録したセッションを管理できます。ダッシュボードでストップウォッチの合計を表示するには、アクティビティビューを開き、「ビューを編集」、「ビジュアライゼーションを追加」の順にクリックして、「上位ストップウォッチイベント」を選択してください。',
     placeholder: '何に取り組んでいますか？',
+    tagsLabel: 'タグ（カンマ区切り）',
     noRunning:
       '実行中のストップウォッチはありません。集中作業を記録するには、上で開始してください。',
     start: '開始',
@@ -553,6 +642,19 @@ export default {
     bucketLabel: 'バケット：',
     eventsLabel: 'イベント：',
   },
+  datepicker: {
+    noDateSelected: '日付が選択されていません',
+    resetButton: 'リセット',
+    calendar: 'カレンダー',
+    nav: 'カレンダーのナビゲーション',
+    prevYear: '前年',
+    prevMonth: '前月',
+    currentMonth: '今月',
+    nextMonth: '翌月',
+    nextYear: '翌年',
+    today: '今日',
+    selected: '選択した日付',
+  },
   ui: {
     activity: {
       missingView: 'このビュー（「{view}」）はこのダッシュボードに存在しません。',
@@ -574,7 +676,7 @@ export default {
     },
     categoryTree: { showPercent: '割合を表示' },
     selectCategories: {
-      chooseTag: 'タグを選択...',
+      chooseTag: 'カテゴリを選択...',
       customRegex: 'カスタム正規表現',
       useExisting: '既存のカテゴリを使用',
     },
@@ -625,6 +727,10 @@ export default {
       quickDurations: 'クイック期間',
       startDate: '開始日',
       endDate: '終了日（任意）',
+      startTime: '開始時刻',
+      endTime: '終了時刻',
+      unresolvableTime:
+        '選択した時刻のいずれかが、夏時間の切り替えにより存在しないか 2 回発生します。調整してください。',
       optional: '（任意）',
       apply: '適用',
       refresh: '更新',
@@ -641,6 +747,7 @@ export default {
       duration: '期間',
       key: 'キー',
       value: '値',
+      endBeforeStart: '終了が開始より前です。保存するには時刻を修正してください。',
     },
     visualizations: { bundleIds: 'バンドル ID' },
     eventList: {
@@ -649,8 +756,12 @@ export default {
       expand: '一覧を展開',
       condense: '一覧を折りたたむ',
       edit: '編集',
+      showMore: 'さらに {count} 件表示',
     },
     calendar: {
+      source: 'ソース：',
+      categories: 'カテゴリ',
+      rawBucket: '生のバケット',
       bucket: 'バケット：',
       show: '表示：',
       day: '日',
@@ -802,6 +913,9 @@ export default {
       mostActiveDay: '最もアクティブな日',
       onThisDay: 'この日',
       timePerDay: '日別の時間',
+      timePerWeek: '週別の時間',
+      groupByDay: '日',
+      groupByWeek: '週',
       topChanges: 'カテゴリ別の変化が大きい項目',
       noData: '比較できる分類済みデータがありません。',
       uncategorized: '未分類',
@@ -877,7 +991,11 @@ export default {
       rule: 'ルール',
       type: '種類',
       pattern: 'パターン',
+      addPattern: 'パターンを追加',
+      removePattern: 'パターン {number} を削除',
       caseInsensitive: '大文字と小文字を区別しない',
+      byField: 'フィールドごとにパターンを指定し、すべてに一致',
+      byFieldHelp: '例: app が「mstsc」で title が「office」。空欄のフィールドは確認しません。',
       matchFields: '一致対象のフィールド',
       matchFieldsHelp: '空欄にすると、すべての文字列フィールドに一致します (既定)。',
       color: '色',
@@ -885,7 +1003,15 @@ export default {
       productivityScore: '生産性スコア',
       inheritScore: '親のスコアを継承',
       score: 'スコア',
+      invalidScore:
+        '有限の数値を入力するか、「親のスコアを継承」を選んでください。 1,125 の代わりに、小数なら 1.125、整数なら 1125 と入力してください。',
+      scoreHint:
+        'スコアは「{score}」ビジュアライゼーションで集計されます。「{activity}」ページに表示するには、「{editView}」、「{addVisualization}」の順にクリックし、新しいパネルの設定メニューから「{score}」を選んでください。最後に「{save}」をクリックすると、変更が保存されます。',
+      descendantTaken:
+        'サブカテゴリの移動先 {path} は既に存在します。先にそのカテゴリの名前を変更するか移動してください。',
       remove: 'カテゴリを削除',
+      removeWithSubcategories:
+        '「{name}」を削除しますか?「{name}」の下のサブカテゴリ {count} 件も削除されます。',
       noRule: 'ルールなし',
       none: 'なし',
       regularExpression: '正規表現',
@@ -898,6 +1024,13 @@ export default {
       hide: '非表示',
       bucketTools: 'このセクションはまだ開発中です',
       timelineExperiment: '本番利用の準備はできておらず、実験中です',
+    },
+    notices: {
+      title: 'お知らせ',
+      bell: 'お知らせ',
+      bellUnseen: 'お知らせ、新着あり',
+      close: '閉じる',
+      empty: '今のところ新しいお知らせはありません。',
     },
     release: {
       newAvailable: '新しいリリース v{version} を',
@@ -937,20 +1070,23 @@ export default {
       none: 'なし',
       groupByCategory: 'カテゴリでグループ化',
       groupByBucketType: 'バケットの種類でグループ化',
+      showCategorizedRow: '「分類済み」行を表示',
+      groupedEvents: '{count}件のイベント · {duration}',
+      collapseGroups: 'グループを折りたたむ',
+      groupBreakdown: 'アクティビティの内訳',
       totalTime: '合計時間',
       bucketsNoEvents: '照会した期間にイベントがないバケットは非表示になります。',
       editSaved: '編集を保存しました。反映を確認するには、タイムラインを更新してください。',
       editSavedTitle: 'お知らせ',
+      list: 'リスト',
+      listShowing: '{total} 件中 {shown} 件のイベントを表示',
+      showMore: 'もっと見る',
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'こんにちは！ ActivityWatch をしばらくご利用いただいています。友人や同僚にどのくらいおすすめしたいと思いますか？ 1～10 の10段階でお答えください (10が最もおすすめしたい)',
       dontShowAgain: '今後表示しない',
-      submit: '送信',
       positiveIntro: 'ActivityWatch をお楽しみいただけてうれしく思います。さらに良くしていきます！',
-      positiveHelp: '次のような方法でご協力いただけると助かります:',
-      support: '支援する:',
+      supportLink: 'ActivityWatch を支援する',
       tellFriends: '友人や同僚に伝える',
       social: 'SNSで紹介する。公式アカウントはこちら:',
       rate: '評価する:',
@@ -960,7 +1096,6 @@ export default {
         'ActivityWatch をお気に召さなかったとのこと、申し訳ありません。改善に努めますので、次のような方法でご協力いただけるとありがたく思います:',
       feedback: '記入する:',
       vote: '新機能に投票する:',
-      feedbackPrefix: '記入する:',
       feedbackForm: 'フィードバックフォーム',
     },
   },

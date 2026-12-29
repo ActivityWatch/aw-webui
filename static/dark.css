@@ -4,6 +4,14 @@
   color-scheme: dark;
 }
 
+/* Bootstrap's own dark colors (data-bs-theme="dark"), on this theme's surfaces. */
+[data-bs-theme="dark"] {
+  --bs-body-color: #e9ebf0;
+  --bs-body-bg: #1a1d24;
+  --bs-secondary-color: #adb5bd;
+  --bs-border-color: #3d444d;
+}
+
 a, button, span, div, select {
   outline: none;
 }
@@ -49,6 +57,11 @@ hr {
 .dropdown-menu {
   background-color: #1a1d24 !important;
   border-color: #282c32 !important;
+  color: #e9ebf0 !important;
+}
+
+.dropdown-menu .dropdown-divider {
+  border-top-color: #282c32 !important;
 }
 
 /* Phone navigation drawer: the offcanvas has .bg-white, which would leave
@@ -86,16 +99,16 @@ hr {
   color: #e9ebf0 !important;
 }
 
-.popover .arrow::before {
+.popover .popover-arrow::before {
   border-color: #2f343c !important;
 }
 
-.popover .arrow::after {
+.popover .popover-arrow::after {
   border-color: #21252c !important;
 }
 
-.popover.bs-popover-bottom .arrow::after,
-.popover.bs-popover-auto[x-placement^='bottom'] .arrow::after {
+.popover.bs-popover-bottom .popover-arrow::after,
+.popover.bs-popover-auto[data-popper-placement^='bottom'] .popover-arrow::after {
   border-bottom-color: #1a1d24 !important;
 }
 
@@ -104,7 +117,7 @@ hr {
   color: #e9ebf0 !important;
 }
 
-.tooltip .arrow::before {
+.tooltip .tooltip-arrow::before {
   border-color: #2f343c !important;
 }
 
@@ -127,7 +140,7 @@ hr {
   background-color: #282c32 !important;
 }
 
-.custom-select, .form-control, select {
+.form-select, .form-control, select {
   background-color: #1a1d24 !important;
   border-color: #282c32 !important;
   color: #e9ebf0 !important;
@@ -159,7 +172,7 @@ hr {
   background-color: #0f131a !important;
 }
 
-.input-group-append button {
+.input-group > .btn {
   border-color: #282c32 !important;
 }
 
@@ -200,23 +213,6 @@ hr {
      read as elevated surfaces rather than blending with the page. */
   background-color: #21252c !important;
   border-color: #2f343c !important;
-}
-
-.custom-file-label {
-  background-color: #282c32 !important;
-  border-color: #282c32 !important;
-  color: #e9ebf0 !important;
-}
-
-.card .custom-file {
-  margin-bottom: 15px !important;
-}
-
-.card .custom-file label:after {
-  border-color: #282c32 !important;
-  background-color: #0f131a !important;
-  color: #e9ebf0 !important;
-  cursor: pointer;
 }
 
 .field {

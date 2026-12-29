@@ -2,13 +2,20 @@
 div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !settingsStore.hideUnsupportedVisualizations")
   h5
     icon.handle(name="bars" v-if="editable" style="opacity: 0.6; cursor: grab;")
-    | {{ visualizations[type].title }}
+    | {{ is_known_type ? visualizations[type].title : type }}
   div(v-if="editable").vis-style-dropdown-btn
     b-dropdown.me-1(size="sm" variant="outline-secondary" end)
-      template(v-slot:button-content)
+      template(v-slot:button-content="")
         icon(name="cog")
       b-dropdown-item(v-for="t in types" :key="t" variant="outline-secondary" @click="$emit('onTypeChange', id, t)")
         | {{ visualizations[t].title }} #[span.small.text-warning(v-if="!visualizations[t].available") {{ $t('visualizations.noData') }}]
+    //- The clock draws at a fixed size, so it is always full width.
+    b-dropdown.me-1(v-if="type != 'sunburst_clock'" size="sm" variant="outline-secondary" end :title="$t('visualizations.width')")
+      template(v-slot:button-content="")
+        icon(name="arrows-alt-h")
+      b-dropdown-header {{ $t('visualizations.width') }}
+      b-dropdown-item(v-for="w in widths" :key="String(w.value)" :active="w.value === activeWidth" @click="$emit('onWidthChange', id, w.value)")
+        | {{ $t(w.label) }}
     b-button.p-0(size="sm", variant="outline-danger" @click="$emit('onRemove', id)")
       icon(name="times")
 
@@ -16,7 +23,11 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     b-alert.small.px-2.py-1(:model-value="true" variant="warning")
       | {{ $t('visualizations.unsupportedPeriod') }}
 
-  div(v-if="activityStore.buckets.loaded")
+  div(v-if="!is_known_type")
+    b-alert.small.px-2.py-1(:model-value="true" variant="warning")
+      | {{ $t('visualizations.unknownType') }}
+
+  div(v-else-if="activityStore.buckets.loaded")
     // Check data prerequisites
     div(v-if="!has_prerequisites")
       b-alert.small.px-2.py-1(:model-value="true" variant="warning")
@@ -75,18 +86,18 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
                  with_limit)
     div(v-if="type == 'top_categories'")
       aw-summary(:fields="activityStore.category.top",
-                 :namefunc="e => e.data['$category'].join(' > ')",
+                 :namefunc="e => categoryPathLabel(e.data['$category'])",
                  :colorfunc="e => e.data['$category']",
-                 :linkfunc="e => '#' + $route.path + '?category=' + encodeURIComponent(e.data['$category'].join('>'))",
+                 :linkfunc="e => categoryLink(e.data['$category'])",
                  with_limit)
     div(v-if="type == 'category_tree'")
       aw-categorytree(:events="activityStore.category.top")
     div(v-if="type == 'category_sunburst'")
-      aw-sunburst-categories(:data="top_categories_hierarchy", style="height: 20em")
+      aw-sunburst-categories(:data="top_categories_hierarchy", :style="{ height: sunburstHeight }")
     div(v-if="type == 'timeline_barchart'")
-      aw-timeline-barchart(:datasets="datasets", :timeperiod_start="activityStore.query_options.timeperiod.start", :timeperiod_length="activityStore.query_options.timeperiod.length", :clamp_hourly="true", style="height: 100")
-    div(v-if="type == 'sunburst_clock'")
-      aw-sunburst-clock(:date="date", :afkBucketId="activityStore.buckets.afk[0]", :windowBucketId="activityStore.buckets.window[0]")
+      aw-timeline-barchart(:datasets="datasets", :timeperiod_start="activityStore.query_options.timeperiod.start", :timeperiod_length="activityStore.query_options.timeperiod.length", :timeperiod_offset="activityStore.query_options.timeperiod.offset", :clamp_hourly="true", style="height: 100")
+    div(v-if="type == 'sunburst_clock' && isSingleDay")
+      aw-sunburst-clock(:date="activityStore.query_options.timeperiod.start", :afkBucketId="activityStore.buckets.afk[0]", :windowBucketId="activityStore.buckets.window[0]")
     div(v-if="type == 'custom_vis'")
       aw-custom-vis(:visname="props.visname" :title="props.title")
     div(v-if="type == 'vis_timeline' && isSingleDay")
@@ -103,6 +114,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
         :initialBucketId="props ? props.bucketId : ''",
         :initialField="props ? props.field : ''",
         :initialCustomField="props ? props.customField : ''",
+        :disabled="disabled",
         @update-props="onWatcherPropsChange"
       )
 </template>
@@ -133,6 +145,9 @@ import { useBucketsStore } from '~/stores/buckets';
 import { useViewsStore } from '~/stores/views';
 import { useSettingsStore } from '~/stores/settings';
 import { isBrowserAllowlistMiss } from '~/util/browserAllowlist';
+import { isExactTimeperiod, timeperiodEnd } from '~/util/timeperiod';
+import { categoryPathLabel } from '~/util/categoryLabels';
+import { pathBasename } from '~/util/paths';
 
 import moment from 'moment';
 
@@ -148,8 +163,10 @@ export default {
     id: Number,
     type: String,
     props: Object,
+    width: { type: Number, default: null },
     viewId: { type: String, default: '' },
     editable: { type: Boolean, default: true },
+    disabled: { type: Boolean, default: false },
   },
   data: function () {
     return {
@@ -178,28 +195,35 @@ export default {
         'top_stopwatches',
         'top_bucket_data',
       ],
-      // TODO: Move this function somewhere else
-      top_editor_files_namefunc: e => {
-        let f = e.data.file || '';
-        f = f.split('/');
-        f = f[f.length - 1];
-        return f;
-      },
+      top_editor_files_namefunc: e => pathBasename(e.data.file || ''),
       top_editor_files_hoverfunc: e => {
         return 'file: ' + e.data.file + '\n' + 'project: ' + e.data.project;
       },
-      // TODO: Move this function somewhere else
-      top_editor_projects_namefunc: e => {
-        let f = e.data.project || '';
-        f = f.split('/');
-        f = f[f.length - 1];
-        return f;
-      },
+      top_editor_projects_namefunc: e => pathBasename(e.data.project || ''),
       top_editor_projects_hoverfunc: e => e.data.project,
       timeline_buckets: null,
     };
   },
   computed: {
+    // Only 1|2|3 are selectable; any other stored value renders as the type
+    // default, so the menu must highlight Automatic for it too.
+    activeWidth() {
+      return [1, 2, 3].includes(this.width) ? this.width : null;
+    },
+    // The sunburst draws at the smaller of its width and height, so a wider card
+    // only helps if it also gets taller. Capped by the viewport for phones,
+    // where every card is full width.
+    sunburstHeight() {
+      return { 1: 'min(36em, 85vw)', 2: 'min(28em, 85vw)' }[this.activeWidth] || '20em';
+    },
+    widths() {
+      return [
+        { value: null, label: 'visualizations.widthAuto' },
+        { value: 1, label: 'visualizations.widthFull' },
+        { value: 2, label: 'visualizations.widthHalf' },
+        { value: 3, label: 'visualizations.widthThird' },
+      ];
+    },
     visualizations: function () {
       return {
         top_apps: {
@@ -280,8 +304,12 @@ export default {
         },
       };
     },
+    // A view saved by another version, or imported, can hold a type this one doesn't have.
+    is_known_type() {
+      return this.types.includes(this.type);
+    },
     has_prerequisites() {
-      return this.visualizations[this.type].available;
+      return this.is_known_type && this.visualizations[this.type].available;
     },
     isBrowserVis() {
       return ['top_domains', 'top_urls', 'top_browser_titles'].includes(this.type);
@@ -332,13 +360,11 @@ export default {
     },
     timeline_daterange: function () {
       if (this.activityStore.query_options === null) return null;
+      // The timeline only supports whole days; never fetch a full day for an exact interval
+      if (isExactTimeperiod(this.activityStore.query_options.timeperiod)) return null;
 
-      let date = this.activityStore.query_options.date;
-      if (!date) {
-        date = this.activityStore.query_options.timeperiod.start;
-      }
-
-      return [moment(date), moment(date).add(1, 'day')];
+      const period = this.activityStore.query_options.timeperiod;
+      return [moment(period.start), timeperiodEnd({ ...period, length: [1, 'day'] })];
     },
     isSingleDay: function () {
       return _.isEqual(this.activityStore.query_options.timeperiod.length, [1, 'day']);
@@ -358,8 +384,12 @@ export default {
     }
   },
   methods: {
+    categoryPathLabel,
+    categoryLink(path: string[]) {
+      return this.$router.resolve({ path: this.$route.path, query: { categoryPath: path } }).href;
+    },
     onWatcherPropsChange(newProps) {
-      if (!this.viewId) return;
+      if (!this.viewId || this.disabled) return;
       const mergedProps = { ...(this.props || {}), ...newProps };
       useViewsStore().editView({
         view_id: this.viewId,

@@ -106,7 +106,11 @@ export function get_day_end_with_offset(date: Moment | string, offset?: string):
   if (!offset) {
     offset = getStartOfDayOffset();
   }
-  return moment(get_day_start_with_offset(date, offset)).add(1, 'days').format();
+  // Re-apply the offset on the next civil date. Adding a day to the resolved
+  // start keeps its wall clock, so a start moved out of a DST gap (02:00 -> 03:00)
+  // would end the day an hour past the next day's start.
+  const nextDate = moment(date).add(1, 'days').format('YYYY-MM-DD');
+  return get_day_start_with_offset(nextDate, offset);
 }
 
 export function get_day_period(date: Moment | string, offset?: string): string {
@@ -136,9 +140,11 @@ export function get_today_with_offset(offset?: string): string {
   if (!offset) {
     offset = getStartOfDayOffset();
   }
-  // Gets "today" in an offset-aware way
-  const offset_dur = get_offset_duration(offset);
-  return moment().subtract(offset_dur).startOf('day').format('YYYY-MM-DD');
+  // Compare against the local wall-clock boundary: subtracting elapsed hours
+  // can cross the wrong midnight on mornings when the UTC offset changes.
+  const now = moment();
+  const dayStart = moment(get_day_start_with_offset(now, offset));
+  return (now.isBefore(dayStart) ? now.subtract(1, 'day') : now).format('YYYY-MM-DD');
 }
 
 export function format_weekday_short(dateParam: Date, locale?: string | string[]) {

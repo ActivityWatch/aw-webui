@@ -3,6 +3,7 @@ import moment from 'moment';
 import {
   DESKTOP_QUERY_EVENT_LIMIT,
   categoryByPeriodFromChunks,
+  fullDesktopMerger,
   mergeEventsByKeys,
   mergeFullDesktopResults,
   periodsForFullDesktopQuery,
@@ -27,6 +28,28 @@ describe('periodsForFullDesktopQuery', () => {
     );
     expect(periods).toHaveLength(1);
     expect(periods[0]).toContain('2026-08-01');
+  });
+
+  test('keeps an exact interval up to a day as one request with exact bounds', () => {
+    const periods = periodsForFullDesktopQuery(
+      { start: '2026-08-01T13:00:00Z', length: [90 * 60 * 1000, 'milliseconds'] },
+      now
+    );
+    expect(periods.map(p => p.split('/').map(x => moment(x).toISOString()))).toEqual([
+      ['2026-08-01T13:00:00.000Z', '2026-08-01T14:30:00.000Z'],
+    ]);
+  });
+
+  test('splits a longer exact interval into days with a clipped final chunk', () => {
+    const periods = periodsForFullDesktopQuery(
+      { start: '2026-08-01T13:00:00Z', length: [2.25 * 24 * 3600 * 1000, 'milliseconds'] },
+      now
+    );
+    const bounds = periods.map(p => p.split('/').map(x => moment(x).valueOf()));
+    expect(bounds).toHaveLength(3);
+    expect(bounds[0][0]).toBe(moment('2026-08-01T13:00:00Z').valueOf());
+    expect(bounds[2][1]).toBe(moment('2026-08-03T19:00:00Z').valueOf());
+    bounds.forEach(([, end], i) => i < 2 && expect(bounds[i + 1][0]).toBe(end));
   });
 
   test('splits a week into 7 days', () => {
@@ -140,6 +163,78 @@ describe('mergeEventsByKeys', () => {
     const merged = mergeEventsByKeys(events, ['app'], DESKTOP_QUERY_EVENT_LIMIT);
     expect(merged).toHaveLength(DESKTOP_QUERY_EVENT_LIMIT);
     expect(merged[0].duration).toBe(DESKTOP_QUERY_EVENT_LIMIT + 5);
+  });
+});
+
+describe('mergeEventsByKeys grouping', () => {
+  const durations = (events: IEvent[], keys: string[]) =>
+    mergeEventsByKeys(events, keys).map(e => e.duration);
+
+  test('keeps values apart that only look alike', () => {
+    const values = [undefined, null, 'null', 'undefined', '', 1, '1', ['1'], '["1"]', '\0"1"'];
+    const events = values.map((title, i) => ev({ title }, i + 1));
+    // every value forms its own group, and merges with its own repeat
+    expect(durations(events, ['title'])).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(durations([...events, ...events], ['title'])).toEqual([
+      20, 18, 16, 14, 12, 10, 8, 6, 4, 2,
+    ]);
+  });
+
+  test('keeps the parts of a multi-key group apart', () => {
+    const events = [
+      ev({ app: 'a\0b', title: 'c' }, 3),
+      ev({ app: 'a', title: 'b\0c' }, 2),
+      ev({ app: 'a', title: ['b'] }, 1),
+      ev({ app: 'a', title: ['b'] }, 1),
+    ];
+    expect(durations(events, ['app', 'title'])).toEqual([3, 2, 2]);
+  });
+
+  test('keeps first-seen order between equal durations, without changing the input', () => {
+    const events = [ev({ app: 'b' }, 1), ev({ app: 'a' }, 2), ev({ app: 'b' }, 1)];
+    const before = JSON.stringify(events);
+    expect(mergeEventsByKeys(events, ['app']).map(e => e.data.app)).toEqual(['b', 'a']);
+    expect(JSON.stringify(events)).toBe(before);
+  });
+});
+
+describe('fullDesktopMerger', () => {
+  test('sums groups across chunks added one at a time', () => {
+    const chunk = (app: string, duration: number) => ({
+      window: {
+        app_events: [ev({ app }, duration), ev({ app: 'shared' }, 1)],
+        active_events: [ev({ app }, duration)],
+        duration,
+      },
+      browser: { domains: [ev({ $domain: `${app}.example` }, duration)], duration },
+      stopwatch: { stopwatch_events: [ev({ label: app }, duration)] },
+    });
+    const merger = fullDesktopMerger();
+    [chunk('a', 0.1), chunk('b', 0.2), {}, chunk('a', 0.3)].forEach(c => merger.add(c));
+    const { window: win, browser, stopwatch } = merger.result();
+    const totals = (events: IEvent[] | undefined, key: string) =>
+      events?.map(e => [e.data[key], e.duration]);
+
+    expect(totals(win?.app_events, 'app')).toEqual([
+      ['shared', 3],
+      ['a', 0.4],
+      ['b', 0.2],
+    ]);
+    expect(totals(browser?.domains, '$domain')).toEqual([
+      ['a.example', 0.4],
+      ['b.example', 0.2],
+    ]);
+    expect(totals(stopwatch?.stopwatch_events, 'label')).toEqual([
+      ['a', 0.4],
+      ['b', 0.2],
+    ]);
+    expect(totals(win?.active_events, 'app')).toEqual([
+      ['a', 0.1],
+      ['b', 0.2],
+      ['a', 0.3],
+    ]);
+    expect(win?.duration).toBeCloseTo(0.6);
+    expect(browser?.duration).toBeCloseTo(0.6);
   });
 });
 

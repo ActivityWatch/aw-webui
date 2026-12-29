@@ -6,7 +6,7 @@ import { createApp, defineAsyncComponent } from 'vue';
 // Load the Bootstrap CSS
 import { createBootstrap } from 'bootstrap-vue-next';
 import bootstrapComponents from './plugins/bootstrap';
-import 'bootstrap/dist/css/bootstrap.css';
+import './style/bootstrap.scss';
 import 'bootstrap-vue-next/dist/bootstrap-vue-next.css';
 
 // Load the Varela Round font
@@ -19,15 +19,13 @@ import './style/style.scss';
 import * as filters from './util/filters';
 
 // Internationalization
-import { i18n } from './i18n';
+import { i18n, initialLocaleReady } from './i18n';
 
 // Sets up the routing and the base app (using vue-router)
 import router from './route';
 
 // Sets up the pinia store
 import pinia from './stores';
-
-// NOTE: vue-datetime is Vue 2 only — removed (TODO: find Vue 3 alternative)
 
 // Font Awesome (replaces vue-awesome which was Vue 2 only)
 import '@fortawesome/fontawesome-svg-core/styles.css';
@@ -42,6 +40,7 @@ createClient();
 
 // Setup Vue app
 import App from './App.vue';
+import ApiTokenPrompt from './components/ApiTokenPrompt.vue';
 import asyncErrorCapturedMixin from './mixins/asyncErrorCaptured';
 
 const app = createApp(App);
@@ -67,7 +66,6 @@ Object.assign(app.config.globalProperties, filters);
 app.mixin(asyncErrorCapturedMixin);
 
 // Register global async components (replaces Vue.component with lazy imports)
-// NOTE: icon component (vue-awesome) removed — Vue 2 only, register replacement here when available
 app.component(
   'icon',
   defineAsyncComponent(() => import('./components/IconPlaceholder.vue'))
@@ -99,6 +97,14 @@ app.component(
 app.component(
   'aw-selectable-eventview',
   defineAsyncComponent(() => import('./components/SelectableEventView.vue'))
+);
+app.component(
+  'notice-host',
+  defineAsyncComponent(() => import('./components/NoticeHost.vue'))
+);
+app.component(
+  'notice-bell',
+  defineAsyncComponent(() => import('./components/NoticeBell.vue'))
 );
 app.component(
   'new-release-notification',
@@ -179,7 +185,20 @@ app.component(
   defineAsyncComponent(() => import('./visualizations/Score.vue'))
 );
 
-app.mount('#app');
+// Mount once the initial locale's messages are loaded, so the first render is translated.
+initialLocaleReady.then(() => {
+  app.mount('#app');
 
-// Must be run after vue init since it relies on the settings store
-configureClient();
+  // The API key prompt lives outside App: App waits on the settings request before
+  // rendering, and that request is the first one to fail with 401.
+  const apiTokenPromptEl = document.createElement('div');
+  document.body.appendChild(apiTokenPromptEl);
+  createApp(ApiTokenPrompt)
+    .use(createBootstrap())
+    .use(bootstrapComponents)
+    .use(i18n)
+    .mount(apiTokenPromptEl);
+
+  // Must be run after vue init since it relies on the settings store
+  configureClient();
+});
