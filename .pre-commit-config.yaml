@@ -15,4 +15,7 @@ repos:
       description: Run linting on the codebase
       entry: make lint-fix
       language: system
+      # lint-fix always covers all of src/ and test/. Passing file names would split
+      # them into batches and start one full run per batch, all at the same time.
+      pass_filenames: false
       files: \.(py|js|ts|tsx|vue)$
