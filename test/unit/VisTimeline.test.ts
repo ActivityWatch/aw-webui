@@ -490,6 +490,11 @@ describe('VisTimeline scroll bounds (#996)', () => {
     vm.queriedInterval = [yearEarlier, dayEnd];
     vm.update();
     expect(vm.options.zoomMax).toBe(dayEnd.valueOf() - yearEarlier.valueOf());
+    expect(vm.timeline.setWindow).toHaveBeenLastCalledWith(
+      yearEarlier.valueOf(),
+      dayEnd.valueOf(),
+      { animation: false }
+    );
 
     vm.queriedInterval = [dayStart, dayEnd];
     vm.update();

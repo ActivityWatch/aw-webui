@@ -589,7 +589,10 @@ export default {
           }
           if (boundsChanged || rangeChanged || !this.hasInitialRange) {
             this.hasInitialRange = true;
-            nextWindow = fitWindow(start, end, zoomMin, zoomMax);
+            // Queried bounds get their own zoomMax below, so keep the whole range.
+            nextWindow = this.queriedInterval
+              ? [start, end]
+              : fitWindow(start, end, zoomMin, zoomMax);
           }
           if (!this.queriedInterval) {
             this.lastDataRange = [start, end];
