@@ -8,7 +8,7 @@ export interface AwNotifyAlert {
 export interface AwNotifyConfig {
   enabled?: boolean;
   // Absent when only the tray toggle has written the setting; aw-notify then
-  // uses its built-in alerts.
+  // uses the alerts in its own config file.
   alerts?: AwNotifyAlert[];
   hourly_checkins?: boolean;
   new_day_greetings?: boolean;
