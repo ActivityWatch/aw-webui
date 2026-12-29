@@ -1,6 +1,6 @@
 import * as classes from '~/util/classes';
 import { IEvent } from '~/util/interfaces';
-import { Category } from '~/util/classes';
+import { Category, Rule } from '~/util/classes';
 
 describe('empty category parents', () => {
   test.each([
@@ -470,5 +470,41 @@ describe('category rules whose regex JS cannot compile (#1405)', () => {
     expect(classes.matchString('abc', [rule])).toBeNull();
     rule.rule.regex = 'abc';
     expect(classes.matchString('abc', [rule])?.name).toEqual(['Fixable']);
+  });
+});
+
+// macOS stores file names decomposed ("ガ" as "カ" and a mark), a keyboard types "ガ".
+describe('a rule matches a title that looks the same, however its accents are stored', () => {
+  const words = ['データ', 'résumé', '보고서', 'báo cáo tiếng Việt'];
+  const forms = [
+    ['NFC', 'NFD'],
+    ['NFD', 'NFC'],
+    ['NFC', 'NFC'],
+    ['NFD', 'NFD'],
+  ];
+  const cases = words.flatMap(word => forms.map(([rule, title]) => [word, rule, title]));
+
+  test.each(cases)('%s, rule in %s, title in %s', (word, ruleForm, titleForm) => {
+    const pattern = word.normalize(ruleForm);
+    const title = `${word} 2026.xlsx`.normalize(titleForm);
+    const event = { timestamp: '2026-01-01', duration: 1, data: { app: 'Excel', title } };
+    const rules: Rule[] = [
+      { type: 'regex', regex: pattern },
+      { type: 'regex', regex: pattern, ignore_case: true },
+      { type: 'regex', regex: pattern, select_keys: ['title'] },
+      { type: 'regex', fields: { app: 'Excel', title: pattern } },
+    ];
+    for (const rule of rules) {
+      const cats: Category[] = [{ name: ['Work'], rule }];
+      expect(classes.matchString(title, cats, event)?.name).toEqual(['Work']);
+      const [classified] = classes.classifyEvents([{ ...event, data: { ...event.data } }], cats);
+      expect(classified.data.$category).toEqual(['Work']);
+      expect(classified.data.title).toBe(title);
+    }
+  });
+
+  test('a different letter still does not match', () => {
+    const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex: 'データ' } }];
+    expect(classes.matchString('テータ'.normalize('NFD'), cats)).toBeNull();
   });
 });

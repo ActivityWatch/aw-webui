@@ -939,6 +939,13 @@ function pickHighestRanked(categories: Category[]) {
 // Rules can be edited in place by the category editor, so a cached regex is
 // only reused while the pattern and the rule's flags are unchanged.
 const regexCache = new WeakMap<Rule, { flags: string; compiled: Map<string, RegExp | null> }>();
+// Whether a rule's pattern matches a value, however their accented letters are stored: macOS
+// keeps "é" or "ガ" in file names, and so in window titles, as a letter and a separate mark,
+// while a keyboard types one character. The servers compose both, too.
+function matchesValue(re: RegExp | null, value: unknown): boolean {
+  return !!re && typeof value === 'string' && re.test(value.normalize('NFC'));
+}
+
 // Returns null for a pattern JS cannot compile (e.g. a server-valid `(?i)x` or an
 // unclosed `[` that an import accepted). Such a rule never matches, instead of
 // throwing out of every colouring/filtering call for every event (#1405).
@@ -953,7 +960,7 @@ function ruleRegExp(rule: Rule, source: string): RegExp | null {
   let re = cached.compiled.get(source);
   if (re === undefined) {
     try {
-      re = new RegExp(source, flags);
+      re = new RegExp(source.normalize('NFC'), flags);
     } catch (e) {
       console.warn(`Skipping category rule with an uncompilable regex: ${source}`, e);
       re = null;
@@ -970,8 +977,7 @@ function fieldsMatch(rule: Rule, data: IEvent['data']): boolean {
   const usable = normalizeRuleFields(fields);
   if (regex || select_keys?.length || !usable || !_.isEqual(usable, fields)) return false;
   return Object.entries(usable).every(([key, pattern]) => {
-    const value = data[key];
-    return typeof value === 'string' && !!ruleRegExp(rule, pattern)?.test(value);
+    return matchesValue(ruleRegExp(rule, pattern), data[key]);
   });
 }
 
@@ -996,12 +1002,9 @@ export function matchString(
     if (!re) return false;
     const selectKeys = normalizeSelectKeys(category.rule.select_keys);
     if (event && selectKeys) {
-      return selectKeys.some(key => {
-        const value = event.data[key];
-        return typeof value === 'string' && re.test(value);
-      });
+      return selectKeys.some(key => matchesValue(re, event.data[key]));
     }
-    return re.test(str);
+    return matchesValue(re, str);
   });
   if (matchingCats.length > 0) {
     return pickHighestRanked(matchingCats);
@@ -1012,7 +1015,7 @@ export function matchString(
 // this is used only in tests
 export function classifyEvents(events: IEvent[], categories: Category[]): IEvent[] {
   const regexes: [Category, RegExp][] = categories.filter(hasMatchableRegex).map(c => {
-    const re = RegExp(c.rule.regex ?? '', c.rule.ignore_case ? 'i' : '');
+    const re = RegExp((c.rule.regex ?? '').normalize('NFC'), c.rule.ignore_case ? 'i' : '');
     return [c, re];
   });
 
@@ -1020,10 +1023,7 @@ export function classifyEvents(events: IEvent[], categories: Category[]): IEvent
     const matchingCats = regexes.filter(([category, re]) => {
       if (category.rule.fields) return fieldsMatch(category.rule, e.data);
       const keys = normalizeSelectKeys(category.rule.select_keys) || CLASSIFY_KEYS;
-      return keys.some(key => {
-        const value = e.data[key];
-        return typeof value === 'string' && re.test(value);
-      });
+      return keys.some(key => matchesValue(re, e.data[key]));
     });
     e.data.$category =
       matchingCats.length > 0
