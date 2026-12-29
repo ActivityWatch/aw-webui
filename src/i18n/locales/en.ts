@@ -295,11 +295,16 @@ export default {
       httpPortInvalid: 'Enter a whole number from 0 to 65535.',
       restartHelp: 'Restart aw-notify after saving changes to these desktop options.',
       activityHelp: 'Configure aw-notify alerts for Android and desktop',
+      moduleConfig:
+        'Some options are not saved here yet, so aw-notify uses its own configuration for them. Saving replaces them with what you see below.',
       saving: 'Saving…',
       saved: 'Settings saved.',
       alertsHelp:
         'Alerts are checked periodically by aw-notify. Each alert fires a notification when the accumulated time crosses a threshold. The same config works in Android and aw-tauri.',
       noAlerts: 'No alerts configured.',
+      suggested: 'Suggested: one limit for one category. Change it to what suits you.',
+      categoryMissing:
+        'Category "{category}" is not in your categorization rules. Choose an existing category or remove this alert; it cannot fire as configured.',
       label: 'Label',
       labelPlaceholder: 'e.g. Work',
       category: 'Category',
