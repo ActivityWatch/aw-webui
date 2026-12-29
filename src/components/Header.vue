@@ -517,6 +517,7 @@ export default {
       },
       onOpenMenu: () => {
         if (this.desktopQuery?.matches) this.nativeBridge?.reportMenu(false);
+        else if (this.drawerOpen) this.nativeBridge?.reportMenu(true);
         else this.drawerOpen = true;
       },
       onCloseMenu: () => {

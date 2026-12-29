@@ -403,6 +403,36 @@ describe('Header native Android actions', () => {
     wrapper.destroy();
   });
 
+  test.each(['toggle', 'native request'])(
+    'acknowledges repeated native open-menu after opening via %s',
+    async source => {
+      installBridge({ actions: ['sync-settings'] });
+      const wrapper = mountWithDrawer();
+      await flushPromises();
+      if (source === 'toggle') {
+        // v-b-toggle attaches its click listener in requestAnimationFrame.
+        await new Promise(resolve => setTimeout(resolve, 50));
+        await wrapper.find('[data-testid="nav-drawer-toggle"]').trigger('click');
+      } else {
+        bridge.emit(JSON.stringify({ type: 'open-menu', version: 1 }));
+      }
+      await flushPromises();
+      expect((wrapper.vm as any).drawerOpen).toBe(true);
+      expect(bridge.sent.filter(message => message.type === 'menu')).toEqual([
+        { type: 'menu', open: true },
+      ]);
+
+      for (let request = 0; request < 2; request++) {
+        bridge.sent.length = 0;
+        bridge.emit(JSON.stringify({ type: 'open-menu', version: 1 }));
+        await flushPromises();
+        expect((wrapper.vm as any).drawerOpen).toBe(true);
+        expect(bridge.sent).toEqual([{ type: 'menu', open: true }]);
+      }
+      wrapper.destroy();
+    }
+  );
+
   test('a wide page explicitly declines native open-menu so the app can fall back', async () => {
     installBridge({ actions: ['sync-settings'] });
     const wrapper = mountWithDrawer();
@@ -423,6 +453,9 @@ describe('Header native Android actions', () => {
     await flushPromises();
     expect(bridge.sent).toContainEqual({ type: 'action', action: 'pause-logging' });
     expect((wrapper.vm as any).drawerOpen).toBe(true);
+    expect((wrapper.vm as any).nativeActions).toEqual(['pause-logging']);
+    expect(wrapper.find('[data-testid="navbar-native-pause-logging"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="navbar-native-resume-logging"]').exists()).toBe(false);
     // Cancel reports the unchanged capabilities; do not optimistically flip.
     bridge.emit(JSON.stringify({ type: 'capabilities', version: 1, actions: ['pause-logging'] }));
     await flushPromises();
