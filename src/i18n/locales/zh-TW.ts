@@ -270,6 +270,8 @@ export default {
       alertsHelp:
         'aw-notify 會定期檢查提醒。每當累計時間超過門檻時，就會發送通知。同一份設定可同時用於 Android 與 aw-tauri。',
       noAlerts: '尚未設定任何提醒。',
+      categoryMissing:
+        '您的分類規則中沒有「{category}」分類。請選擇現有分類或移除此提醒；目前的設定無法觸發通知。',
       label: '標籤',
       labelPlaceholder: '例如：工作',
       category: '分類',

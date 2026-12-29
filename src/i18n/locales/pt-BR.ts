@@ -263,6 +263,8 @@ export default {
       alertsHelp:
         'Os alertas são verificados periodicamente pelo aw-notify. Cada alerta dispara uma notificação quando o tempo acumulado ultrapassa um limite. A mesma configuração funciona no Android e no aw-tauri.',
       noAlerts: 'Nenhum alerta configurado.',
+      categoryMissing:
+        'A categoria "{category}" não está nas suas regras de categorização. Escolha uma categoria existente ou remova este alerta; ele não pode ser disparado com a configuração atual.',
       label: 'Rótulo',
       labelPlaceholder: 'ex.: Trabalho',
       category: 'Categoria',

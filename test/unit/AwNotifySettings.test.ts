@@ -285,6 +285,27 @@ describe('AwNotifySettings', () => {
     mockCategoryStore.classes_for_query = [[['Media'], {}]];
   });
 
+  test.each(['', '   ', ' All ', ' Media ', 'Media '])(
+    'checks the saved category rather than raw input %p',
+    async category => {
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+      const localVue = createLocalVue();
+      localVue.use(BootstrapVue);
+      const wrapper: any = mount(AwNotifySettings, {
+        localVue,
+        mocks: { $t: key => key },
+      });
+      await flushPromises();
+      wrapper.vm.addAlert();
+      await wrapper.vm.$nextTick();
+      const input = wrapper.find('input[placeholder="settings.notifications.all"]');
+      await input.setValue(category);
+      expect(wrapper.text()).not.toContain('settings.notifications.categoryMissing');
+      await wrapper.vm.save();
+      expect(mockPost.mock.calls[0][1].alerts[0].category).toBe(category.trim() || 'All');
+    }
+  );
+
   test('an explicitly saved empty list is never refilled', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
     const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });

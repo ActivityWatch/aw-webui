@@ -256,6 +256,8 @@ export default {
       alertsHelp:
         'アラートは aw-notify によって定期的にチェックされます。累積時間がしきい値を超えると、各アラートが通知を送信します。同じ設定が Android と aw-tauri で使用できます。',
       noAlerts: 'アラートが設定されていません。',
+      categoryMissing:
+        'カテゴリ「{category}」はカテゴリ分けルールに存在しません。既存のカテゴリを選ぶか、このアラートを削除してください。現在の設定では通知されません。',
       label: 'ラベル',
       labelPlaceholder: '例: 仕事',
       category: 'カテゴリ',

@@ -397,6 +397,7 @@ export default {
       return parseThresholds(value) === null ? false : null;
     },
     categoryExists(category: string): boolean {
+      category = category.trim() || 'All';
       if (category === 'All') return true;
       return this.categoryStore.classes_for_query.some(([path]) => {
         const name = path.join(' > ');
