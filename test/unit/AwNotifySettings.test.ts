@@ -982,6 +982,73 @@ describe('AwNotifySettings', () => {
       expect(wrapper.vm.alerts[0].thresholdStr).toBe('90');
     });
 
+    test.each(['mount', 'retry'])(
+      'cannot save while a %s load waits behind a rename',
+      async mode => {
+        let stored: any = {
+          ...NOTIFICATION_DEFAULTS,
+          enabled: true,
+          alerts: [storedAlert('Work')],
+          http_port: 5667,
+          future_option: 'keep',
+        };
+        mockGet.mockImplementation(() => Promise.resolve({ data: stored }));
+        mockGetSettings.mockImplementation(() => Promise.resolve({ 'aw-notify': stored }));
+        const localVue = createLocalVue();
+        localVue.use(BootstrapVue);
+        let wrapper: any;
+        if (mode === 'retry') {
+          mockGet.mockRejectedValueOnce(new Error('offline'));
+          wrapper = mount(AwNotifySettings, { localVue, mocks: { $t: key => key } });
+          await flushPromises();
+          expect(wrapper.vm.loadFailed).toBe(true);
+        }
+
+        let finishRename!: () => void;
+        mockPost.mockImplementationOnce(
+          (_url, data) =>
+            new Promise(resolve => {
+              finishRename = () => {
+                stored = data;
+                resolve({});
+              };
+            })
+        );
+        const renaming = rename();
+        await flushPromises();
+        expect(mockPost).toHaveBeenCalledTimes(1);
+        if (mode === 'mount') {
+          wrapper = mount(AwNotifySettings, { localVue, mocks: { $t: key => key } });
+        } else {
+          await wrapper
+            .findAll('button')
+            .filter(b => b.text() === 'common.retry')
+            .at(0)
+            .trigger('click');
+        }
+        try {
+          // Both the button and method must reject a save before the queued GET starts.
+          await wrapper.vm.$nextTick();
+          expect(wrapper.find('button.btn-primary').attributes('disabled')).toBe('disabled');
+          expect(wrapper.find('.spinner-border').exists()).toBe(true);
+          expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+          await wrapper.vm.save();
+          expect(mockPost).toHaveBeenCalledTimes(1);
+        } finally {
+          finishRename();
+          await renaming;
+          await flushPromises();
+        }
+        expect(wrapper.vm.config).toEqual(stored);
+        expect(wrapper.vm.alerts[0].category).toBe('Job');
+        expect(wrapper.find('button.btn-primary').attributes('disabled')).toBeUndefined();
+        await wrapper.find('button.btn-primary').trigger('click');
+        await flushPromises();
+        expect(mockPost).toHaveBeenCalledTimes(2);
+        expect(mockPost.mock.calls[1][1]).toEqual(stored);
+      }
+    );
+
     test('a rename while the form loads shows the new name', async () => {
       const wrapper = await openForm(true);
       serve();

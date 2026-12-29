@@ -340,10 +340,11 @@ export default {
       this.syncLivenessPolling();
     },
     load(): Promise<void> {
+      // Waiting behind a rename is part of loading: defaults are not safe to save.
+      this.loading = true;
       return withNotifySetting(() => this.read());
     },
     async read() {
-      this.loading = true;
       this.loadFailed = false;
       this.error = '';
       try {
@@ -399,7 +400,7 @@ export default {
       this.suggested = true;
     },
     async save(): Promise<void> {
-      if (this.loadFailed) {
+      if (this.loading || this.loadFailed) {
         // Keep the load error visible; there is nothing safe to save.
         return;
       }
