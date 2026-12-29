@@ -1,3 +1,4 @@
+import { reactive } from 'vue';
 import { mount } from '@vue/test-utils';
 import { createBootstrap } from 'bootstrap-vue-next';
 import bootstrapComponents from '~/plugins/bootstrap';
@@ -41,6 +42,22 @@ describe('notices store', () => {
     notices.publish('release');
     notices.withdraw('release');
     expect(notices.count).toBe(0);
+    expect(notices.hasUnseen).toBe(false);
+  });
+
+  test('a notice already seen in this page load does not light the dot again', () => {
+    const notices = useNoticesStore();
+    notices.publish('uncategorized');
+    notices.withdraw('uncategorized'); // went away before anyone looked
+    notices.publish('uncategorized');
+    expect(notices.hasUnseen).toBe(true);
+
+    notices.open();
+    notices.markAllSeen(); // the host does this when it shows
+    notices.close();
+    notices.withdraw('uncategorized'); // the next day has little uncategorized time
+    notices.publish('uncategorized'); // the day after has a lot again
+    expect(notices.ids).toEqual(['uncategorized']);
     expect(notices.hasUnseen).toBe(false);
   });
 
@@ -104,6 +121,23 @@ describe('NoticeHost', () => {
     await new Promise(resolve => setTimeout(resolve, 400));
     expect(notices.hasUnseen).toBe(false);
     expect(notices.count).toBe(1);
+    wrapper.unmount();
+  });
+
+  test('closes when the user goes to another page, not when only the query changes', async () => {
+    const $route = reactive({ path: '/activity/laptop/day', query: {} });
+    const wrapper = mount(NoticeHost, {
+      global: { ...globalOptions(), mocks: { ...globalOptions().mocks, $route } },
+    });
+    const notices = useNoticesStore();
+    notices.open();
+    $route.query = { category: 'Work' };
+    await wrapper.vm.$nextTick();
+    expect(notices.isOpen).toBe(true);
+
+    $route.path = '/settings/general';
+    await wrapper.vm.$nextTick();
+    expect(notices.isOpen).toBe(false);
     wrapper.unmount();
   });
 
@@ -562,6 +596,21 @@ describe('poll in the host', () => {
     expect(items.at(items.length - 1).text()).toContain('AlternativeTo');
     expect(step.text()).toContain('Discord');
     expect(step.text()).toContain('newsletter');
+    wrapper.unmount();
+  });
+
+  test('does not ask people who already support ActivityWatch for support', async () => {
+    const { wrapper, vm, notices } = await mountPoll();
+    const { useSettingsStore } = await import('~/stores/settings');
+    useSettingsStore().$patch({ supporter: true });
+    vm.isPollVisible = true;
+    await wrapper.vm.$nextTick();
+    notices.open();
+    await wrapper.find('[data-testid="poll-positive"]').trigger('click');
+    await wrapper.vm.$nextTick();
+    const step = wrapper.find('[data-testid="poll-positive-step"]');
+    expect(step.find('[data-testid="poll-support"]').exists()).toBe(false);
+    expect(step.text()).toContain('ui.userPoll.tellFriends');
     wrapper.unmount();
   });
 

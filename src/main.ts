@@ -35,8 +35,17 @@ config.autoAddCss = false; // We import CSS above manually
 // Create an instance of AWClient as this.$aw
 // NOTE: needs to be created before the Vue app is created,
 //       since stores rely on it having been run.
-import { createClient, getClient, configureClient } from './util/awclient';
+import {
+  createClient,
+  getClient,
+  configureClient,
+  getOneTimeCodeFromLocation,
+  redeemOneTimeCode,
+} from './util/awclient';
 createClient();
+// A launcher may open `/#code=...`; swap it for the API key before the first request.
+const isOpenedWithOneTimeCode = getOneTimeCodeFromLocation(window.location) !== null;
+const oneTimeCodeRedeemed = redeemOneTimeCode(getClient());
 
 // Setup Vue app
 import App from './App.vue';
@@ -47,6 +56,8 @@ const app = createApp(App);
 
 // Register plugins
 app.use(router);
+// The router read the address before the code was taken out of it, and would open it as a page.
+if (isOpenedWithOneTimeCode) router.replace('/');
 // Its button groups are all called "Group", in English, unless told otherwise.
 app.use(createBootstrap({ components: { BButtonGroup: { ariaLabel: '' } } }));
 app.use(bootstrapComponents);
@@ -114,6 +125,10 @@ app.component(
 app.component(
   'user-satisfaction-poll',
   defineAsyncComponent(() => import('./components/UserSatisfactionPoll.vue'))
+);
+app.component(
+  'aw-uncategorized-notification',
+  defineAsyncComponent(() => import('./components/UncategorizedNotification.vue'))
 );
 app.component(
   'aw-query-options',
@@ -187,7 +202,7 @@ app.component(
 );
 
 // Mount once the initial locale's messages are loaded, so the first render is translated.
-initialLocaleReady.then(() => {
+Promise.all([initialLocaleReady, oneTimeCodeRedeemed]).then(() => {
   app.mount('#app');
 
   // The API key prompt lives outside App: App waits on the settings request before

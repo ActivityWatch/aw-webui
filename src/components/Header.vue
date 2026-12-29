@@ -362,6 +362,8 @@ export default {
 
 // Not scoped: the drawer is drawn outside of this component.
 .aw-nav-drawer {
+  font-family: 'Varela Round', sans-serif;
+
   .offcanvas-header {
     padding: 0.5rem 1rem;
   }
@@ -386,5 +388,16 @@ export default {
     margin-left: 0;
     margin-right: 0;
   }
+
+  // An opened list pushes the entries below it down instead of covering them.
+  .dropdown-menu {
+    position: static !important;
+    width: 100%;
+    transform: none !important;
+  }
+}
+
+[data-bs-theme='light'] .aw-nav-drawer .offcanvas-title {
+  color: #343a40;
 }
 </style>

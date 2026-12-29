@@ -44,6 +44,9 @@ $list-group-color: inherit;
 $list-group-item-padding-y: 0.75rem;
 $list-group-item-padding-x: 1.25rem;
 
+$dropdown-color: #212529;
+$dropdown-link-color: #212529;
+$dropdown-item-padding-x: 1.5rem;
 $btn-close-width: 0.75em;
 
 $navbar-light-toggler-border-color: rgba(0, 0, 0, 0.1);
@@ -172,4 +175,9 @@ label {
   &[aria-sort='descending'] {
     background-image: sort-arrows(0.3, 1);
   }
+}
+
+// The gap Bootstrap 4 left between a button and its menu.
+.dropdown-menu {
+  margin-top: 0.125rem;
 }

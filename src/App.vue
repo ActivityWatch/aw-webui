@@ -10,6 +10,7 @@ div#wrapper(v-if="loaded")
   notice-host
     user-satisfaction-poll
     new-release-notification(v-if="isNewReleaseCheckEnabled")
+    aw-uncategorized-notification(v-if="activityPeriod" v-bind="activityPeriod")
 
   aw-footer
   // Renders toasts shown with bootstrap-vue-next's useToastController()
@@ -28,6 +29,7 @@ div.container.my-5.text-center(v-else-if="authRequired")
 <script lang="ts">
 import { useSettingsStore } from '~/stores/settings';
 import { useServerStore } from '~/stores/server';
+import { useNoticesStore } from '~/stores/notices';
 import { applyTheme } from '~/util/theme';
 
 // Keep the load promise outside `methods`: the global async-method mixin
@@ -66,6 +68,10 @@ export default {
   },
 
   computed: {
+    // Set while an Activity view is open: the uncategorized notice is about that view.
+    activityPeriod() {
+      return useNoticesStore().activityPeriod;
+    },
     fullContainer() {
       return this.$route.meta.fullContainer;
     },

@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
 
 import ActivityComponent from '~/views/activity/Activity.vue';
 
@@ -32,6 +33,8 @@ function vmFor() {
 }
 
 describe('Activity overlap priority controls', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
   test('reloads only when the host priority order actually changes', async () => {
     const wrapper = mount({
       render: () => null,

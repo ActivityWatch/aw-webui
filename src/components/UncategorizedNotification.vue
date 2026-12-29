@@ -1,28 +1,29 @@
 <template lang="pug">
 div
-  b-alert.my-2(v-if="isVisible", variant="info", :model-value="true" dismissible @close="onDismiss")
-    p.mb-0
+  //- Rendered inside the notice host's modal, so it never shifts the page layout.
+  //- No dismiss button here: the host has Close, and the settings link turns it off.
+  b-alert(v-if="isVisible", variant="info", :model-value="true", data-testid="uncategorized-notice")
+    p
       | #[b {{ $t('uncategorized.title') }}]
-      router-link.ms-1.uncategorized-hint__cog(
-        :to="{ path: '/settings/general' }"
-        :title="$t('uncategorized.settingsCogTitle')"
-        :aria-label="$t('uncategorized.settingsCogTitle')"
-      )
-        icon(name="cog" scale="0.85")
       br
       | {{ uncategorizedBody }}
       | {{ $t('uncategorized.hint') }}
-      | #[router-link(:to="{ path: '/settings/categorization', query: { builder: 'open' } }") {{ $t('uncategorized.categoryBuilder') }}].
+      | #[router-link(:to="{ path: '/settings/categorization', query: { builder: 'open' } }" class="alert-link") {{ $t('uncategorized.categoryBuilder') }}].
+    router-link.small.alert-link(:to="{ path: '/settings/general' }")
+      | {{ $t('uncategorized.settingsCogTitle') }}
 </template>
 
 <script lang="ts">
 import { mapState } from 'pinia';
 import { useActivityStore } from '~/stores/activity';
 import { useSettingsStore } from '~/stores/settings';
+import { useNoticesStore } from '~/stores/notices';
 import { seconds_to_duration } from '~/util/time';
 import moment from 'moment';
 import { readCategoryFilter } from '~/util/categoryFilter';
 import { timeperiodContains, timeperiodEnd } from '~/util/timeperiod';
+
+const NOTICE_ID = 'uncategorized';
 
 // setTimeout overflows past 2^31-1 ms (~24.8 days) and fires at once.
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
@@ -52,7 +53,7 @@ export default {
     ...mapState(useActivityStore, ['uncategorizedDuration']),
     ...mapState(useSettingsStore, ['uncategorizedNotificationData']),
     // A refresh empties the store until the new numbers are in. Keep the last ones
-    // until then, or the notice disappears for a moment and the page below jumps.
+    // until then, or the notice (and the dot on the bell) disappears for a moment.
     duration(): [number, number] | null {
       return this.uncategorizedDuration || this.lastDuration;
     },
@@ -128,6 +129,14 @@ export default {
     selection() {
       this.lastDuration = null;
     },
+    isVisible: {
+      handler(visible: boolean) {
+        const notices = useNoticesStore();
+        if (visible) notices.publish(NOTICE_ID);
+        else notices.withdraw(NOTICE_ID);
+      },
+      immediate: true,
+    },
     timeperiod: {
       handler() {
         this.clockNow = Date.now();
@@ -148,6 +157,7 @@ export default {
     if (this.clockTimer) clearTimeout(this.clockTimer);
     document.removeEventListener('visibilitychange', this.resyncClock);
     window.removeEventListener('focus', this.resyncClock);
+    useNoticesStore().withdraw(NOTICE_ID);
   },
   methods: {
     resyncClock() {
@@ -176,26 +186,6 @@ export default {
         this.scheduleClock();
       }, Math.min(Math.max(delay, 0), MAX_TIMEOUT_MS));
     },
-    onDismiss() {
-      const settingsStore = useSettingsStore();
-      settingsStore.update({
-        uncategorizedNotificationData: {
-          ...this.uncategorizedNotificationData,
-          isEnabled: false,
-        },
-      });
-    },
   },
 };
 </script>
-
-<style scoped>
-.uncategorized-hint__cog {
-  color: inherit;
-  opacity: 0.45;
-}
-.uncategorized-hint__cog:hover,
-.uncategorized-hint__cog:focus {
-  opacity: 0.85;
-}
-</style>

@@ -1,4 +1,4 @@
-@import "globals";
+@import 'globals';
 
 :root {
   // Height of the fixed navbar. Anything that positions itself against the
@@ -12,17 +12,29 @@ html,
 body,
 button {
   color: $textColor;
-  font-family: -apple-system , BlinkMacSystemFont , "Segoe UI" , "Roboto" , "Helvetica Neue" , "Ubuntu" , sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Ubuntu',
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-h1, h2, h3, h4, h5, h6, nav {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+nav {
   font-family: 'Varela Round', sans-serif;
 }
 
 // One long word, as in German, can be wider than a phone.
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   overflow-wrap: break-word;
 }
 

@@ -322,7 +322,6 @@ div
       | {{ $t('activity.periodCategoryError') }}
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
-  aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
 
   div.row.mt-4.activity-view-navigation
     ul.nav.nav-tabs.activity-view-tabs
@@ -571,6 +570,7 @@ import { useCategoryStore } from '~/stores/categories';
 import { useActivityStore, QueryOptions } from '~/stores/activity';
 import { useViewsStore } from '~/stores/views';
 import { useBucketsStore } from '~/stores/buckets';
+import { useNoticesStore } from '~/stores/notices';
 import {
   ALL_DEVICES,
   HostSelection,
@@ -605,9 +605,6 @@ export default {
   name: 'Activity',
   components: {
     'input-date': InputDate,
-    'aw-uncategorized-notification': defineAsyncComponent(
-      () => import('~/components/UncategorizedNotification.vue')
-    ),
     'aw-watcher-liveness-banner': defineAsyncComponent(
       () => import('~/components/WatcherLivenessBanner.vue')
     ),
@@ -1029,6 +1026,9 @@ export default {
       if (!this.timeperiod || this.periodLength === 'interval') return [];
       return this.activityStore.getActiveHistoryAroundTimeperiod(this.timeperiod);
     },
+    noticePeriod() {
+      return { periodLength: this.periodLength, timeperiod: this.timeperiod };
+    },
     timeperiod: function () {
       const settingsStore = useSettingsStore();
 
@@ -1130,6 +1130,13 @@ export default {
     },
   },
   watch: {
+    // The uncategorized notice lives in the app-wide notice host, outside this view.
+    noticePeriod: {
+      handler(value) {
+        useNoticesStore().activityPeriod = value;
+      },
+      immediate: true,
+    },
     currentActivityDiagnostic: 'settleActivityDiagnostic',
     activityQueryComplete: 'settleActivityDiagnostic',
     hostPriorityKey() {
@@ -1220,6 +1227,7 @@ export default {
     window.removeEventListener('focus', this.updateNavigationClock);
     document.removeEventListener('visibilitychange', this.updateNavigationClock);
     document.removeEventListener('focusin', this.updateNavigationClock);
+    useNoticesStore().activityPeriod = null;
     this.priorityDisposed = true;
     // Cancels pending requests and resets store
     await this.activityStore.reset();

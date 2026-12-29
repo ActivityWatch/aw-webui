@@ -34,5 +34,13 @@ export default {
       },
     },
   },
+  watch: {
+    // Following a link in a notice (or going back) leaves the page the user was on.
+    // The notices can't do this from a click handler: one that belongs to that page
+    // may be destroyed by the navigation before its handler runs.
+    '$route.path'() {
+      this.notices.close();
+    },
+  },
 };
 </script>
