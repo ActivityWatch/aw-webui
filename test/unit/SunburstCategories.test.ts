@@ -114,6 +114,15 @@ describe('SunburstCategories', () => {
     wrapper.unmount();
   });
 
+  test('draws a chart in a container without any size yet', () => {
+    const wrapper = mount(SunburstCategories, {
+      props: { data: { name: 'All', children: [{ name: 'Work', size: 3600 }] } },
+    });
+    expect(wrapper.element.clientWidth).toBe(0);
+    expect(Number(wrapper.find('svg').attributes('width'))).toBeGreaterThan(0);
+    wrapper.unmount();
+  });
+
   test('keeps the hovered arc highlighted', async () => {
     const wrapper = mount(SunburstCategories, {
       props: {
@@ -141,22 +150,17 @@ describe('SunburstCategories', () => {
     const WHITE = '#fff';
 
     beforeEach(() => {
-      // Missing in jsdom; the chart measures the labels on its left half.
-      (SVGElement.prototype as any).getComputedTextLength = () => 0;
       useCategoryStore().load([
         { name: ['Night'], rule: { type: 'none' }, data: { color: '#112233' } },
         { name: ['Night', 'Owl'], rule: { type: 'none' } },
         { name: ['Sun'], rule: { type: 'none' }, data: { color: '#FFEE66' } },
       ]);
     });
-    afterEach(() => {
-      delete (SVGElement.prototype as any).getComputedTextLength;
-    });
 
     // Per label: its colour on the slice, and past the rim if that differs.
     const colors = wrapper =>
       Object.fromEntries(
-        wrapper.findAll('text.node-info').map(w => {
+        wrapper.findAll('text.sunburst-label').map(w => {
           const el = w.element as any;
           const id = /url\(["']?#(.*?)["']?\)/.exec(el.style.fill)?.[1];
           const stops = id
@@ -164,7 +168,8 @@ describe('SunburstCategories', () => {
                 stop => `${stop.getAttribute('offset')} ${stop.getAttribute('stop-color')}`
               )
             : el.style.fill;
-          return [el.__data__.data.name, stops];
+          const shown = w.text().replace('…', '');
+          return [['Night', 'Owl', 'Sun'].find(name => name.startsWith(shown)), stops];
         })
       );
     const night = (...children) => ({
@@ -202,23 +207,17 @@ describe('SunburstCategories', () => {
           data: { color },
         }))
       );
-      (SVGElement.prototype as any).getComputedTextLength = () => 80;
       const wrapper = await mountChart([night(), { name: 'Sun', size: 9 }]);
-      const chart = wrapper.vm.$refs.sunburst as any;
+      const container = wrapper.find('.sunburst').element;
       try {
         for (const size of [600, 300]) {
-          // Supply jsdom's missing layout, then use the library's real resize/draw.
-          Object.defineProperty(chart.viewport, 'clientWidth', { configurable: true, value: size });
-          Object.defineProperty(chart.viewport, 'clientHeight', {
-            configurable: true,
-            value: size,
-          });
-          chart.resize();
+          // Supply jsdom's missing layout: 45 px on each side are for the labels.
+          Object.defineProperty(container, 'clientWidth', { configurable: true, value: size + 90 });
+          Object.defineProperty(container, 'clientHeight', { configurable: true, value: size });
+          (wrapper.vm as any).measure();
           await wrapper.vm.$nextTick();
-          expect(chart.radius).toBe(size / 2);
-          const labels = wrapper
-            .findAll('text.node-info')
-            .filter(w => !(w.element as any).__data__.children);
+          expect(wrapper.find('svg').attributes('width')).toBe(String(size));
+          const labels = wrapper.findAll('text.sunburst-label');
           expect(labels).toHaveLength(2);
           expect(labels.map(w => w.attributes('text-anchor')).sort()).toEqual(['end', 'start']);
           for (const label of labels) {
@@ -274,8 +273,7 @@ describe('SunburstCategories', () => {
       await wrapper.vm.$nextTick();
 
       // The leaf may be truncated in jsdom, but what remains is German text.
-      const labels = wrapper.findAll('text.node-info').map(w => w.text());
-      const label = labels.find(l => l.length > 0);
+      const [label] = wrapper.findAll('text.sunburst-label').map(w => w.text());
       expect(label).toBeDefined();
       expect(label.startsWith('Spi')).toBe(true);
       expect('Spiele'.startsWith(label.replace(/…$/, ''))).toBe(true);
@@ -300,14 +298,10 @@ describe('SunburstCategories', () => {
       });
       await wrapper.vm.$nextTick();
 
-      // Hover through the library's own handler with the d3 node it would pass.
-      const leaf = wrapper
-        .findAll('path')
-        .map(w => (w.element as any).__data__)
-        .find(d => d?.data?.name === 'Programming');
-      expect(leaf).toBeDefined();
-      (wrapper.vm.$refs.sunburst as any).mouseOver({ node: leaf });
-      await wrapper.vm.$nextTick();
+      // The innermost arc comes first, the leaf last.
+      const arcs = wrapper.findAll('path');
+      expect(arcs).toHaveLength(3);
+      await arcs[2].trigger('mouseover');
 
       expect(wrapper.find('.parent').text()).toBe('Arbeit');
       expect(wrapper.find('.name').text()).toBe('Programmierung');

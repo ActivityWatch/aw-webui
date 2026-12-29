@@ -1,6 +1,6 @@
 import { timelineListRows, TIMELINE_LIST_PAGE_SIZE } from '~/util/timelineList';
 
-const bucket = (id: string, hostname: string, type: string, events: object[]) => ({
+const bucket = (id: string, hostname: string, type: string, events: any[]) => ({
   id,
   hostname,
   type,

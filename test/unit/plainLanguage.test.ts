@@ -23,6 +23,7 @@ test.each([
   (_name, component, explanation, docsPage) => {
     const wrapper = shallowMount(component, {
       global: {
+        renderStubDefaultSlot: true,
         mocks: { $isAndroid: false },
         stubs: {
           'b-alert': true,
@@ -53,7 +54,9 @@ test.each([
     expect(button.find('icon-stub').attributes('name')).toBe('question-circle');
     const help = wrapper.find('b-popover-stub');
     expect(help.attributes('target')).toBe(button.attributes('id'));
-    expect(help.attributes('triggers')).toBe('hover focus click blur');
+    // Opens on hover and focus unless told otherwise.
+    expect(help.attributes()).not.toHaveProperty('manual');
+    expect(help.attributes()).not.toHaveProperty('click');
     expect(help.text()).toContain(explanation);
     const docs = help.find('a');
     expect(docs.attributes('href')).toBe(
@@ -69,6 +72,7 @@ test.each([
 test('Data has a short title and keeps bucket terminology in contextual help', () => {
   const wrapper = shallowMount(Buckets, {
     global: {
+      renderStubDefaultSlot: true,
       stubs: {
         'b-popover': true,
         'b-alert': true,

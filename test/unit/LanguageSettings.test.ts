@@ -1,7 +1,6 @@
 import { mount, shallowMount } from '@vue/test-utils';
 import { createBootstrap } from 'bootstrap-vue-next';
 import bootstrapComponents from '~/plugins/bootstrap';
-import { createI18n } from 'vue-i18n';
 import { createPinia, setActivePinia } from 'pinia';
 import LanguageSettings from '~/views/settings/LanguageSettings.vue';
 import { useSettingsStore } from '~/stores/settings';
@@ -39,7 +38,11 @@ describe('LanguageSettings', () => {
       store.$patch(values);
     });
     const wrapper = mount(LanguageSettings, {
-      global: { plugins: [createBootstrap(), bootstrapComponents, i18n] },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, i18n],
+        // The English-only $t of the test setup would replace the plugin's.
+        mocks: { $t: i18n.global.t },
+      },
     });
 
     expect(wrapper.find('[data-testid="translation-quality-note"]').exists()).toBe(false);

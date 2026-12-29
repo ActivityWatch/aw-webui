@@ -1,4 +1,4 @@
-import { mount, Wrapper } from '@vue/test-utils';
+import { mount, VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createBootstrap } from 'bootstrap-vue-next';
 import bootstrapComponents from '~/plugins/bootstrap';
@@ -113,7 +113,7 @@ const queryResult = () => [
 ];
 
 describe('AI Summary mounted invocation ownership', () => {
-  let wrapper: Wrapper<Vue>;
+  let wrapper: VueWrapper<any>;
   let buckets: ReturnType<typeof useTestBuckets>;
   let categories: ReturnType<typeof useTestCategories>;
   let query: jest.Mock;

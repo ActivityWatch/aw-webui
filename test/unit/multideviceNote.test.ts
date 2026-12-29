@@ -109,7 +109,7 @@ describe('multi-device note dismissal', () => {
     expect(note.classes()).not.toContain('py-1');
     expect(note.classes()).not.toContain('px-2');
 
-    const closeButton = note.find('button.close');
+    const closeButton = note.find('button.btn-close');
     expect(closeButton.exists()).toBe(true);
     await closeButton.trigger('click');
     await wrapper.vm.$nextTick();

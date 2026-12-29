@@ -13,6 +13,8 @@
 import VisTimelineComponent from '~/visualizations/VisTimeline.vue';
 import EventEditorComponent from '~/components/EventEditor.vue';
 import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import { Timeline } from 'vis-timeline/esnext';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
@@ -178,9 +180,6 @@ describe('timeline event editing (#984)', () => {
       eventOverrides: {},
       pendingWindowRestore: null,
       timeline: null,
-      $set: jest.fn((target, key, value) => {
-        target[key] = value;
-      }),
       $emit: emit,
       update: jest.fn(),
     };
@@ -339,17 +338,16 @@ describe('timeline teardown', () => {
     expect(destroy).toHaveBeenCalledTimes(1);
   });
 
-  test('does not create an instance after destruction while nextTick is pending', () => {
-    let mount;
-    const vm = {
-      $nextTick: callback => {
-        mount = callback;
-      },
-      _isDestroyed: false,
-    };
-    VisTimeline.mounted.call(vm);
-    vm._isDestroyed = true;
-    expect(() => mount()).not.toThrow();
+  test('does not create an instance after destruction while nextTick is pending', async () => {
+    const { i18n } = require('~/i18n');
+    (Timeline as jest.Mock).mockClear();
+    const wrapper = mount(VisTimeline, {
+      props: { buckets: [] },
+      global: { plugins: [createPinia(), i18n] },
+    });
+    wrapper.unmount();
+    await flushPromises();
+    expect(Timeline).not.toHaveBeenCalled();
   });
 });
 
@@ -1035,7 +1033,7 @@ test('locale changes refresh real DataSet labels without resetting IDs, colors o
     vm.timeline.setWindow.mockClear();
     i18n.global.mergeLocaleMessage('de', { common: { active: 'Aktiv' } });
     setAppLocale('de');
-    VisTimeline.watch['$i18n.global.locale.value'].call(vm);
+    VisTimeline.watch['$i18n.locale'].call(vm);
     expect(vm.itemData.get(id).content).toBe('Aktiv');
     expect(vm.itemData.get(id).style).toBe(before.style);
     expect(vm.itemData.getIds()).toEqual([id]);

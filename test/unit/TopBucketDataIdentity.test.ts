@@ -99,9 +99,12 @@ test.each(['nested.value', 'data.nested.value'])(
 
 test('mounted widget passes distinct labels and hover text to its summary across field selection', async () => {
   // Avoid backend loading: this test exercises the real computed props, watchers and template.
-  const wrapper = shallowMount(TopBucketData, {
+  const component = {
+    ...TopBucketData,
+    methods: { ...TopBucketData.methods, loadEvents: jest.fn(), setDefaultBucket: jest.fn() },
+  };
+  const wrapper = shallowMount(component, {
     props: { initialBucketId: 'bucket', initialField: 'value' },
-    methods: { loadEvents: jest.fn(), setDefaultBucket: jest.fn() },
     global: {
       mocks: { $t: (key: string) => key },
       stubs: {

@@ -9,18 +9,21 @@ import { useActivityStore } from '~/stores/activity';
 const Activity: any = ActivityComponent;
 const NoticeComponent: any = UncategorizedNotification;
 const activityPath = '/activity/all/day/2026-12-27/view/summary';
-const router = new VueRouter({ mode: 'abstract', routes: [] });
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
+});
 const filter = Activity.computed.filter_category;
 
 function roundTrip(path: string[]) {
   const initial = router.resolve({
     path: activityPath,
     query: { category: 'Old>Path', other: 'value' },
-  }).route;
+  });
   const push = jest.fn();
   filter.set.call({ $route: initial, $router: { push } }, path);
-  const resolvedRoute = router.resolve({ path: activityPath, ...push.mock.calls[0][0] }).route;
-  return router.resolve(resolvedRoute.fullPath).route;
+  const resolvedRoute = router.resolve({ path: activityPath, ...push.mock.calls[0][0] });
+  return router.resolve(resolvedRoute.fullPath);
 }
 
 test.each([[['R>D']], [['Work', 'R>D']], [['R>D', 'Child']], [['Sales%20Q4', 'A & B+?']]])(
@@ -45,7 +48,7 @@ test('includes genuine descendants of a selected category, not split labels', ()
 });
 
 test('reads legacy bookmarks and clearing keeps unrelated filters', () => {
-  const route = router.resolve(activityPath + '?category=Work%3EWriting&other=value').route;
+  const route = router.resolve(activityPath + '?category=Work%3EWriting&other=value');
   expect(filter.get.call({ $route: route })).toEqual(['Work', 'Writing']);
   const push = jest.fn();
   filter.set.call({ $route: route, $router: { push } }, null);
@@ -77,7 +80,7 @@ test('top category links round-trip through the Activity filter', () => {
   const link = wrapper.findComponent({ name: 'SummaryStub' }).props('linkfunc')({
     data: { $category: ['R>D'] },
   });
-  const route = router.resolve(link.replace(/^#/, '')).route;
+  const route = router.resolve(link.replace(/^#/, ''));
   expect(filter.get.call({ $route: route })).toEqual(['R>D']);
   wrapper.unmount();
 });

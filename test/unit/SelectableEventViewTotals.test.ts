@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { toRaw } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import SelectableEventView from '~/components/SelectableEventView.vue';
 import Summary from '~/visualizations/Summary.vue';
@@ -44,7 +45,7 @@ describe('SelectableEventView summary', () => {
       '20%',
     ]);
     expect(events).toEqual(original);
-    expect(wrapper.props('events')).toBe(events);
+    expect(toRaw(wrapper.props('events'))).toBe(events);
     wrapper.unmount();
   });
 
@@ -65,10 +66,12 @@ describe('SelectableEventView summary', () => {
     ]);
     expect(wrapper.findAll('svg > g > rect').at(0).attributes('width')).toBe('100%');
     await wrapper.setData({ vis_method: 'eventlist' });
-    expect(wrapper.findComponent({ name: 'EventListStub' }).props('events')).toBe(events);
-    expect(wrapper.props('events')).toBe(events);
+    expect(toRaw(wrapper.findComponent({ name: 'EventListStub' }).props('events'))).toBe(events);
+    expect(toRaw(wrapper.props('events'))).toBe(events);
     await wrapper.setData({ vis_method: 'timeline' });
-    expect(wrapper.findComponent({ name: 'TimelineStub' }).props('buckets')[0].events).toBe(events);
+    expect(toRaw(wrapper.findComponent({ name: 'TimelineStub' }).props('buckets')[0].events)).toBe(
+      events
+    );
     wrapper.unmount();
   });
 

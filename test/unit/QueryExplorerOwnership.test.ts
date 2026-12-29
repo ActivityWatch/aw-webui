@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import bootstrapComponents from '~/plugins/bootstrap';
 import { createBootstrap, BModal } from 'bootstrap-vue-next';
 import { createPinia, setActivePinia } from 'pinia';
@@ -24,7 +24,7 @@ function context() {
   const persistence = deferred();
   const vm: any = {
     ...QueryExplorer.methods,
-    $bvModal: { msgBoxConfirm: jest.fn(() => confirmation.promise) },
+    modalController: { confirm: jest.fn(() => confirmation.promise) },
     savedQueries: [a, b],
     selected_saved_query_id: 'a',
     query_code: a.query_code,
@@ -43,6 +43,13 @@ function context() {
   return { vm, confirmation, persistence };
 }
 
+// The modal renders into document.body. These are its own buttons and keys, as a user would press them.
+const dialogOf = (modal: any) =>
+  new DOMWrapper(document.getElementById(modal.vm.$.exposed.id.value));
+const isOpen = (modal: any) => dialogOf(modal).isVisible();
+const pressOk = (modal: any) => dialogOf(modal).find('.modal-footer .btn-primary').trigger('click');
+const pressEscape = (modal: any) => dialogOf(modal).trigger('keydown', { key: 'Escape' });
+
 const event = () => ({ preventDefault: jest.fn() });
 
 describe('saved-query invocation ownership', () => {
@@ -53,7 +60,7 @@ describe('saved-query invocation ownership', () => {
       const operation = vm.deleteSelectedQuery();
       vm.selected_saved_query_id = 'b';
       confirmation.resolve(accepted);
-      await Promise.resolve();
+      await flushPromises();
       if (accepted) {
         expect(vm.persistSavedQueries).toHaveBeenCalledWith([b]);
         persistence.resolve(true);
@@ -68,7 +75,7 @@ describe('saved-query invocation ownership', () => {
     const { vm, confirmation, persistence } = context();
     const operation = vm.deleteSelectedQuery();
     confirmation.resolve(true);
-    await Promise.resolve();
+    await flushPromises();
     vm.selected_saved_query_id = 'b';
     persistence.resolve(ok);
     await operation;
@@ -97,7 +104,7 @@ describe('saved-query invocation ownership', () => {
         vm[field] = field.includes('date') ? '2020-01-01' : 'changed';
       }
       confirmation.resolve(true);
-      await Promise.resolve();
+      await flushPromises();
       expect(vm.persistSavedQueries).toHaveBeenCalledWith([expected, b]);
       vm.selected_saved_query_id = 'b';
       persistence.resolve(true);
@@ -112,7 +119,7 @@ describe('saved-query invocation ownership', () => {
     await vm.saveCurrentQuery();
     await vm.deleteSelectedQuery();
     await vm.renameSelectedQuery();
-    expect(vm.$bvModal.msgBoxConfirm).toHaveBeenCalledTimes(1);
+    expect(vm.modalController.confirm).toHaveBeenCalledTimes(1);
     expect(vm.showRenameQueryModal).not.toBe(true);
     confirmation.resolve(false);
     await first;
@@ -213,11 +220,13 @@ describe('saved-query invocation ownership', () => {
 describe('mounted saved-query modal', () => {
   let wrapper: any;
   beforeEach(() => {
+    // jsdom has no layout: without a client rect the modal's focus trap finds nothing to focus.
+    jest.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as any);
     setActivePinia(createPinia());
     const settings = useSettingsStore();
     settings.$patch({ _loaded: true, saved_queries: [a, b] });
-    jest.spyOn(settings, 'ensureLoaded').mockResolvedValue(undefined);
-    jest.spyOn(useCategoryStore(), 'load').mockResolvedValue(undefined);
+    jest.spyOn(settings, 'ensureLoaded').mockResolvedValue(undefined as any);
+    jest.spyOn(useCategoryStore(), 'load').mockResolvedValue(undefined as never);
   });
   afterEach(() => {
     wrapper?.unmount();
@@ -231,7 +240,7 @@ describe('mounted saved-query modal', () => {
       global: {
         plugins: [createBootstrap(), bootstrapComponents],
         mocks: { $route: { query: {} }, $t: key => key },
-        stubs: { icon: true, 'aw-selectable-eventview': true },
+        stubs: { transition: false, icon: true, 'aw-selectable-eventview': true },
       },
     });
     const isSave = kind === 'save';
@@ -242,18 +251,21 @@ describe('mounted saved-query modal', () => {
     const modal: any = wrapper.findAllComponents(BModal).at(isSave ? 0 : 1);
     for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 20));
     await wrapper.setData(isSave ? { saveQueryName: '' } : { renameQueryName: '' });
-    modal.vm.onOk(new MouseEvent('click'));
+    await pressOk(modal);
     await wrapper.vm.$nextTick();
-    expect(modal.vm.isVisible).toBe(true);
-    expect(document.body.querySelector('.modal-dialog [role="alert"]')?.textContent).toMatch(
-      /cannot be empty/
-    );
-    modal.vm.onEsc(new KeyboardEvent('keydown', { keyCode: 27 }));
+    expect(isOpen(modal)).toBe(true);
+    expect(
+      dialogOf(modal).element.querySelector('.modal-dialog [role="alert"]')?.textContent
+    ).toMatch(/cannot be empty/);
+    await pressEscape(modal);
     for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 20));
-    expect(modal.vm.isVisible).toBe(false);
+    expect(isOpen(modal)).toBe(false);
     await openDraft();
     expect(isSave ? wrapper.vm.saveQueryName : wrapper.vm.renameQueryName).not.toBe('');
     expect(wrapper.vm.saved_query_error).toBe('');
+    // Let the dialog finish opening, so that unmounting releases its focus trap.
+    for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 20));
+    expect(isOpen(modal)).toBe(true);
   });
 
   test.each(['save', 'rename'])(
@@ -271,7 +283,7 @@ describe('mounted saved-query modal', () => {
         global: {
           plugins: [createBootstrap(), bootstrapComponents],
           mocks: { $route: { query: {} }, $t: key => key },
-          stubs: { icon: true, 'aw-selectable-eventview': true },
+          stubs: { transition: false, icon: true, 'aw-selectable-eventview': true },
         },
       });
       try {
@@ -290,16 +302,16 @@ describe('mounted saved-query modal', () => {
               }
         );
         const modal: any = wrapper.findAllComponents(BModal).at(isSave ? 0 : 1);
-        for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 20));
-        expect(modal.vm.isVisible).toBe(true);
-        modal.vm.onOk(new MouseEvent('click'));
+        for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 20));
+        expect(isOpen(modal)).toBe(true);
+        await pressOk(modal);
         await Promise.resolve();
         await Promise.resolve();
         await wrapper.vm.$nextTick();
-        const dialog = document.body.querySelector('.modal-dialog');
+        const dialog = dialogOf(modal).find('.modal-dialog').element;
         expect(dialog.querySelector('[role="alert"]')?.textContent).toMatch(/in progress.*retry/i);
         expect((dialog.querySelector('input') as HTMLInputElement).value).toBe('Keep my draft');
-        expect(modal.vm.isVisible).toBe(true);
+        expect(isOpen(modal)).toBe(true);
         expect(settings.update).toHaveBeenCalledTimes(1);
       } finally {
         persistence.resolve();
@@ -317,7 +329,7 @@ describe('mounted saved-query modal', () => {
       global: {
         plugins: [createBootstrap(), bootstrapComponents],
         mocks: { $route: { query: {} }, $t: key => key },
-        stubs: { icon: true, 'aw-selectable-eventview': true },
+        stubs: { transition: false, icon: true, 'aw-selectable-eventview': true },
       },
     });
     await wrapper.setData({ selected_saved_query_id: 'a' });
@@ -328,12 +340,12 @@ describe('mounted saved-query modal', () => {
       await wrapper.vm.$nextTick();
     }
     expect(document.body.querySelector('.modal-backdrop')).not.toBeNull();
-    expect(modal.vm.isVisible).toBe(true);
+    expect(isOpen(modal)).toBe(true);
     // JSDOM cannot establish native layout/focus trapping; exercise the real
     // modal's keyboard handler and programmatic state changes instead.
-    modal.vm.onEsc(new KeyboardEvent('keydown', { keyCode: 27 }));
+    await pressEscape(modal);
     for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 20));
-    expect(modal.vm.isVisible).toBe(false);
+    expect(isOpen(modal)).toBe(false);
     expect(update).not.toHaveBeenCalled();
     wrapper.unmount();
     wrapper = mount(QueryExplorer, {
@@ -341,16 +353,16 @@ describe('mounted saved-query modal', () => {
       global: {
         plugins: [createBootstrap(), bootstrapComponents],
         mocks: { $route: { query: {} }, $t: key => key },
-        stubs: { icon: true, 'aw-selectable-eventview': true },
+        stubs: { transition: false, icon: true, 'aw-selectable-eventview': true },
       },
     });
     await wrapper.setData({ selected_saved_query_id: 'a' });
     await wrapper.vm.renameSelectedQuery();
     for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 20));
     modal = wrapper.findAllComponents(BModal).at(1);
-    expect(modal.vm.isVisible).toBe(true);
+    expect(isOpen(modal)).toBe(true);
     await wrapper.setData({ selected_saved_query_id: 'b', renameQueryName: 'Renamed A' });
-    modal.vm.onOk(new MouseEvent('click'));
+    await pressOk(modal);
     await Promise.resolve();
     await wrapper.vm.$nextTick();
     expect(update).toHaveBeenCalledWith({ saved_queries: [b, { ...a, name: 'Renamed A' }] });
@@ -359,9 +371,9 @@ describe('mounted saved-query modal', () => {
     expect(modal.props('noCloseOnBackdrop')).toBe(true);
     expect(modal.props('noCloseOnEsc')).toBe(true);
     expect(wrapper.find('.saved-query-actions button').attributes('disabled')).toBeDefined();
-    modal.vm.onEsc(new KeyboardEvent('keydown', { keyCode: 27 }));
+    await pressEscape(modal);
     await wrapper.vm.$nextTick();
-    expect(modal.vm.isVisible).toBe(true);
+    expect(isOpen(modal)).toBe(true);
     persistence.resolve();
     for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 20));
     expect(wrapper.vm.showRenameQueryModal).toBe(false);

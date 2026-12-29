@@ -1,7 +1,7 @@
 import en from '~/i18n/locales/en';
 import { mount, flushPromises } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import { createBootstrap } from 'bootstrap-vue-next';
+import { BModal, createBootstrap } from 'bootstrap-vue-next';
 import { createPinia, setActivePinia } from 'pinia';
 import bootstrapComponents from '~/plugins/bootstrap';
 import CategoryEditModalComponent from '~/components/CategoryEditModal.vue';
@@ -296,14 +296,14 @@ describe('CategoryEditModal rule priority', () => {
 
 describe('CategoryEditModal removeClass', () => {
   // Mimic vue-i18n's two-form choice ("singular | plural") with the real en message.
-  const $tc = (key: string, count: number, params: Record<string, unknown>) => {
+  const $t = (key: string, params?: Record<string, unknown>, count?: number) => {
+    if (count === undefined) return key;
     expect(key).toBe('ui.categoryEditor.removeWithSubcategories');
     const forms = en.ui.categoryEditor.removeWithSubcategories.split(' | ');
     return forms[count === 1 ? 0 : 1].replace(/\{(\w+)\}/g, (_m, k) =>
       String({ count, ...params }[k])
     );
   };
-  const $t = (key: string) => key;
 
   function setup() {
     setActivePinia(createPinia());
@@ -320,9 +320,8 @@ describe('CategoryEditModal removeClass', () => {
     return {
       categoryStore: store,
       categoryId,
-      $tc,
       $t,
-      $bvModal: { msgBoxConfirm: jest.fn(async () => answer) },
+      modalController: { confirm: jest.fn(async () => answer) },
       $refs: { edit: { hide: jest.fn() } },
       removeClass: CategoryEditModal.methods.removeClass,
     };
@@ -332,10 +331,12 @@ describe('CategoryEditModal removeClass', () => {
     const store = setup();
     const vm = vmFor(store, store.get_category(['Work']).id, false);
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(false);
-    expect(vm.$bvModal.msgBoxConfirm).toHaveBeenCalledWith(
-      'Remove "Work" and its subcategory?',
-      expect.objectContaining({ okVariant: 'danger' })
-    );
+    expect(vm.modalController.confirm).toHaveBeenCalledWith({
+      props: expect.objectContaining({
+        body: 'Remove "Work" and its subcategory?',
+        okVariant: 'danger',
+      }),
+    });
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
   });
 
@@ -378,7 +379,7 @@ describe('CategoryEditModal removeClass', () => {
     const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
     const vm = vmFor(store, draftId);
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
-    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(vm.modalController.confirm).not.toHaveBeenCalled();
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
   });
 
@@ -389,7 +390,7 @@ describe('CategoryEditModal removeClass', () => {
     const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
     const vm = { ...vmFor(store, draftId), isDraft: true };
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
-    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(vm.modalController.confirm).not.toHaveBeenCalled();
     expect(store.classes.map(c => c.name)).toEqual([['Work', 'Programming'], ['Media']]);
   });
 
@@ -397,7 +398,7 @@ describe('CategoryEditModal removeClass', () => {
     const store = setup();
     const vm = vmFor(store, store.get_category(['Work', 'Programming']).id);
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
-    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(vm.modalController.confirm).not.toHaveBeenCalled();
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Media']]);
   });
 });
@@ -672,11 +673,7 @@ describe('CategoryEditModal score hint', () => {
       global: {
         plugins: [createBootstrap(), bootstrapComponents, pinia],
         mocks: { $t: translator(messages) },
-        stubs: {
-          'color-picker': true,
-          icon: true,
-          'b-modal': { extends: BModal, props: { static: { default: true } } },
-        },
+        stubs: { 'color-picker': true, icon: true, teleport: true },
       },
     });
     await nextTick();
@@ -796,11 +793,7 @@ describe('CategoryEditModal mounted regex rows', () => {
       props: { categoryId: store.get_category(['Browser']).id },
       global: {
         plugins: [createBootstrap(), bootstrapComponents, pinia],
-        stubs: {
-          'color-picker': true,
-          icon: true,
-          'b-modal': { extends: BModal, props: { static: { default: true } } },
-        },
+        stubs: { 'color-picker': true, icon: true, teleport: true },
       },
     });
     await nextTick();
@@ -973,18 +966,14 @@ describe('CategoryEditModal a pattern for each field', () => {
       props: { categoryId: store.get_category(['Remote']).id },
       global: {
         plugins: [createBootstrap(), bootstrapComponents, pinia],
-        stubs: {
-          'color-picker': true,
-          icon: true,
-          'b-modal': { extends: BModal, props: { static: { default: true } } },
-        },
+        stubs: { 'color-picker': true, icon: true, teleport: true },
       },
     });
     await nextTick();
     await new Promise(resolve => setTimeout(resolve, 0));
     const toggle = () =>
       wrapper
-        .findAll('.custom-switch')
+        .findAll('.form-switch')
         .filter(w => w.text() === en.ui.categoryEditor.byField)
         .at(0)
         .find('input');
@@ -1349,11 +1338,7 @@ describe('CategoryEditModal default priority placeholder', () => {
               ? en.settings.categorization.priorityDefault
               : key,
         },
-        stubs: {
-          'color-picker': true,
-          icon: true,
-          'b-modal': { extends: BModal, props: { static: { default: true } } },
-        },
+        stubs: { 'color-picker': true, icon: true, teleport: true },
       },
     });
     try {

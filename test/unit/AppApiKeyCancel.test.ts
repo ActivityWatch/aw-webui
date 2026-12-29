@@ -35,13 +35,14 @@ const flush = async () => {
 // What the 401 interceptor rethrows after the API key prompt is cancelled.
 const unauthorized = () => Object.assign(new Error('401'), { response: { status: 401 } });
 
-function mountApp() {
+function mountApp(errorHandler?: (error: unknown) => void) {
   return shallowMount(App as any, {
     global: {
       mixins: [asyncErrorCapturedMixin],
       plugins: [i18n],
       mocks: { $route: { meta: {} } },
-      stubs: { ...stubs },
+      stubs,
+      config: { errorHandler },
     },
   });
 }
@@ -70,7 +71,7 @@ describe('capability probe startup ordering', () => {
     await flush();
     if (retry) {
       expect(mockGetInfo).not.toHaveBeenCalled();
-      wrapper.find('b-button-stub').vm.$emit('click');
+      (wrapper.findComponent('b-button-stub') as any).vm.$emit('click');
       await flush();
     }
     expect(mockGetInfo).toHaveBeenCalledTimes(1);
@@ -91,11 +92,11 @@ describe('cancelled API key prompt', () => {
 
     expect(wrapper.find('#wrapper').exists()).toBe(false);
     expect(wrapper.text()).toContain(i18n.global.t('apiToken.cancelled'));
-    const retry = wrapper.find('b-button-stub');
+    const retry = wrapper.findComponent('b-button-stub');
     expect(retry.exists()).toBe(true);
 
     // The button re-issues the settings request, which re-opens the prompt.
-    retry.vm.$emit('click');
+    (retry as any).vm.$emit('click');
     await flush();
 
     expect(mockGetSettings).toHaveBeenCalledTimes(2);
@@ -110,21 +111,17 @@ describe('cancelled API key prompt', () => {
     mockGetSettings.mockRejectedValue(failure);
     jest.spyOn(console, 'error').mockImplementation(jest.fn());
     const errors: unknown[] = [];
-    const previousGlobal = Vue.config.errorHandler;
-    const previousLocal = localVue.config.errorHandler;
-    try {
-      const wrapper = mountApp();
+    const wrapper = mountApp(err => {
+      errors.push(err);
+    });
+    await flush();
+    if (retry) {
+      expect(errors).toEqual([]);
+      (wrapper.findComponent('b-button-stub') as any).vm.$emit('click');
       await flush();
-      if (retry) {
-        expect(errors).toEqual([]);
-        wrapper.find('b-button-stub').vm.$emit('click');
-        await flush();
-      }
-      expect(errors).toEqual([failure]);
-      expect(wrapper.text()).not.toContain(i18n.global.t('apiToken.cancelled'));
-      wrapper.unmount();
-    } finally {
-      localVue.config.errorHandler = previousLocal;
     }
+    expect(errors).toEqual([failure]);
+    expect(wrapper.text()).not.toContain(i18n.global.t('apiToken.cancelled'));
+    wrapper.unmount();
   });
 });

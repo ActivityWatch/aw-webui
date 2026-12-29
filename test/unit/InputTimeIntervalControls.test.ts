@@ -3,20 +3,23 @@ import path from 'path';
 import moment from 'moment';
 import { mount } from '@vue/test-utils';
 import { h } from 'vue';
-import { BAlert, BButton, BFormRadioGroup } from 'bootstrap-vue-next';
+import { BAlert, createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import InputTimeIntervalComponent from '~/components/InputTimeInterval.vue';
 
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
 const InputTimeInterval: any = InputTimeIntervalComponent;
 
-// Stand-in for InputDate (a b-form-datepicker) so tests can type into a plain date input.
+// Stand-in for InputDate so tests can type into a plain date input.
 const InputDateStub = {
-  props: ['value', 'min', 'max', 'placeholder', 'ariaLabel'],
+  props: ['modelValue', 'min', 'max', 'placeholder', 'ariaLabel'],
+  emits: ['update:modelValue'],
   render() {
     return h('input', {
-      attrs: { type: 'date', 'aria-label': this.ariaLabel },
-      domProps: { value: this.value },
-      on: { input: e => this.$emit('input', e.target.value) },
+      type: 'date',
+      'aria-label': this.ariaLabel,
+      value: this.modelValue,
+      onInput: e => this.$emit('update:modelValue', (e.target as HTMLInputElement).value),
     });
   },
 };
@@ -84,7 +87,7 @@ describe('date range shifts', () => {
   });
 });
 
-// Use the real BootstrapVue controls: their v-model/change ordering is part of the contract.
+// Use the real Bootstrap controls: their v-model/change ordering is part of the contract.
 describe('time interval controls', () => {
   let wrapper: any;
 
@@ -101,12 +104,9 @@ describe('time interval controls', () => {
     wrapper = mount(InputTimeIntervalComponent, {
       attachTo: document.body,
       props: { defaultDuration: 3600, maxDuration: 31 * 86400, ...propsData },
-      filters: { friendlytime: () => 'now' },
       global: {
+        plugins: [createBootstrap(), bootstrapComponents],
         stubs: {
-          'b-alert': BAlert,
-          'b-button': BButton,
-          'b-form-radio-group': BFormRadioGroup,
           icon: true,
           'input-date': InputDateStub,
         },
@@ -116,7 +116,7 @@ describe('time interval controls', () => {
   }
 
   function lastRange() {
-    return wrapper.emitted('input').slice(-1)[0][0];
+    return wrapper.emitted('update:modelValue').slice(-1)[0][0];
   }
 
   function expectSeconds(seconds) {
@@ -174,25 +174,25 @@ describe('time interval controls', () => {
     try {
       create({ defaultDuration: 1800 });
       await wrapper.vm.$nextTick();
-      const firstEvents = first.emitted('input').length;
+      const firstEvents = first.emitted('update:modelValue').length;
       const hourId = wrapper.find('input[value="3600"]').attributes('id');
       (wrapper.find(`label[for="${hourId}"]`).element as HTMLLabelElement).click();
       await wrapper.vm.$nextTick();
       expectSeconds(3600);
-      expect(first.emitted('input').length).toBe(firstEvents);
+      expect(first.emitted('update:modelValue').length).toBe(firstEvents);
       expect(first.find('input[value="900"]').element.checked).toBe(true);
       expect(wrapper.find('input[value="3600"]').element.checked).toBe(true);
       expect(first.find('input[value="900"]').attributes('name')).not.toBe(
         wrapper.find('input[value="900"]').attributes('name')
       );
 
-      const secondEvents = wrapper.emitted('input').length;
+      const secondEvents = wrapper.emitted('update:modelValue').length;
       const twoHoursId = first.find('input[value="7200"]').attributes('id');
       (first.find(`label[for="${twoHoursId}"]`).element as HTMLLabelElement).click();
       await first.vm.$nextTick();
-      const [start, end] = first.emitted('input').slice(-1)[0][0];
+      const [start, end] = first.emitted('update:modelValue').slice(-1)[0][0];
       expect(end.diff(start, 'seconds', true)).toBe(7200);
-      expect(wrapper.emitted('input').length).toBe(secondEvents);
+      expect(wrapper.emitted('update:modelValue').length).toBe(secondEvents);
       expect(wrapper.find('input[value="3600"]').element.checked).toBe(true);
     } finally {
       first.unmount();
@@ -247,11 +247,11 @@ describe('time interval controls', () => {
       await dates(start, end);
       const apply = button('Apply');
       expect(apply.element.disabled).toBe(!allowed);
-      const before = wrapper.emitted('input').length;
+      const before = wrapper.emitted('update:modelValue').length;
       // Method guard must agree with the disabled control too.
       wrapper.vm.applyRange();
       await wrapper.vm.$nextTick();
-      expect(wrapper.emitted('input').length).toBe(before + (allowed ? 1 : 0));
+      expect(wrapper.emitted('update:modelValue').length).toBe(before + (allowed ? 1 : 0));
       if (allowed) {
         expect(lastRange()[0].format('YYYY-MM-DD')).toBe(start);
         expect(lastRange()[1].format('YYYY-MM-DD')).toBe(exclusiveEnd);
@@ -289,9 +289,9 @@ describe('time interval controls', () => {
     await times.at(0).setValue('09:30');
     await times.at(1).setValue(endTime);
     expect(button('Apply').element.disabled).toBe(!allowed);
-    const before = wrapper.emitted('input').length;
+    const before = wrapper.emitted('update:modelValue').length;
     wrapper.vm.applyRange();
-    expect(wrapper.emitted('input').length).toBe(before + (allowed ? 1 : 0));
+    expect(wrapper.emitted('update:modelValue').length).toBe(before + (allowed ? 1 : 0));
     if (allowed) {
       expect(lastRange()[0].format('YYYY-MM-DD HH:mm')).toBe('2026-06-10 09:30');
       expect(lastRange()[1].format('YYYY-MM-DD HH:mm')).toBe(`2026-06-10 ${endTime}`);
@@ -302,9 +302,9 @@ describe('time interval controls', () => {
     create({ allowTime: true });
     await dates('2026-06-10');
     await wrapper.find('input[type="time"]').setValue('09:30');
-    const before = wrapper.emitted('input').length;
+    const before = wrapper.emitted('update:modelValue').length;
     await wrapper.find('input[aria-label="Jump to today"]').trigger('click');
-    expect(wrapper.emitted('input').length).toBe(before + 1);
+    expect(wrapper.emitted('update:modelValue').length).toBe(before + 1);
     expect(lastRange()[0].format('YYYY-MM-DD HH:mm')).toBe('2026-10-29 09:30');
     expect(lastRange()[1].format('YYYY-MM-DD HH:mm')).toBe('2026-10-30 00:00');
   });
@@ -321,16 +321,16 @@ describe('time interval controls', () => {
         validity: { value: { badInput: true }, configurable: true },
         reportValidity: { value: reportValidity },
       });
-      const before = wrapper.emitted('input').length;
+      const before = wrapper.emitted('update:modelValue').length;
       const control = button(action) ?? wrapper.find(`input[aria-label="${action}"]`);
       await control.trigger('click');
       expect(reportValidity).toHaveBeenCalledTimes(1);
-      expect(wrapper.emitted('input')).toHaveLength(before);
+      expect(wrapper.emitted('update:modelValue')).toHaveLength(before);
       expect([wrapper.vm.start, wrapper.vm.end]).toEqual(['2026-06-10', '2026-06-11']);
 
       Object.defineProperty(time, 'validity', { value: { badInput: false } });
       await control.trigger('click');
-      expect(wrapper.emitted('input')).toHaveLength(before + 1);
+      expect(wrapper.emitted('update:modelValue')).toHaveLength(before + 1);
     }
   );
 
@@ -358,7 +358,7 @@ describe('time interval controls', () => {
     test('opens on the range and shows it in the inputs', async () => {
       create(initial);
       await wrapper.vm.$nextTick();
-      expect(wrapper.emitted('input')).toHaveLength(1);
+      expect(wrapper.emitted('update:modelValue')).toHaveLength(1);
       expect(emittedRange()).toEqual(shownRange);
       expect(wrapper.find('input[type="radio"][value="range"]').element.checked).toBe(true);
       expect(inputs()).toEqual([
@@ -397,7 +397,7 @@ describe('time interval controls', () => {
     ])('shows a %s range with a warning instead of opening on it', async (_case, start, end) => {
       create({ allowTime: true, initialStart: start, initialEnd: end });
       await wrapper.vm.$nextTick();
-      expect(wrapper.emitted('input')).toBeUndefined();
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined();
       expect(wrapper.find('.alert').exists()).toBe(true);
       expect(button('Apply').element.disabled).toBe(true);
     });
@@ -405,7 +405,7 @@ describe('time interval controls', () => {
     test('Refresh keeps the range', async () => {
       create(initial);
       await button('Refresh').trigger('click');
-      expect(wrapper.emitted('input')).toHaveLength(2);
+      expect(wrapper.emitted('update:modelValue')).toHaveLength(2);
       expect(emittedRange()).toEqual(shownRange);
     });
 
@@ -502,9 +502,9 @@ describe('time interval controls', () => {
       await dates(day);
       expect(wrapper.vm.value[1].diff(wrapper.vm.value[0], 'seconds')).toBe(seconds);
       expect(button('Apply').element.disabled).toBe(!allowed);
-      const before = wrapper.emitted('input').length;
+      const before = wrapper.emitted('update:modelValue').length;
       wrapper.vm.applyRange();
-      expect(wrapper.emitted('input').length).toBe(before + (allowed ? 1 : 0));
+      expect(wrapper.emitted('update:modelValue').length).toBe(before + (allowed ? 1 : 0));
     });
   });
 

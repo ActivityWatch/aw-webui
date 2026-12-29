@@ -1,6 +1,5 @@
 import { shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { createI18n } from 'vue-i18n';
 import PrivacyFilterSettings from '~/views/settings/PrivacyFilterSettings.vue';
 import { useSettingsStore } from '~/stores/settings';
 import { formatPrivacyFilters } from '~/util/privacyFilters';

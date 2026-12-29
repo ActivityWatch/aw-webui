@@ -35,6 +35,17 @@ jest.mock('~/stores/views', () => ({
   }),
 }));
 
+// Renders the #item slot per element, keyed by item-key like vuedraggable does
+const draggableStub = {
+  props: ['modelValue', 'itemKey', 'disabled'],
+  template: `<div>
+              <template v-for="(el, i) in modelValue" :key="itemKey(el)">
+                <slot name="item" :element="el" :index="i" />
+              </template>
+              <slot name="footer" />
+            </div>`,
+};
+
 describe('ActivityView isVisLarge', () => {
   test('treats wide visualizations as full-width cards', () => {
     expect(ActivityView.methods.isVisLarge({ type: 'sunburst_clock' })).toBe(true);
@@ -97,12 +108,13 @@ describe('ActivityView mobile presentation', () => {
         { type: 'top_categories' },
         { type: 'timeline_barchart', width: 1 },
       ];
-      const wrapper = shallowMount(ActivityView, {
-        computed: { view: () => ({ id: 'summary', elements }) },
+      const view = () => ({ id: 'summary', elements });
+      const component = { ...ActivityView, computed: { ...ActivityView.computed, view } };
+      const wrapper = shallowMount(component, {
         global: {
           mocks: { $route: { params: {}, path: '/activity/view/summary' }, $t: key => key },
           stubs: {
-            draggable: { props: ['disabled'], template: '<div><slot /></div>' },
+            draggable: { ...draggableStub, name: 'draggable' },
             'aw-selectable-vis': {
               props: ['type', 'id'],
               template: '<div :data-type="type" :data-id="id" />',
@@ -255,16 +267,7 @@ describe('ActivityView view switching', () => {
       global: {
         mocks: { $route: { params: {}, path: '/activity/view/default' }, $t: key => key },
         stubs: {
-          // Renders the #item slot per element, keyed by item-key like vuedraggable does
-          draggable: {
-            props: ['modelValue', 'itemKey'],
-            template: `<div>
-              <template v-for="(el, i) in modelValue" :key="itemKey(el)">
-                <slot name="item" :element="el" :index="i" />
-              </template>
-              <slot name="footer" />
-            </div>`,
-          },
+          draggable: draggableStub,
           'aw-selectable-vis': visStub,
           // Globally registered in main.js, so not resolvable from a bare mount
           'b-button': passthroughStub,
@@ -316,6 +319,7 @@ describe('ActivityView view switching', () => {
 
 describe('ActivityView Save and Cancel completion', () => {
   const button = {
+    emits: ['click'],
     template: '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
   };
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -326,9 +330,12 @@ describe('ActivityView Save and Cancel completion', () => {
       global: {
         mocks: { $route: { params: {}, path: '/activity/view/default' }, $t: key => key },
         stubs: {
-          draggable: { template: '<div><slot /></div>' },
+          draggable: draggableStub,
           'b-button': button,
-          'b-alert': { props: ['show'], template: '<div v-if="show" role="alert"><slot /></div>' },
+          'b-alert': {
+            props: ['modelValue'],
+            template: '<div v-if="modelValue" role="alert"><slot /></div>',
+          },
           'b-modal': true,
           icon: true,
         },

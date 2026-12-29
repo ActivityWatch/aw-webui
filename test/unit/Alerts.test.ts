@@ -34,17 +34,13 @@ function mountAlerts({ startOfDay = '04:00', storedAlerts = undefined, full = fa
     { id: 'aw-watcher-afk_testhost', type: 'afkstatus', hostname: 'testhost', data: {} },
   ]);
 
-  const viewVue = full ? createLocalVue() : localVue;
-  if (full) {
-    viewVue.use(BootstrapVue);
-    viewVue.filter('friendlyduration', seconds_to_duration);
-    viewVue.filter('friendlytime', v => String(v));
-  }
   const wrapper: any = (full ? mount : shallowMount)(Alerts, {
     global: {
+      plugins: [createBootstrap(), bootstrapComponents],
+      renderStubDefaultSlot: true,
       mocks: {
         $aw: { query },
-        friendlyduration: v => String(v),
+        friendlyduration: full ? seconds_to_duration : v => String(v),
         friendlytime: v => String(v),
       },
       stubs: { icon: true },
@@ -275,7 +271,7 @@ describe('Alerts goal progress', () => {
 
     expect(wrapper.find('.text-success').exists()).toBe(complete);
     expect(wrapper.find('.text-muted[name="times"]').exists()).toBe(!complete);
-    // The filter receives seconds; only the completion comparison converts minutes.
+    // The formatter receives seconds; only the completion comparison converts minutes.
     expect(wrapper.text()).toContain(`${seconds} / ${goal} minutes`);
     expect(settingsStore.alerts).toEqual(stored);
     expect(update).not.toHaveBeenCalled();

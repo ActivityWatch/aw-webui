@@ -4,7 +4,7 @@ import ExportDialog from '~/components/ExportDialog.vue';
 // Like BModal for the dialog: its props, its slot, its events.
 const BModal = {
   name: 'BModal',
-  props: ['visible', 'title', 'okTitle', 'okDisabled', 'cancelTitle', 'centered'],
+  props: ['modelValue', 'title', 'okTitle', 'okDisabled', 'cancelTitle', 'centered'],
   template: '<div class="modal-stub"><slot /></div>',
 };
 
@@ -19,6 +19,7 @@ const mountDialog = (propsData = {}) =>
         'b-form-radio-group': true,
         'b-alert': true,
       },
+      renderStubDefaultSlot: true,
     },
   });
 

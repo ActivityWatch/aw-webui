@@ -46,14 +46,20 @@ function mountEditor() {
       directives: { 'b-modal': () => undefined },
       mocks: { $route: { params: {}, path: '/activity/view/default' }, $t: key => key },
       stubs: {
-        draggable: { template: '<div><slot /></div>' },
+        draggable: {
+          props: ['modelValue', 'itemKey'],
+          template: `<div>
+            <template v-for="element in modelValue" :key="itemKey(element)">
+              <slot name="item" :element="element" />
+            </template>
+            <slot name="footer" />
+          </div>`,
+        },
         'aw-selectable-vis': SelectableVisualization,
         'aw-top-bucket-data': TopBucketData,
-        'b-form-select': BFormSelect,
+        'b-form-select': BFormSelect as any,
         'b-form-input': BFormInput,
-        'b-button': {
-          template: '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
-        },
+        'b-button': { template: '<button><slot /></button>' },
         'b-row': { template: '<div><slot /></div>' },
         'b-col': { template: '<div><slot /></div>' },
         'b-form-group': { template: '<div><slot /></div>' },

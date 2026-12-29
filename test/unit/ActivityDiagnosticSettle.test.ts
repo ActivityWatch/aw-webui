@@ -24,10 +24,8 @@ function mountActivity(host: string) {
       ...Activity,
       mounted: [],
       methods: { ...Activity.methods, refresh: jest.fn(), loadEarliestDate: jest.fn() },
-    },
-    {
-      props: { host, periodLength: 'day', date: '2026-12-03' },
       computed: {
+        ...Activity.computed,
         isMultidevice: () => false,
         views: () => [],
         buckets: () => [],
@@ -35,6 +33,9 @@ function mountActivity(host: string) {
         periodusage: () => [],
         timeperiod: () => TIMEPERIOD,
       },
+    },
+    {
+      props: { host, periodLength: 'day', date: '2026-12-03' },
       global: {
         plugins: [createBootstrap(), bootstrapComponents],
         mocks: {
@@ -47,6 +48,8 @@ function mountActivity(host: string) {
       },
     }
   );
+  // Unmounting resets the store, which would abort the API client's requests.
+  jest.spyOn(wrapper.vm.activityStore, 'reset').mockResolvedValue(undefined);
   return wrapper.vm;
 }
 

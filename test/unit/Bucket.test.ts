@@ -1,6 +1,5 @@
-import { reactive } from 'vue';
+import { nextTick, reactive } from 'vue';
 import { shallowMount } from '@vue/test-utils';
-import { nextTick } from 'vue';
 import BucketComponent from '~/views/Bucket.vue';
 
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
@@ -53,6 +52,7 @@ function mountBucket(id): any {
         'b-popover': true,
         icon: true,
       },
+      renderStubDefaultSlot: true,
       mocks: { friendlytime: v => v },
     },
   });
@@ -95,7 +95,9 @@ describe('Bucket view', () => {
     expect(helpButton.attributes('aria-label')).toBe('More information');
     const help = wrapper.find('b-popover-stub');
     expect(help.attributes('target')).toBe('bucket-details-help');
-    expect(help.attributes('triggers')).toBe('hover focus click blur');
+    // Opens on hover and focus unless told otherwise.
+    expect(help.attributes()).not.toHaveProperty('manual');
+    expect(help.attributes()).not.toHaveProperty('click');
     expect(help.find('a').attributes('href')).toContain('buckets-and-events.html');
     expect(wrapper.findAll('th').map(row => row.text())).toEqual([
       'Type:',

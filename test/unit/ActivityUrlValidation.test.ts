@@ -127,10 +127,12 @@ describe('Activity URL date and period validation', () => {
     const vm = makeVm(periodLength, date);
     // Keep the production clock lifecycle, without starting queries or installing watchers.
     const wrapper = shallowMount(
-      { ...Activity, mounted: [], watch: {} },
       {
-        props: { host: 'test', periodLength, date },
+        ...Activity,
+        mounted: [],
+        watch: {},
         computed: {
+          ...Activity.computed,
           activityDiagnostic: () => null,
           isMultidevice: () => false,
           views: () => [],
@@ -139,6 +141,9 @@ describe('Activity URL date and period validation', () => {
           periodusage: () => [],
           timeperiod: () => vm.timeperiod,
         },
+      },
+      {
+        props: { host: 'test', periodLength, date },
         global: {
           plugins: [createBootstrap(), bootstrapComponents],
           mocks: {
@@ -148,6 +153,7 @@ describe('Activity URL date and period validation', () => {
             friendlyduration: value => value,
             friendlyperiod: value => value.start,
           },
+          renderStubDefaultSlot: true,
           stubs: { 'router-view': true, 'aw-devonly': true, 'aw-periodusage': true, icon: true },
         },
       }
@@ -162,7 +168,7 @@ describe('Activity URL date and period validation', () => {
     expect(buttons.length).toBe(3);
     expect(buttons.at(0).text()).toBe('activity.periodDay');
     expect(buttons.at(0).attributes('pressed')).toBe('true');
-    wrapper.findComponent({ name: 'InputDate' }).vm.$emit('input', '2026-10-10');
+    wrapper.findComponent({ name: 'InputDate' }).vm.$emit('update:modelValue', '2026-10-10');
     await wrapper.vm.$nextTick();
     expect((wrapper.vm as any).$router.push).toHaveBeenCalledWith({
       path: '/activity/test/day/2026-10-10/view/',
@@ -176,8 +182,9 @@ describe('Activity URL date and period validation', () => {
       params?.period ? `${k}:${params.period}` : k;
     const wrapper = mountToolbar('foo', '2026-10-15', t);
     try {
-      const prevBtn = wrapper.find('.activity-toolbar b-input-group-prepend-stub b-button-stub');
-      const nextBtn = wrapper.find('.activity-toolbar b-input-group-append-stub b-button-stub');
+      const [prevBtn, nextBtn] = wrapper.findAll(
+        '.activity-toolbar b-input-group-stub b-button-stub'
+      );
       expect(prevBtn.attributes('title')).toBe('activity.previousPeriod:day');
       expect(prevBtn.attributes('aria-label')).toBe('activity.previousPeriod:day');
       expect(nextBtn.attributes('title')).toBe('activity.nextPeriod:day');
@@ -204,7 +211,7 @@ describe('Activity URL date and period validation', () => {
       jest.advanceTimersByTime(60000);
       await wrapper.vm.$nextTick();
       expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-21');
-      expect(wrapper.props('date')).toBe('2026-10-15');
+      expect((wrapper.props() as any).date).toBe('2026-10-15');
     } finally {
       wrapper.unmount();
     }

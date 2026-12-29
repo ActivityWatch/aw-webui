@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { h, toRaw } from 'vue';
+import { h, reactive, toRaw } from 'vue';
 import { createBootstrap } from 'bootstrap-vue-next';
 import bootstrapComponents from '~/plugins/bootstrap';
 
@@ -7,13 +7,19 @@ import EventEditor from '~/components/EventEditor.vue';
 
 const mountOptions = $aw => ({
   plugins: [createBootstrap(), bootstrapComponents],
-  mocks: { $aw, friendlyduration: v => String(v) },
-  stubs: { datetime: true, icon: true },
+  mocks: { $aw },
+  stubs: { icon: true },
 });
 
 // The editor closes by asking its parent to set `open` to false.
 const closeRequests = wrapper =>
   (wrapper.emitted('update:open') || []).filter(([isOpen]) => !isOpen);
+
+// setProps queues the prop update. This writes the prop the component reads, to
+// exercise the interval after props change but before watchers.
+const assignProp = (wrapper, name, value) => {
+  wrapper.vm.$.props[name] = value;
+};
 
 // A promise whose settlement the test controls, so "request in flight" is an
 // observable state rather than a race.
@@ -609,7 +615,7 @@ describe('EventEditor draft ownership', () => {
   test('same-tick replacement with the same ID blocks old-draft mutations before watchers', async () => {
     const { wrapper, $aw } = mountEditor();
     await flush();
-    wrapper.vm.$props.event = makeEvent();
+    assignProp(wrapper, 'event', reactive(makeEvent()));
     await wrapper.vm.save();
     await wrapper.vm.delete_();
     expect($aw.replaceEvent).not.toHaveBeenCalled();
@@ -623,16 +629,15 @@ describe('EventEditor draft ownership', () => {
       const save = deferred();
       const { wrapper } = mountEditor({ replaceEvent: jest.fn().mockReturnValue(save.promise) });
       await flush();
-      const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
       const saving = wrapper.vm.save();
       // Settle before the replacement watcher runs: source identity must guard
       // the completion independently of the load sequence.
-      wrapper.vm.$props.event = makeEvent();
+      assignProp(wrapper, 'event', reactive(makeEvent()));
       if (outcome === 'success') save.resolve();
       else save.reject(new Error('obsolete save failed'));
       await saving;
       await flush();
-      expect(hide).not.toHaveBeenCalled();
+      expect(closeRequests(wrapper)).toHaveLength(0);
       expect(wrapper.vm.error).toBe('');
       expect(wrapper.emitted('save')).toBeUndefined();
       if (outcome === 'success') {
@@ -688,14 +693,13 @@ describe('EventEditor draft ownership', () => {
       await wrapper.setProps({ event: makeEvent() });
       await flush();
       expect(wrapper.vm.editedEvent.data.title).toBe('original');
-      const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
 
       mutation.resolve();
       await writing;
       expect(wrapper.vm.draftReady).toBe(false);
       expect(wrapper.vm.editedEvent).toBeNull();
       expect(getEvent).toHaveBeenCalledTimes(4);
-      expect(hide).not.toHaveBeenCalled();
+      expect(closeRequests(wrapper)).toHaveLength(0);
       expect(wrapper.emitted(action === 'save' ? 'saved' : 'deleted')).toHaveLength(1);
       await wrapper.vm.save();
       await wrapper.vm.delete_();
@@ -856,9 +860,7 @@ describe('EventEditor draft ownership', () => {
   test('same-tick bucket changes cannot submit the old draft before its watcher runs', async () => {
     const { wrapper, $aw } = mountEditor();
     await flush();
-    // setProps itself queues the prop update. Assign the reactive prop here
-    // to exercise the narrower interval after props change but before watchers.
-    wrapper.vm.$props.bucket_id = 'other-bucket';
+    assignProp(wrapper, 'bucket_id', 'other-bucket');
     await wrapper.vm.save();
     expect($aw.replaceEvent).not.toHaveBeenCalled();
     await wrapper.vm.$nextTick();
@@ -890,13 +892,12 @@ describe('EventEditor draft ownership', () => {
     const save = deferred();
     const { wrapper } = mountEditor({ replaceEvent: jest.fn().mockReturnValue(save.promise) });
     await flush();
-    const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
     const saving = wrapper.vm.save();
     await wrapper.setProps({ bucket_id: 'other-bucket' });
     await flush();
     save.resolve();
     await saving;
-    expect(hide).not.toHaveBeenCalled();
+    expect(closeRequests(wrapper)).toHaveLength(0);
     expect(wrapper.emitted('save')).toBeUndefined();
     expect(wrapper.emitted('saved')[0][1]).toBe('test-bucket');
     wrapper.unmount();
@@ -910,11 +911,12 @@ describe('EventEditor draft ownership', () => {
     await flush();
     const deleting = wrapper.vm.delete_();
     wrapper.unmount();
+    // Vue drops events of an unmounted component before they are recorded.
+    const emit = jest.spyOn(wrapper.vm.$, 'emit');
     deletion.resolve();
     await deleting;
     expect($aw.deleteEvent).toHaveBeenCalledWith('test-bucket', 1);
-    expect(wrapper.emitted('delete')).toBeUndefined();
-    expect(wrapper.emitted('deleted')[0]).toEqual([makeEvent(), 'test-bucket']);
+    expect(emit.mock.calls).toEqual([['deleted', makeEvent(), 'test-bucket']]);
   });
 
   test('an old mutation failure cannot overwrite the new selection error', async () => {

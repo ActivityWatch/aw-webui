@@ -26,11 +26,21 @@ async function mountEditor(viewId = 'default') {
         $t: key => key,
       },
       stubs: {
-        draggable: { template: '<div><slot /></div>' },
-        'b-button': {
-          template: '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+        draggable: {
+          props: ['modelValue'],
+          template: `<div>
+            <template v-for="element in modelValue"><slot name="item" :element="element" /></template>
+            <slot name="footer" />
+          </div>`,
         },
-        'b-alert': { props: ['show'], template: '<div v-if="show" role="alert"><slot /></div>' },
+        'b-button': {
+          emits: ['click'],
+          template: '<button @click="$emit(\'click\')"><slot /></button>',
+        },
+        'b-alert': {
+          props: ['modelValue'],
+          template: '<div v-if="modelValue" role="alert"><slot /></div>',
+        },
         'b-modal': true,
         'b-form-group': true,
         'b-form-input': true,
@@ -45,7 +55,7 @@ async function mountEditor(viewId = 'default') {
     await button.trigger('click');
   };
   const remove = async () => {
-    wrapper.findAll('b-modal-stub').at(0).vm.$emit('ok');
+    (wrapper.findAllComponents('b-modal-stub').at(0) as any).vm.$emit('ok');
     await flush();
   };
   return { wrapper, settings, views, persist, replace, click, remove };

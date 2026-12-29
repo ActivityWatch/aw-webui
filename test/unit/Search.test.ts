@@ -200,7 +200,7 @@ describe('Search query failure isolation and request ownership', () => {
     const vm = searchVm(jest.fn().mockReturnValue(request.promise));
     const search = Search.methods.search.call(vm);
     await flush();
-    Search.beforeDestroy.call(vm);
+    Search.beforeUnmount.call(vm);
     request.resolve([[hit('gone')]]);
     await search;
     expect(vm.events).toBeNull();
@@ -243,7 +243,7 @@ describe('Search query failure isolation and request ownership', () => {
   });
 
   test('mounted button and Enter submissions keep the newest result; add-week resubmits coherently', async () => {
-    for (const name of ['shortdate', 'shorttime', 'friendlyduration']) const old = deferred();
+    const old = deferred();
     mockBuckets.bucketsBrowser.mockReturnValue([]);
     const query = jest
       .fn()
@@ -252,12 +252,12 @@ describe('Search query failure isolation and request ownership', () => {
     const wrapper = shallowMount(SearchComponent, {
       data: () => searchVm(query),
       global: {
-        mocks: { $aw: { query }, name: String },
+        mocks: { $aw: { query }, shortdate: String, shorttime: String, friendlyduration: String },
+        renderStubDefaultSlot: true,
         stubs: {
-          'b-input': BFormInput,
+          'b-form-input': BFormInput,
           'b-button': BButton,
           'b-input-group': true,
-          'b-input-group-append': true,
           'b-alert': true,
           'aw-query-options': true,
           'aw-selectable-eventview': {

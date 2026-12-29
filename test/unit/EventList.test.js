@@ -2,9 +2,9 @@ import { shallowMount } from '@vue/test-utils';
 import { reactive } from 'vue';
 import EventList from '~/visualizations/EventList.vue';
 
-// Transparent stub so @click on <b-button> is forwarded to the native button.
+// Listeners and attributes on <b-button> fall through to the native button.
 const ClickableBButton = {
-  template: '<button v-on="$listeners" v-bind="$props"><slot></slot></button>',
+  template: '<button><slot></slot></button>',
 };
 
 function makeEvents(n) {
@@ -20,6 +20,7 @@ function mountList(n) {
   return shallowMount(EventList, {
     props: { events: makeEvents(n), bucket_id: 'test-bucket' },
     global: {
+      renderStubDefaultSlot: true,
       mocks: { friendlytime: v => String(v), friendlyduration: v => String(v) },
       stubs: {
         'b-card': true,

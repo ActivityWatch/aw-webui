@@ -7,10 +7,10 @@ import InputTimeInterval from '~/components/InputTimeInterval.vue';
 const stubs = ['b-alert', 'b-form-radio-group', 'b-button', 'icon', 'input-date'];
 const mocks = { $t: (key: string) => key };
 
-function make(propsData: Record<string, unknown> = {}) {
+function make(props: Record<string, unknown> = {}) {
   return mount(InputTimeInterval as any, {
-    props: propsData,
-    global: { mocks: { ...mocks }, stubs: { ...stubs } },
+    props,
+    global: { mocks, stubs },
   });
 }
 
@@ -88,9 +88,9 @@ test('an end before the start is rejected and never emitted', async () => {
       endTime: '09:30',
     });
     expect(wrapper.vm.invalidDaterange).toBe(true);
-    const emittedBefore = wrapper.emitted('input')?.length ?? 0;
-    wrapper.vm.valueChanged();
-    expect(wrapper.emitted('input')?.length ?? 0).toBe(emittedBefore);
+    const emittedBefore = wrapper.emitted('update:modelValue')?.length ?? 0;
+    (wrapper.vm as any).valueChanged();
+    expect(wrapper.emitted('update:modelValue')?.length ?? 0).toBe(emittedBefore);
   } finally {
     wrapper.unmount();
   }
@@ -111,9 +111,9 @@ test('a wall time that names no instant is reported, not silently resolved', asy
     expect(wrapper.vm.invalidDaterange).toBe(false);
     // The date-only range is still emitted so consumers never see null.
     expect(range(wrapper)).toEqual(['2026-06-10 00:00', '2026-06-11 00:00']);
-    const emittedBefore = wrapper.emitted('input')?.length ?? 0;
-    wrapper.vm.valueChanged();
-    expect(wrapper.emitted('input')?.length ?? 0).toBe(emittedBefore);
+    const emittedBefore = wrapper.emitted('update:modelValue')?.length ?? 0;
+    (wrapper.vm as any).valueChanged();
+    expect(wrapper.emitted('update:modelValue')?.length ?? 0).toBe(emittedBefore);
   } finally {
     wrapper.unmount();
   }

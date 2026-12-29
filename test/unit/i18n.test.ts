@@ -638,13 +638,13 @@ describe('i18n', () => {
       await setAppLocale('zh-TW');
       const path = `settings.notifications.${key}`;
       expect(i18n.global.te(path, 'zh-TW')).toBe(true);
-      expect(i18n.global.t(path)).not.toBe(i18n.global.t(path, 'en'));
+      expect(i18n.global.t(path)).not.toBe(i18n.global.t(path, {}, { locale: 'en' }));
     }
   );
 
   test('Traditional Chinese falls back to English, not Simplified Chinese', async () => {
     const { i18n } = await loadI18n();
-    expect(i18n.fallbackLocale).toBe('en');
+    expect(i18n.global.fallbackLocale.value).toBe('en');
   });
 
   test('Traditional Chinese dates use the zh-tw Moment locale', async () => {

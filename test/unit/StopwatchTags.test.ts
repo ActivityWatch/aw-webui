@@ -5,6 +5,7 @@ import moment from 'moment';
 import Stopwatch from '~/views/Stopwatch.vue';
 import StopwatchEntry from '~/components/StopwatchEntry.vue';
 import EventEditor from '~/components/EventEditor.vue';
+
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
@@ -23,6 +24,7 @@ function stopwatch(pastEvents = []) {
   };
   const wrapper: any = shallowMount(Stopwatch, {
     global: {
+      renderStubDefaultSlot: true,
       plugins: [createBootstrap(), bootstrapComponents],
       mocks: { $aw: aw, friendlyduration: String, friendlytime: String, shorttime: String },
       stubs: { icon: true },
@@ -179,7 +181,7 @@ function editor(event, editableTags = true) {
 
 async function openEditor(wrapper) {
   await flush();
-  wrapper.vm.$refs.eventEditModal.show();
+  await wrapper.setProps({ open: true });
   await flush();
   await wrapper.vm.$nextTick();
 }

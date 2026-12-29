@@ -5,8 +5,6 @@ import SelectableEventView from '~/components/SelectableEventView.vue';
 import Summary from '~/visualizations/Summary.vue';
 import summary from '~/visualizations/summary';
 
-Vue.component('aw-summary', Summary);
-
 const event = {
   timestamp: '2026-10-31T12:00:00Z',
   duration: 60,
@@ -35,7 +33,10 @@ describe('SelectableEventView summary key', () => {
     const wrapper = mount(SelectableEventView, {
       props: { events: [event] },
       attachTo: document.body,
-      global: { stubs: { 'vis-timeline': true, 'aw-eventlist': true } },
+      global: {
+        components: { 'aw-summary': Summary },
+        stubs: { 'vis-timeline': true, 'aw-eventlist': true },
+      },
     });
     try {
       wrapper.setData({ vis_method: 'summary' });
@@ -63,7 +64,10 @@ describe('SelectableEventView summary key', () => {
     const wrapper = mount(SelectableEventView, {
       props: { events: [event] },
       attachTo: document.body,
-      global: { stubs: { 'vis-timeline': true, 'aw-eventlist': true } },
+      global: {
+        components: { 'aw-summary': Summary },
+        stubs: { 'vis-timeline': true, 'aw-eventlist': true },
+      },
     });
     try {
       wrapper.setData({ vis_method: 'summary' });
@@ -103,7 +107,7 @@ describe('SelectableEventView summary key', () => {
         namefunc: nameB,
         colorfunc: colorB,
       });
-      await wrapper.vm.$nextTick();
+      await flush(wrapper);
       expect(spy).toHaveBeenCalledTimes(1);
       expect(svgName(wrapper)).toBe('APP_ONE');
     } finally {

@@ -48,7 +48,10 @@ describe('unknown visualization type', () => {
       global: {
         stubs: {
           'b-alert': { template: '<div class="alert"><slot /></div>' },
-          'b-button': { template: '<button @click="$emit(\'click\')"><slot /></button>' },
+          'b-button': {
+            emits: ['click'],
+            template: '<button @click="$emit(\'click\')"><slot /></button>',
+          },
           'b-dropdown': true,
           'b-dropdown-header': true,
           'b-dropdown-item': true,

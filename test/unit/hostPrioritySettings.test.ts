@@ -81,7 +81,7 @@ describe('overlap priority settings persistence', () => {
       for (let i = 0; i < 100 && !rejectGet; i++) await Promise.resolve();
       expect(rejectGet).toBeDefined();
       expect(store.multideviceHostOrder).toEqual(next);
-      await Activity.beforeDestroy.call(vm);
+      await Activity.beforeUnmount.call(vm);
       await saving;
       expect(store.multideviceHostOrder).toEqual(previous);
       expect(store.loaded).toBe(false);

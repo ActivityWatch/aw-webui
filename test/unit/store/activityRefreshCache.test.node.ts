@@ -33,7 +33,7 @@ describe('activity store force refresh clears aw-client queryCache', () => {
           created: '2024-01-01T00:00:00Z',
         },
       ],
-    });
+    } as any);
 
     const client = getClient() as unknown as {
       _post: (endpoint: string, data: { timeperiods: string[]; query: string[] }) => Promise<any>;

@@ -1,4 +1,4 @@
-import { mount, Wrapper } from '@vue/test-utils';
+import { mount, VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createBootstrap } from 'bootstrap-vue-next';
 import bootstrapComponents from '~/plugins/bootstrap';
@@ -25,12 +25,12 @@ async function settle() {
   await nextTick();
 }
 
-function latest(wrapper: Wrapper<Vue>) {
-  const events = wrapper.emitted('input') || [];
+function latest(wrapper: VueWrapper) {
+  const events = wrapper.emitted('update:modelValue') || [];
   return events[events.length - 1]?.[0];
 }
 
-async function choose(wrapper: Wrapper<Vue>, index: number) {
+async function choose(wrapper: VueWrapper, index: number) {
   // Exercise Bootstrap's real select -> tags change -> v-model pipeline.
   const select = wrapper.find('select');
   (select.element as HTMLSelectElement).selectedIndex = index + 1;
@@ -39,7 +39,7 @@ async function choose(wrapper: Wrapper<Vue>, index: number) {
 }
 
 describe('structural category selectors', () => {
-  let wrappers: Wrapper<Vue>[];
+  let wrappers: VueWrapper[];
 
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -56,7 +56,11 @@ describe('structural category selectors', () => {
 
   function selector(propsData = {}) {
     const wrapper = mount(SelectCategories, {
-      props: propsData,
+      props: {
+        ...propsData,
+        // The parent's half of v-model.
+        'onUpdate:modelValue': (modelValue: string[][]) => wrapper.setProps({ modelValue }),
+      },
       global: {
         plugins: [createBootstrap(), bootstrapComponents],
         stubs: { 'aw-select-categories': SelectCategories },
@@ -103,14 +107,14 @@ describe('structural category selectors', () => {
   });
 
   test('initial and updated value props drive visible tags without input feedback', async () => {
-    const wrapper = selector({ value: [['Work > Code']] });
+    const wrapper = selector({ modelValue: [['Work > Code']] });
     await settle();
     expect(wrapper.findAll('.b-form-tag')).toHaveLength(1);
     expect(wrapper.find('.b-form-tag').text()).toContain('Work > Code');
-    await wrapper.setProps({ value: [['Work', 'Code'], fixtures[8].name] });
+    await wrapper.setProps({ modelValue: [['Work', 'Code'], fixtures[8].name] });
     expect(wrapper.findAll('.b-form-tag')).toHaveLength(2);
-    expect(wrapper.emitted('input')).toBeUndefined();
-    await wrapper.setProps({ value: [] });
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    await wrapper.setProps({ modelValue: [] });
     expect(wrapper.findAll('.b-form-tag')).toHaveLength(0);
   });
 

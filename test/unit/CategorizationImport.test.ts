@@ -1,4 +1,4 @@
-import { mount, Wrapper } from '@vue/test-utils';
+import { mount, VueWrapper } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { createBootstrap } from 'bootstrap-vue-next';
 import bootstrapComponents from '~/plugins/bootstrap';
@@ -53,7 +53,7 @@ const invalidMembers: [string, unknown][] = [
 
 type ImportMode = 'replace' | 'layer' | 'legacy';
 
-let wrapper: Wrapper<Vue>;
+let wrapper: VueWrapper;
 let store: ReturnType<typeof useCategoryStore>;
 let alertSpy: jest.SpyInstance;
 
@@ -93,8 +93,8 @@ async function mountSettings(dirty = false) {
         icon: true,
         // Keep the actual settings buttons and handlers, but avoid modal portals/transitions.
         'b-modal': {
-          props: ['value'],
-          template: '<section v-if="value" role="dialog"><slot /></section>',
+          props: ['modelValue'],
+          template: '<section v-if="modelValue" role="dialog"><slot /></section>',
         },
       },
     },

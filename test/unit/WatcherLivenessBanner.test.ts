@@ -18,6 +18,7 @@ const flush = async () => {
   await nextTick();
 };
 
+// jest-setup's $t stub is English-only: tests in other languages mock it with i18n.global.t.
 describe('watcher liveness banner', () => {
   let store;
   let wrapper;
@@ -163,17 +164,15 @@ describe('watcher liveness banner', () => {
   });
 
   test('renders the banner in the app locale, with its plural rules (#1324)', async () => {
-    // The global $t stub is English-only; render through the real vue-i18n
-    // instance, then restore the stub so later tests stay hermetic.
-    const originalT = Vue.prototype.$t;
-    Vue.prototype.$t = function (key, values) {
-      return this.$i18n.global.t(key, values);
-    };
     store.buckets = [bucket('window-synced', 'currentwindow', 0), bucket('afk', 'afkstatus', 6)];
     const render = async () => {
       wrapper = fullMount(WatcherLivenessBanner, {
         props: { host: 'desktop' },
-        global: { plugins: [i18n], stubs: { 'b-alert': { template: '<div><slot /></div>' } } },
+        global: {
+          plugins: [i18n],
+          mocks: { $t: i18n.global.t },
+          stubs: { 'b-alert': { template: '<div><slot /></div>' } },
+        },
       });
       await flush();
       const text = wrapper.text().replace(/\s+/g, ' ');
@@ -202,31 +201,27 @@ describe('watcher liveness banner', () => {
       );
     } finally {
       await setAppLocale('en');
-      Vue.prototype.$t = originalT;
     }
   });
 
   test('translates the banner dismiss button label (#1324)', async () => {
-    const originalT = Vue.prototype.$t;
-    Vue.prototype.$t = function (key, values) {
-      return this.$i18n.global.t(key, values);
-    };
     store.buckets = [bucket('window-synced', 'currentwindow', 0), bucket('afk', 'afkstatus', 6)];
     const dismissLabel = async () => {
       const w = fullMount(WatcherLivenessBanner, {
         props: { host: 'desktop' },
         global: {
           plugins: [i18n],
+          mocks: { $t: i18n.global.t },
           stubs: {
             'b-alert': {
-              props: ['dismissLabel'],
-              template: '<div :data-dismiss-label="dismissLabel"><slot /></div>',
+              props: ['closeLabel'],
+              template: '<div :data-close-label="closeLabel"><slot /></div>',
             },
           },
         },
       });
       await flush();
-      const label = w.find('[data-dismiss-label]').attributes('data-dismiss-label');
+      const label = w.find('[data-close-label]').attributes('data-close-label');
       w.unmount();
       return label;
     };
@@ -239,7 +234,6 @@ describe('watcher liveness banner', () => {
       expect(await dismissLabel()).toBe('Close');
     } finally {
       await setAppLocale('en');
-      Vue.prototype.$t = originalT;
     }
   });
 });

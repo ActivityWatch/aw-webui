@@ -1,10 +1,8 @@
 import { mount, shallowMount } from '@vue/test-utils';
-import bootstrapComponents from '~/plugins/bootstrap';
 import { createBootstrap, BModal } from 'bootstrap-vue-next';
 import { Rule, matchString } from '~/util/classes';
 import { createTestingPinia } from '@pinia/testing';
 import { setActivePinia, createPinia } from 'pinia';
-import { createBootstrap } from 'bootstrap-vue-next';
 import bootstrapComponents from '~/plugins/bootstrap';
 import CategoryBuilderComponent from '~/views/settings/CategoryBuilder.vue';
 import Settings from '~/views/settings/Settings.vue';
@@ -500,8 +498,6 @@ describe('CategoryBuilder mounted append rule', () => {
     { type: 'none' },
     { type: 'regex', regex: 'browser', ignore_case: true },
   ])('appends an escaped word through the modal to %j', async rule => {
-    modalVue.use(BootstrapVue);
-    modalVue.use(PiniaVuePlugin);
     const pinia = createPinia();
     setActivePinia(pinia);
     const categories = useCategoryStore();
@@ -521,11 +517,7 @@ describe('CategoryBuilder mounted append rule', () => {
       global: {
         plugins: [createBootstrap(), bootstrapComponents, pinia],
         mocks: { $t: key => key },
-        stubs: {
-          'aw-query-options': true,
-          'b-modal': { extends: BModal, props: { static: { default: true } } },
-          'aw-query-options': QueryOptions,
-        },
+        stubs: { 'aw-query-options': true, teleport: true },
       },
     });
     await flush();
@@ -566,8 +558,17 @@ describe('CategoryBuilder mounted append rule', () => {
 // with the editor, so it must neither reload nor save it (aw-webui#1328 item 1).
 describe('CategoryBuilder embedded in the category editor', () => {
   let wrapper, categories;
+  const hideEditModal = jest.fn();
+  // Holds its Bootstrap modal in the `edit` ref, like the real one.
+  const categoryEditModalStub = {
+    name: 'CategoryEditModal',
+    props: ['categoryId', 'isDraft'],
+    components: { EditModal: { template: '<div />', methods: { hide: hideEditModal } } },
+    template: '<edit-modal ref="edit" />',
+  };
 
   beforeEach(() => {
+    hideEditModal.mockClear();
     const pinia = createTestingPinia({ createSpy: jest.fn, stubActions: false });
     const buckets: any = useBucketsStore();
     buckets.buckets = [androidBucket];
@@ -580,12 +581,12 @@ describe('CategoryBuilder embedded in the category editor', () => {
       props: { embedded: true },
       global: {
         plugins: [createBootstrap(), bootstrapComponents, pinia],
-        mocks: { $bvModal: { hide: jest.fn(), show: jest.fn(), msgBoxConfirm: jest.fn() } },
         stubs: {
           'aw-query-options': true,
           'b-button': true,
           'b-modal': true,
-          'aw-query-options': QueryOptions,
+          CategoryEditModal: categoryEditModalStub,
+          EditModal: false,
         },
       },
     });
@@ -867,6 +868,8 @@ describe('CategoryBuilder embedded in the category editor', () => {
     wrapper.vm.createRule('Firefox');
     const draftId = wrapper.vm.create.categoryId;
     expect(names()).toContain('Firefox');
+    await flush();
+    expect(hideEditModal).not.toHaveBeenCalled();
     // An unnamed category import replaces the effective list and renumbers ids,
     // so the draft's id can now name an imported rule.
     categories.import([
@@ -878,7 +881,7 @@ describe('CategoryBuilder embedded in the category editor', () => {
     await flush();
     // The draft is gone from the list, so the modal is closed instead of
     // letting Cancel (or OK) write through the stale id.
-    expect(wrapper.vm.$bvModal.hide).toHaveBeenCalledWith('edit');
+    expect(hideEditModal).toHaveBeenCalledTimes(1);
     await wrapper.vm.createRuleCancel();
     expect(wrapper.vm.create.categoryId).toBeNull();
     expect(names()).toEqual(['Imported', 'Imported>Child', 'Imported>Third']);

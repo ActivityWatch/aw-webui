@@ -194,7 +194,7 @@ describe('settings persistence scope', () => {
   test('a save captures nested values before transport waits and later local edits', async () => {
     const store = newSession();
     await store.load();
-    store.$patch({ newReleaseCheckData: { timesChecked: 2 } });
+    store.$patch({ newReleaseCheckData: { timesChecked: 2 } } as any);
     let release!: () => void;
     const read = new Promise<void>(resolve => {
       release = resolve;

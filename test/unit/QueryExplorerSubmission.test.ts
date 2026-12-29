@@ -41,9 +41,12 @@ describe('Query Explorer submission ownership', () => {
 
   function mountExplorer(query = jest.fn()) {
     const wrapper: any = shallowMount(QueryExplorer, {
+      // jsdom does not refresh the computed style of detached elements, which isVisible() reads.
+      attachTo: document.body,
       global: {
         plugins: [createBootstrap(), bootstrapComponents],
         mocks: { $route: { query: { q: 'RETURN = "old";' } }, $aw: { query } },
+        renderStubDefaultSlot: true,
         stubs: {
           icon: true,
           'aw-selectable-eventview': {

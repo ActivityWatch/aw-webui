@@ -39,7 +39,7 @@ const NOTIFICATION_DEFAULTS = {
 };
 
 // Enabled settings mounts start a polling interval; release every wrapper,
-// including when an assertion fails before a test's explicit destroy().
+// including when an assertion fails before a test's explicit unmount().
 enableAutoUnmount(afterEach);
 
 const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -436,7 +436,7 @@ describe('AwNotifySettings', () => {
 
     expect(wrapper.vm.loadFailed).toBe(true);
     const saveButton = wrapper.find('button.btn-primary');
-    expect(saveButton.attributes('disabled')).toBe('disabled');
+    expect(saveButton.attributes('disabled')).toBeDefined();
     // No editor to type into: edits could not be saved and Retry would drop them.
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
 

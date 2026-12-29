@@ -7,7 +7,11 @@ import NoticeHost from '~/components/NoticeHost.vue';
 import { useNoticesStore } from '~/stores/notices';
 import { createClient, getClient } from '~/util/awclient';
 
-const i18n = { global: { mocks: { $t: (key: string) => key }, stubs: { icon: true } } };
+const globalOptions = (stubs = {}) => ({
+  plugins: [createBootstrap(), bootstrapComponents],
+  mocks: { $t: (key: string) => key },
+  stubs: { icon: true, teleport: true, ...stubs },
+});
 
 describe('notices store', () => {
   beforeEach(() => setActivePinia(createPinia()));
@@ -53,10 +57,7 @@ describe('NoticeBell', () => {
   beforeEach(() => setActivePinia(createPinia()));
 
   function mountBell() {
-    return mount(NoticeBell, {
-      ...i18n,
-      global: { plugins: [createBootstrap(), bootstrapComponents] },
-    });
+    return mount(NoticeBell, { global: globalOptions() });
   }
 
   test('shows no dot while nothing is waiting', () => {
@@ -79,10 +80,9 @@ describe('NoticeHost', () => {
 
   function mountHost() {
     return mount(NoticeHost, {
-      ...i18n,
       slots: { default: '<div data-testid="slotted">notice body</div>' },
       attachTo: document.body,
-      global: { plugins: [createBootstrap(), bootstrapComponents] },
+      global: globalOptions(),
     });
   }
 
@@ -125,11 +125,7 @@ describe('release notice in the host', () => {
     // This test drives visibility directly; release discovery is covered below.
     // Do not let the mounted network/settings workflow race those transitions.
     const wrapper = mount({ ...NewReleaseNotification, mounted: jest.fn() }, {
-      ...i18n,
-      global: {
-        plugins: [createBootstrap(), bootstrapComponents],
-        stubs: { icon: true, 'router-link': true },
-      },
+      global: globalOptions({ 'router-link': true }),
     } as any);
     const notices = useNoticesStore();
     const vm: any = wrapper.vm;
@@ -175,11 +171,7 @@ describe('release notice persistence', () => {
     const NewReleaseNotification = (await import('~/components/NewReleaseNotification.vue'))
       .default;
     const wrapper = mount(NewReleaseNotification, {
-      ...i18n,
-      global: {
-        plugins: [createBootstrap(), bootstrapComponents],
-        stubs: { icon: true, 'router-link': true },
-      },
+      global: globalOptions({ 'router-link': true }),
     } as any);
     await new Promise(resolve => setTimeout(resolve, 20));
     return { wrapper, update, settings };
@@ -321,8 +313,7 @@ describe('poll in the host', () => {
     const UserSatisfactionPoll = (await import('~/components/UserSatisfactionPoll.vue')).default;
     // Drive visibility directly; the settings/backoff workflow is covered in notificationPersistence.
     const wrapper = mount({ ...UserSatisfactionPoll, mounted: jest.fn() }, {
-      ...i18n,
-      global: { plugins: [createBootstrap(), bootstrapComponents], stubs: { icon: true } },
+      global: globalOptions(),
     } as any);
     const vm: any = wrapper.vm;
     vm.saveData = jest.fn().mockResolvedValue(true);

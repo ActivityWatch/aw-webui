@@ -22,7 +22,12 @@ describe('TimelineEventList', () => {
     mount(TimelineEventList, {
       props: { buckets },
       global: {
-        stubs: { 'b-button': { template: '<button @click="$emit(\'click\')"><slot /></button>' } },
+        stubs: {
+          'b-button': {
+            emits: ['click'],
+            template: '<button @click="$emit(\'click\')"><slot /></button>',
+          },
+        },
       },
     });
 

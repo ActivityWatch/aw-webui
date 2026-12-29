@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import bootstrapComponents from '~/plugins/bootstrap';
-import { createBootstrap, BModal } from 'bootstrap-vue-next';
+import { createBootstrap } from 'bootstrap-vue-next';
 import { createPinia, setActivePinia } from 'pinia';
 import CategorizationSettings from '~/views/settings/CategorizationSettings.vue';
 import CategoryEditModal from '~/components/CategoryEditModal.vue';
@@ -78,11 +78,8 @@ describe('CategorizationSettings save completion', () => {
           'color-picker': true,
           CategoryBuilder: true,
           // Keep the real modal and its OK handler, but render inside the wrapper
-          // rather than portalling to document.body and disable CSS transitions.
-          'b-modal': {
-            extends: BModal,
-            props: { static: { default: true }, noFade: { default: true } },
-          },
+          // rather than teleporting to document.body.
+          teleport: true,
         },
       },
     });

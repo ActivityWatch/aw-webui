@@ -24,9 +24,9 @@ function colorDot(color: string): HTMLElement {
       stubs: { icon: true },
     },
   });
-  // The color dot is the only `.ml-1` circle; the row's other circle is the
+  // The color dot is the only `.ms-1` circle; the row's other circle is the
   // tree bullet, which would satisfy a check over all icons on its own.
-  const dots = wrapper.findAll('icon-stub.ml-1[name="circle"]');
+  const dots = wrapper.findAll('icon-stub.ms-1[name="circle"]');
   expect(dots.length).toBe(1);
   return dots.at(0).element as HTMLElement;
 }
@@ -44,11 +44,13 @@ test('CategoryEditTree color dot still shows a valid color', () => {
   expect(dot.style.position).toBe('');
 });
 
-test('ColorPicker does not apply declarations smuggled in a color', () => {
+test('ColorPicker does not apply declarations smuggled in a color', async () => {
   const wrapper = shallowMount(ColorPicker, {
-    props: { value: injected },
+    props: { modelValue: injected },
     global: { mocks: { $t: (key: string) => key } },
   });
+  expect((wrapper.vm as any).colorValue).toBe(injected);
+  await wrapper.vm.$nextTick();
   const swatch = wrapper.find('.current-color').element as HTMLElement;
   expect(swatch.style.position).toBe('');
   expect(swatch.style.zIndex).toBe('');

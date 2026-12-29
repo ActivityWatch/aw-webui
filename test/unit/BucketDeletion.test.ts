@@ -70,13 +70,13 @@ function mountBucket() {
     props: { id: 'A' },
     global: {
       plugins: [createBootstrap(), bootstrapComponents],
-      mocks: { $aw, filter: v => String(v) },
+      mocks: { $aw },
       stubs: {
         'input-timeinterval': {
           name: 'TimeIntervalFixture',
           template: '<div />',
           mounted() {
-            this.$emit('input', range());
+            this.$emit('update:modelValue', range());
           },
         },
         'vis-timeline': {
@@ -303,7 +303,9 @@ describe('confirmed Bucket deletion', () => {
       jest.spyOn(console, 'warn').mockImplementation(jest.fn());
 
       const nextRange = ['new start', 'new end'].map(value => ({ format: () => value }));
-      wrapper.findComponent({ name: 'TimeIntervalFixture' }).vm.$emit('input', nextRange);
+      wrapper
+        .findComponent({ name: 'TimeIntervalFixture' })
+        .vm.$emit('update:modelValue', nextRange);
       await flush();
       expect(mockGetBucketWithEvents).toHaveBeenCalledWith({
         id: 'A',
@@ -341,7 +343,7 @@ describe('confirmed Bucket deletion', () => {
     });
     const deletion = editor.vm.delete_();
     mockGetBucketWithEvents.mockResolvedValue({ events: [event(12)] });
-    wrapper.findComponent({ name: 'TimeIntervalFixture' }).vm.$emit('input', range());
+    wrapper.findComponent({ name: 'TimeIntervalFixture' }).vm.$emit('update:modelValue', range());
     await flush();
     expectEvents(wrapper, [12]);
     expect(wrapper.vm.eventcount).toBe(2);

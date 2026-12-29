@@ -24,6 +24,7 @@ const stubs = Object.fromEntries(
     'b-dropdown-item',
     'b-dropdown-divider',
     'b-modal',
+    'b-popover',
     'b-button',
     'b-alert',
     'b-card-group',
@@ -62,7 +63,8 @@ describe('Raw Data exports, through one dialog', () => {
           $t: key => key,
           $aw: { req: { get, defaults: { baseURL: 'http://127.0.0.1:5600/api' } } },
         },
-        stubs: { ...stubs },
+        stubs,
+        renderStubDefaultSlot: true,
       },
     });
     await flushPromises();
@@ -76,13 +78,13 @@ describe('Raw Data exports, through one dialog', () => {
     wrapper.unmount();
   });
 
-  const dialog = () => wrapper.find('aw-export-dialog-stub');
+  const dialog = () => wrapper.findComponent('aw-export-dialog-stub');
   const paths = () => get.mock.calls.map(([path]) => path);
   const files = () => mockDownloadBlob.mock.calls.map(([name]) => name);
 
   test('a bucket menu has one export entry, which opens the dialog for that bucket', async () => {
     const entries = wrapper
-      .findAll('b-dropdown-item-stub')
+      .findAllComponents('b-dropdown-item-stub')
       .filter(e => e.text().includes('buckets.exportBucket'));
     expect(entries.length).toBe(1);
     expect(wrapper.html()).not.toContain('buckets.exportBucketJson');
@@ -95,7 +97,7 @@ describe('Raw Data exports, through one dialog', () => {
 
   test('"Export all buckets…" opens the same dialog, for all buckets', async () => {
     const button = wrapper
-      .findAll('b-button-stub')
+      .findAllComponents('b-button-stub')
       .filter(b => b.attributes('title') === 'buckets.exportAll');
     button.at(0).vm.$emit('click');
     await wrapper.vm.$nextTick();

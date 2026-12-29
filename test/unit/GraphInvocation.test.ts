@@ -52,7 +52,7 @@ const event = (name: string) => ({
 });
 
 describe('Graph Generate invocation ownership', () => {
-  const wrappers: Array<{ destroy: () => void }> = [];
+  const wrappers: Array<{ unmount: () => void }> = [];
 
   beforeEach(() => {
     mockCategoryStore.load.mockResolvedValue(undefined);
@@ -77,6 +77,7 @@ describe('Graph Generate invocation ownership', () => {
     getClient.mockReturnValue({ query });
     const wrapper: any = shallowMount(Graph, {
       global: {
+        renderStubDefaultSlot: true,
         plugins: [createBootstrap(), bootstrapComponents],
         stubs: {
           icon: true,

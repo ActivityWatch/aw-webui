@@ -1,6 +1,11 @@
 import { mount } from '@vue/test-utils';
 import CategoryTree from '~/visualizations/CategoryTree.vue';
 
+jest.mock('~/util/filters', () => ({
+  ...jest.requireActual('~/util/filters'),
+  friendlyduration: duration => `${duration}s`,
+}));
+
 const event = (name: string[], duration: number) => ({
   timestamp: '2026-01-01T00:00:00Z',
   duration,
@@ -14,8 +19,7 @@ describe('CategoryTree structural identity', () => {
     wrapper = mount(CategoryTree, {
       props: { events },
       global: {
-        mocks: { friendlyduration: duration => `${duration}s` },
-        stubs: { icon: true, 'b-checkbox': true },
+        stubs: { icon: true, 'b-form-checkbox': true },
       },
     });
     return wrapper;
@@ -108,8 +112,7 @@ describe('CategoryTree percentages', () => {
     const wrapper = mount(CategoryTree, {
       props: { events: [event(['Media'], 996), event(['Work'], 4)] },
       global: {
-        mocks: { friendlyduration: duration => `${duration}s` },
-        stubs: { icon: true, 'b-checkbox': true },
+        stubs: { icon: true, 'b-form-checkbox': true },
       },
     });
     wrapper.setData({ show_perc: true });

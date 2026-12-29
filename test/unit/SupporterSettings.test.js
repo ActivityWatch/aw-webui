@@ -1,6 +1,5 @@
 import { shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import { createI18n } from 'vue-i18n';
 import SupporterSettings from '~/views/settings/SupporterSettings.vue';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';

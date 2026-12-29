@@ -1,3 +1,4 @@
+import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 
 import ActivityComponent from '~/views/activity/Activity.vue';
@@ -32,7 +33,8 @@ function vmFor() {
 
 describe('Activity overlap priority controls', () => {
   test('reloads only when the host priority order actually changes', async () => {
-    const vm = new Vue({
+    const wrapper = mount({
+      render: () => null,
       data: vmFor,
       computed: {
         hostPriorityKey: Activity.computed.hostPriorityKey,
@@ -41,6 +43,7 @@ describe('Activity overlap priority controls', () => {
         hostPriorityKey: Activity.watch.hostPriorityKey,
       },
     });
+    const vm: any = wrapper.vm;
     try {
       const settings = vm.$data.settingsStore;
       const refresh = vm.$data.refresh;
@@ -63,7 +66,7 @@ describe('Activity overlap priority controls', () => {
       await nextTick();
       expect(refresh).toHaveBeenCalledTimes(1);
     } finally {
-      vm.$destroy();
+      wrapper.unmount();
     }
   });
 
@@ -187,7 +190,7 @@ describe('Activity overlap priority controls', () => {
         const saving = Activity.methods.moveHost.call(vm, 'phone', -1);
         await Promise.resolve();
         vm.priorityRefreshPending = true;
-        await Activity.beforeDestroy.call(vm);
+        await Activity.beforeUnmount.call(vm);
         settle();
         await saving;
         expect(vm.refresh).not.toHaveBeenCalled();
@@ -216,7 +219,7 @@ describe('Activity overlap priority controls', () => {
       const saving = Activity.methods.moveHost.call(vm, 'phone', -1);
       await Promise.resolve();
       expect(vm.settingsStore.multideviceHostOrder).not.toEqual(previous);
-      await Activity.beforeDestroy.call(vm);
+      await Activity.beforeUnmount.call(vm);
       rejectSave(new Error('request aborted'));
       await saving;
       expect(vm.settingsStore.multideviceHostOrder).toEqual(previous);
