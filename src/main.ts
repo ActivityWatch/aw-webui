@@ -46,6 +46,10 @@ Vue.component('notice-host', () => import('./components/NoticeHost.vue'));
 Vue.component('notice-bell', () => import('./components/NoticeBell.vue'));
 Vue.component('new-release-notification', () => import('./components/NewReleaseNotification.vue'));
 Vue.component('user-satisfaction-poll', () => import('./components/UserSatisfactionPoll.vue'));
+Vue.component(
+  'aw-uncategorized-notification',
+  () => import('./components/UncategorizedNotification.vue')
+);
 Vue.component('aw-query-options', () => import('./components/QueryOptions.vue'));
 Vue.component('aw-select-categories', () => import('./components/SelectCategories.vue'));
 Vue.component(

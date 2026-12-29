@@ -16,7 +16,7 @@
       p
         | {{ $t('ui.userPoll.positiveIntro') }}
       ul.small
-        li
+        li(v-if="!supporter")
           | #[a(:href="goUrl('inapp-poll')" target="_blank" data-testid="poll-support") {{ $t('ui.userPoll.supportLink') }}]
         li
           | {{ $t('ui.userPoll.tellFriends') }}
@@ -69,7 +69,7 @@ export default {
     };
   },
   computed: {
-    ...mapState(useSettingsStore, { data: 'userSatisfactionPollData' }),
+    ...mapState(useSettingsStore, { data: 'userSatisfactionPollData', supporter: 'supporter' }),
     ...mapState(useNoticesStore, { hostOpen: 'isOpen' }),
     hasNotice() {
       return this.isPollVisible || this.isPosFollowUpVisible || this.isNegFollowUpVisible;
