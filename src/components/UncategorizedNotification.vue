@@ -105,8 +105,9 @@ export default {
         // doesn't bring up other words. `stop` is exclusive.
         const tomorrow = moment(this.clockNow).startOf('day').add(1, 'day');
         const end = moment(timeperiodEnd(this.timeperiod));
-        // An exact interval can end in the middle of a day: include that day.
-        if (this.periodLength === 'interval' && end.isAfter(end.clone().startOf('day'))) {
+        // A period that ends past midnight (an exact interval, or a reporting
+        // day/week with a non-zero startOfDay) touches that final day: include it.
+        if (end.isAfter(end.clone().startOf('day'))) {
           end.startOf('day').add(1, 'day');
         }
         const stop = moment.min(end, tomorrow);

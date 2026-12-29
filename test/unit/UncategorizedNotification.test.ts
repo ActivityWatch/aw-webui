@@ -55,8 +55,14 @@ describe('UncategorizedNotification period wording', () => {
       return query;
     };
     const base = { builder: 'open', host: 'laptop' };
-    // A past week, a week that isn't over, and a year (cut to its last month)
+    // A past week (with 04:00 startOfDay, touching Dec 14 morning), a past week
+    // ending at midnight, a week that isn't over, and a year (cut to its last month)
     expect(link('2026-12-07T04:00:00', [1, 'week'])).toEqual({
+      ...base,
+      start: '2026-12-07',
+      stop: '2026-12-15',
+    });
+    expect(link('2026-12-07T00:00:00', [1, 'week'])).toEqual({
       ...base,
       start: '2026-12-07',
       stop: '2026-12-14',
