@@ -500,7 +500,9 @@ export const useActivityStore = defineStore('activity', {
               ...unfiltered,
               categories: useCategoryStore().classes_for_query,
               bid_browsers: this.buckets.browser,
-              bid_stopwatch: options.include_stopwatch ? this.buckets.stopwatch[0] : undefined,
+              // The Android total (query_android) has no stopwatch time either.
+              bid_stopwatch:
+                options.include_stopwatch && !mobile ? this.buckets.stopwatch[0] : undefined,
               ...(mobile
                 ? { bid_android: mobile, isIos: mobile.startsWith('aw-import-screentime') }
                 : { bid_window: this.buckets.window[0], bid_afk: this.buckets.afk[0] }),
@@ -1385,7 +1387,9 @@ export const useActivityStore = defineStore('activity', {
           id.startsWith('aw-import-screentime')
         );
         const iosOrAndroidBucket = iosBucketForCategory || this.buckets.android[0];
-        const isAndroid = iosOrAndroidBucket !== undefined;
+        // Desktop first, like the total (load) and ensure_period_category_history.
+        const hasDesktop = this.buckets.window.length > 0 && this.buckets.afk.length > 0;
+        const isAndroid = !hasDesktop && iosOrAndroidBucket !== undefined;
         // ScreenTime (iOS) buckets carry a "title" key; aw-watcher-android buckets do not.
         // Pass isIos so canonicalEvents uses the correct merge keys and titles are preserved.
         const isIosForCategory = !!iosBucketForCategory;
@@ -1396,8 +1400,9 @@ export const useActivityStore = defineStore('activity', {
           ? queries.categoryQuery(multideviceParams)
           : queries.categoryQuery({
               bid_browsers: this.buckets.browser,
+              // The Android total (query_android) has no stopwatch time either.
               bid_stopwatch:
-                include_stopwatch && this.buckets.stopwatch.length > 0
+                include_stopwatch && !isAndroid && this.buckets.stopwatch.length > 0
                   ? this.buckets.stopwatch[0]
                   : undefined,
               categories,
