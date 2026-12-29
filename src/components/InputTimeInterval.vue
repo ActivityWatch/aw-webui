@@ -37,7 +37,7 @@ div
               v-model="duration"
               @change="applyLastDuration"
             ).d-none
-            label(:for="'duration-' + $.uid + '-dur' + idx" v-html="dur.label").btn.btn-light.btn-sm
+            label(:for="'duration-' + $.uid + '-dur' + idx" v-html="dur.label").btn.btn-light.btn-sm.mb-2
       div.d-flex.flex-wrap.align-items-center(v-else)
         input-date-range(
           v-model:start="start", v-model:end="end",
