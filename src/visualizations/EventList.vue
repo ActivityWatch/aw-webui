@@ -155,6 +155,7 @@ export default {
       type: Boolean,
     },
   },
+  emits: ['deleted', 'save'],
   data: function () {
     return {
       editorOpen: false,

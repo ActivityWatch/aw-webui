@@ -42,5 +42,6 @@ export default {
     // The Timeline needs a start; an export may leave it open.
     clearableStart: { type: Boolean, default: false },
   },
+  emits: ['update:end', 'update:endTime', 'update:start', 'update:startTime'],
 };
 </script>

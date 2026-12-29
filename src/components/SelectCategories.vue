@@ -49,6 +49,7 @@ export default defineComponent({
       default: false,
     },
   },
+  emits: ['update:modelValue'],
   computed: {
     // Bootstrap tags require strings; serialize paths, never their display labels.
     selectedTags: {

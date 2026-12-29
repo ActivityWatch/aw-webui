@@ -164,6 +164,7 @@ export default {
     // if real categories live under its name.
     isDraft: { type: Boolean, default: false },
   },
+  emits: ['hidden', 'ok'],
   data: function () {
     return {
       categoryStore: useCategoryStore(),

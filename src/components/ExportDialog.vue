@@ -35,6 +35,7 @@ export default {
     initialFromTime: { type: String, default: '' },
     initialToTime: { type: String, default: '' },
   },
+  emits: ['close', 'export'],
   data() {
     return { from: '', to: '', fromTime: '', toTime: '', format: 'json' };
   },

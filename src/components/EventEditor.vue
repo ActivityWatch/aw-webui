@@ -101,7 +101,7 @@ export default {
     open: { type: Boolean, default: false },
     editableTags: { type: Boolean, default: false },
   },
-  emits: ['save', 'delete', 'close', 'update:open'],
+  emits: ['save', 'delete', 'saved', 'deleted', 'close', 'update:open'],
   data() {
     return {
       editedEvent: null,

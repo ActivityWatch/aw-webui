@@ -26,6 +26,7 @@ export default defineComponent({
       type: Object,
     },
   },
+  emits: ['update:modelValue'],
   data() {
     return {
       bucketsStore: useBucketsStore(),

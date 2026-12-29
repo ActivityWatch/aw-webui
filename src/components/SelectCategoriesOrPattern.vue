@@ -26,6 +26,7 @@ export default defineComponent({
       default: () => [],
     },
   },
+  emits: ['update:mode', 'update:modelValue'],
   data() {
     return {
       mode: 'categories',

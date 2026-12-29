@@ -169,6 +169,7 @@ export default {
     editable: { type: Boolean, default: true },
     disabled: { type: Boolean, default: false },
   },
+  emits: ['onRemove', 'onTypeChange', 'onWidthChange'],
   data: function () {
     return {
       activityStore: useActivityStore(),

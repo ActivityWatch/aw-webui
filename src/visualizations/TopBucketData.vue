@@ -89,6 +89,7 @@ export default {
     initialCustomField: { type: String, default: '' },
     disabled: { type: Boolean, default: false },
   },
+  emits: ['update-props'],
   data() {
     return {
       bucketsStore: useBucketsStore(),

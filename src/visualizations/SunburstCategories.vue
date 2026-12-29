@@ -97,10 +97,8 @@ const LABEL_OVERFLOW = 45;
 const ZOOM_DURATION = 750;
 
 function nodeKey(d): string {
-  return d
-    .ancestors()
-    .map(n => n.data.name)
-    .join(SEP);
+  // Not joined with a separator: a category name can contain any character.
+  return JSON.stringify(d.ancestors().map(n => n.data.name));
 }
 
 export default {

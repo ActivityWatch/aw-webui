@@ -40,6 +40,7 @@ export default {
     picker: Compact,
   },
   props: { modelValue: { type: String, default: '#000000' } },
+  emits: ['update:modelValue'],
   data() {
     return {
       colors: {

@@ -167,6 +167,7 @@ export default {
     updateTimelineWindow: { type: Boolean },
     groupGranularity: { type: Number, default: 0 },
   },
+  emits: ['event-saved'],
   data() {
     return {
       editorOpen: false,
