@@ -503,8 +503,21 @@ describe('a rule matches a title that looks the same, however its accents are st
     }
   });
 
-  test('a different letter still does not match', () => {
-    const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex: 'データ' } }];
-    expect(classes.matchString('テータ'.normalize('NFD'), cats)).toBeNull();
+  // Without composing, `cafe` finds a decomposed "café"; with the marks dropped, `café` finds "cafe".
+  const different = [
+    ['テ', 'データ'],
+    ['cafe', 'café'],
+    ['データ', 'テータ'],
+    ['café', 'cafe'],
+  ];
+  const differentCases = different.flatMap(([pattern, title]) =>
+    forms.map(([rule, form]) => [pattern.normalize(rule), title.normalize(form)])
+  );
+
+  test.each(differentCases)('a letter with a mark is another letter: %s, %s', (regex, title) => {
+    const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex } }];
+    const event = { timestamp: '2026-01-01', duration: 1, data: { app: 'Excel', title } };
+    expect(classes.matchString(title, cats)).toBeNull();
+    expect(classes.classifyEvents([event], cats)[0].data.$category).toEqual(['Uncategorized']);
   });
 });

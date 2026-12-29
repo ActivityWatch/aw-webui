@@ -993,6 +993,9 @@ export function matchString(
     categories = loadClasses();
   }
 
+  // Composed once here, not again for every rule (see matchesValue).
+  const text = typeof str === 'string' ? str.normalize('NFC') : null;
+
   // Find the matching category.
   // If several categories match, explicit priority wins; otherwise depth wins.
   const matchingCats = categories.filter(hasMatchableRegex).filter(category => {
@@ -1004,7 +1007,7 @@ export function matchString(
     if (event && selectKeys) {
       return selectKeys.some(key => matchesValue(re, event.data[key]));
     }
-    return matchesValue(re, str);
+    return text !== null && re.test(text);
   });
   if (matchingCats.length > 0) {
     return pickHighestRanked(matchingCats);
