@@ -29,6 +29,8 @@ export default {
     pauseLogging: 'Pause web and media logging',
     resumeLogging: 'Resume web and media logging',
     app: 'App',
+    thisPhone: 'This phone',
+    logWebAndMedia: 'Log web and media',
   },
   footer: {
     madeWith: 'Made with',

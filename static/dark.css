@@ -63,10 +63,30 @@ hr {
 
 /* Phone navigation drawer: b-sidebar renders .bg-white/.text-dark, which
    would leave the light nav-link color above on a white panel. */
+.aw-navbar .phone-mark,
+.aw-nav-drawer .phone-mark {
+  color: #e9ebf0;
+}
+.aw-navbar .aw-clock-face,
+.aw-nav-drawer .aw-clock-face {
+  fill: #4a5260;
+  stroke: #4a5260;
+}
+
 .aw-nav-drawer .b-sidebar {
+  --phone-text: #e9ebf0;
+  --phone-muted: #9aa3b2;
+  --phone-line: rgba(233, 235, 240, 0.12);
+  --phone-selected: rgba(90, 165, 255, 0.17);
+  --phone-accent: #8cc0ff;
   background-color: #1a1d24 !important;
   border-color: #282c32 !important;
   color: #e9ebf0 !important;
+}
+
+.aw-nav-drawer .phone-row.selected,
+.aw-nav-drawer .phone-row.parent {
+  color: var(--phone-accent) !important;
 }
 
 .aw-nav-drawer .b-sidebar-header,

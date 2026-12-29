@@ -15,6 +15,7 @@ export const NATIVE_MENU_ACTIONS = [
   // The app reports whichever of the two applies.
   { id: 'pause-logging', label: 'nav.pauseLogging', icon: 'pause' },
   { id: 'resume-logging', label: 'nav.resumeLogging', icon: 'play' },
+  { id: 'report-bug', label: 'footer.reportBug', icon: 'bug' },
 ];
 
 const KNOWN_ACTIONS = NATIVE_MENU_ACTIONS.map(a => a.id);
@@ -26,8 +27,9 @@ interface InjectedBridge {
 }
 
 export interface NativeBridgeHandlers {
-  onCapabilities(actions: string[]): void;
+  onCapabilities(actions: string[], hostname?: string): void;
   onCloseMenu(): void;
+  onOpenMenu(): void;
 }
 
 export interface NativeBridge {
@@ -60,14 +62,19 @@ export function connectNativeBridge(handlers: NativeBridgeHandlers): NativeBridg
     }
     if (message?.type === 'capabilities' && message.version === NATIVE_BRIDGE_VERSION) {
       const actions = Array.isArray(message.actions) ? message.actions : [];
-      handlers.onCapabilities(actions.filter(a => KNOWN_ACTIONS.includes(a)));
+      handlers.onCapabilities(
+        actions.filter(a => KNOWN_ACTIONS.includes(a)),
+        typeof message.hostname === 'string' ? message.hostname : undefined
+      );
+    } else if (message?.type === 'open-menu' && message.version === NATIVE_BRIDGE_VERSION) {
+      handlers.onOpenMenu();
     } else if (message?.type === 'close-menu') {
       handlers.onCloseMenu();
     }
   };
 
   bridge.addEventListener('message', listener);
-  send({ type: 'hello' });
+  send({ type: 'hello', features: ['open-menu'] });
 
   return {
     runAction: (id: string) => {

@@ -137,7 +137,7 @@ describe('Header phone navigation drawer', () => {
     wrapper.destroy();
   });
 
-  test('the drawer lists the same entries as the desktop navbar', () => {
+  test('the drawer lists the same entries as the desktop navbar', async () => {
     const wrapper = shallowMount(Header, {
       mocks: { $isAndroid: false, $t: key => key },
       stubs: {
@@ -154,6 +154,7 @@ describe('Header phone navigation drawer', () => {
         icon: true,
       },
     });
+    await wrapper.find('[data-testid="phone-tools-toggle"]').trigger('click');
     const desktopText = wrapper.find('#nav-collapse').text();
     const drawerText = wrapper.find('#nav-drawer').text();
     for (const key of [
@@ -296,7 +297,7 @@ describe('Header native Android actions', () => {
     await wrapper.setData({ drawerOpen: true });
     await flushPromises();
 
-    expect(bridge.sent[0]).toEqual({ type: 'hello' });
+    expect(bridge.sent[0]).toEqual({ type: 'hello', features: ['open-menu'] });
     expect(wrapper.findAll('[data-testid*="native-"]')).toHaveLength(0);
     wrapper.destroy();
   });
@@ -390,6 +391,34 @@ describe('Header native Android actions', () => {
     wrapper.destroy();
   });
 
+  test('advertises web menu support and accepts the native edge-swipe request', async () => {
+    installBridge({ actions: ['sync-settings'] });
+    const wrapper = mountWithDrawer();
+    await flushPromises();
+    expect(bridge.sent[0]).toEqual({ type: 'hello', features: ['open-menu'] });
+    bridge.emit(JSON.stringify({ type: 'open-menu', version: 1 }));
+    await flushPromises();
+    expect((wrapper.vm as any).drawerOpen).toBe(true);
+    expect(bridge.sent).toContainEqual({ type: 'menu', open: true });
+    wrapper.destroy();
+  });
+
+  test('logging Cancel keeps the menu open and waits for the app state', async () => {
+    installBridge({ actions: ['pause-logging'] });
+    const wrapper = mountWithDrawer();
+    await wrapper.setData({ drawerOpen: true });
+    await wrapper.find('[data-testid="navbar-native-pause-logging"]').trigger('click');
+    await flushPromises();
+    expect(bridge.sent).toContainEqual({ type: 'action', action: 'pause-logging' });
+    expect((wrapper.vm as any).drawerOpen).toBe(true);
+    // Cancel reports the unchanged capabilities; do not optimistically flip.
+    bridge.emit(JSON.stringify({ type: 'capabilities', version: 1, actions: ['pause-logging'] }));
+    await flushPromises();
+    expect((wrapper.vm as any).nativeActions).toContain('pause-logging');
+    expect((wrapper.vm as any).drawerOpen).toBe(true);
+    wrapper.destroy();
+  });
+
   test('reports drawer state and closes on a native close-menu request', async () => {
     installBridge({ actions: ['sync-settings'] });
     const wrapper = mountWithDrawer();
@@ -414,5 +443,107 @@ describe('Header native Android actions', () => {
 
     wrapper.destroy();
     expect(bridge.removeEventListener).toHaveBeenCalled();
+  });
+});
+
+describe('Header draft B rows', () => {
+  const views = [
+    { hostname: 'phone', name: 'phone (Android)', type: 'android', pathUrl: '/activity/phone' },
+    {
+      hostname: 'laptop',
+      name: 'A very long laptop name',
+      type: 'default',
+      pathUrl: '/activity/laptop',
+    },
+  ];
+  beforeEach(async () => {
+    setActivePinia(createPinia());
+    const { useSettingsStore } = await import('~/stores/settings');
+    useSettingsStore().devmode = false;
+  });
+
+  async function drawer(path = '/activity/phone/day/2026-12-29') {
+    const wrapper = shallowMount(Header, {
+      mocks: { $isAndroid: false, $t: key => key, $route: { path } },
+      stubs: {
+        'notice-bell': true,
+        'b-navbar': passthroughStub,
+        'b-navbar-nav': passthroughStub,
+        'b-collapse': passthroughStub,
+        'b-sidebar': passthroughStub,
+        'b-nav-item': passthroughStub,
+        'b-nav-item-dropdown': passthroughStub,
+        'b-dropdown-item': passthroughStub,
+        'b-navbar-brand': true,
+        'b-navbar-toggle': true,
+        icon: true,
+      },
+    });
+    await flushPromises();
+    await wrapper.setData({ activityViews: views });
+    return wrapper;
+  }
+
+  test('selected Activity moves to the device when expanded', async () => {
+    const wrapper = await drawer();
+    const parent = wrapper.find('[data-testid="phone-activity-toggle"]');
+    expect(parent.classes()).toContain('selected');
+    await parent.trigger('click');
+    expect(parent.classes()).not.toContain('selected');
+    expect(parent.attributes('aria-expanded')).toBe('true');
+    const devices = wrapper.findAll('[data-testid="phone-device"]');
+    expect(devices.at(0).classes()).toContain('selected');
+    expect(devices.at(1).classes()).not.toContain('selected');
+    wrapper.destroy();
+  });
+
+  test('a single device is a plain Activity link', async () => {
+    const wrapper = await drawer();
+    await wrapper.setData({ activityViews: views.slice(0, 1) });
+    expect(wrapper.find('[data-testid="phone-activity-toggle"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="phone-activity-link"]').attributes('to')).toBe(
+      '/activity/phone'
+    );
+    wrapper.destroy();
+  });
+
+  test('This phone requires the hostname reported by the native app', async () => {
+    const wrapper = await drawer();
+    await wrapper.find('[data-testid="phone-activity-toggle"]').trigger('click');
+    expect(wrapper.find('[data-testid="phone-menu"]').text()).not.toContain('nav.thisPhone');
+    await wrapper.setData({ nativeHostname: 'phone' });
+    expect(wrapper.findAll('[data-testid="phone-device"]').at(0).text()).toBe('nav.thisPhone');
+    expect(wrapper.findAll('[data-testid="phone-device"]').at(1).text()).toBe(views[1].name);
+    wrapper.destroy();
+  });
+
+  test('the logging switch follows capabilities and is not optimistically toggled', async () => {
+    const wrapper = await drawer();
+    expect(wrapper.find('[data-testid="phone-logging"]').exists()).toBe(false);
+    await wrapper.setData({ nativeActions: ['pause-logging'], drawerOpen: true });
+    const toggle = wrapper.find('[data-testid="phone-logging"]');
+    expect(toggle.attributes('aria-checked')).toBe('true');
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-checked')).toBe('true');
+    expect((wrapper.vm as any).drawerOpen).toBe(true);
+    await wrapper.setData({ nativeActions: ['resume-logging'] });
+    expect(toggle.attributes('aria-checked')).toBe('false');
+    wrapper.destroy();
+  });
+
+  test('browser menu omits native footer and preserves developer tools', async () => {
+    const wrapper = await drawer('/query');
+    expect(wrapper.find('.phone-footer').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="phone-tools-toggle"]').classes()).toContain('selected');
+    await wrapper.find('[data-testid="phone-tools-toggle"]').trigger('click');
+    expect(wrapper.find('[data-testid="phone-tool-query"]').classes()).toContain('selected');
+    expect(wrapper.find('[data-testid="phone-tool-trends"]').exists()).toBe(false);
+
+    const { useSettingsStore } = await import('~/stores/settings');
+    useSettingsStore().devmode = true;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="phone-tool-trends"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="phone-tool-graph"]').exists()).toBe(true);
+    wrapper.destroy();
   });
 });
