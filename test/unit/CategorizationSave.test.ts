@@ -1,6 +1,7 @@
-import { createLocalVue, mount } from '@vue/test-utils';
-import BootstrapVue, { BModal } from 'bootstrap-vue';
-import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
+import { mount } from '@vue/test-utils';
+import bootstrapComponents from '~/plugins/bootstrap';
+import { createBootstrap } from 'bootstrap-vue-next';
+import { createPinia, setActivePinia } from 'pinia';
 import CategorizationSettings from '~/views/settings/CategorizationSettings.vue';
 import CategoryEditModal from '~/components/CategoryEditModal.vue';
 import CategoryEditTree from '~/components/CategoryEditTree.vue';
@@ -37,7 +38,7 @@ describe('CategorizationSettings save completion', () => {
   let requests: ReturnType<typeof deferred>[];
 
   const buttonsNamed = (name: string) =>
-    wrapper.findAll('button').wrappers.filter(button => button.text().trim() === name);
+    wrapper.findAll('button').filter(button => button.text().trim() === name);
   // The permanent Save is last; the warning also contains a Save while dirty.
   const saveButton = () => buttonsNamed('common.save').slice(-1)[0];
   const warning = () => wrapper.find('.alert-warning');
@@ -53,9 +54,6 @@ describe('CategorizationSettings save completion', () => {
   };
 
   beforeEach(async () => {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.use(PiniaVuePlugin);
     const pinia = createPinia();
     setActivePinia(pinia);
     // mounted() loads through the real loadCategories helper, without a server.
@@ -72,18 +70,16 @@ describe('CategorizationSettings save completion', () => {
       return request.promise;
     });
     wrapper = mount(CategorizationSettings, {
-      localVue,
-      pinia,
-      mocks: { $t: key => key, $route: { query: {} } },
-      stubs: {
-        icon: { props: ['name'], template: '<span :data-icon="name" />' },
-        'color-picker': true,
-        CategoryBuilder: true,
-        // Keep the real modal and its OK handler, but render inside the wrapper
-        // rather than portalling to document.body and disable CSS transitions.
-        'b-modal': {
-          extends: BModal,
-          props: { static: { default: true }, noFade: { default: true } },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, pinia],
+        mocks: { $t: key => key, $route: { query: {} } },
+        stubs: {
+          icon: { props: ['name'], template: '<span :data-icon="name" />' },
+          'color-picker': true,
+          CategoryBuilder: true,
+          // Keep the real modal and its OK handler, but render inside the wrapper
+          // rather than teleporting to document.body.
+          teleport: true,
         },
       },
     });
@@ -92,7 +88,7 @@ describe('CategorizationSettings save completion', () => {
   });
 
   afterEach(() => {
-    wrapper?.destroy();
+    wrapper?.unmount();
     jest.restoreAllMocks();
   });
 
@@ -152,18 +148,16 @@ describe('CategorizationSettings save completion', () => {
     // Edit the existing Work category through its tree button and real modal.
     const tree = wrapper
       .findAllComponents(CategoryEditTree)
-      .wrappers.find(component => component.text().includes('Work'));
-    const edit = tree
-      .findAll('button')
-      .wrappers.find(button => button.find('[data-icon="edit"]').exists());
+      .find(component => component.text().includes('Work'));
+    const edit = tree.findAll('button').find(button => button.find('[data-icon="edit"]').exists());
     await edit.trigger('click');
     await flushUi();
     const modal = tree.findComponent(CategoryEditModal);
     const nameGroup = modal
       .findAllComponents({ name: 'BInputGroup' })
-      .wrappers.find(group => group.text().includes('ui.categoryEditor.name'));
+      .find(group => group.text().includes('ui.categoryEditor.name'));
     await nameGroup.find('input').setValue('Focused work');
-    const ok = modal.findAll('button').wrappers.find(button => button.text().trim() === 'OK');
+    const ok = modal.findAll('button').find(button => button.text().trim() === 'OK');
     expect((ok.element as HTMLButtonElement).disabled).toBe(false);
     await ok.trigger('click');
     await flushUi();

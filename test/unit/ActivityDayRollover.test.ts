@@ -1,5 +1,6 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import { createPinia, setActivePinia } from 'pinia';
 import ActivityComponent from '~/views/activity/Activity.vue';
 import { useSettingsStore } from '~/stores/settings';
@@ -8,27 +9,33 @@ const Activity: any = ActivityComponent;
 let wrapper;
 
 function mountActivity(date = '2026-12-03') {
-  const localVue = createLocalVue();
-  localVue.use(BootstrapVue);
-  localVue.filter('friendlyduration', value => value);
-  localVue.filter('friendlyperiod', value => value.start);
   wrapper = shallowMount(
-    { ...Activity, mounted: [], watch: {} },
     {
-      localVue,
-      propsData: { host: 'test', periodLength: 'day', date },
-      stubs: ['router-view', 'aw-devonly', 'aw-periodusage', 'icon'],
-      mocks: {
-        $route: { params: {}, query: {}, meta: { subview: 'view' } },
-        $router: { push: jest.fn() },
-      },
+      ...Activity,
+      mounted: () => undefined,
+      watch: {},
       computed: {
+        ...Activity.computed,
         activityDiagnostic: () => null,
         isMultidevice: () => false,
         views: () => [],
         buckets: () => [],
         hosts: () => [],
         periodusage: () => [],
+      },
+    },
+    {
+      props: { host: 'test', periodLength: 'day', date },
+      global: {
+        renderStubDefaultSlot: true,
+        plugins: [createBootstrap(), bootstrapComponents],
+        mocks: {
+          $route: { params: {}, query: {}, meta: { subview: 'view' } },
+          $router: { push: jest.fn() },
+          friendlyduration: value => value,
+          friendlyperiod: value => value.start,
+        },
+        stubs: { 'router-view': true, 'aw-devonly': true, 'aw-periodusage': true, icon: true },
       },
     }
   );
@@ -43,7 +50,7 @@ function flushPromises() {
 }
 
 function nextButton() {
-  return wrapper.findAll('b-input-group-append-stub b-button-stub').at(0);
+  return wrapper.findComponent('b-button-stub[title="Next day"]');
 }
 
 beforeEach(() => {
@@ -53,7 +60,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (wrapper) wrapper.destroy();
+  if (wrapper) wrapper.unmount();
   wrapper = undefined;
   jest.restoreAllMocks();
   jest.useRealTimers();
@@ -63,7 +70,7 @@ test('enables Next after midnight without a reload, keeping the selected day', a
   const vm = mountActivity();
   expect(vm.todayDate).toBe('2026-12-03');
   expect(vm.nextDisabled).toBe(true);
-  expect(nextButton().attributes('disabled')).toBe('true');
+  expect(nextButton().props('disabled')).toBe(true);
 
   jest.advanceTimersByTime(60000);
   await vm.$nextTick();
@@ -71,7 +78,7 @@ test('enables Next after midnight without a reload, keeping the selected day', a
   expect(vm.todayDate).toBe('2026-12-04');
   expect(vm._date).toBe('2026-12-03');
   expect(vm.nextDisabled).toBe(false);
-  expect(nextButton().attributes('disabled')).toBeUndefined();
+  expect(nextButton().props('disabled')).toBe(false);
   expect(wrapper.findComponent({ name: 'input-date' }).props('max')).toBe('2026-12-04');
   await wrapper.setProps({ date: '2026-12-04' });
   expect(vm.nextDisabled).toBe(true);
@@ -165,7 +172,7 @@ test.each(['day', 'week', 'month', 'year', 'last7d', 'last30d'])(
 test('stops the clock and removes resume listeners when leaving Activity', () => {
   const vm = mountActivity();
   const now = vm.navigationNow;
-  wrapper.destroy();
+  wrapper.unmount();
   wrapper = undefined;
   jest.advanceTimersByTime(60000);
   window.dispatchEvent(new Event('focus'));
@@ -246,7 +253,7 @@ describe.each([
       expect(vm.todayDate).toBe('2026-12-04');
       expect(load).toHaveBeenCalledTimes(1);
       // The one load already covers the new reporting day.
-      const { timeperiod } = load.mock.calls[0][0];
+      const { timeperiod } = load.mock.calls[0][0] as any;
       expect(timeperiod.start).toContain(`2026-12-01T${offset}`);
       expect(timeperiod.length).toEqual([4, 'days']);
     }

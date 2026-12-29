@@ -418,6 +418,7 @@ export default {
     importBuckets: '导入存储桶',
     importPlaceholder: '在此选择或拖放文件...',
     importDrop: '在此拖放文件...',
+    importBrowse: '浏览',
     importHelp: '有效的导入文件是从单个或多个存储桶导出的 JSON 文件。',
     exportBuckets: '导出存储桶',
     exportAllJson: '导出所有存储桶为 JSON',

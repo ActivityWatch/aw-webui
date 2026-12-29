@@ -1,7 +1,7 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import { createTestingPinia } from '@pinia/testing';
-import { PiniaVuePlugin } from 'pinia';
 import Theme from '~/views/settings/Theme.vue';
 import LanguageSettings from '~/views/settings/LanguageSettings.vue';
 import DaystartSettings from '~/views/settings/DaystartSettings.vue';
@@ -13,10 +13,6 @@ import UncategorizedHintSettings from '~/views/settings/UncategorizedHintSetting
 import TimelineDurationSettings from '~/views/settings/TimelineDurationSettings.vue';
 import LandingPageSettings from '~/views/settings/LandingPageSettings.vue';
 import { useSettingsStore } from '~/stores/settings';
-
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-localVue.use(BootstrapVue);
 
 // ActivityWatch/aw-webui#1415: these auto-save controls called update() without
 // handling a rejection, so a failed save looked saved until reload.
@@ -70,9 +66,10 @@ describe.each(cases)('%s save error', (_name, component, change) => {
     const settings: any = useSettingsStore();
     settings.$patch({ _loaded: true, theme: 'auto', locale: 'en', startOfDay: '04:00' });
     const wrapper: any = shallowMount(component, {
-      localVue,
-      pinia,
-      mocks: { $t: (key: string, args?: any) => (args ? `${key} ${args.error}` : key) },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, pinia],
+        mocks: { $t: (key: string, args?: any) => (args ? `${key} ${args.error}` : key) },
+      },
     });
     return { wrapper, settings };
   }
@@ -92,7 +89,7 @@ describe.each(cases)('%s save error', (_name, component, change) => {
     const errorAlert = wrapper.find('[role="alert"]');
     expect(errorAlert.exists()).toBe(true);
     expect(errorAlert.text()).toContain('offline');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a later successful update clears the error', async () => {
@@ -106,7 +103,7 @@ describe.each(cases)('%s save error', (_name, component, change) => {
     await flush(wrapper);
 
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a stale rejection does not override a newer successful save', async () => {
@@ -126,7 +123,7 @@ describe.each(cases)('%s save error', (_name, component, change) => {
     await flush(wrapper);
 
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -138,9 +135,10 @@ describe('DaystartSettings independent controls', () => {
     const settings: any = useSettingsStore();
     settings.$patch({ _loaded: true, startOfDay: '04:00' });
     const wrapper: any = shallowMount(DaystartSettings, {
-      localVue,
-      pinia,
-      mocks: { $t: (key: string, args?: any) => (args ? `${key} ${args.error}` : key) },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, pinia],
+        mocks: { $t: (key: string, args?: any) => (args ? `${key} ${args.error}` : key) },
+      },
     });
     let rejectDay: (error: Error) => void;
     settings.update.mockReturnValueOnce(
@@ -160,6 +158,6 @@ describe('DaystartSettings independent controls', () => {
     const errorAlert = wrapper.find('[role="alert"]');
     expect(errorAlert.exists()).toBe(true);
     expect(errorAlert.text()).toContain('day failed');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

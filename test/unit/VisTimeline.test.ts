@@ -13,6 +13,8 @@
 import VisTimelineComponent from '~/visualizations/VisTimeline.vue';
 import EventEditorComponent from '~/components/EventEditor.vue';
 import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
+import { flushPromises, mount } from '@vue/test-utils';
+import { Timeline } from 'vis-timeline/esnext';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
@@ -71,8 +73,11 @@ describe('timeline event editing (#984)', () => {
     );
 
     expect(replaceEvent).toHaveBeenCalledWith('aw-watcher-window_test', editedEvent);
-    expect(emit).toHaveBeenNthCalledWith(1, 'save', editedEvent);
-    expect(emit).toHaveBeenNthCalledWith(2, 'saved', editedEvent, 'aw-watcher-window_test');
+    // Closing the editor (update:open) is reported separately.
+    expect(emit.mock.calls.filter(([name]) => name !== 'update:open')).toEqual([
+      ['save', editedEvent],
+      ['saved', editedEvent, 'aw-watcher-window_test'],
+    ]);
   });
 
   test.each([
@@ -124,7 +129,10 @@ describe('timeline event editing (#984)', () => {
 
     expect(snapshot.timestamp.valueOf()).toBe(Date.parse('2026-10-16T10:00:00Z'));
     expect(snapshot.data.nested.value).toBe('original');
-    expect(emit.mock.calls).toEqual([['saved', snapshot, 'aw-stopwatch_test']]);
+    // Closing the editor (update:open) is reported separately.
+    expect(emit.mock.calls.filter(([name]) => name !== 'update:open')).toEqual([
+      ['saved', snapshot, 'aw-stopwatch_test'],
+    ]);
   });
 
   test('does not report a saved event when the server rejects the update', async () => {
@@ -172,9 +180,6 @@ describe('timeline event editing (#984)', () => {
       eventOverrides: {},
       pendingWindowRestore: null,
       timeline: null,
-      $set: jest.fn((target, key, value) => {
-        target[key] = value;
-      }),
       $emit: emit,
       update: jest.fn(),
     };
@@ -323,27 +328,26 @@ describe('timeline teardown', () => {
       timeline: { destroy },
       onHorizontalWheel: jest.fn(),
     };
-    VisTimeline.beforeDestroy.call(vm);
+    VisTimeline.beforeUnmount.call(vm);
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(vm.timeline).toBeNull();
     expect(el.removeEventListener).toHaveBeenCalledWith('wheel', vm.onHorizontalWheel, {
       capture: true,
     });
-    VisTimeline.beforeDestroy.call(vm);
+    VisTimeline.beforeUnmount.call(vm);
     expect(destroy).toHaveBeenCalledTimes(1);
   });
 
-  test('does not create an instance after destruction while nextTick is pending', () => {
-    let mount;
-    const vm = {
-      $nextTick: callback => {
-        mount = callback;
-      },
-      _isDestroyed: false,
-    };
-    VisTimeline.mounted.call(vm);
-    vm._isDestroyed = true;
-    expect(() => mount()).not.toThrow();
+  test('does not create an instance after destruction while nextTick is pending', async () => {
+    const { i18n } = require('~/i18n');
+    (Timeline as jest.Mock).mockClear();
+    const wrapper = mount(VisTimeline, {
+      props: { buckets: [] },
+      global: { plugins: [createPinia(), i18n] },
+    });
+    wrapper.unmount();
+    await flushPromises();
+    expect(Timeline).not.toHaveBeenCalled();
   });
 });
 
@@ -1001,7 +1005,7 @@ describe('host row labels', () => {
 // Labels are presentation, never event or color identities.
 test('locale changes refresh real DataSet labels without resetting IDs, colors or viewport', () => {
   const { i18n } = require('~/i18n');
-  const original = i18n.getLocaleMessage('de');
+  const original = i18n.global.getLocaleMessage('de');
   setAppLocale('en');
   const vm = { ...VisTimeline.data(), ...VisTimeline.methods };
   VisTimeline.created.call(vm);
@@ -1027,7 +1031,7 @@ test('locale changes refresh real DataSet labels without resetting IDs, colors o
     expect(before.content).toBe('Active');
     vm.timeline.getWindow = () => ({ start: new Date(start), end: new Date(start + 20000) });
     vm.timeline.setWindow.mockClear();
-    i18n.mergeLocaleMessage('de', { common: { active: 'Aktiv' } });
+    i18n.global.mergeLocaleMessage('de', { common: { active: 'Aktiv' } });
     setAppLocale('de');
     VisTimeline.watch['$i18n.locale'].call(vm);
     expect(vm.itemData.get(id).content).toBe('Aktiv');
@@ -1036,7 +1040,7 @@ test('locale changes refresh real DataSet labels without resetting IDs, colors o
     expect(vm.timeline.setWindow).not.toHaveBeenCalled();
     expect(event.data.status).toBe('not-afk');
   } finally {
-    i18n.setLocaleMessage('de', original);
+    i18n.global.setLocaleMessage('de', original);
     setAppLocale('en');
   }
 });

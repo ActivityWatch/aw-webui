@@ -400,6 +400,7 @@ export default {
     importBuckets: '匯入資料桶',
     importPlaceholder: '選擇檔案或拖曳至此…',
     importDrop: '將檔案拖放至此…',
+    importBrowse: '瀏覽',
     importHelp:
       '有效的匯入檔案為單一或多個資料桶匯出的 JSON 檔案。若已有相同名稱的資料桶，匯入將會失敗。',
     exportBuckets: '匯出資料桶',

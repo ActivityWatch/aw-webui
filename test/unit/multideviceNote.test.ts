@@ -1,5 +1,6 @@
-import { createLocalVue, mount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { mount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import { createPinia, setActivePinia } from 'pinia';
 import Activity from '~/views/activity/Activity.vue';
 import { useActivityStore } from '~/stores/activity';
@@ -39,11 +40,6 @@ describe('multi-device note dismissal', () => {
   });
 
   test('renders compact dismissible alert without conflicting spacing utilities and dismisses on close click', async () => {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.filter('friendlyduration', (val: number) => `${val}s`);
-    localVue.filter('friendlyperiod', (val: string) => val);
-
     const bucketsStore = useBucketsStore();
     bucketsStore.buckets = [
       {
@@ -73,29 +69,33 @@ describe('multi-device note dismissal', () => {
     jest.spyOn(activityStore, 'reset').mockResolvedValue(undefined);
 
     const wrapper = mount(Activity, {
-      localVue,
-      propsData: {
+      props: {
         host: '@all',
         date: '2026-11-22',
         periodLength: 'day',
       },
-      mocks: {
-        $t: (key: string) => key,
-        $route: { params: { view_id: 'summary' }, query: {}, meta: { subview: 'view' } },
-        $router: { push: jest.fn(), replace: jest.fn() },
-      },
-      stubs: {
-        transition: false,
-        'b-modal': true,
-        'b-tooltip': true,
-        'input-date': true,
-        'aw-periodusage': true,
-        'aw-watcher-liveness-banner': true,
-        'aw-uncategorized-notification': true,
-        'aw-devonly': true,
-        'router-link': true,
-        'router-view': true,
-        icon: true,
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        mocks: {
+          $t: (key: string) => key,
+          $route: { params: { view_id: 'summary' }, query: {}, meta: { subview: 'view' } },
+          $router: { push: jest.fn(), replace: jest.fn() },
+          friendlyduration: (val: number) => `${val}s`,
+          friendlyperiod: (val: string) => val,
+        },
+        stubs: {
+          transition: false,
+          'b-modal': true,
+          'b-tooltip': true,
+          'input-date': true,
+          'aw-periodusage': true,
+          'aw-watcher-liveness-banner': true,
+          'aw-uncategorized-notification': true,
+          'aw-devonly': true,
+          'router-link': true,
+          'router-view': true,
+          icon: true,
+        },
       },
     });
 
@@ -109,7 +109,7 @@ describe('multi-device note dismissal', () => {
     expect(note.classes()).not.toContain('py-1');
     expect(note.classes()).not.toContain('px-2');
 
-    const closeButton = note.find('button.close');
+    const closeButton = note.find('button.btn-close');
     expect(closeButton.exists()).toBe(true);
     await closeButton.trigger('click');
     await wrapper.vm.$nextTick();
@@ -118,6 +118,6 @@ describe('multi-device note dismissal', () => {
 
     expect(isMultideviceNoteDismissed()).toBe(true);
     expect(wrapper.find('[data-testid="multidevice-note"]').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

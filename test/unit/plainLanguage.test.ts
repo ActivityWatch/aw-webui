@@ -22,27 +22,30 @@ test.each([
   '%s keeps explanations behind a focusable help icon',
   (_name, component, explanation, docsPage) => {
     const wrapper = shallowMount(component, {
-      mocks: { $isAndroid: false },
-      stubs: [
-        'b-alert',
-        'b-button',
-        'b-popover',
-        'router-link',
-        'icon',
-        'b-card',
-        'b-card-group',
-        'b-modal',
-        'b-form-file',
-        'b-button-group',
-        'b-dropdown',
-        'b-dropdown-header',
-        'b-dropdown-item-button',
-        'b-form-checkbox',
-        'input-timeinterval',
-        'aw-devonly',
-        'aw-bucket-merge',
-        'aw-bucket-validate',
-      ],
+      global: {
+        renderStubDefaultSlot: true,
+        mocks: { $isAndroid: false },
+        stubs: {
+          'b-alert': true,
+          'b-button': true,
+          'b-popover': true,
+          'router-link': true,
+          icon: true,
+          'b-card': true,
+          'b-card-group': true,
+          'b-modal': true,
+          'b-form-file': true,
+          'b-button-group': true,
+          'b-dropdown': true,
+          'b-dropdown-header': true,
+          'b-dropdown-item-button': true,
+          'b-form-checkbox': true,
+          'input-timeinterval': true,
+          'aw-devonly': true,
+          'aw-bucket-merge': true,
+          'aw-bucket-validate': true,
+        },
+      },
     });
     const button = wrapper.find('h3 button');
     expect(button.exists()).toBe(true);
@@ -51,7 +54,9 @@ test.each([
     expect(button.find('icon-stub').attributes('name')).toBe('question-circle');
     const help = wrapper.find('b-popover-stub');
     expect(help.attributes('target')).toBe(button.attributes('id'));
-    expect(help.attributes('triggers')).toBe('hover focus click blur');
+    // Opens on hover and focus unless told otherwise.
+    expect(help.attributes()).not.toHaveProperty('manual');
+    expect(help.attributes()).not.toHaveProperty('click');
     expect(help.text()).toContain(explanation);
     const docs = help.find('a');
     expect(docs.attributes('href')).toBe(
@@ -59,32 +64,33 @@ test.each([
     );
     expect(docs.attributes('target')).toBe('_blank');
     expect(docs.attributes('rel')).toBe('noopener');
-    expect(wrapper.findAll('p').wrappers.filter(p => p.text().includes(explanation))).toHaveLength(
-      0
-    );
-    wrapper.destroy();
+    expect(wrapper.findAll('p').filter(p => p.text().includes(explanation))).toHaveLength(0);
+    wrapper.unmount();
   }
 );
 
 test('Data has a short title and keeps bucket terminology in contextual help', () => {
   const wrapper = shallowMount(Buckets, {
-    stubs: [
-      'b-popover',
-      'b-alert',
-      'icon',
-      'b-card',
-      'b-card-group',
-      'b-modal',
-      'b-button',
-      'b-form-file',
-      'aw-devonly',
-      'aw-bucket-merge',
-      'aw-bucket-validate',
-    ],
+    global: {
+      renderStubDefaultSlot: true,
+      stubs: {
+        'b-popover': true,
+        'b-alert': true,
+        icon: true,
+        'b-card': true,
+        'b-card-group': true,
+        'b-modal': true,
+        'b-button': true,
+        'b-form-file': true,
+        'aw-devonly': true,
+        'aw-bucket-merge': true,
+        'aw-bucket-validate': true,
+      },
+    },
   });
   expect(wrapper.find('h3').text()).toBe('Data');
   expect(wrapper.find('b-popover-stub').text()).toContain(en.buckets.intro);
-  wrapper.destroy();
+  wrapper.unmount();
   expect(en.buckets.title).toBe('Data');
   expect(en.nav.rawData).toBe('Data');
   expect(en.ui.bucketDetail.client).toBe('Client:');

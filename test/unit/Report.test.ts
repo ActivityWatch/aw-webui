@@ -1,4 +1,6 @@
+import { spyOnGetter } from './helpers/spyOnGetter';
 import { shallowMount } from '@vue/test-utils';
+import { h } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import Report from '~/views/Report.vue';
 import TimelineBarChart from '~/visualizations/TimelineBarChart.vue';
@@ -8,7 +10,7 @@ import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
 
 jest.mock('~/util/awclient', () => ({ getClient: jest.fn() }));
-jest.mock('vue-chartjs/legacy', () => ({ Bar: { render: h => h('div') } }));
+jest.mock('vue-chartjs', () => ({ Bar: { render: () => h('div') } }));
 jest.mock('chart.js/auto', () => ({}));
 
 // Query bounds and chart buckets use local time; keep event fixtures in that same zone.
@@ -21,20 +23,22 @@ const query = jest.fn();
 
 function mountReport() {
   const wrapper = shallowMount(Report, {
-    mocks: { $t: (key: string) => key },
-    stubs: {
-      icon: true,
-      'aw-timeline-barchart': TimelineBarChart,
-      'vis-timeline': {
-        name: 'VisTimelineStub',
-        props: ['events', 'queriedInterval'],
-        render: h => h('div'),
+    global: {
+      mocks: { $t: (key: string) => key },
+      stubs: {
+        icon: true,
+        'aw-timeline-barchart': TimelineBarChart,
+        'vis-timeline': {
+          name: 'VisTimelineStub',
+          props: ['events', 'queriedInterval'],
+          render: () => h('div'),
+        },
+        'aw-select-categories-or-pattern': {
+          name: 'SelectCategoriesOrPattern',
+          render: () => h('div'),
+        },
+        'aw-selectable-eventview': { props: ['events'], render: () => h('div') },
       },
-      'aw-select-categories-or-pattern': {
-        name: 'SelectCategoriesOrPattern',
-        render: h => h('div'),
-      },
-      'aw-selectable-eventview': { props: ['events'], render: h => h('div') },
     },
   });
   const vm: any = wrapper.vm;
@@ -53,7 +57,7 @@ beforeEach(() => {
   query.mockReset().mockResolvedValue([[event()]]);
   (getClient as jest.Mock).mockReturnValue({ query });
   jest.spyOn(useBucketsStore(), 'ensureLoaded').mockResolvedValue(undefined);
-  jest.spyOn(useBucketsStore(), 'desktopBucketIds').mockReturnValue({
+  spyOnGetter(useBucketsStore(), 'desktopBucketIds').mockReturnValue({
     bid_window: 'window-requested',
     bid_afk: 'afk-requested',
   });
@@ -103,7 +107,7 @@ test.each([false, true])(
     expect(chartVm.chartData.labels).toHaveLength(vm.datasets[0].data.length);
     expect(chartVm.chartData.labels[12]).toBe('12');
     expect(chartVm.chartData.datasets[0].data[12]).toBeCloseTo(1 / 60, 8);
-    wrapper.destroy();
+    wrapper.unmount();
   }
 );
 
@@ -125,7 +129,7 @@ test('existing categories compete with unselected rules, a custom regex does not
   const searched = query.mock.calls[1][1].join('');
   expect(searched).toContain(`categorize(events, ${JSON.stringify([custom])})`);
   expect(searched).toContain('filter_keyvals(events, "$category", [["searched"]])');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 function deferred() {
@@ -161,7 +165,7 @@ test('control edits during and after a request do not change its events, colors 
   vm.filterCategories = [];
   await vm.$nextTick();
   expect(JSON.stringify(vm.result)).toBe(result);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test('rejected recalculation retains the previous successful chart and event list together', async () => {
@@ -175,7 +179,7 @@ test('rejected recalculation retains the previous successful chart and event lis
   expect(vm.error).toBe('offline');
   expect(vm.result).toBe(result);
   expect(vm.status).toBeNull();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test('repeated generations replace the whole result, including a successful empty report', async () => {
@@ -204,7 +208,7 @@ test('repeated generations replace the whole result, including a successful empt
   expect(vm.datasets).toEqual([]);
   expect(wrapper.findComponent(TimelineBarChart).exists()).toBe(false);
   expect(vm.error).toBe('');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test.each(['resolve', 'reject'])(
@@ -226,7 +230,7 @@ test.each(['resolve', 'reject'])(
     expect(vm.datasets[0].label).toBe('Leisure');
     expect(vm.error).toBe('');
     expect(vm.status).toBeNull();
-    wrapper.destroy();
+    wrapper.unmount();
   }
 );
 
@@ -249,7 +253,7 @@ test('an older completion does not stop the newer loading state, even when the l
   expect(vm.error).toBe('latest failure');
   expect(vm.result).toBe(result);
   expect(vm.status).toBeNull();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test('the timeline covers the period of the report, also when it found nothing', async () => {
@@ -266,5 +270,5 @@ test('the timeline covers the period of the report, also when it found nothing',
   await vm.generate();
   expect(vm.events).toEqual([]);
   expect(interval()).toEqual(['2020-01-01', '2020-01-03']);
-  wrapper.destroy();
+  wrapper.unmount();
 });

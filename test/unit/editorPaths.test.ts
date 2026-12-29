@@ -33,8 +33,8 @@ test.each(paths)('editor labels, tooltip and color seed use the basename of %s',
     data: { file, project: file.replace(/[/\\]main\.py$/, ''), language: 'python' },
   };
   const wrapper = shallowMount(SelectableVisualization, {
-    propsData: { type: 'top_editor_files', editable: false },
-    stubs: ['aw-summary', 'b-alert', 'icon'],
+    props: { type: 'top_editor_files', editable: false },
+    global: { stubs: { 'aw-summary': true, 'b-alert': true, icon: true } },
   });
   const vm = wrapper.vm as any;
   expect(vm.top_editor_files_namefunc(event)).toBe('main.py');
@@ -51,13 +51,13 @@ test.each(paths)('editor labels, tooltip and color seed use the basename of %s',
   );
   expect(pathRow?.querySelector('td')?.textContent).toBe(file);
   expect(vm.top_editor_files_hoverfunc(event)).toContain(file);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test('missing editor fields remain empty', () => {
   const wrapper = shallowMount(SelectableVisualization, {
-    propsData: { type: 'top_editor_files', editable: false },
-    stubs: ['aw-summary', 'b-alert', 'icon'],
+    props: { type: 'top_editor_files', editable: false },
+    global: { stubs: { 'aw-summary': true, 'b-alert': true, icon: true } },
   });
   const vm = wrapper.vm as any;
   const event = { timestamp: '2026-12-20T00:00:00Z', duration: 60, data: {} };
@@ -65,5 +65,5 @@ test('missing editor fields remain empty', () => {
   expect(vm.top_editor_projects_namefunc(event)).toBe('');
   expect(getTitleAttr({ type: 'app.editor.activity' }, event)).toBe('');
   expect(buildTooltip({ type: 'app.editor.activity' }, event)).not.toContain('undefined');
-  wrapper.destroy();
+  wrapper.unmount();
 });

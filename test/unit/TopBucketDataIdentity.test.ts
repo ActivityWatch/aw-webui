@@ -99,22 +99,27 @@ test.each(['nested.value', 'data.nested.value'])(
 
 test('mounted widget passes distinct labels and hover text to its summary across field selection', async () => {
   // Avoid backend loading: this test exercises the real computed props, watchers and template.
-  const wrapper = shallowMount(TopBucketData, {
-    propsData: { initialBucketId: 'bucket', initialField: 'value' },
-    methods: { loadEvents: jest.fn(), setDefaultBucket: jest.fn() },
-    mocks: { $t: (key: string) => key },
-    stubs: {
-      'b-row': true,
-      'b-col': true,
-      'b-form-group': true,
-      'b-form-select': true,
-      'b-form-input': true,
-      'b-alert': true,
-      'aw-summary': {
-        name: 'aw-summary',
-        props: ['fields', 'namefunc', 'hoverfunc', 'colorfunc'],
-        template:
-          '<div><span v-for="(row, i) in fields" :key="i" :title="hoverfunc(row)">{{ namefunc(row) }}</span></div>',
+  const component = {
+    ...TopBucketData,
+    methods: { ...TopBucketData.methods, loadEvents: jest.fn(), setDefaultBucket: jest.fn() },
+  };
+  const wrapper = shallowMount(component, {
+    props: { initialBucketId: 'bucket', initialField: 'value' },
+    global: {
+      mocks: { $t: (key: string) => key },
+      stubs: {
+        'b-row': true,
+        'b-col': true,
+        'b-form-group': true,
+        'b-form-select': true,
+        'b-form-input': true,
+        'b-alert': true,
+        'aw-summary': {
+          name: 'aw-summary',
+          props: ['fields', 'namefunc', 'hoverfunc', 'colorfunc'],
+          template:
+            '<div><span v-for="(row, i) in fields" :key="i" :title="hoverfunc(row)">{{ namefunc(row) }}</span></div>',
+        },
       },
     },
   });
@@ -133,8 +138,8 @@ test('mounted widget passes distinct labels and hover text to its summary across
       expect(props.fields.map(props.namefunc)).toEqual(props.fields.map(props.hoverfunc));
       const labels = props.fields.map(props.namefunc);
       const spans = wrapper.findAll('span[title]');
-      expect(spans.wrappers.map(span => span.text())).toEqual(labels);
-      expect(spans.wrappers.map(span => span.attributes('title'))).toEqual(labels);
+      expect(spans.map(span => span.text())).toEqual(labels);
+      expect(spans.map(span => span.attributes('title'))).toEqual(labels);
       return labels;
     };
     expect(new Set(summaryLabels()).size).toBe(2);
@@ -144,6 +149,6 @@ test('mounted widget passes distinct labels and hover text to its summary across
     await wrapper.setData({ customField: '' });
     expect(wrapper.findComponent({ name: 'aw-summary' }).exists()).toBe(false);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });

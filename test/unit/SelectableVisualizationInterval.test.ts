@@ -17,11 +17,11 @@ describe('day-only clock mounting', () => {
       buckets: { loaded: true, afk: ['afk'], window: ['window'] },
     } as any);
     const wrapper = shallowMount(SelectableVisualization, {
-      propsData: { type: 'sunburst_clock', editable: false },
-      stubs: ['aw-sunburst-clock', 'b-alert', 'icon'],
+      props: { type: 'sunburst_clock', editable: false },
+      global: { stubs: { 'aw-sunburst-clock': true, 'b-alert': true, icon: true } },
     });
     expect(wrapper.find('aw-sunburst-clock-stub').exists()).toBe(expected);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -33,25 +33,30 @@ describe('sunburst height', () => {
     [3, '20em'],
   ])('chosen width %p draws it %s high', (width, expected) => {
     const wrapper: any = shallowMount(SelectableVisualization, {
-      propsData: { type: 'category_sunburst', editable: false, width },
-      stubs: ['b-alert', 'icon'],
+      props: { type: 'category_sunburst', editable: false, width },
+      global: { stubs: { 'b-alert': true, icon: true } },
     });
     expect(wrapper.vm.sunburstHeight).toBe(expected);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
 describe('unknown visualization type', () => {
   const mountUnknown = (type: string, editable: boolean) =>
     shallowMount(SelectableVisualization, {
-      propsData: { id: 3, type, editable },
-      stubs: {
-        'b-alert': { template: '<div class="alert"><slot /></div>' },
-        'b-button': { template: '<button @click="$emit(\'click\')"><slot /></button>' },
-        'b-dropdown': true,
-        'b-dropdown-header': true,
-        'b-dropdown-item': true,
-        icon: true,
+      props: { id: 3, type, editable },
+      global: {
+        stubs: {
+          'b-alert': { template: '<div class="alert"><slot /></div>' },
+          'b-button': {
+            emits: ['click'],
+            template: '<button @click="$emit(\'click\')"><slot /></button>',
+          },
+          'b-dropdown': true,
+          'b-dropdown-header': true,
+          'b-dropdown-item': true,
+          icon: true,
+        },
       },
     });
 
@@ -62,13 +67,13 @@ describe('unknown visualization type', () => {
     expect(wrapper.find('h5').text()).toBe(type);
     expect(wrapper.findAll('.alert')).toHaveLength(1);
     expect(wrapper.find('.alert').text()).toContain('does not know this visualization type');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('can be removed while editing', async () => {
     const wrapper = mountUnknown('from_a_newer_version', true);
     await wrapper.find('button').trigger('click');
     expect(wrapper.emitted().onRemove).toEqual([[3]]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

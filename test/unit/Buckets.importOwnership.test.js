@@ -6,9 +6,10 @@ jest.mock('~/stores/server', () => ({ useServerStore: () => ({ info: null }) }))
 jest.mock('~/util/awclient', () => ({ getStoredApiToken: jest.fn() }));
 jest.mock('~/util/export', () => ({ androidExportFromUrl: jest.fn(), downloadBlob: jest.fn() }));
 
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import { BFormFile } from 'bootstrap-vue';
+import { mount } from '@vue/test-utils';
+import { h } from 'vue';
 import Buckets from '~/views/Buckets.vue';
+import InputFile from '~/components/InputFile.vue';
 import asyncErrorCapturedMixin from '~/mixins/asyncErrorCaptured';
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -22,10 +23,10 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-const FileInput = { name: 'FileInput', props: ['value'], template: '<input />' };
+const FileInput = { name: 'FileInput', props: ['modelValue'], template: '<input />' };
 
 describe('bucket import selection ownership', () => {
-  let wrapper, post, errors;
+  let root, wrapper, post, errors;
 
   beforeEach(async () => {
     mockLoadBuckets.mockReset().mockResolvedValue(undefined);
@@ -35,38 +36,39 @@ describe('bucket import selection ownership', () => {
   });
 
   async function mountBuckets(inputComponent = FileInput) {
-    const localVue = createLocalVue();
-    localVue.mixin(asyncErrorCapturedMixin);
-    wrapper = shallowMount(
-      { ...Buckets, methods: { ...Buckets.methods } },
+    root = mount(
+      { errorCaptured: errors, render: () => h(Buckets) },
       {
-        localVue,
-        sync: false,
-        parentComponent: { errorCaptured: errors },
-        mocks: { $aw: { req: { post } } },
-        stubs: {
-          'b-form-file': inputComponent,
-          'b-card': true,
-          'b-card-group': true,
-          'b-modal': true,
-          'b-alert': true,
-          'b-button': true,
-          'b-spinner': true,
-          'aw-devonly': true,
-          'aw-bucket-merge': true,
-          'aw-bucket-validate': true,
-          icon: true,
+        global: {
+          renderStubDefaultSlot: true,
+          mixins: [asyncErrorCapturedMixin],
+          mocks: { $aw: { req: { post } } },
+          stubs: {
+            'input-file': inputComponent,
+            'b-card': true,
+            'b-card-group': true,
+            'b-modal': true,
+            'b-alert': true,
+            'b-button': true,
+            'b-spinner': true,
+            'aw-devonly': true,
+            'aw-export-dialog': true,
+            'aw-bucket-merge': true,
+            'aw-bucket-validate': true,
+            icon: true,
+          },
         },
       }
     );
+    wrapper = root.findComponent(Buckets);
     await flush();
     mockLoadBuckets.mockClear();
   }
 
-  afterEach(() => wrapper.destroy());
+  afterEach(() => root.unmount());
 
   function select(value) {
-    wrapper.findComponent(FileInput).vm.$emit('input', value);
+    wrapper.findComponent(FileInput).vm.$emit('update:modelValue', value);
   }
 
   function expectPending(selected) {
@@ -162,13 +164,21 @@ describe('bucket import selection ownership', () => {
   test.each(['success', 'failure'])(
     'real file input retains %s after its automatic reset',
     async outcome => {
-      wrapper.destroy();
-      await mountBuckets(BFormFile);
+      root.unmount();
+      await mountBuckets(InputFile);
       const request = deferred();
       post.mockReturnValueOnce(request.promise);
       const input = wrapper.find('input[type="file"]');
       const selected = file('import.json');
-      Object.defineProperty(input.element, 'files', { value: [selected], configurable: true });
+      // Like a browser's file input: clearing the value drops the selected files.
+      let files = [selected];
+      Object.defineProperty(input.element, 'files', { get: () => files });
+      Object.defineProperty(input.element, 'value', {
+        get: () => (files.length ? `C:\\fakepath\\${files[0].name}` : ''),
+        set: value => {
+          if (value === '') files = [];
+        },
+      });
       await input.trigger('change');
       await flush();
       expect(post.mock.calls[0][1].get('buckets.json')).toBe(selected);
@@ -176,7 +186,7 @@ describe('bucket import selection ownership', () => {
       if (outcome === 'success') request.resolve({});
       else request.reject(new Error('import failed'));
       await flush();
-      expect(wrapper.findComponent(BFormFile).vm.files).toEqual([]);
+      expect(input.element.files).toEqual([]);
       expect(wrapper.vm.import_file).toBeNull();
       expect(wrapper.vm.import_success).toBe(outcome === 'success');
       expect(wrapper.vm.import_error).toBe(

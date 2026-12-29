@@ -7,8 +7,11 @@ import InputTimeInterval from '~/components/InputTimeInterval.vue';
 const stubs = ['b-alert', 'b-form-radio-group', 'b-button', 'icon', 'input-date'];
 const mocks = { $t: (key: string) => key };
 
-function make(propsData: Record<string, unknown> = {}) {
-  return mount(InputTimeInterval as any, { propsData, stubs, mocks });
+function make(props: Record<string, unknown> = {}) {
+  return mount(InputTimeInterval as any, {
+    props,
+    global: { mocks, stubs },
+  });
 }
 
 function range(wrapper: any) {
@@ -24,7 +27,7 @@ test('date-only inputs keep the inclusive-day range', async () => {
     expect(wrapper.vm.hasTime).toBe(false);
     expect(wrapper.vm.unresolvableTime).toBe(false);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -42,7 +45,7 @@ test('time inputs do not apply unless the consumer opts in', async () => {
     expect(wrapper.vm.hasTime).toBe(false);
     expect(range(wrapper)).toEqual(['2026-06-10 00:00', '2026-06-11 00:00']);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -60,7 +63,7 @@ test('opted-in times give an exact sub-day interval', async () => {
     expect(wrapper.vm.invalidDaterange).toBe(false);
     expect(wrapper.vm.unresolvableTime).toBe(false);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -70,7 +73,7 @@ test('a start time without an end date still covers one day', async () => {
     await wrapper.setData({ mode: 'range', start: '2026-06-10', startTime: '09:30' });
     expect(range(wrapper)).toEqual(['2026-06-10 09:30', '2026-06-11 00:00']);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -85,11 +88,11 @@ test('an end before the start is rejected and never emitted', async () => {
       endTime: '09:30',
     });
     expect(wrapper.vm.invalidDaterange).toBe(true);
-    const emittedBefore = wrapper.emitted('input')?.length ?? 0;
-    wrapper.vm.valueChanged();
-    expect(wrapper.emitted('input')?.length ?? 0).toBe(emittedBefore);
+    const emittedBefore = wrapper.emitted('update:modelValue')?.length ?? 0;
+    (wrapper.vm as any).valueChanged();
+    expect(wrapper.emitted('update:modelValue')?.length ?? 0).toBe(emittedBefore);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -108,11 +111,11 @@ test('a wall time that names no instant is reported, not silently resolved', asy
     expect(wrapper.vm.invalidDaterange).toBe(false);
     // The date-only range is still emitted so consumers never see null.
     expect(range(wrapper)).toEqual(['2026-06-10 00:00', '2026-06-11 00:00']);
-    const emittedBefore = wrapper.emitted('input')?.length ?? 0;
-    wrapper.vm.valueChanged();
-    expect(wrapper.emitted('input')?.length ?? 0).toBe(emittedBefore);
+    const emittedBefore = wrapper.emitted('update:modelValue')?.length ?? 0;
+    (wrapper.vm as any).valueChanged();
+    expect(wrapper.emitted('update:modelValue')?.length ?? 0).toBe(emittedBefore);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -126,7 +129,7 @@ test('a time without a date does not show a false daylight-saving warning', asyn
     expect(wrapper.vm.emptyDaterange).toBe(true);
     expect(wrapper.vm.unresolvableTime).toBe(false);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -142,7 +145,7 @@ test('an unresolvable end time still warns when a date is selected', async () =>
     });
     expect(wrapper.vm.unresolvableTime).toBe(true);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -154,7 +157,7 @@ test('an end time alone without a date does not show a false daylight-saving war
     expect(wrapper.vm.emptyDaterange).toBe(true);
     expect(wrapper.vm.unresolvableTime).toBe(false);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -172,6 +175,6 @@ test('maxDuration applies to the exact interval when times are set', async () =>
     await wrapper.setData({ endTime: '09:30' });
     expect(wrapper.vm.daterangeTooLong).toBe(false);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });

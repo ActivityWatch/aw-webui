@@ -2,6 +2,13 @@
 // File names that end with .test.ts will be run in the jsdom testEnvironment
 // File names that end with .test.node.ts will be run in the node testEnvironment
 
+// Match @vitejs/plugin-vue: compile pug with the html doctype so that valueless
+// attributes (e.g. `template(#header)`, `v-else`) aren't expanded to `attr="attr"`, and keep
+// the whitespace the templates ask for.
+const vueJestGlobals = {
+  'vue-jest': { pug: { doctype: 'html' }, compilerOptions: { whitespace: 'preserve' } },
+};
+
 module.exports = {
   // CPU-derived defaults overcommit memory in containers on high-core hosts.
   // Keep a bounded default; developers can still override it with --maxWorkers.
@@ -11,20 +18,18 @@ module.exports = {
   projects: [
     {
       displayName: 'jsdom',
-      // Match pug-plain-loader: bare named slots must compile as empty attributes.
-      globals: { 'vue-jest': { pug: { doctype: 'html' } } },
+      globals: vueJestGlobals,
       testEnvironment: 'jsdom',
       setupFilesAfterEnv: ['<rootDir>/test/jest-setup.js'],
-      globals: {
-        // Match pug-plain-loader: valueless Vue slot bindings must stay valueless.
-        'vue-jest': { pug: { doctype: 'html' } },
+      testEnvironmentOptions: {
+        customExportConditions: ['node', 'node-addons'],
       },
       transform: {
         '^.+\\.js$': 'babel-jest',
         '^.+\\.ts$': 'ts-jest',
-        '^.+\\.vue$': '@vue/vue2-jest',
+        '^.+\\.vue$': '@vue/vue3-jest',
       },
-      transformIgnorePatterns: ['/node_modules/(?!(vue-awesome)/)'],
+      transformIgnorePatterns: ['/node_modules/(?!(@ckpack/vue-color)/)'],
       testMatch: ['**/test/**/*.test.{js,ts}?(x)'],
       moduleNameMapper: {
         '^~/(.+)$': '<rootDir>/src/$1',
@@ -37,13 +42,14 @@ module.exports = {
       displayName: 'node',
       preset: 'ts-jest',
       testEnvironment: 'node',
+      globals: vueJestGlobals,
       testMatch: ['**/test/**/*.test.node.{js,ts}?(x)'],
       transform: {
         '^.+\\.js$': 'babel-jest',
         '^.+\\.ts$': 'ts-jest',
-        '^.+\\.vue$': '@vue/vue2-jest',
+        '^.+\\.vue$': '@vue/vue3-jest',
       },
-      transformIgnorePatterns: ['/node_modules/(?!(vue-awesome)/)'],
+      transformIgnorePatterns: ['/node_modules/(?!(@ckpack/vue-color)/)'],
       moduleNameMapper: {
         '^~/(.+)$': '<rootDir>/src/$1',
         '^d3$': '<rootDir>/node_modules/d3/dist/d3.min',

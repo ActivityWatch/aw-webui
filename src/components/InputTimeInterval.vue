@@ -1,11 +1,11 @@
 <template lang="pug">
 div
   div
-    b-alert(v-if="mode === 'range' && invalidDaterange", variant="warning", show)
+    b-alert(v-if="mode === 'range' && invalidDaterange", variant="warning", :model-value="true")
       | {{ $t('ui.timeInterval.invalidRange') }}
-    b-alert(v-if="mode === 'range' && unresolvableTime", variant="warning", show)
+    b-alert(v-if="mode === 'range' && unresolvableTime", variant="warning", :model-value="true")
       | {{ $t('ui.timeInterval.unresolvableTime') }}
-    b-alert(v-if="mode === 'range' && daterangeTooLong", variant="warning", show)
+    b-alert(v-if="mode === 'range' && daterangeTooLong", variant="warning", :model-value="true")
       | {{ $t('ui.timeInterval.tooLong', { days: maxDuration/(24*60*60) }) }}
 
   div.input-time-interval.d-flex.flex-wrap.align-items-start.justify-content-between
@@ -18,7 +18,7 @@ div
       label.col-form-label.col-form-label-sm.mb-0(for="time-mode") {{ $t('ui.timeInterval.mode') }}
       b-form-radio-group#time-mode(
         v-model="mode",
-        @change="valueChanged",
+        @update:model-value="valueChanged",
         buttons,
         button-variant="outline-secondary",
         size="sm",
@@ -31,17 +31,17 @@ div
           template(v-for="(dur, idx) in durations")
             input(
               type="radio"
-              :name="'duration-' + _uid"
-              :id="'duration-' + _uid + '-dur' + idx"
+              :name="'duration-' + $.uid"
+              :id="'duration-' + $.uid + '-dur' + idx"
               :value="dur.seconds"
               v-model="duration"
               @change="applyLastDuration"
             ).d-none
-            label(:for="'duration-' + _uid + '-dur' + idx" v-html="dur.label").btn.btn-light.btn-sm
+            label(:for="'duration-' + $.uid + '-dur' + idx" v-html="dur.label").btn.btn-light.btn-sm.mb-2
       div.d-flex.flex-wrap.align-items-center(v-else)
         input-date-range(
-          :start.sync="start", :end.sync="end",
-          :start-time.sync="startTime", :end-time.sync="endTime", :allow-time="allowTime"
+          v-model:start="start", v-model:end="end",
+          v-model:start-time="startTime", v-model:end-time="endTime", :allow-time="allowTime"
         )
         b-button(
           size="sm" variant="outline-dark"
@@ -78,13 +78,13 @@ div
             aria-label="Shift forward one week"
           )
 
-    div.text-right.d-none.d-md-block(v-if="showUpdate")
+    div.text-end.d-none.d-md-block(v-if="showUpdate")
       b-button.px-2(@click="refresh()", variant="outline-dark", size="sm")
-        icon.mr-1(name="sync")
+        icon.me-1(name="sync")
         span.d-none.d-md-inline
           | {{ $t('ui.timeInterval.refresh') }}
       div.mt-2.small.text-muted(v-if="lastUpdate")
-        | {{ $t('ui.timeInterval.lastUpdate') }}: #[time(:datetime="lastUpdate.format()") {{lastUpdate | friendlytime}}]
+        | {{ $t('ui.timeInterval.lastUpdate') }}: #[time(:datetime="lastUpdate.format()") {{ friendlytime(lastUpdate) }}]
 </template>
 
 <style scoped lang="scss">
@@ -126,7 +126,6 @@ div
 import moment from 'moment';
 import { reportHalfTimes } from '~/util/timeInput';
 import { wallTimeInstants } from '~/util/timeperiod';
-import 'vue-awesome/icons/sync';
 import InputDateRange from '~/components/InputDateRange.vue';
 export default {
   name: 'input-timeinterval',
@@ -161,6 +160,7 @@ export default {
       default: null,
     },
   },
+  emits: ['update:modelValue'],
   data() {
     return {
       duration: null,
@@ -284,7 +284,7 @@ export default {
       this.lastUpdate = _lastUpdate;
     }, 500);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     clearInterval(this.lastUpdateTimer);
   },
   methods: {
@@ -302,7 +302,7 @@ export default {
           !this.unresolvableTime)
       ) {
         this.lastUpdate = moment();
-        this.$emit('input', this.value);
+        this.$emit('update:modelValue', this.value);
       }
     },
     refresh() {

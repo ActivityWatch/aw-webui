@@ -1,18 +1,18 @@
 <template lang="pug">
 div
-  b-alert(v-if="$isAndroid" show)
+  b-alert(variant="info" v-if="$isAndroid" :model-value="true")
     | #[b {{ $t('home.note') }}] {{ $t('home.androidNote') }}
 
-  b-alert.supporter-nudge(v-if="supporterNudgeVisible" show variant="success" dismissible @dismissed="snoozeSupporterNudge")
+  b-alert.supporter-nudge(v-if="supporterNudgeVisible" :model-value="true" variant="success" dismissible @close="snoozeSupporterNudge")
     span {{ $t('home.supporterNudge.message') }}
-    b-button.ml-2(size="sm" variant="primary" :href="supporterNudgeHref" target="_blank" @click="onSupporterNudgeSupport") {{ $t('home.supporterNudge.support') }}
-    b-button.ml-1(size="sm" variant="link" @click="snoozeSupporterNudge") {{ $t('home.supporterNudge.notNow') }}
+    b-button.ms-2(size="sm" variant="primary" :href="supporterNudgeHref" target="_blank" @click="onSupporterNudgeSupport") {{ $t('home.supporterNudge.support') }}
+    b-button.ms-1(size="sm" variant="link" @click="snoozeSupporterNudge") {{ $t('home.supporterNudge.notNow') }}
 
   h3
     | {{ $t('home.greeting') }}
-    button#home-tracking-help.btn.btn-link.p-0.ml-2.text-muted(type="button" :aria-label="$t('common.moreInformation')")
+    button#home-tracking-help.btn.btn-link.p-0.ms-2.text-muted(type="button" :aria-label="$t('common.moreInformation')")
       icon(name="question-circle")
-  b-popover(target="home-tracking-help" triggers="hover focus click blur" placement="bottom")
+  b-popover(target="home-tracking-help" placement="bottom")
     | {{ $t('home.trackingIntro') }}
     p.mb-0.mt-2
       a(href="https://docs.activitywatch.net/en/latest/watchers.html" target="_blank" rel="noopener") {{ $t('home.documentation') }}
@@ -100,7 +100,6 @@ div
 </template>
 
 <script lang="ts">
-import 'vue-awesome/icons/question-circle';
 import moment from 'moment';
 import { mapState } from 'pinia';
 import { useServerStore } from '~/stores/server';
@@ -199,7 +198,7 @@ export default {
     // Track ongoing webui engagement (client-side only) for the retention signal.
     this.startEngagementTracking();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.stopSupporterStorageSync();
     this.stopEngagementTracking();
   },

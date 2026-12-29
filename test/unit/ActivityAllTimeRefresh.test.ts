@@ -1,4 +1,6 @@
-import Vue from 'vue';
+import { nextTick } from 'vue';
+
+import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import ActivityComponent from '~/views/activity/Activity.vue';
 
@@ -16,7 +18,7 @@ test.each(['2020-01-01', '2021-01-01', '2022-01-01'])(
     setActivePinia(createPinia());
     const ensureLoaded = jest.fn().mockResolvedValue(undefined);
     const getDate = jest.fn().mockResolvedValue({ date, approximate: false });
-    const vm: any = new Vue({
+    const wrapper = mount({
       data: () => ({
         periodLength: 'all',
         host: 'desktop',
@@ -39,11 +41,13 @@ test.each(['2020-01-01', '2021-01-01', '2022-01-01'])(
         loadEarliestDate: Activity.methods.loadEarliestDate,
         syncDayClock: () => false,
       },
+      render: () => null,
     });
+    const vm: any = wrapper.vm;
     try {
       // Same input as the Activity toolbar's Refresh button.
       await vm.refresh(true);
-      await Vue.nextTick();
+      await nextTick();
       expect(getDate).toHaveBeenCalledTimes(1);
       expect(getDate).toHaveBeenCalledWith('desktop', { force: true });
       expect(ensureLoaded).toHaveBeenCalledTimes(1);
@@ -58,7 +62,7 @@ test.each(['2020-01-01', '2021-01-01', '2022-01-01'])(
       expect(ensureLoaded.mock.calls[1][0].force).toBeUndefined();
       expect(getDate).toHaveBeenCalledTimes(1);
     } finally {
-      vm.$destroy();
+      wrapper.unmount();
     }
   }
 );

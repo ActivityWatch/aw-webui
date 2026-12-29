@@ -1,8 +1,8 @@
-import Vue from 'vue';
+import { reactive } from 'vue';
 
 // Shared state for the API key prompt. Requests that fail with 401 at the same
 // time wait on one prompt, so the user is asked once, not once per request.
-export const apiTokenPromptState = Vue.observable({
+export const apiTokenPromptState = reactive({
   visible: false,
   // True when the server rejected a key we already sent (wrong or rotated key).
   rejected: false,

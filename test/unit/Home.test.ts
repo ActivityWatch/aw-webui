@@ -53,7 +53,7 @@ describe('Home subscribe CTA src', () => {
 
   afterEach(() => {
     if (wrapper) {
-      wrapper.destroy();
+      wrapper.unmount();
       wrapper = null;
     }
   });
@@ -61,8 +61,10 @@ describe('Home subscribe CTA src', () => {
   function mountHome(isAndroid: boolean) {
     createTestingPinia();
     wrapper = shallowMount(Home, {
-      mocks: { $isAndroid: isAndroid },
-      stubs: ['b-alert', 'b-button', 'router-link'],
+      global: {
+        mocks: { $isAndroid: isAndroid },
+        stubs: { 'b-alert': true, 'b-button': true, 'router-link': true },
+      },
     });
     return wrapper;
   }
@@ -70,7 +72,7 @@ describe('Home subscribe CTA src', () => {
   function subscribeHref(vmWrapper: any): string {
     const link = vmWrapper
       .findAll('a')
-      .wrappers.find((a: any) => a.text().includes('Support ActivityWatch'));
+      .find((a: any) => a.text().includes('Support ActivityWatch'));
     expect(link).toBeTruthy();
     return link.attributes('href');
   }

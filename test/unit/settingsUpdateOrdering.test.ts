@@ -159,8 +159,16 @@ describe('overlapping settings update() on one key (#1408)', () => {
       }
     });
     const wrapper = shallowMount(component, {
-      mocks: { $t: message => message },
-      stubs: ['b-form-input', 'b-form-checkbox', 'b-form-group', 'b-input', 'b-input-group'],
+      global: {
+        mocks: { $t: message => message },
+        stubs: {
+          'b-form-input': true,
+          'b-form-checkbox': true,
+          'b-form-group': true,
+          'b-input': true,
+          'b-input-group': true,
+        },
+      },
     });
     const gate = holdFirstPost();
     if (key === 'always_active_pattern') {
@@ -180,7 +188,7 @@ describe('overlapping settings update() on one key (#1408)', () => {
     await delay(0);
     gate.release();
     await Promise.all(updates);
-    wrapper.destroy();
+    wrapper.unmount();
     unsubscribe();
     const expected =
       key === 'always_active_pattern'

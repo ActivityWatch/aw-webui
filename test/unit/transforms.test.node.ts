@@ -5,7 +5,7 @@ function ev(timestamp: string, duration: number, id?: string) {
 }
 
 function pairIds(pairs: ReturnType<typeof overlappingEvents>) {
-  return pairs.map(([a, b]) => [a.event.id, b.event.id]);
+  return pairs.map(([a, b]) => [(a.event as any).id, (b.event as any).id]);
 }
 
 describe('overlappingEvents', () => {

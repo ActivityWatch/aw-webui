@@ -1,5 +1,5 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
+import { shallowMount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import Buckets from '~/views/Buckets.vue';
 import { useBucketsStore } from '~/stores/buckets';
 import asyncErrorCapturedMixin from '~/mixins/asyncErrorCaptured';
@@ -10,10 +10,6 @@ jest.mock('~/util/awclient', () => ({
   ...jest.requireActual('~/util/awclient'),
   getClient: () => ({ getBuckets: mockGetBuckets, deleteBucket: mockDeleteBucket }),
 }));
-
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-localVue.mixin(asyncErrorCapturedMixin);
 const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
 const bucket = id => ({
   id,
@@ -62,14 +58,23 @@ describe('Buckets host deletion with the real bucket store', () => {
   let wrapper, store, catalogue, hideModal;
 
   const calls = () => mockDeleteBucket.mock.calls.map(([id]) => id);
-  const modal = () => wrapper.find('b-modal-stub[id="delete-host-modal"]');
+  // The page has the dialog for one bucket, then the one for a host.
+  const modal = () => wrapper.findAllComponents('b-modal-stub').at(1);
+  // Closing by the user, as opposed to the page itself (hideModal).
+  let dismissing = false;
+  const dismiss = () => {
+    dismissing = true;
+    modal().vm.$emit('update:modelValue', false);
+    dismissing = false;
+    modal().vm.$emit('hidden');
+  };
   const expectPending = ids => {
     expect(wrapper.vm.delete_host_selected.bucketIds).toEqual(ids);
     expect(wrapper.vm.delete_host_selected.bucketCount).toBe(ids.length);
     expect(
       modal()
         .findAll('li code')
-        .wrappers.map(item => item.text())
+        .map(item => item.text())
     ).toEqual(ids);
   };
   const deleteOnServer = async id => {
@@ -92,20 +97,28 @@ describe('Buckets host deletion with the real bucket store', () => {
     const pinia = createPinia();
     setActivePinia(pinia);
     wrapper = shallowMount(Buckets, {
-      localVue,
-      pinia,
-      stubs,
-      filters: { friendlytime: value => value },
+      global: {
+        renderStubDefaultSlot: true,
+        mixins: [asyncErrorCapturedMixin],
+        plugins: [pinia],
+        stubs: { ...stubs },
+      },
     });
     await flushPromises();
     store = useBucketsStore(pinia);
     hideModal = jest.fn();
-    wrapper.vm.$root.$on('bv::hide::modal', hideModal);
+    wrapper.vm.$watch(
+      'showDeleteHostModal',
+      isOpen => {
+        if (!isOpen && !dismissing) hideModal();
+      },
+      { flush: 'sync' }
+    );
     await openConfirmation();
   });
 
   afterEach(() => {
-    wrapper.destroy();
+    wrapper.unmount();
     jest.restoreAllMocks();
   });
 
@@ -142,7 +155,7 @@ describe('Buckets host deletion with the real bucket store', () => {
       expect(wrapper.vm.delete_host_error).toBeNull();
       expect(wrapper.vm.deleting_host).toBe(false);
       expect(hideModal).toHaveBeenCalledTimes(1);
-      expect(hideModal).toHaveBeenCalledWith('delete-host-modal');
+      expect(modal().vm.$attrs.modelValue).toBe(false);
     }
   );
 
@@ -165,7 +178,7 @@ describe('Buckets host deletion with the real bucket store', () => {
     await submit();
     expect(calls()).toEqual(['A', 'B', 'B', 'C']);
     expect(store.buckets.map(b => b.id)).toEqual(['D']);
-    expect(hideModal).toHaveBeenCalledWith('delete-host-modal');
+    expect(modal().vm.$attrs.modelValue).toBe(false);
   });
 
   test('an already-absent bucket remains an explicit, retryable 404 failure', async () => {
@@ -198,7 +211,7 @@ describe('Buckets host deletion with the real bucket store', () => {
     expect(wrapper.vm.delete_host_error).toBeNull();
     expect(wrapper.vm.deleting_host).toBe(false);
     expect(hideModal).toHaveBeenCalledTimes(1);
-    expect(hideModal).toHaveBeenCalledWith('delete-host-modal');
+    expect(modal().vm.$attrs.modelValue).toBe(false);
   });
 
   test('catalogue reload failure does not turn acknowledged success into deletion failure', async () => {
@@ -210,7 +223,7 @@ describe('Buckets host deletion with the real bucket store', () => {
     expect(catalogue.size).toBe(0);
     expect(wrapper.vm.delete_host_error).toBeNull();
     expect(wrapper.vm.deleting_host).toBe(false);
-    expect(hideModal).toHaveBeenCalledWith('delete-host-modal');
+    expect(modal().vm.$attrs.modelValue).toBe(false);
   });
 
   test('duplicate confirmation while a request is pending does not submit again', async () => {
@@ -238,7 +251,7 @@ describe('Buckets host deletion with the real bucket store', () => {
       await deleteOnServer(id);
     });
     const operation = submit();
-    modal().vm.$emit('hidden');
+    dismiss();
     await openConfirmation();
     const confirmation = wrapper.vm.delete_host_selected;
     const duplicate = submit();
@@ -269,7 +282,7 @@ describe('Buckets host deletion with the real bucket store', () => {
         });
       const operation = submit();
       expect(calls()).toEqual(['A']);
-      modal().vm.$emit('hidden');
+      dismiss();
       await wrapper.vm.$nextTick();
       expect(wrapper.vm.delete_host_selected).toBeNull();
       // Reopen the same host: overlapping IDs expose stale progress callbacks too.
@@ -318,7 +331,7 @@ describe('Buckets host deletion with the real bucket store', () => {
       await flushPromises();
       expect(calls()).toEqual(['A', 'B']);
       expectPending(['B', 'C']);
-      modal().vm.$emit('hidden');
+      dismiss();
       // A fresh object alone does not prove recreation: a stale catalogue response
       // may still contain the acknowledged bucket with the same creation timestamp.
       catalogue.set('A', {
@@ -354,7 +367,7 @@ describe('Buckets host deletion with the real bucket store', () => {
     expect(calls()).toEqual(['A']);
     catalogue.set('A', { ...bucket('A'), created: new Date('2026-10-29T10:00:00Z') });
     await store.loadBuckets();
-    modal().vm.$emit('hidden');
+    dismiss();
     await openConfirmation();
     expectPending(['A', 'B', 'C']);
     gate.resolve();
@@ -384,7 +397,7 @@ describe('Buckets host deletion with the real bucket store', () => {
       const operation = submit();
       catalogue.set('A', { ...bucket('A'), created: new Date('2026-10-29T10:00:00Z') });
       await store.loadBuckets();
-      modal().vm.$emit('hidden');
+      dismiss();
       await openConfirmation();
       mockGetBuckets.mockRejectedValue(new Error('Catalogue unavailable'));
       gate.resolve();
@@ -420,7 +433,7 @@ describe('Buckets host deletion with the real bucket store', () => {
         })
         .mockRejectedValueOnce(new Error('B failed'));
       const operation = submit();
-      modal().vm.$emit('hidden');
+      dismiss();
       mockGetBuckets.mockRejectedValue(new Error('Catalogue unavailable'));
       gate.resolve();
       await operation;
@@ -440,7 +453,7 @@ describe('Buckets host deletion with the real bucket store', () => {
       if (remains) {
         catalogue.set('A', { ...bucket('A'), created: new Date('2026-10-29T10:00:00Z') });
         store.update_buckets([...catalogue.values()]);
-        modal().vm.$emit('hidden');
+        dismiss();
         await openConfirmation();
       }
       mockGetBuckets.mockImplementation(async () => [...catalogue.values()]);
@@ -464,12 +477,12 @@ describe('Buckets host deletion with the real bucket store', () => {
     const operation = submit();
     catalogue.set('A', { ...bucket('A'), created: new Date('2026-10-29T10:00:00Z') });
     await store.loadBuckets();
-    modal().vm.$emit('hidden');
+    dismiss();
     await openConfirmation();
     mockGetBuckets.mockRejectedValue(new Error('Catalogue unavailable'));
     gate.resolve();
     await operation;
-    modal().vm.$emit('hidden');
+    dismiss();
     await openConfirmation();
     expectPending(['A', 'B', 'C']);
     await submit();
@@ -492,7 +505,7 @@ describe('Buckets host deletion with the real bucket store', () => {
     const operation = submit();
     catalogue.set('A', { ...bucket('A'), created: new Date('2026-10-29T10:00:00Z') });
     await store.loadBuckets();
-    modal().vm.$emit('hidden');
+    dismiss();
     await openConfirmation();
     // Store's ordinary final refresh fails, then revalidation waits on a fresh read.
     jest.spyOn(console, 'warn').mockReturnValue(undefined);
@@ -502,7 +515,7 @@ describe('Buckets host deletion with the real bucket store', () => {
     deletion.resolve();
     await flushPromises();
     expect(wrapper.vm.deleting_host).toBe(true);
-    modal().vm.$emit('hidden');
+    dismiss();
     await openConfirmation();
     const latest = wrapper.vm.delete_host_selected;
     refresh.resolve([...catalogue.values()]);
@@ -527,7 +540,7 @@ describe('Buckets host deletion with the real bucket store', () => {
     await flushPromises();
     expect(calls()).toEqual(['A', 'B']);
     expectPending(['B', 'C']);
-    modal().vm.$emit('hidden');
+    dismiss();
     // New arrivals may be explicitly included in the reopened confirmation.
     catalogue.set('D', bucket('D'));
     store.update_buckets([...store.buckets, bucket('D')]);

@@ -53,11 +53,13 @@ async function flush() {
 
 test('List mode renders the same filtered buckets the timeline would', async () => {
   const wrapper = shallowMount(TimelineView, {
-    stubs: {
-      'aw-timeline-event-list': TimelineEventList,
-      'vis-timeline': true,
-      'aw-devonly': true,
-      'aw-calendar': true,
+    global: {
+      stubs: {
+        'aw-timeline-event-list': TimelineEventList,
+        'vis-timeline': true,
+        'aw-devonly': true,
+        'aw-calendar': true,
+      },
     },
   });
   wrapper.setData({ daterange: [moment.utc('2026-10-18'), moment.utc('2026-10-19')] });

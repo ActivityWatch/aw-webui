@@ -410,6 +410,7 @@ export default {
     importBuckets: 'Buckets importieren',
     importPlaceholder: 'Datei wählen oder hier ablegen…',
     importDrop: 'Datei hier ablegen…',
+    importBrowse: 'Durchsuchen',
     importHelp:
       'Gültig ist JSON: Export eines Buckets oder mehrerer. Bei gleichen Namen schlägt der Import fehl.',
     exportBuckets: 'Buckets exportieren',

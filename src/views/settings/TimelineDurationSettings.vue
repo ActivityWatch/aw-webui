@@ -4,7 +4,7 @@ div
     div
       h5.mb-2.mb-sm-0 {{ $t('settings.timelineDuration.title') }}
     div
-      b-select(size="sm" :value="durationDefault", @change="durationDefault = $event")
+      b-form-select(size="sm" v-model="durationDefault")
           option(:value="15*60") 15min
           option(:value="30*60") 30min
           option(:value="60*60") 1h
@@ -17,12 +17,12 @@ div
     | {{ $t('settings.timelineDuration.help') }}
   div.d-sm-flex.justify-content-between.align-items-center.mt-3
     label.mb-2.mb-sm-0(for="timeline-group-granularity") {{ $t('settings.timelineDuration.groupGranularity') }}
-    b-form-input#timeline-group-granularity(size="sm" type="number" min="0" step="1" :value="timelineGroupGranularity" @change="timelineGroupGranularity = $event" aria-describedby="timeline-group-granularity-help" style="max-width: 8rem")
+    b-form-input#timeline-group-granularity(size="sm" type="number" min="0" step="1" v-model.lazy="timelineGroupGranularity" aria-describedby="timeline-group-granularity-help" style="max-width: 8rem")
   small#timeline-group-granularity-help.text-muted
     | {{ $t('settings.timelineDuration.groupGranularityHelp') }}
   div.d-sm-flex.justify-content-between.align-items-center.mt-3
     label.mb-2.mb-sm-0(for="timeline-time-format") {{ $t('settings.timelineDuration.timeFormat') }}
-    b-select#timeline-time-format(size="sm" :value="timelineTimeFormat" @change="timelineTimeFormat = $event" aria-describedby="timeline-time-format-help" style="max-width: 12rem")
+    b-form-select#timeline-time-format(size="sm" v-model="timelineTimeFormat" aria-describedby="timeline-time-format-help" style="max-width: 12rem")
       option(value="24h") {{ $t('settings.timelineDuration.timeFormat24h') }}
       option(value="12h") {{ $t('settings.timelineDuration.timeFormat12h') }}
   small#timeline-time-format-help.text-muted
@@ -48,7 +48,9 @@ export default {
       },
       set(value) {
         const seconds = Number(value);
-        if (Number.isFinite(seconds) && seconds >= 0) {
+        // Leaving the field also ends up here, with the number unchanged.
+        const changed = seconds !== this.timelineGroupGranularity;
+        if (changed && Number.isFinite(seconds) && seconds >= 0) {
           this.saveSetting('timelineGroupGranularity', seconds);
         }
       },

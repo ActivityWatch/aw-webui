@@ -1,7 +1,9 @@
 import en from '~/i18n/locales/en';
-import { createLocalVue, mount } from '@vue/test-utils';
-import BootstrapVue, { BModal } from 'bootstrap-vue';
-import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
+import { mount, flushPromises } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { BModal, createBootstrap } from 'bootstrap-vue-next';
+import { createPinia, setActivePinia } from 'pinia';
+import bootstrapComponents from '~/plugins/bootstrap';
 import CategoryEditModalComponent from '~/components/CategoryEditModal.vue';
 import CategoryEditTree from '~/components/CategoryEditTree.vue';
 import { useCategoryStore } from '~/stores/categories';
@@ -294,14 +296,14 @@ describe('CategoryEditModal rule priority', () => {
 
 describe('CategoryEditModal removeClass', () => {
   // Mimic vue-i18n's two-form choice ("singular | plural") with the real en message.
-  const $tc = (key: string, count: number, params: Record<string, unknown>) => {
+  const $t = (key: string, params?: Record<string, unknown>, count?: number) => {
+    if (count === undefined) return key;
     expect(key).toBe('ui.categoryEditor.removeWithSubcategories');
     const forms = en.ui.categoryEditor.removeWithSubcategories.split(' | ');
     return forms[count === 1 ? 0 : 1].replace(/\{(\w+)\}/g, (_m, k) =>
       String({ count, ...params }[k])
     );
   };
-  const $t = (key: string) => key;
 
   function setup() {
     setActivePinia(createPinia());
@@ -318,9 +320,8 @@ describe('CategoryEditModal removeClass', () => {
     return {
       categoryStore: store,
       categoryId,
-      $tc,
       $t,
-      $bvModal: { msgBoxConfirm: jest.fn(async () => answer) },
+      modalController: { confirm: jest.fn(async () => answer) },
       $refs: { edit: { hide: jest.fn() } },
       removeClass: CategoryEditModal.methods.removeClass,
     };
@@ -330,10 +331,12 @@ describe('CategoryEditModal removeClass', () => {
     const store = setup();
     const vm = vmFor(store, store.get_category(['Work']).id, false);
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(false);
-    expect(vm.$bvModal.msgBoxConfirm).toHaveBeenCalledWith(
-      'Remove "Work" and its subcategory?',
-      expect.objectContaining({ okVariant: 'danger' })
-    );
+    expect(vm.modalController.confirm).toHaveBeenCalledWith({
+      props: expect.objectContaining({
+        body: 'Remove "Work" and its subcategory?',
+        okVariant: 'danger',
+      }),
+    });
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
   });
 
@@ -376,7 +379,7 @@ describe('CategoryEditModal removeClass', () => {
     const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
     const vm = vmFor(store, draftId);
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
-    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(vm.modalController.confirm).not.toHaveBeenCalled();
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
   });
 
@@ -387,7 +390,7 @@ describe('CategoryEditModal removeClass', () => {
     const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
     const vm = { ...vmFor(store, draftId), isDraft: true };
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
-    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(vm.modalController.confirm).not.toHaveBeenCalled();
     expect(store.classes.map(c => c.name)).toEqual([['Work', 'Programming'], ['Media']]);
   });
 
@@ -395,7 +398,7 @@ describe('CategoryEditModal removeClass', () => {
     const store = setup();
     const vm = vmFor(store, store.get_category(['Work', 'Programming']).id);
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
-    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(vm.modalController.confirm).not.toHaveBeenCalled();
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Media']]);
   });
 });
@@ -581,9 +584,6 @@ describe('CategoryEditModal mounted score round trip', () => {
     ['1,125', 1125, true],
     ['', 2.5, true],
   ])('displays and saves stored score %j as %s', async (stored, expected, invalid) => {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.use(PiniaVuePlugin);
     const pinia = createPinia();
     setActivePinia(pinia);
     const store = useCategoryStore();
@@ -594,21 +594,18 @@ describe('CategoryEditModal mounted score round trip', () => {
     const categoryId = store.get_category(['Parent', 'Child']).id;
     const openModal = async () => {
       const wrapper = mount(CategoryEditModal, {
-        localVue,
-        pinia,
-        propsData: { categoryId },
-        mocks: {
-          $t: key =>
-            key === 'ui.categoryEditor.invalidScore' ? en.ui.categoryEditor.invalidScore : key,
-        },
-        stubs: {
-          'color-picker': true,
-          icon: true,
-          'b-modal': { extends: BModal, props: { static: { default: true } } },
+        props: { categoryId },
+        global: {
+          plugins: [createBootstrap(), bootstrapComponents, pinia],
+          mocks: {
+            $t: key =>
+              key === 'ui.categoryEditor.invalidScore' ? en.ui.categoryEditor.invalidScore : key,
+          },
+          // Render the modal in place instead of teleporting it to <body>.
+          stubs: { 'color-picker': true, icon: true, teleport: true },
         },
       });
-      await localVue.nextTick();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushPromises();
       return wrapper;
     };
 
@@ -616,11 +613,11 @@ describe('CategoryEditModal mounted score round trip', () => {
     try {
       const scoreCheckbox = wrapper
         .findAllComponents({ name: 'BFormCheckbox' })
-        .wrappers.find(checkbox => checkbox.text().includes('ui.categoryEditor.inheritScore'));
+        .find(checkbox => checkbox.text().includes('ui.categoryEditor.inheritScore'));
       expect((scoreCheckbox.find('input').element as HTMLInputElement).checked).toBe(false);
       const scoreInput = wrapper
         .findAllComponents({ name: 'BInputGroup' })
-        .wrappers.find(group => group.text().includes('ui.categoryEditor.score'))
+        .find(group => group.text().includes('ui.categoryEditor.score'))
         .find('input');
       expect((scoreInput.element as HTMLInputElement).value).toBe(
         String(invalid ? stored : expected)
@@ -631,23 +628,23 @@ describe('CategoryEditModal mounted score round trip', () => {
         expect(wrapper.text()).toContain('1125');
         expect(wrapper.text()).toContain('1,125');
         expect((wrapper.vm as any).canSubmit).toBe(false);
-        (wrapper.vm.$refs.edit as any).$emit('ok', { preventDefault: jest.fn() });
-        await localVue.nextTick();
+        wrapper.findComponent({ name: 'BModal' }).vm.$emit('ok', { preventDefault: jest.fn() });
+        await flushPromises();
         expect(store.get_category(['Parent', 'Child']).data.score).toBe(stored);
         await scoreInput.setValue(String(expected));
         expect((wrapper.vm as any).canSubmit).toBe(true);
       }
-      (wrapper.vm.$refs.edit as any).$emit('ok', { preventDefault: jest.fn() });
-      await localVue.nextTick();
+      wrapper.findComponent({ name: 'BModal' }).vm.$emit('ok', { preventDefault: jest.fn() });
+      await flushPromises();
       expect(store.get_category(['Parent', 'Child']).data.score).toBe(expected);
       expect(store.get_category_score(['Parent', 'Child'])).toBe(expected);
 
-      wrapper.destroy();
+      wrapper.unmount();
       wrapper = await openModal();
       expect((wrapper.vm as any).editing.inherit_score).toBe(false);
       expect((wrapper.vm as any).editing.score).toBe(expected);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });
@@ -666,26 +663,20 @@ describe('CategoryEditModal score hint', () => {
   }
 
   async function openModal({ score = undefined as any, messages = en as any } = {}) {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.use(PiniaVuePlugin);
     const pinia = createPinia();
     setActivePinia(pinia);
     const store = useCategoryStore();
     store.load([{ name: ['Work'], rule: { type: 'none' }, data: { score } }]);
     const categoryId = store.get_category(['Work']).id;
     const wrapper = mount(CategoryEditModal, {
-      localVue,
-      pinia,
-      propsData: { categoryId },
-      mocks: { $t: translator(messages) },
-      stubs: {
-        'color-picker': true,
-        icon: true,
-        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      props: { categoryId },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, pinia],
+        mocks: { $t: translator(messages) },
+        stubs: { 'color-picker': true, icon: true, teleport: true },
       },
     });
-    await localVue.nextTick();
+    await nextTick();
     await new Promise(resolve => setTimeout(resolve, 0));
     return { wrapper, categoryId };
   }
@@ -701,7 +692,7 @@ describe('CategoryEditModal score hint', () => {
           'panel’s settings menu. Click Save to keep it.'
       );
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -711,7 +702,7 @@ describe('CategoryEditModal score hint', () => {
       expect((wrapper.vm as any).editing.inherit_score).toBe(true);
       expect(hintOf(wrapper, categoryId).exists()).toBe(true);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -727,7 +718,7 @@ describe('CategoryEditModal score hint', () => {
       );
       expect(wrapper.find(`#category-score-error-${categoryId}`).exists()).toBe(true);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -747,7 +738,7 @@ describe('CategoryEditModal score hint', () => {
       }
       expect(hint).not.toMatch(/\{\w+\}/);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });
@@ -794,29 +785,23 @@ describe('CategoryEditModal parent picker', () => {
 
 describe('CategoryEditModal mounted regex rows', () => {
   async function openModal(regex: any) {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.use(PiniaVuePlugin);
     const pinia = createPinia();
     setActivePinia(pinia);
     const store = useCategoryStore();
     store.load([{ name: ['Browser'], rule: { type: 'regex', regex } }]);
     const wrapper = mount(CategoryEditModal, {
-      localVue,
-      pinia,
-      propsData: { categoryId: store.get_category(['Browser']).id },
-      stubs: {
-        'color-picker': true,
-        icon: true,
-        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      props: { categoryId: store.get_category(['Browser']).id },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, pinia],
+        stubs: { 'color-picker': true, icon: true, teleport: true },
       },
     });
-    await localVue.nextTick();
+    await nextTick();
     await new Promise(resolve => setTimeout(resolve, 0));
     const rows = () => wrapper.findAll('input[aria-label^="Pattern "]');
     const save = async () => {
       wrapper.findComponent(BModal).vm.$emit('ok', { preventDefault: jest.fn() });
-      await localVue.nextTick();
+      await nextTick();
       return store.get_category(['Browser']).rule.regex;
     };
     return { wrapper, rows, save };
@@ -831,7 +816,7 @@ describe('CategoryEditModal mounted regex rows', () => {
       expect(rows().length).toBe(5);
       expect(await save()).toBe('Slack||Discord Canary|');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -844,7 +829,7 @@ describe('CategoryEditModal mounted regex rows', () => {
       expect(rows().length).toBe(3);
       expect(await save()).toBe('|Discord| - YouTube');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -861,7 +846,7 @@ describe('CategoryEditModal mounted regex rows', () => {
         }
         expect(await save()).toBe('Firefox');
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     }
   );
@@ -873,7 +858,7 @@ describe('CategoryEditModal mounted regex rows', () => {
       await wrapper.find('button[aria-label="Add pattern"]').trigger('click');
       expect(await save()).toBe('Firefox');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -894,7 +879,7 @@ describe('CategoryEditModal mounted regex rows', () => {
       expect((wrapper.vm as any).canSubmit).toBe(true);
       expect(await save()).toBe('Chromium|Firefox');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -909,7 +894,7 @@ describe('CategoryEditModal mounted regex rows', () => {
         expect((wrapper.vm as any).canSubmit).toBe(false);
         expect(await save()).toBe('Chrome');
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     }
   );
@@ -921,7 +906,7 @@ describe('CategoryEditModal mounted regex rows', () => {
       expect((wrapper.vm as any).canSubmit).toBe(true);
       expect(await save()).toBe('Chrome|Firefox');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -939,7 +924,7 @@ describe('CategoryEditModal mounted regex rows', () => {
         expect((wrapper.vm as any).canSubmit).toBe(true);
         expect(await save()).toBe('Firefox');
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     }
   );
@@ -952,7 +937,7 @@ describe('CategoryEditModal mounted regex rows', () => {
         expect((wrapper.vm as any).canSubmit).toBe(true);
         expect(await save()).toBe(regex);
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     }
   );
@@ -965,7 +950,7 @@ describe('CategoryEditModal mounted regex rows', () => {
       await remove.trigger('click');
       expect(rows().length).toBe(1);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });
@@ -973,28 +958,22 @@ describe('CategoryEditModal mounted regex rows', () => {
 // One pattern per field, all of which have to match (ActivityWatch/aw-webui 939).
 describe('CategoryEditModal a pattern for each field', () => {
   async function openModal(rule: any) {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.use(PiniaVuePlugin);
     const pinia = createPinia();
     setActivePinia(pinia);
     const store = useCategoryStore();
     store.load([{ name: ['Remote'], rule }]);
     const wrapper = mount(CategoryEditModal, {
-      localVue,
-      pinia,
-      propsData: { categoryId: store.get_category(['Remote']).id },
-      stubs: {
-        'color-picker': true,
-        icon: true,
-        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      props: { categoryId: store.get_category(['Remote']).id },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, pinia],
+        stubs: { 'color-picker': true, icon: true, teleport: true },
       },
     });
-    await localVue.nextTick();
+    await nextTick();
     await new Promise(resolve => setTimeout(resolve, 0));
     const toggle = () =>
       wrapper
-        .findAll('.custom-switch')
+        .findAll('.form-switch')
         .filter(w => w.text() === en.ui.categoryEditor.byField)
         .at(0)
         .find('input');
@@ -1002,7 +981,7 @@ describe('CategoryEditModal a pattern for each field', () => {
     const canSubmit = () => (wrapper.vm as any).canSubmit;
     const save = async () => {
       wrapper.findComponent(BModal).vm.$emit('ok', { preventDefault: jest.fn() });
-      await localVue.nextTick();
+      await nextTick();
       return store.get_category(['Remote']).rule;
     };
     return { wrapper, toggle, field, canSubmit, save };
@@ -1018,7 +997,7 @@ describe('CategoryEditModal a pattern for each field', () => {
     });
     try {
       expect(field('app').exists()).toBe(false);
-      await toggle().setChecked(true);
+      await toggle().setValue(true);
       expect(field('1').exists()).toBe(false);
       expect(canSubmit()).toBe(false); // nothing filled in yet
       await field('app').setValue('(');
@@ -1033,7 +1012,7 @@ describe('CategoryEditModal a pattern for each field', () => {
         priority: 7,
       });
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -1041,11 +1020,11 @@ describe('CategoryEditModal a pattern for each field', () => {
     const rule = { type: 'regex', regex: 'office|home', select_keys: ['title'] };
     const { wrapper, toggle, save } = await openModal(rule);
     try {
-      await toggle().setChecked(true);
-      await toggle().setChecked(false);
+      await toggle().setValue(true);
+      await toggle().setValue(false);
       expect(await save()).toEqual(rule);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -1057,7 +1036,7 @@ describe('CategoryEditModal a pattern for each field', () => {
       expect((field('url').element as HTMLInputElement).value).toBe('example');
       expect(await save()).toEqual(rule);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -1067,12 +1046,12 @@ describe('CategoryEditModal a pattern for each field', () => {
       fields: { app: 'mstsc', title: 'office' },
     });
     try {
-      await toggle().setChecked(false);
+      await toggle().setValue(false);
       expect(canSubmit()).toBe(false);
       await field('1').setValue('office');
       expect(await save()).toEqual({ type: 'regex', regex: 'office' });
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -1086,7 +1065,7 @@ describe('CategoryEditModal a pattern for each field', () => {
       await field('title').setValue('.*');
       expect((wrapper.vm as any).broad_pattern).toBe(true);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });
@@ -1341,9 +1320,6 @@ describe('CategoryEditModal default priority placeholder', () => {
   });
 
   test('follows the parent picker in the mounted modal', async () => {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.use(PiniaVuePlugin);
     const pinia = createPinia();
     setActivePinia(pinia);
     const store = useCategoryStore();
@@ -1353,37 +1329,34 @@ describe('CategoryEditModal default priority placeholder', () => {
     ]);
     const categoryId = store.get_category(['Work', 'Programming']).id;
     const wrapper = mount(CategoryEditModal, {
-      localVue,
-      pinia,
-      propsData: { categoryId },
-      mocks: {
-        $t: key =>
-          key === 'settings.categorization.priorityDefault'
-            ? en.settings.categorization.priorityDefault
-            : key,
-      },
-      stubs: {
-        'color-picker': true,
-        icon: true,
-        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      props: { categoryId },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, pinia],
+        mocks: {
+          $t: key =>
+            key === 'settings.categorization.priorityDefault'
+              ? en.settings.categorization.priorityDefault
+              : key,
+        },
+        stubs: { 'color-picker': true, icon: true, teleport: true },
       },
     });
     try {
-      await localVue.nextTick();
+      await nextTick();
       await new Promise(resolve => setTimeout(resolve, 0));
       const priorityInput = () =>
         wrapper
           .findAllComponents({ name: 'BInputGroup' })
-          .wrappers.find(group => group.text().includes('settings.categorization.priority'))
+          .find(group => group.text().includes('settings.categorization.priority'))
           .find('input').element as HTMLInputElement;
       expect(priorityInput().placeholder).toBe('Default (20)');
       expect(priorityInput().value).toBe('');
 
       (wrapper.vm as any).editing.parent = [];
-      await localVue.nextTick();
+      await nextTick();
       expect(priorityInput().placeholder).toBe('Default (10)');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });
@@ -1392,9 +1365,6 @@ describe('CategoryEditModal implicit / missing categoryId guard (#1486)', () => 
   test.each([undefined, 999])(
     'refuses to open when categoryId=%s is not a stored category',
     async missingId => {
-      const localVue = createLocalVue();
-      localVue.use(BootstrapVue);
-      localVue.use(PiniaVuePlugin);
       const pinia = createPinia();
       setActivePinia(pinia);
       const store = useCategoryStore();
@@ -1403,33 +1373,31 @@ describe('CategoryEditModal implicit / missing categoryId guard (#1486)', () => 
 
       const showSpy = jest.fn();
       const wrapper = mount(CategoryEditModal, {
-        localVue,
-        pinia,
-        propsData: { categoryId: missingId as any },
-        stubs: {
-          'color-picker': true,
-          icon: true,
-          'b-modal': {
-            template: '<div />',
-            methods: { show: showSpy, hide: jest.fn() },
+        props: { categoryId: missingId as any },
+        global: {
+          plugins: [createBootstrap(), bootstrapComponents, pinia],
+          stubs: {
+            'color-picker': true,
+            icon: true,
+            'b-modal': {
+              template: '<div />',
+              methods: { show: showSpy, hide: jest.fn() },
+            },
           },
         },
       });
       try {
-        await localVue.nextTick();
+        await nextTick();
         expect(showSpy).not.toHaveBeenCalled();
         (wrapper.vm as any).showModal();
         expect(showSpy).not.toHaveBeenCalled();
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     }
   );
 
   test('CategoryEditTree disables Edit and does not open modal for an implicit parent node', async () => {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.use(PiniaVuePlugin);
     const pinia = createPinia();
     setActivePinia(pinia);
     const store = useCategoryStore();
@@ -1441,24 +1409,22 @@ describe('CategoryEditModal implicit / missing categoryId guard (#1486)', () => 
     expect(implicitRoot.id).toBeUndefined();
 
     const wrapper = mount(CategoryEditTree, {
-      localVue,
-      pinia,
-      propsData: { _class: implicitRoot, depth: 0 },
-      mocks: { $t: key => key },
-      stubs: {
-        icon: true,
-        CategoryEditModal: true,
+      props: { _class: implicitRoot, depth: 0 },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, pinia],
+        mocks: { $t: key => key },
+        stubs: { icon: true, CategoryEditModal: true },
       },
     });
     try {
       const editBtn = wrapper.findAll('button').at(0);
       expect(editBtn.attributes('disabled')).toBeDefined();
       (wrapper.vm as any).showEditModal();
-      await localVue.nextTick();
+      await nextTick();
       expect((wrapper.vm as any).editingId).toBeNull();
       expect(wrapper.findComponent({ name: 'CategoryEditModal' }).exists()).toBe(false);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });

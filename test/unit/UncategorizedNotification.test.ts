@@ -1,23 +1,21 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
+import { shallowMount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import moment from 'moment';
 import UncategorizedNotification from '~/components/UncategorizedNotification.vue';
 import { useActivityStore } from '~/stores/activity';
 import { useNoticesStore } from '~/stores/notices';
 import { useSettingsStore } from '~/stores/settings';
 
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-
 function mount(propsData) {
   const pinia = createPinia();
   setActivePinia(pinia);
   return shallowMount(UncategorizedNotification, {
-    localVue,
-    pinia,
-    propsData,
-    mocks: { $t: (key: string) => key, $route: { query: {} } },
-    stubs: { 'router-link': true },
+    props: propsData,
+    global: {
+      plugins: [pinia],
+      mocks: { $t: (key: string) => key, $route: { query: {} } },
+      stubs: { 'router-link': true },
+    },
   } as any);
 }
 
@@ -39,7 +37,7 @@ describe('UncategorizedNotification period wording', () => {
 
     jest.advanceTimersByTime(2 * 60 * 1000);
     expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('flips from the selected day to today when a future day arrives while open', () => {
@@ -55,7 +53,7 @@ describe('UncategorizedNotification period wording', () => {
 
     jest.advanceTimersByTime(2 * 60 * 1000);
     expect(vm.periodText).toBe('uncategorized.periodToday');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('re-syncs the clock on focus after the machine slept through the boundary', () => {
@@ -76,7 +74,7 @@ describe('UncategorizedNotification period wording', () => {
 
     window.dispatchEvent(new Event('focus'));
     expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a year-long current period does not fire its clock immediately', () => {
@@ -89,7 +87,7 @@ describe('UncategorizedNotification period wording', () => {
     const vm: any = wrapper.vm;
     jest.advanceTimersByTime(1000);
     expect(vm.periodText).toBe('uncategorized.periodThisYear');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -119,7 +117,7 @@ describe('UncategorizedNotification during a refresh', () => {
     store.category.top = categories(1000, 9000);
     await vm.$nextTick();
     expect(vm.isVisible).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('does not carry the numbers over to another day', async () => {
@@ -133,7 +131,7 @@ describe('UncategorizedNotification during a refresh', () => {
     store.category.top = null;
     await vm.$nextTick();
     expect(vm.isVisible).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -156,7 +154,7 @@ describe('UncategorizedNotification in the notice host', () => {
     expect(notices.hasUnseen).toBe(true);
     expect(notices.isOpen).toBe(false);
 
-    wrapper.destroy();
+    wrapper.unmount();
     expect(notices.ids).toEqual([]);
     expect(notices.hasUnseen).toBe(false);
   });
@@ -171,6 +169,6 @@ describe('UncategorizedNotification in the notice host', () => {
     useSettingsStore().$patch({ uncategorizedNotificationData: { isEnabled: false } });
     await wrapper.vm.$nextTick();
     expect(notices.ids).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

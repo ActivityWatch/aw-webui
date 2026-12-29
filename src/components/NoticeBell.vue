@@ -30,7 +30,6 @@ b-button.aw-notice-bell.px-2.px-lg-1(
 </style>
 
 <script lang="ts">
-import 'vue-awesome/icons/bell';
 import { useNoticesStore } from '~/stores/notices';
 
 export default {

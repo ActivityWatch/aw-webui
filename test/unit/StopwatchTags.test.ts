@@ -1,15 +1,11 @@
-import { createLocalVue, mount, shallowMount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { mount, shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import moment from 'moment';
 import Stopwatch from '~/views/Stopwatch.vue';
 import StopwatchEntry from '~/components/StopwatchEntry.vue';
 import EventEditor from '~/components/EventEditor.vue';
 
-const localVue = createLocalVue();
-localVue.use(BootstrapVue);
-localVue.filter('friendlyduration', String);
-localVue.filter('friendlytime', String);
-localVue.filter('shorttime', String);
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
@@ -27,9 +23,12 @@ function stopwatch(pastEvents = []) {
     req: { post: jest.fn().mockResolvedValue({ data: [{ running: [], history: pastEvents }] }) },
   };
   const wrapper: any = shallowMount(Stopwatch, {
-    localVue,
-    mocks: { $aw: aw },
-    stubs: { icon: true },
+    global: {
+      renderStubDefaultSlot: true,
+      plugins: [createBootstrap(), bootstrapComponents],
+      mocks: { $aw: aw, friendlyduration: String, friendlytime: String, shorttime: String },
+      stubs: { icon: true },
+    },
   });
   return { wrapper, aw };
 }
@@ -51,7 +50,7 @@ describe('Stopwatch event tags', () => {
       running: true,
       tags: ['study', 'deep work', 'reading'],
     });
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('offers recent tags newest first and toggles them in the visible input', async () => {
@@ -61,7 +60,7 @@ describe('Stopwatch event tags', () => {
     await flush();
     await wrapper.vm.$nextTick();
     const chips = wrapper.findAll('.stopwatch-recent-tag');
-    expect(chips.wrappers.map(c => c.text())).toEqual(['meeting', 'work', 'deep work']);
+    expect(chips.map(c => c.text())).toEqual(['meeting', 'work', 'deep work']);
 
     wrapper.vm.tags = 'urgent';
     wrapper.vm.toggleTag('work');
@@ -77,7 +76,7 @@ describe('Stopwatch event tags', () => {
     wrapper.vm.toggleTag('meeting');
     await wrapper.vm.startTimer('Study');
     expect(aw.heartbeat.mock.calls[0][2].data.tags).toEqual(['urgent', 'meeting']);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('suggests legacy string tags and skips tags the input cannot hold', async () => {
@@ -85,7 +84,7 @@ describe('Stopwatch event tags', () => {
     const { wrapper } = stopwatch([legacy, { ...timer(['research, development']), id: 2 }]);
     await flush();
     expect(wrapper.vm.recentTags).toEqual(['work', 'meeting']);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('hides the recent-tag row when no event has tags', async () => {
@@ -93,7 +92,7 @@ describe('Stopwatch event tags', () => {
     await flush();
     await wrapper.vm.$nextTick();
     expect(wrapper.find('[data-testid="stopwatch-recent-tags"]').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each<[string[] | undefined]>([[undefined], [['work', 'meeting']]])(
@@ -114,7 +113,7 @@ describe('Stopwatch event tags', () => {
       });
       expect(JSON.stringify(past)).toBe(original);
       if (tags) expect(aw.heartbeat.mock.calls[0][2].data.tags).not.toBe(tags);
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -137,7 +136,7 @@ describe('Stopwatch event tags', () => {
       tags: expected,
     });
     expect(JSON.stringify(past)).toBe(original);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('shows tags and enables their editor, while Stop preserves their array', async () => {
@@ -147,17 +146,19 @@ describe('Stopwatch event tags', () => {
     };
     const aw = { replaceEvent: jest.fn().mockResolvedValue(undefined) };
     const wrapper: any = shallowMount(StopwatchEntry, {
-      localVue,
-      propsData: { event: past, bucket_id: 'aw-stopwatch', now: moment() },
-      mocks: { $aw: aw },
-      stubs: { icon: true },
+      props: { event: past, bucket_id: 'aw-stopwatch', now: moment() },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        mocks: { $aw: aw, friendlyduration: String, friendlytime: String, shorttime: String },
+        stubs: { icon: true },
+      },
     });
     expect(wrapper.text()).toContain('work, meeting');
     expect(wrapper.findComponent(EventEditor).props('editableTags')).toBe(true);
     await wrapper.vm.stop();
     expect(aw.replaceEvent.mock.calls[0][1].data.tags).toEqual(['work', 'meeting']);
     expect(past.data.running).toBe(true);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -167,18 +168,20 @@ function editor(event, editableTags = true) {
     replaceEvent: jest.fn().mockResolvedValue(undefined),
   };
   const wrapper: any = mount(EventEditor, {
-    localVue,
-    propsData: { event, bucket_id: 'aw-stopwatch', editableTags },
-    mocks: { $aw: aw },
-    stubs: { icon: true, datetime: true },
+    props: { event, bucket_id: 'aw-stopwatch', editableTags },
     attachTo: document.body,
+    global: {
+      plugins: [createBootstrap(), bootstrapComponents],
+      mocks: { $aw: aw, friendlyduration: String, friendlytime: String, shorttime: String },
+      stubs: { icon: true, datetime: true },
+    },
   });
   return { wrapper, aw };
 }
 
 async function openEditor(wrapper) {
   await flush();
-  wrapper.vm.$refs.eventEditModal.show();
+  await wrapper.setProps({ open: true });
   await flush();
   await wrapper.vm.$nextTick();
 }
@@ -212,7 +215,7 @@ describe('Stopwatch tags editor', () => {
       expect(saved.timestamp).toBe(past.timestamp.toISOString());
       expect(saved.duration).toBe(60);
       expect(JSON.stringify(past)).toBe(original);
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -233,7 +236,7 @@ describe('Stopwatch tags editor', () => {
       'urgent',
     ]);
     expect(JSON.stringify(past)).toBe(original);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('removing another tag preserves comma-containing tags', async () => {
@@ -244,7 +247,7 @@ describe('Stopwatch tags editor', () => {
     await wrapper.vm.$nextTick();
     await wrapper.vm.save();
     expect(aw.replaceEvent.mock.calls[0][1].data.tags).toEqual(['research, development']);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('editing only the label preserves original tag identities', async () => {
@@ -262,7 +265,7 @@ describe('Stopwatch tags editor', () => {
     });
     await wrapper.vm.save();
     expect(aw.replaceEvent.mock.calls[0][1].data).toMatchObject({ label: 'Renamed', tags });
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each([undefined, 'work, meeting', null, { legacy: 'work' }])(
@@ -284,7 +287,7 @@ describe('Stopwatch tags editor', () => {
       await wrapper.vm.save();
       expect(aw.replaceEvent.mock.calls[0][1].data).toEqual({ ...past.data, label: 'Renamed' });
       expect(JSON.stringify(past)).toBe(original);
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -301,7 +304,7 @@ describe('Stopwatch tags editor', () => {
     await wrapper.vm.save();
     expect(aw.replaceEvent.mock.calls[0][1].data.tags).toEqual([]);
     expect(past.data.tags).toBe('work, meeting');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('adding then removing a tag can explicitly clear a legacy string', async () => {
@@ -320,7 +323,7 @@ describe('Stopwatch tags editor', () => {
     await wrapper.vm.save();
     expect(aw.replaceEvent.mock.calls[0][1].data.tags).toEqual([]);
     expect(past.data.tags).toBe('work');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('an explicit tag edit replaces a legacy value with an array', async () => {
@@ -339,7 +342,7 @@ describe('Stopwatch tags editor', () => {
     await wrapper.vm.save();
     expect(aw.replaceEvent.mock.calls[0][1].data.tags).toEqual(['work']);
     expect(past.data.tags).toBe('legacy');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('allows clearing all tags', async () => {
@@ -351,7 +354,7 @@ describe('Stopwatch tags editor', () => {
     await wrapper.vm.$nextTick();
     await wrapper.vm.save();
     expect(aw.replaceEvent.mock.calls[0][1].data.tags).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a late event load cannot overwrite the selected event tags', async () => {
@@ -376,7 +379,7 @@ describe('Stopwatch tags editor', () => {
     expect(wrapper.vm.tags).toEqual(['second']);
     await wrapper.vm.save();
     expect(aw.replaceEvent).toHaveBeenCalledWith('aw-stopwatch', nextEvent);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('changing only the bucket replaces the tag draft for the same event ID', async () => {
@@ -390,7 +393,7 @@ describe('Stopwatch tags editor', () => {
     expect(wrapper.vm.tags).toEqual(['other bucket']);
     await wrapper.vm.save();
     expect(aw.replaceEvent).toHaveBeenCalledWith('other-stopwatch', nextEvent);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('generic event editing does not add stopwatch tags', async () => {
@@ -399,6 +402,6 @@ describe('Stopwatch tags editor', () => {
     expect(wrapper.find('[data-testid="event-tags"]').exists()).toBe(false);
     await wrapper.vm.save();
     expect(aw.replaceEvent.mock.calls[0][1].data).not.toHaveProperty('tags');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

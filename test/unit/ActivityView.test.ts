@@ -1,13 +1,22 @@
+import { h, reactive } from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import ActivityViewComponent from '~/views/activity/ActivityView.vue';
 
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
 const ActivityView: any = ActivityViewComponent;
 
-const mockViews = [
+const mockViews = reactive([
   { id: 'default', name: 'Default', elements: [{ type: 'top_apps', props: {} }] },
   { id: 'second', name: 'Second', elements: [{ type: 'top_bucket_data', props: {} }] },
-];
+  {
+    id: 'multi',
+    name: 'Multi',
+    elements: [
+      { type: 'top_apps', props: {} },
+      { type: 'top_titles', props: {} },
+    ],
+  },
+]);
 
 const mockSave = jest.fn();
 const mockLoad = jest.fn();
@@ -25,6 +34,17 @@ jest.mock('~/stores/views', () => ({
     setVisualizationWidth: (...args) => mockSetVisualizationWidth(...args),
   }),
 }));
+
+// Renders the #item slot per element, keyed by item-key like vuedraggable does
+const draggableStub = {
+  props: ['modelValue', 'itemKey', 'disabled'],
+  template: `<div>
+              <template v-for="(el, i) in modelValue" :key="itemKey(el)">
+                <slot name="item" :element="el" :index="i" />
+              </template>
+              <slot name="footer" />
+            </div>`,
+};
 
 describe('ActivityView isVisLarge', () => {
   test('treats wide visualizations as full-width cards', () => {
@@ -88,24 +108,26 @@ describe('ActivityView mobile presentation', () => {
         { type: 'top_categories' },
         { type: 'timeline_barchart', width: 1 },
       ];
-      const wrapper = shallowMount(ActivityView, {
-        computed: { view: () => ({ id: 'summary', elements }) },
-        mocks: { $route: { params: {}, path: '/activity/view/summary' }, $t: key => key },
-        stubs: {
-          draggable: { props: ['disabled'], template: '<div><slot /></div>' },
-          'aw-selectable-vis': {
-            props: ['type', 'id'],
-            template: '<div :data-type="type" :data-id="id" />',
+      const view = () => ({ id: 'summary', elements });
+      const component = { ...ActivityView, computed: { ...ActivityView.computed, view } };
+      const wrapper = shallowMount(component, {
+        global: {
+          mocks: { $route: { params: {}, path: '/activity/view/summary' }, $t: key => key },
+          stubs: {
+            draggable: { ...draggableStub, name: 'draggable' },
+            'aw-selectable-vis': {
+              props: ['type', 'id'],
+              template: '<div :data-type="type" :data-id="id" />',
+            },
+            'b-button': true,
+            'b-modal': true,
+            icon: true,
           },
-          'b-button': true,
-          'b-modal': true,
-          icon: true,
         },
       });
       try {
         await wrapper.vm.$nextTick();
-        const order = () =>
-          wrapper.findAll('[data-type]').wrappers.map(el => el.attributes('data-type'));
+        const order = () => wrapper.findAll('[data-type]').map(el => el.attributes('data-type'));
         expect(order()).toEqual(['timeline_barchart', 'top_apps', 'top_categories']);
         const chartClasses = wrapper.find('[data-type="timeline_barchart"]').element.parentElement
           .classList;
@@ -114,7 +136,7 @@ describe('ActivityView mobile presentation', () => {
         );
         const appClasses = wrapper.find('[data-type="top_apps"]').element.parentElement.classList;
         expect(Array.from(appClasses)).toContain('col-lg-6');
-        expect(wrapper.findAll('[data-id]').wrappers.map(el => el.attributes('data-id'))).toEqual([
+        expect(wrapper.findAll('[data-id]').map(el => el.attributes('data-id'))).toEqual([
           '2',
           '0',
           '1',
@@ -131,10 +153,10 @@ describe('ActivityView mobile presentation', () => {
         expect(wrapper.findComponent({ name: 'draggable' }).props('disabled')).toBe(false);
         expect(order()).toEqual(['top_apps', 'top_categories', 'timeline_barchart']);
         expect(elements[0].type).toBe('top_apps');
-        wrapper.destroy();
+        wrapper.unmount();
         expect(remove).toHaveBeenCalledWith(...add.mock.calls[0]);
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
         window.matchMedia = original;
       }
     }
@@ -227,23 +249,31 @@ describe('ActivityView view switching', () => {
   const visStub = {
     name: 'aw-selectable-vis',
     props: ['id', 'type', 'props', 'viewId', 'editable'],
+    data() {
+      // The type this instance was created for, to detect instance reuse
+      return { createdType: this.type };
+    },
     created() {
       created.push(`${this.viewId}:${this.id}:${this.type}`);
     },
-    render: h => h('div'),
+    render() {
+      return h('div', { class: 'vis', 'data-created': this.createdType, 'data-type': this.type });
+    },
   };
 
-  function mountView() {
+  function mountView(view_id = 'default') {
     return shallowMount(ActivityView, {
-      propsData: { view_id: 'default' },
-      mocks: { $route: { params: {}, path: '/activity/view/default' }, $t: key => key },
-      stubs: {
-        draggable: { template: '<div><slot /></div>' },
-        'aw-selectable-vis': visStub,
-        // Globally registered in main.js, so not resolvable from a bare mount
-        'b-button': passthroughStub,
-        'b-modal': passthroughStub,
-        icon: passthroughStub,
+      props: { view_id },
+      global: {
+        mocks: { $route: { params: {}, path: '/activity/view/default' }, $t: key => key },
+        stubs: {
+          draggable: draggableStub,
+          'aw-selectable-vis': visStub,
+          // Globally registered in main.js, so not resolvable from a bare mount
+          'b-button': passthroughStub,
+          'b-modal': passthroughStub,
+          icon: passthroughStub,
+        },
       },
     });
   }
@@ -261,7 +291,7 @@ describe('ActivityView view switching', () => {
     // Without the view id in the key this stays at one entry: Vue patches the
     // props of the instance already sitting at index 0 rather than rebuilding.
     expect(created).toEqual(['default:0:top_apps', 'second:0:top_bucket_data']);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('does not rebuild visualizations while staying on the same view', async () => {
@@ -269,26 +299,46 @@ describe('ActivityView view switching', () => {
     await wrapper.setProps({ view_id: 'default' });
 
     expect(created).toEqual(['default:0:top_apps']);
-    wrapper.destroy();
+    wrapper.unmount();
+  });
+
+  test('keeps each visualization instance with its element when reordering', async () => {
+    const wrapper = mountView('multi');
+    mockViews[2].elements.reverse();
+    await wrapper.vm.$nextTick();
+
+    const vis = wrapper.findAll('.vis');
+    expect(vis.map(v => v.attributes('data-type'))).toEqual(['top_titles', 'top_apps']);
+    // Keyed by position, the instance created for top_apps would now render top_titles
+    for (const v of vis) {
+      expect(v.attributes('data-created')).toBe(v.attributes('data-type'));
+    }
+    wrapper.unmount();
   });
 });
 
 describe('ActivityView Save and Cancel completion', () => {
   const button = {
+    emits: ['click'],
     template: '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
   };
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
   function mountEditor(): ReturnType<typeof shallowMount> & { vm: any } {
     return shallowMount(ActivityView, {
-      propsData: { view_id: 'default' },
-      mocks: { $route: { params: {}, path: '/activity/view/default' }, $t: key => key },
+      props: { view_id: 'default' },
       data: () => ({ editing: true }),
-      stubs: {
-        draggable: { template: '<div><slot /></div>' },
-        'b-button': button,
-        'b-alert': { props: ['show'], template: '<div v-if="show" role="alert"><slot /></div>' },
-        'b-modal': true,
-        icon: true,
+      global: {
+        mocks: { $route: { params: {}, path: '/activity/view/default' }, $t: key => key },
+        stubs: {
+          draggable: draggableStub,
+          'b-button': button,
+          'b-alert': {
+            props: ['modelValue'],
+            template: '<div v-if="modelValue" role="alert"><slot /></div>',
+          },
+          'b-modal': true,
+          icon: true,
+        },
       },
     });
   }
@@ -312,7 +362,7 @@ describe('ActivityView Save and Cancel completion', () => {
     expect(
       wrapper
         .findAll('button')
-        .wrappers.find(b => b.text().includes('activityView.cancel'))
+        .find(b => b.text().includes('activityView.cancel'))
         .attributes('disabled')
     ).toBeDefined();
     await wrapper.vm.save();
@@ -320,7 +370,7 @@ describe('ActivityView Save and Cancel completion', () => {
     resolve();
     await flush();
     expect(wrapper.vm.editing).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a rejected Save stays retryable, reports the error, and a retry can succeed', async () => {
@@ -334,7 +384,7 @@ describe('ActivityView Save and Cancel completion', () => {
     await flush();
     expect(wrapper.vm.editing).toBe(false);
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('Cancel only exits editing once the confirmed layout has reloaded', async () => {
@@ -347,13 +397,13 @@ describe('ActivityView Save and Cancel completion', () => {
     const wrapper = mountEditor();
     await wrapper
       .findAll('button')
-      .wrappers.find(b => b.text().includes('activityView.cancel'))
+      .find(b => b.text().includes('activityView.cancel'))
       .trigger('click');
     expect(wrapper.vm.editing).toBe(true);
     resolve();
     await flush();
     expect(mockLoad).toHaveBeenCalledTimes(1);
     expect(wrapper.vm.editing).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

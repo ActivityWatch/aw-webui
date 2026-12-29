@@ -18,7 +18,7 @@ describe('categories store', () => {
   beforeEach(() => {
     // Node's navigator.language follows the OS, so a supported OS language
     // (e.g. ko-KR) would otherwise translate the default category names.
-    i18n.locale = 'en';
+    i18n.global.locale.value = 'en';
     categoryStore.clearAll();
   });
 
@@ -53,15 +53,15 @@ describe('categories store', () => {
     // Without the meta entries it is an ordinary category and stays listed.
     expect(categoryStore.category_select(false).filter(isUncategorized)).toHaveLength(1);
 
-    i18n.setLocaleMessage('sv', { categoryNames: { work: 'Arbete' } });
-    i18n.locale = 'sv';
+    i18n.global.setLocaleMessage('sv', { categoryNames: { work: 'Arbete' } });
+    i18n.global.locale.value = 'sv';
     try {
       expect(categoryStore.category_select(true)).toContainEqual({
         text: 'Arbete',
         value: ['Work'],
       });
     } finally {
-      i18n.locale = 'en';
+      i18n.global.locale.value = 'en';
     }
   });
 

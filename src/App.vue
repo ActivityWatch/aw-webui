@@ -13,6 +13,10 @@ div#wrapper(v-if="loaded")
     aw-uncategorized-notification(v-if="activityPeriod" v-bind="activityPeriod")
 
   aw-footer
+  // Renders toasts shown with bootstrap-vue-next's useToastController()
+  b-toast-orchestrator
+  // Renders confirm dialogs shown with useModalController()
+  b-modal-orchestrator
 
 //- Cancelling the API key prompt leaves the settings request unauthorized, so
 //- the app cannot load. Say so and offer the prompt again instead of a blank page.
@@ -26,10 +30,7 @@ div.container.my-5.text-center(v-else-if="authRequired")
 import { useSettingsStore } from '~/stores/settings';
 import { useServerStore } from '~/stores/server';
 import { useNoticesStore } from '~/stores/notices';
-import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
-// if vite is used, you can import css file as module
-//import darkCssUrl from '../static/dark.css?url';
-//import darkCssContent from '../static/dark.css?inline';
+import { applyTheme } from '~/util/theme';
 
 // Keep the load promise outside `methods`: the global async-method mixin
 // swallows rejections before Vue's lifecycle/event error handler can see them.
@@ -47,7 +48,7 @@ async function loadApp(vm) {
     }
     throw error;
   }
-  vm.applyTheme(settingsStore.theme);
+  applyTheme(settingsStore.theme);
   // Server info also runs the query-capability probe, and the views query
   // the server as soon as they mount — so fetch it before rendering them.
   const serverStore = useServerStore();
@@ -91,40 +92,19 @@ export default {
       value => root.style.setProperty('font-size', `${value}%`),
       { immediate: true }
     );
-    this.$once('hook:beforeDestroy', () => {
+    this.restoreTextSize = () => {
       stop();
       if (previousSize) root.style.setProperty('font-size', previousSize, previousPriority);
       else root.style.removeProperty('font-size');
-    });
+    };
     // Returning the promise lets Vue route a non-auth load failure to its error handler.
     return this.loadApp();
   },
 
-  methods: {
-    applyTheme(theme: string) {
-      const detectedTheme = theme === 'auto' ? detectPreferredTheme() : theme;
-
-      // Apply the dark theme if detected
-      if (detectedTheme === 'dark') {
-        const method: 'link' | 'style' = 'link';
-
-        if (method === 'link') {
-          // Method 1: Create <link> Element
-          // Create Dark Theme Element
-          const themeLink = document.createElement('link');
-          themeLink.href = DARK_THEME_HREF; // darkCssUrl
-          themeLink.rel = 'stylesheet';
-          // Append Dark Theme Element
-          document.querySelector('head').appendChild(themeLink);
-        } else {
-          // Not supported for Webpack due to not supporting ?inline import in a cross-compatible way (afaik)
-          // Method 2: Create <style> Element
-          //const style = document.createElement('style');
-          //style.innerHTML = darkCssContent;
-          //theme === 'dark' ? document.querySelector('head').appendChild(style) : '';
-        }
-      }
-    },
+  beforeUnmount() {
+    this.restoreTextSize();
   },
+
+  methods: {},
 };
 </script>

@@ -11,8 +11,9 @@ jest.mock('~/util/awclient', () => ({
   }),
 }));
 
-import { createLocalVue, enableAutoDestroy, mount, shallowMount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { enableAutoUnmount, mount, shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import AwNotifySettings from '~/views/settings/AwNotifySettings.vue';
 
 // aw-notify's NotificationConfig::default() (aw-notify src/main.rs). These are the
@@ -38,8 +39,8 @@ const NOTIFICATION_DEFAULTS = {
 };
 
 // Enabled settings mounts start a polling interval; release every wrapper,
-// including when an assertion fails before a test's explicit destroy().
-enableAutoDestroy(afterEach);
+// including when an assertion fails before a test's explicit unmount().
+enableAutoUnmount(afterEach);
 
 const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -56,11 +57,8 @@ describe('AwNotifySettings', () => {
 
   test('exposes built-in notification switches with the Rust defaults and saves edits', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
     const wrapper: any = mount(AwNotifySettings, {
-      localVue,
-      mocks: { $t: key => key },
+      global: { plugins: [createBootstrap(), bootstrapComponents], mocks: { $t: key => key } },
     });
     await flushPromises();
 
@@ -73,7 +71,7 @@ describe('AwNotifySettings', () => {
       const checkbox = wrapper.find(`[data-testid="${key}"]`);
       expect(checkbox.exists()).toBe(true);
       expect(checkbox.element.checked).toBe(true);
-      await checkbox.setChecked(false);
+      await checkbox.setValue(false);
     }
     const port = wrapper.find('[data-testid="http_port"]');
     expect(port.element.value).toBe('0');
@@ -90,14 +88,16 @@ describe('AwNotifySettings', () => {
       }),
       expect.anything()
     );
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each(['', '-1', '65536', '1.5', '12e2', 'abc'])(
     'rejects invalid HTTP port %s without posting',
     async port => {
       mockGet.mockResolvedValue({ data: { enabled: true, alerts: [], http_port: 5667 } });
-      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      const wrapper: any = shallowMount(AwNotifySettings, {
+        global: { mocks: { $t: key => key } },
+      });
       await flushPromises();
       wrapper.vm.httpPort = port;
       await wrapper.vm.save();
@@ -108,7 +108,7 @@ describe('AwNotifySettings', () => {
 
   test.each(['0', '1', '65535'])('saves valid HTTP port boundary %s', async port => {
     mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
-    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    const wrapper: any = shallowMount(AwNotifySettings, { global: { mocks: { $t: key => key } } });
     await flushPromises();
     wrapper.vm.httpPort = port;
     await wrapper.vm.save();
@@ -117,7 +117,7 @@ describe('AwNotifySettings', () => {
 
   test('an invalid hidden HTTP port does not prevent disabling notifications', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true, alerts: [], http_port: 5667 } });
-    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    const wrapper: any = shallowMount(AwNotifySettings, { global: { mocks: { $t: key => key } } });
     await flushPromises();
     wrapper.vm.httpPort = 'invalid';
     wrapper.vm.enabled = false;
@@ -129,11 +129,11 @@ describe('AwNotifySettings', () => {
     'disabling discards unsaved switch edits after failed save: %s',
     async failed => {
       mockGet.mockResolvedValue({ data: { enabled: true, alerts: [], hourly_checkins: true } });
-      const localVue = createLocalVue();
-      localVue.use(BootstrapVue);
-      const wrapper: any = mount(AwNotifySettings, { localVue, mocks: { $t: key => key } });
+      const wrapper: any = mount(AwNotifySettings, {
+        global: { plugins: [createBootstrap(), bootstrapComponents], mocks: { $t: key => key } },
+      });
       await flushPromises();
-      await wrapper.find('[data-testid="hourly_checkins"]').setChecked(false);
+      await wrapper.find('[data-testid="hourly_checkins"]').setValue(false);
       if (failed) {
         mockPost.mockRejectedValueOnce(new Error('offline'));
         await wrapper.vm.save();
@@ -145,15 +145,15 @@ describe('AwNotifySettings', () => {
         alerts: [],
         hourly_checkins: true,
       });
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
   test('keeps a switch edit made during an in-flight save', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    const wrapper: any = mount(AwNotifySettings, { localVue, mocks: { $t: key => key } });
+    const wrapper: any = mount(AwNotifySettings, {
+      global: { plugins: [createBootstrap(), bootstrapComponents], mocks: { $t: key => key } },
+    });
     await flushPromises();
     let complete!: (value: object) => void;
     mockPost.mockImplementationOnce(
@@ -163,7 +163,7 @@ describe('AwNotifySettings', () => {
         })
     );
     const saving = wrapper.vm.save();
-    await wrapper.find('[data-testid="hourly_checkins"]').setChecked(false);
+    await wrapper.find('[data-testid="hourly_checkins"]').setValue(false);
     complete({});
     await saving;
     await flushPromises();
@@ -171,7 +171,7 @@ describe('AwNotifySettings', () => {
     await wrapper.vm.save();
     expect(mockPost.mock.calls[0][1].hourly_checkins).toBe(true);
     expect(mockPost.mock.calls[1][1].hourly_checkins).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('loads saved switches and port instead of their defaults', async () => {
@@ -186,7 +186,7 @@ describe('AwNotifySettings', () => {
         http_port: 5667,
       },
     });
-    const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+    const wrapper: any = shallowMount(AwNotifySettings, { global: { mocks: { $t: key => key } } });
     await flushPromises();
     expect(wrapper.vm.httpPort).toBe('5667');
     expect(wrapper.vm.config.hourly_checkins).toBe(false);
@@ -201,7 +201,7 @@ describe('AwNotifySettings', () => {
   ])('falls back to default alerts on %s', async (_name, setup) => {
     setup();
     const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key },
+      global: { mocks: { $t: key => key } },
     });
     await flushPromises();
 
@@ -212,7 +212,7 @@ describe('AwNotifySettings', () => {
   test('shows an error for a malformed saved setting', async () => {
     mockGet.mockResolvedValue({ data: { alerts: 'bad' } });
     const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key },
+      global: { mocks: { $t: key => key } },
     });
     await flushPromises();
 
@@ -223,9 +223,7 @@ describe('AwNotifySettings', () => {
   // (ActivityWatch/activitywatch#1649).
   test('loads a setting that only has enabled, with the default alerts', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true } });
-    const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key },
-    });
+    const wrapper: any = shallowMount(AwNotifySettings, { global: { mocks: { $t: key => key } } });
     await flushPromises();
 
     expect(wrapper.vm.error).toBe('');
@@ -241,9 +239,7 @@ describe('AwNotifySettings', () => {
 
   test('enabling from an enabled-only setting saves aw-notify built-in alerts, not a subset', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true } });
-    const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key },
-    });
+    const wrapper: any = shallowMount(AwNotifySettings, { global: { mocks: { $t: key => key } } });
     await flushPromises();
 
     await wrapper.vm.save();
@@ -413,9 +409,7 @@ describe('AwNotifySettings', () => {
     ['an unsupported format', () => mockGet.mockResolvedValue({ data: { alerts: 'bad' } })],
   ])('does not overwrite the saved setting after %s on load', async (_name, setup) => {
     setup();
-    const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key },
-    });
+    const wrapper: any = shallowMount(AwNotifySettings, { global: { mocks: { $t: key => key } } });
     await flushPromises();
 
     wrapper.vm.enabled = true;
@@ -429,20 +423,20 @@ describe('AwNotifySettings', () => {
   // A failed load hides the form behind the error, so the Save button must be
   // unclickable and the banner needs a way back that is not a page refresh.
   test('disables Save and offers a Retry that reloads after a failed load', async () => {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
     mockGet.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce({
       data: { enabled: true, alerts: [] },
     });
     const wrapper: any = mount(AwNotifySettings, {
-      localVue,
-      mocks: { $t: (key: string) => key },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        mocks: { $t: (key: string) => key },
+      },
     });
     await flushPromises();
 
     expect(wrapper.vm.loadFailed).toBe(true);
     const saveButton = wrapper.find('button.btn-primary');
-    expect(saveButton.attributes('disabled')).toBe('disabled');
+    expect(saveButton.attributes('disabled')).toBeDefined();
     // No editor to type into: edits could not be saved and Retry would drop them.
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
 
@@ -460,16 +454,14 @@ describe('AwNotifySettings', () => {
     // Retry, not a page reload, must start the 15 s liveness poll when the
     // recovered config is enabled. mounted() already ran and saw a failed load.
     expect(wrapper.vm.livenessTimer).not.toBeNull();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('shows aw-notify liveness from a fresh heartbeat bucket when enabled', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
     mockGetBuckets.mockResolvedValue({ 'aw-notify_host': {}, 'aw-watcher-afk_host': {} });
     mockGetEvents.mockResolvedValue([{ timestamp: new Date().toISOString(), duration: 5 }]);
-    const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key },
-    });
+    const wrapper: any = shallowMount(AwNotifySettings, { global: { mocks: { $t: key => key } } });
     await flushPromises();
 
     expect(mockGetEvents).toHaveBeenCalledTimes(1);
@@ -484,9 +476,7 @@ describe('AwNotifySettings', () => {
     mockGet.mockResolvedValue({ data: { enabled: false, alerts: [] } });
     mockGetBuckets.mockResolvedValue({ 'aw-notify_host': {} });
     mockGetEvents.mockResolvedValue([{ timestamp: new Date().toISOString(), duration: 5 }]);
-    const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key },
-    });
+    const wrapper: any = shallowMount(AwNotifySettings, { global: { mocks: { $t: key => key } } });
     await flushPromises();
     expect(wrapper.vm.liveness).toBe('running');
 
@@ -520,7 +510,7 @@ describe('AwNotifySettings', () => {
       mockGetBuckets.mockResolvedValue({ 'aw-notify_host': {} });
       mockGetEvents.mockResolvedValue([]);
       const wrapper: any = shallowMount(AwNotifySettings, {
-        mocks: { $t: key => key },
+        global: { mocks: { $t: key => key } },
       });
       await flushPromises();
       expect(wrapper.vm.liveness).toBe('never');
@@ -530,7 +520,7 @@ describe('AwNotifySettings', () => {
       await flushPromises();
       expect(wrapper.vm.liveness).toBe('running');
 
-      wrapper.destroy();
+      wrapper.unmount();
       const calls = mockGetBuckets.mock.calls.length;
       jest.advanceTimersByTime(60_000);
       await flushPromises();
@@ -540,7 +530,7 @@ describe('AwNotifySettings', () => {
     test('does not poll while disabled, and starts polling after enabling and saving', async () => {
       mockGet.mockResolvedValue({ data: { enabled: false, alerts: [] } });
       const wrapper: any = shallowMount(AwNotifySettings, {
-        mocks: { $t: key => key },
+        global: { mocks: { $t: key => key } },
       });
       await flushPromises();
       expect(wrapper.vm.livenessTimer).toBeNull();
@@ -558,14 +548,14 @@ describe('AwNotifySettings', () => {
       jest.advanceTimersByTime(15_000);
       await flushPromises();
       expect(mockGetBuckets.mock.calls.length).toBe(calls + 2);
-      wrapper.destroy();
+      wrapper.unmount();
     });
 
     test('a slow poll still applies when the next tick fires before it finishes', async () => {
       mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
       mockGetBuckets.mockResolvedValue({ 'aw-notify_host': {} });
       const wrapper: any = shallowMount(AwNotifySettings, {
-        mocks: { $t: key => key },
+        global: { mocks: { $t: key => key } },
       });
       await flushPromises();
 
@@ -586,7 +576,7 @@ describe('AwNotifySettings', () => {
       resolveSlow([{ timestamp: new Date().toISOString(), duration: 5 }]);
       await flushPromises();
       expect(wrapper.vm.liveness).toBe('running');
-      wrapper.destroy();
+      wrapper.unmount();
     });
 
     test.each(['success', 'failure'])(
@@ -595,7 +585,7 @@ describe('AwNotifySettings', () => {
         mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
         mockGetBuckets.mockResolvedValue({ 'aw-notify_host': {} });
         const wrapper: any = shallowMount(AwNotifySettings, {
-          mocks: { $t: key => key },
+          global: { mocks: { $t: key => key } },
         });
         await flushPromises();
 
@@ -619,7 +609,7 @@ describe('AwNotifySettings', () => {
         else rejectOld(new Error('Older request failed'));
         await flushPromises();
         expect(wrapper.vm.liveness).toBe('running');
-        wrapper.destroy();
+        wrapper.unmount();
       }
     );
 
@@ -627,9 +617,9 @@ describe('AwNotifySettings', () => {
       let resolveGet!: (v: any) => void;
       mockGet.mockReturnValue(new Promise(r => (resolveGet = r)));
       const wrapper: any = shallowMount(AwNotifySettings, {
-        mocks: { $t: key => key },
+        global: { mocks: { $t: key => key } },
       });
-      wrapper.destroy();
+      wrapper.unmount();
       resolveGet({ data: { enabled: true, alerts: [] } });
       await flushPromises();
       expect(wrapper.vm.livenessTimer).toBeNull();
@@ -638,9 +628,7 @@ describe('AwNotifySettings', () => {
 
   test('hides liveness while notifications are disabled', async () => {
     mockGet.mockResolvedValue({ data: { enabled: false, alerts: [] } });
-    const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key },
-    });
+    const wrapper: any = shallowMount(AwNotifySettings, { global: { mocks: { $t: key => key } } });
     await flushPromises();
 
     expect(wrapper.vm.liveness).toBe('never');
@@ -650,7 +638,7 @@ describe('AwNotifySettings', () => {
   test('on Android neither shows nor asks for liveness', async () => {
     mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
     const wrapper: any = shallowMount(AwNotifySettings, {
-      mocks: { $t: key => key, $isAndroid: true },
+      global: { mocks: { $t: key => key, $isAndroid: true } },
     });
     await flushPromises();
 

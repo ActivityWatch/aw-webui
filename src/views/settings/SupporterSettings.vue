@@ -1,7 +1,7 @@
 <template lang="pug">
 div
   div.d-sm-flex.justify-content-between.align-items-center
-    div.mr-2
+    div.me-2
       h5.mb-0#supporter-label {{ $t('settings.supporter.title') }}
     div
       b-form-checkbox(v-model="supporter" switch aria-labelledby="supporter-label")
@@ -12,7 +12,7 @@ div
 </template>
 
 <script lang="ts">
-import Vue from 'vue';
+import { reactive } from 'vue';
 import { useSettingsStore } from '~/stores/settings';
 
 // Pre-server-storage honor-system flag. Honoured so users who set it before the
@@ -23,10 +23,10 @@ const LEGACY_SUPPORTER_KEY = 'aw-supporter';
 // Navigation destroys the component, not pending writes. Share the queue so a
 // newly mounted switch cannot save ahead of an older instance's pending choice.
 let saveQueue = Promise.resolve();
-const pendingChoice = Vue.observable({ value: null as boolean | null, error: '' });
+const pendingChoice = reactive({ value: null as boolean | null, error: '' });
 // Shared for the same reason: a save that completes after navigation must clear
 // the legacy flag for the instance now on screen, not only the one that started it.
-const legacyFlag = Vue.observable({ value: false });
+const legacyFlag = reactive({ value: false });
 
 function isLegacySupporter(): boolean {
   try {

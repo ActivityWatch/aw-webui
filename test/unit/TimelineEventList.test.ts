@@ -20,8 +20,15 @@ describe('TimelineEventList', () => {
 
   const mountList = (buckets: object[]) =>
     mount(TimelineEventList, {
-      propsData: { buckets },
-      stubs: { 'b-button': { template: '<button @click="$emit(\'click\')"><slot /></button>' } },
+      props: { buckets },
+      global: {
+        stubs: {
+          'b-button': {
+            emits: ['click'],
+            template: '<button @click="$emit(\'click\')"><slot /></button>',
+          },
+        },
+      },
     });
 
   test('shows start, computed end, duration, bucket/host and title', () => {
@@ -43,7 +50,7 @@ describe('TimelineEventList', () => {
 
   test('marks start/end/duration clipped at the queried range edges', () => {
     const wrapper = mount(TimelineEventList, {
-      propsData: {
+      props: {
         buckets: [windowBucket('w', 1)],
         range: ['2026-01-01T00:00:00Z', '2026-01-01T00:01:00Z'],
       },

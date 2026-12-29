@@ -1,4 +1,4 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
+import { shallowMount } from '@vue/test-utils';
 import BucketMerge from '~/components/BucketMerge.vue';
 import asyncErrorCaptured from '~/mixins/asyncErrorCaptured';
 
@@ -42,28 +42,22 @@ let wrapper;
 let errors;
 
 async function mountLoaded() {
-  // Include the production mixin: wrapped async methods swallow rejections.
-  // A failed fetch must still leave the merge inputs unavailable.
-  const localVue = createLocalVue();
-  localVue.mixin(asyncErrorCaptured);
   errors = [];
-  localVue.config.errorHandler = error => errors.push(error);
+  const errorHandler = error => errors.push(error);
   mockGetBuckets.mockResolvedValue({ A: {}, B: {}, D: {} });
   mockGetEvents.mockImplementation(async id => (id === 'A' ? source : destination));
   mockInsertEvents.mockResolvedValue([]);
   wrapper = shallowMount(BucketMerge, {
-    localVue,
     parentComponent: {
       errorCaptured(error) {
         errors.push(error);
         return false;
       },
     },
-    stubs: {
-      'b-button': Button,
-      'b-row': true,
-      'b-col': true,
-      'b-form-select': true,
+    global: {
+      mixins: [asyncErrorCaptured],
+      config: { errorHandler },
+      stubs: { 'b-button': Button, 'b-row': true, 'b-col': true, 'b-form-select': true },
     },
   });
   await wrapper.setData({ bucket_from: 'A', bucket_to: 'D' });
@@ -81,7 +75,7 @@ async function expectBlocked() {
 }
 
 afterEach(() => {
-  if (wrapper) wrapper.destroy();
+  if (wrapper) wrapper.unmount();
   jest.resetAllMocks();
 });
 

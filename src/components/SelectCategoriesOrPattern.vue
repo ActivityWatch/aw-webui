@@ -2,7 +2,7 @@
 div
   // Let the user either choose a mode to use for filtering events.
   // Either let the user choose which of the existing categories to include, or use a custom regex.
-  b-form-group
+  b-form-group.form-group
     b-form-select(v-model="mode")
       option(value="custom") {{ $t('ui.selectCategories.customRegex') }}
       option(value="categories") {{ $t('ui.selectCategories.useExisting') }}
@@ -10,16 +10,15 @@ div
   // select which categories, by having a form select and a "plus" button to include them
   b-input-group
     aw-select-categories(v-if="mode == 'categories'", v-model="filterCategoriesData")
-    b-input(v-if="mode == 'custom'" v-model="pattern" v-on:keyup.enter="generate()" :placeholder="$t('ui.search.regexPlaceholder')")
-    b-input-group-append
-      slot(name="input-group-append")
+    b-form-input(v-if="mode == 'custom'" v-model="pattern" v-on:keyup.enter="generate()" :placeholder="$t('ui.search.regexPlaceholder')")
+    slot(name="input-group-append")
 </template>
 
 <script lang="ts">
-import Vue, { PropType } from 'vue';
+import { defineComponent, type PropType } from 'vue';
 import { useCategoryStore } from '~/stores/categories';
 
-export default Vue.extend({
+export default defineComponent({
   name: 'SelectCategoriesOrPattern',
   props: {
     filterCategories: {
@@ -27,6 +26,7 @@ export default Vue.extend({
       default: () => [],
     },
   },
+  emits: ['update:mode', 'update:modelValue'],
   data() {
     return {
       mode: 'categories',
@@ -68,7 +68,7 @@ export default Vue.extend({
     categoriesWithRules: {
       immediate: true,
       handler(rules) {
-        this.$emit('input', rules);
+        this.$emit('update:modelValue', rules);
       },
     },
     mode: {

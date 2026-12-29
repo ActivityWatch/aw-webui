@@ -9,23 +9,23 @@ import { i18n } from '~/i18n';
 
 beforeEach(() => setActivePinia(createPinia()));
 
-const stubs = ['b-form', 'b-form-group', 'b-checkbox'];
+const stubs = ['b-form', 'b-form-group', 'b-form-checkbox'];
 
 test('renders an empty FullCalendar safely when fitting without a selected bucket', async () => {
-  const wrapper: any = mount(Calendar, { propsData: { buckets: [] }, stubs });
+  const wrapper: any = mount(Calendar, { props: { buckets: [] }, global: { stubs } });
   try {
     await wrapper.setData({ fitToActive: true });
     expect(wrapper.vm.events).toEqual([]);
     expect(wrapper.findAll('.fc-timegrid-slot[data-time="00:00:00"]').length).toBeGreaterThan(0);
     expect(wrapper.vm.calendarOptions.slotMaxTime).toBe('24:00:00');
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
 test('renders fitted day/week grids and recovers when the selected bucket disappears', async () => {
   const wrapper: any = mount(Calendar, {
-    propsData: {
+    props: {
       buckets: [
         {
           id: 'window',
@@ -40,7 +40,7 @@ test('renders fitted day/week grids and recovers when the selected bucket disapp
         },
       ],
     },
-    stubs,
+    global: { stubs },
   });
   try {
     await wrapper.setData({ selectedBucket: 'window', fitToActive: true });
@@ -57,13 +57,13 @@ test('renders fitted day/week grids and recovers when the selected bucket disapp
     expect(wrapper.vm.events).toEqual([]);
     expect(wrapper.vm.calendarOptions.slotMaxTime).toBe('24:00:00');
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
 test('renders both daily segments of an overnight event in the week grid', async () => {
   const wrapper: any = mount(Calendar, {
-    propsData: {
+    props: {
       buckets: [
         {
           id: 'window',
@@ -78,7 +78,7 @@ test('renders both daily segments of an overnight event in the week grid', async
         },
       ],
     },
-    stubs,
+    global: { stubs },
   });
   try {
     await wrapper.setData({ selectedBucket: 'window', fitToActive: true, view: 'timeGridWeek' });
@@ -88,7 +88,7 @@ test('renders both daily segments of an overnight event in the week grid', async
     expect(wrapper.vm.calendarOptions.slotMaxTime).toBe('24:00:00');
     expect(wrapper.findAll('.fc-timegrid-event')).toHaveLength(2);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 
@@ -113,8 +113,8 @@ describe('categorized calendar (#200)', () => {
       { id: 2, name: ['Work', 'Programming'], rule: { type: 'none' } },
     ] as any;
     const wrapper: any = mount(Calendar, {
-      propsData: { buckets: [windowBucket], categorizedEvents: categorized },
-      stubs,
+      props: { buckets: [windowBucket], categorizedEvents: categorized },
+      global: { stubs: { ...stubs } },
     });
     try {
       expect(wrapper.vm.activeSource).toBe('category');
@@ -125,14 +125,14 @@ describe('categorized calendar (#200)', () => {
         backgroundColor: '#123456',
       });
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
   test('falls back to raw bucket events when no categorized stream is available', async () => {
     const wrapper: any = mount(Calendar, {
-      propsData: { buckets: [windowBucket], categorizedEvents: [] },
-      stubs,
+      props: { buckets: [windowBucket], categorizedEvents: [] },
+      global: { stubs: { ...stubs } },
     });
     try {
       expect(wrapper.vm.activeSource).toBe('bucket');
@@ -157,40 +157,40 @@ describe('categorized calendar (#200)', () => {
       expect(wrapper.vm.activeSource).toBe('category');
       expect(wrapper.vm.events).toEqual([]);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
   test('titles use translated labels for default category names', () => {
-    i18n.locale = 'sv';
+    i18n.global.locale.value = 'sv';
     const wrapper: any = mount(Calendar, {
-      propsData: { buckets: [windowBucket], categorizedEvents: categorized },
-      stubs,
+      props: { buckets: [windowBucket], categorizedEvents: categorized },
+      global: { stubs: { ...stubs } },
     });
     try {
       expect(wrapper.vm.events[0].title).toBe('Arbete > Programmering');
     } finally {
-      wrapper.destroy();
-      i18n.locale = 'en';
+      wrapper.unmount();
+      i18n.global.locale.value = 'en';
     }
   });
 
   test('falls back to raw buckets when no categorized interval is renderable', () => {
     const wrapper: any = mount(Calendar, {
-      propsData: {
+      props: {
         buckets: [windowBucket],
         categorizedEvents: [
           { timestamp: '2026-09-10T09:30:00', duration: 0, data: { $category: ['Work'] } },
           { timestamp: '2026-09-10T09:30:00', duration: 60, data: {} },
         ],
       },
-      stubs,
+      global: { stubs: { ...stubs } },
     });
     try {
       expect(wrapper.vm.hasCategories).toBe(false);
       expect(wrapper.vm.activeSource).toBe('bucket');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });

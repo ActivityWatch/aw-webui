@@ -9,17 +9,19 @@ const event = {
 
 function mountList(events: unknown) {
   return mount(EventList, {
-    propsData: { events },
-    stubs: {
-      'event-editor': true,
-      'b-card': { template: '<div class="card"><slot name="header" /><slot /></div>' },
-      'b-button': true,
-      'b-btn': true,
-      icon: true,
-    },
+    props: { events },
     filters: {
       friendlytime: v => String(v),
       friendlyduration: v => String(v),
+    },
+    global: {
+      stubs: {
+        'event-editor': true,
+        'b-card': { template: '<div class="card"><slot name="header" /><slot /></div>' },
+        'b-button': true,
+        'b-btn': true,
+        icon: true,
+      },
     },
   });
 }
@@ -31,7 +33,7 @@ describe('EventList result shape', () => {
       expect(wrapper.text()).toContain('Code');
       expect(wrapper.findAll('li')).toHaveLength(1);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -41,7 +43,7 @@ describe('EventList result shape', () => {
       expect(wrapper.findAll('li')).toHaveLength(0);
       expect(wrapper.text()).toContain('0');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -50,7 +52,7 @@ describe('EventList result shape', () => {
     try {
       expect(wrapper.findAll('li')).toHaveLength(0);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -59,7 +61,7 @@ describe('EventList result shape', () => {
     try {
       expect(wrapper.findAll('li')).toHaveLength(2);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });

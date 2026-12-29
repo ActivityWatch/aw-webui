@@ -1,6 +1,7 @@
-import Vue from 'vue';
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { shallowMount } from '@vue/test-utils';
+import { nextTick, h } from 'vue';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import Graph from '~/views/Graph.vue';
 import { getClient as getClientImpl } from '~/util/awclient';
 
@@ -29,9 +30,6 @@ jest.mock('~/stores/buckets', () => ({
   useBucketsStore: () => mockBucketsStore,
 }));
 
-const localVue = createLocalVue();
-localVue.use(BootstrapVue);
-
 function deferred<T = unknown>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -44,7 +42,7 @@ function deferred<T = unknown>() {
 
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
-  await Vue.nextTick();
+  await nextTick();
 };
 
 const event = (name: string) => ({
@@ -54,7 +52,7 @@ const event = (name: string) => ({
 });
 
 describe('Graph Generate invocation ownership', () => {
-  const wrappers: Array<{ destroy: () => void }> = [];
+  const wrappers: Array<{ unmount: () => void }> = [];
 
   beforeEach(() => {
     mockCategoryStore.load.mockResolvedValue(undefined);
@@ -69,7 +67,7 @@ describe('Graph Generate invocation ownership', () => {
   });
 
   afterEach(() => {
-    wrappers.forEach(wrapper => wrapper.destroy());
+    wrappers.forEach(wrapper => wrapper.unmount());
     wrappers.length = 0;
     jest.restoreAllMocks();
     jest.clearAllMocks();
@@ -78,15 +76,18 @@ describe('Graph Generate invocation ownership', () => {
   function mountGraph(query = jest.fn()) {
     getClient.mockReturnValue({ query });
     const wrapper: any = shallowMount(Graph, {
-      localVue,
-      stubs: {
-        icon: true,
-        'aw-query-options': true,
-        'aw-force-graph': {
-          name: 'ForceGraphStub',
-          props: ['data'],
-          render(h) {
-            return h('pre', { class: 'graph-data' }, JSON.stringify(this.data));
+      global: {
+        renderStubDefaultSlot: true,
+        plugins: [createBootstrap(), bootstrapComponents],
+        stubs: {
+          icon: true,
+          'aw-query-options': true,
+          'aw-force-graph': {
+            name: 'ForceGraphStub',
+            props: ['data'],
+            render() {
+              return h('pre', { class: 'graph-data' }, JSON.stringify(this.data));
+            },
           },
         },
       },

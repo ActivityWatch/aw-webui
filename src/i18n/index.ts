@@ -1,5 +1,4 @@
-import Vue from 'vue';
-import VueI18n, { type LocaleMessageObject } from 'vue-i18n';
+import { createI18n } from 'vue-i18n';
 import moment from 'moment';
 import 'moment/locale/ar';
 import 'moment/locale/bn';
@@ -20,8 +19,6 @@ import 'moment/locale/zh-cn';
 import 'moment/locale/zh-tw';
 
 import en from './locales/en';
-
-Vue.use(VueI18n);
 
 export type AppLocale =
   | 'ar'
@@ -189,20 +186,27 @@ const MOMENT_LOCALE: Record<AppLocale, string> = {
   'zh-TW': 'zh-tw',
 };
 
+interface LocaleDictionary {
+  [key: string]: string | LocaleDictionary;
+}
+
 const initialLocale = getInitialLocale();
 
-export const i18n = new VueI18n({
+export const i18n = createI18n({
+  legacy: false,
+  globalInjection: true,
   locale: initialLocale,
   fallbackLocale: 'en',
   // Other locales are code-split and added by loadLocaleMessages() on first use.
-  messages: { en },
-  silentTranslationWarn: process.env.NODE_ENV === 'production',
+  messages: { en } as Record<string, LocaleDictionary>,
+  missingWarn: process.env.NODE_ENV !== 'production',
+  fallbackWarn: process.env.NODE_ENV !== 'production',
 });
 
 // Code-split: each locale is its own chunk, so the main bundle carries only English
 // (the fallback) and grows by nothing when a language is added. One static import()
-// per locale, so both vite and webpack can see every chunk.
-const LOADERS: Record<Exclude<AppLocale, 'en'>, () => Promise<{ default: LocaleMessageObject }>> = {
+// per locale, so the bundler can see every chunk.
+const LOADERS: Record<Exclude<AppLocale, 'en'>, () => Promise<{ default: LocaleDictionary }>> = {
   ar: () => import('./locales/ar'),
   bn: () => import('./locales/bn'),
   de: () => import('./locales/de'),
@@ -223,14 +227,14 @@ const LOADERS: Record<Exclude<AppLocale, 'en'>, () => Promise<{ default: LocaleM
 };
 
 function isLoaded(locale: AppLocale): boolean {
-  return locale === 'en' || i18n.availableLocales.includes(locale);
+  return locale === 'en' || i18n.global.availableLocales.includes(locale);
 }
 
 /** Fetch a locale's messages into i18n if they are not loaded yet. */
 export async function loadLocaleMessages(locale: AppLocale): Promise<void> {
   if (isLoaded(locale)) return;
   const messages = (await LOADERS[locale]()).default;
-  i18n.setLocaleMessage(locale, messages);
+  i18n.global.setLocaleMessage(locale, messages);
 }
 
 // moment's `ur` locale already formats with Western digits, so it needs no override.
@@ -274,6 +278,10 @@ function applyDocumentLocale(locale: AppLocale): void {
   document.documentElement.dir = isRtlLocale(locale) ? 'rtl' : 'ltr';
 }
 
+export function getAppLocale(): string {
+  return i18n.global.locale.value;
+}
+
 moment.locale(MOMENT_LOCALE[initialLocale]);
 applyDocumentLocale(initialLocale);
 
@@ -281,15 +289,15 @@ applyDocumentLocale(initialLocale);
 // vis-timeline calls moment.locale(navigator.languages) when its module is first
 // evaluated, which happens lazily on the first timeline render (#1324).
 export function restoreMomentLocale(): void {
-  moment.locale(MOMENT_LOCALE[isAppLocale(i18n.locale) ? i18n.locale : 'en']);
+  moment.locale(MOMENT_LOCALE[isAppLocale(getAppLocale()) ? getAppLocale() : 'en']);
 }
 
 /** Resolves once the initial locale's messages are loaded. Mount the app after it. */
 export const initialLocaleReady: Promise<void> = loadLocaleMessages(initialLocale).catch(err => {
   console.error(`Failed to load the ${initialLocale} locale, using English`, err);
   // Leave a language the user switched to in the meantime alone.
-  if (i18n.locale !== initialLocale) return;
-  i18n.locale = 'en';
+  if (getAppLocale() !== initialLocale) return;
+  i18n.global.locale.value = 'en';
   moment.locale(MOMENT_LOCALE.en);
   applyDocumentLocale('en');
 });
@@ -300,7 +308,7 @@ let localeSwitch = 0;
 let latestSwitch: Promise<AppLocale> = Promise.resolve(initialLocale);
 
 function applyAppLocale(locale: AppLocale): void {
-  i18n.locale = locale;
+  i18n.global.locale.value = locale;
   moment.locale(MOMENT_LOCALE[locale]);
   applyDocumentLocale(locale);
   try {
@@ -330,7 +338,7 @@ export function setAppLocale(locale: string): Promise<AppLocale> {
   // A superseded call resolves to whatever the newest call ends up applying, never to
   // the language shown while that newer fetch is still in flight.
   const settle = (): Promise<AppLocale> =>
-    thisSwitch === localeSwitch ? Promise.resolve(i18n.locale as AppLocale) : latestSwitch;
+    thisSwitch === localeSwitch ? Promise.resolve(getAppLocale() as AppLocale) : latestSwitch;
   return (latestSwitch = loadLocaleMessages(next).then(
     () => {
       if (thisSwitch === localeSwitch) applyAppLocale(next);

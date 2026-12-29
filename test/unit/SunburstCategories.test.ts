@@ -9,8 +9,6 @@ import { DARK_THEME_HREF } from '~/util/theme';
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
 const SunburstCategories: any = SunburstCategoriesComponent;
 
-jest.mock('vue-d3-sunburst/dist/vue-d3-sunburst.css', () => ({}));
-
 describe('SunburstCategories', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -35,10 +33,10 @@ describe('SunburstCategories', () => {
     ]);
   });
 
-  test('renders the vue-d3-sunburst graph with the overridden d3-color dependency', async () => {
+  test('renders the sunburst graph', async () => {
     const wrapper = mount(SunburstCategories, {
       attachTo: document.body,
-      propsData: {
+      props: {
         data: {
           name: 'All',
           children: [
@@ -56,7 +54,7 @@ describe('SunburstCategories', () => {
     expect(wrapper.find('svg').exists()).toBe(true);
     expect(wrapper.findAll('path').length).toBeGreaterThan(0);
 
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   describe('root ("All") color', () => {
@@ -91,30 +89,60 @@ describe('SunburstCategories', () => {
     });
   });
 
-  test('truncates labels that would overflow their ring instead of clipping them', async () => {
+  test('truncates labels that would overflow their ring', async () => {
     const longName = 'ActivityWatch Development';
     const wrapper = mount(SunburstCategories, {
-      attachTo: document.body,
-      propsData: {
+      props: {
         data: {
           name: 'All',
           children: [{ name: 'Work', children: [{ name: longName, size: 3600 }] }],
         },
       },
     });
-
     await wrapper.vm.$nextTick();
 
-    // jsdom has no layout, so the ring itself is 0px wide: only a leaf, which
-    // may overflow past its ring, gets a (truncated) label. The parent would be
-    // covered by its child ring, so it gets no overflow allowance and no label.
-    const labels = wrapper.findAll('text.node-info').wrappers.map(w => w.text());
-    expect(labels).not.toContain('Work');
+    const labels = wrapper.findAll('text.sunburst-label').map(w => w.text());
     const truncated = labels.find(l => l.endsWith('…'));
     expect(truncated).toBeDefined();
     expect(longName.startsWith(truncated.slice(0, -1))).toBe(true);
+    wrapper.unmount();
+  });
 
-    wrapper.destroy();
+  test('renders nothing while the data is loading', () => {
+    const wrapper = mount(SunburstCategories, { props: { data: null } });
+    expect(wrapper.findAll('path')).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  test('draws a chart in a container without any size yet', () => {
+    const wrapper = mount(SunburstCategories, {
+      props: { data: { name: 'All', children: [{ name: 'Work', size: 3600 }] } },
+    });
+    expect(wrapper.element.clientWidth).toBe(0);
+    expect(Number(wrapper.find('svg').attributes('width'))).toBeGreaterThan(0);
+    wrapper.unmount();
+  });
+
+  test('keeps the hovered arc highlighted', async () => {
+    const wrapper = mount(SunburstCategories, {
+      props: {
+        data: {
+          name: 'All',
+          children: [
+            { name: 'Work', children: [{ name: 'Code', size: 3600 }] },
+            { name: 'Code', size: 1800 },
+          ],
+        },
+      },
+    });
+    const arcs = wrapper.findAll('path');
+    const hovered = arcs[arcs.length - 1];
+    await hovered.trigger('mouseover');
+
+    expect(hovered.attributes('fill-opacity')).toBe('1');
+    // Arcs outside the hovered one's ancestry are dimmed
+    expect(arcs.some(a => a.attributes('fill-opacity') !== '1')).toBe(true);
+    wrapper.unmount();
   });
 
   describe('label colour', () => {
@@ -122,22 +150,17 @@ describe('SunburstCategories', () => {
     const WHITE = '#fff';
 
     beforeEach(() => {
-      // Missing in jsdom; the chart measures the labels on its left half.
-      (SVGElement.prototype as any).getComputedTextLength = () => 0;
       useCategoryStore().load([
         { name: ['Night'], rule: { type: 'none' }, data: { color: '#112233' } },
         { name: ['Night', 'Owl'], rule: { type: 'none' } },
         { name: ['Sun'], rule: { type: 'none' }, data: { color: '#FFEE66' } },
       ]);
     });
-    afterEach(() => {
-      delete (SVGElement.prototype as any).getComputedTextLength;
-    });
 
     // Per label: its colour on the slice, and past the rim if that differs.
     const colors = wrapper =>
       Object.fromEntries(
-        wrapper.findAll('text.node-info').wrappers.map(w => {
+        wrapper.findAll('text.sunburst-label').map(w => {
           const el = w.element as any;
           const id = /url\(["']?#(.*?)["']?\)/.exec(el.style.fill)?.[1];
           const stops = id
@@ -145,7 +168,8 @@ describe('SunburstCategories', () => {
                 stop => `${stop.getAttribute('offset')} ${stop.getAttribute('stop-color')}`
               )
             : el.style.fill;
-          return [el.__data__.data.name, stops];
+          const shown = w.text().replace('…', '');
+          return [['Night', 'Owl', 'Sun'].find(name => name.startsWith(shown)), stops];
         })
       );
     const night = (...children) => ({
@@ -155,7 +179,7 @@ describe('SunburstCategories', () => {
     const mountChart = async children => {
       const wrapper = mount(SunburstCategories, {
         attachTo: document.body,
-        propsData: { data: { name: 'All', children } },
+        props: { data: { name: 'All', children } },
       });
       await wrapper.vm.$nextTick();
       return wrapper;
@@ -169,7 +193,7 @@ describe('SunburstCategories', () => {
       useSettingsStore().theme = theme as any;
       const wrapper = await mountChart([night(), { name: 'Sun', size: 9 }]);
       expect(colors(wrapper)).toMatchObject(expected);
-      wrapper.destroy();
+      wrapper.unmount();
     });
 
     test.each(['light', 'dark'])('splits at both slice rims after resizing in %s', async theme => {
@@ -183,23 +207,17 @@ describe('SunburstCategories', () => {
           data: { color },
         }))
       );
-      (SVGElement.prototype as any).getComputedTextLength = () => 80;
       const wrapper = await mountChart([night(), { name: 'Sun', size: 9 }]);
-      const chart = wrapper.vm.$refs.sunburst as any;
+      const container = wrapper.find('.sunburst').element;
       try {
         for (const size of [600, 300]) {
-          // Supply jsdom's missing layout, then use the library's real resize/draw.
-          Object.defineProperty(chart.viewport, 'clientWidth', { configurable: true, value: size });
-          Object.defineProperty(chart.viewport, 'clientHeight', {
-            configurable: true,
-            value: size,
-          });
-          chart.resize();
+          // Supply jsdom's missing layout: 45 px on each side are for the labels.
+          Object.defineProperty(container, 'clientWidth', { configurable: true, value: size + 90 });
+          Object.defineProperty(container, 'clientHeight', { configurable: true, value: size });
+          (wrapper.vm as any).measure();
           await wrapper.vm.$nextTick();
-          expect(chart.radius).toBe(size / 2);
-          const labels = wrapper
-            .findAll('text.node-info')
-            .wrappers.filter(w => !(w.element as any).__data__.children);
+          expect(wrapper.find('svg').attributes('width')).toBe(String(size));
+          const labels = wrapper.findAll('text.sunburst-label');
           expect(labels).toHaveLength(2);
           expect(labels.map(w => w.attributes('text-anchor')).sort()).toEqual(['end', 'start']);
           for (const label of labels) {
@@ -222,7 +240,7 @@ describe('SunburstCategories', () => {
           });
         }
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     });
 
@@ -233,41 +251,40 @@ describe('SunburstCategories', () => {
       await wrapper.vm.$nextTick();
       // Night's label ends inside its ring, so it needs one colour only.
       expect(colors(wrapper)).toMatchObject({ Night: WHITE, Owl: split(WHITE, DARK) });
-      wrapper.destroy();
+      wrapper.unmount();
     });
   });
 
   describe('translated default category names', () => {
     beforeEach(() => {
-      i18n.locale = 'de';
+      i18n.global.locale.value = 'de';
     });
     afterEach(() => {
-      i18n.locale = 'en';
+      i18n.global.locale.value = 'en';
     });
 
     test('arc labels show the translated name', async () => {
       const wrapper = mount(SunburstCategories, {
         attachTo: document.body,
-        propsData: {
+        props: {
           data: { name: 'All', children: [{ name: 'Games', size: 3600 }] },
         },
       });
       await wrapper.vm.$nextTick();
 
       // The leaf may be truncated in jsdom, but what remains is German text.
-      const labels = wrapper.findAll('text.node-info').wrappers.map(w => w.text());
-      const label = labels.find(l => l.length > 0);
+      const [label] = wrapper.findAll('text.sunburst-label').map(w => w.text());
       expect(label).toBeDefined();
       expect(label.startsWith('Spi')).toBe(true);
       expect('Spiele'.startsWith(label.replace(/…$/, ''))).toBe(true);
 
-      wrapper.destroy();
+      wrapper.unmount();
     });
 
     test('hover info shows the translated parent path and name', async () => {
       const wrapper = mount(SunburstCategories, {
         attachTo: document.body,
-        propsData: {
+        props: {
           data: {
             name: 'All',
             children: [
@@ -281,19 +298,15 @@ describe('SunburstCategories', () => {
       });
       await wrapper.vm.$nextTick();
 
-      // Hover through the library's own handler with the d3 node it would pass.
-      const leaf = wrapper
-        .findAll('path')
-        .wrappers.map(w => (w.element as any).__data__)
-        .find(d => d?.data?.name === 'Programming');
-      expect(leaf).toBeDefined();
-      (wrapper.vm.$refs.sunburst as any).mouseOver({ node: leaf });
-      await wrapper.vm.$nextTick();
+      // The innermost arc comes first, the leaf last.
+      const arcs = wrapper.findAll('path');
+      expect(arcs).toHaveLength(3);
+      await arcs[2].trigger('mouseover');
 
       expect(wrapper.find('.parent').text()).toBe('Arbeit');
       expect(wrapper.find('.name').text()).toBe('Programmierung');
 
-      wrapper.destroy();
+      wrapper.unmount();
     });
 
     test('colour lookup keeps the stored names', () => {

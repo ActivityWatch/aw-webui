@@ -1,5 +1,5 @@
+import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import Vue from 'vue';
 import ActivityComponent from '~/views/activity/Activity.vue';
 
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
@@ -83,7 +83,8 @@ describe('Activity exact interval period', () => {
 
   test('refresh re-evaluates cached Next availability after the interval ends', async () => {
     jest.setSystemTime(new Date('2026-10-20T17:30:00Z'));
-    const vm: any = new Vue({
+    const wrapper = mount({
+      render: () => null,
       data: () => ({
         ...Activity.data(),
         periodLength: 'interval',
@@ -97,13 +98,14 @@ describe('Activity exact interval period', () => {
         nextDisabled: Activity.computed.nextDisabled,
       },
       methods: { refresh: Activity.methods.refresh, syncDayClock: Activity.methods.syncDayClock },
-    });
+    } as any);
+    const vm: any = wrapper.vm;
     expect(vm.nextDisabled).toBe(true);
     jest.setSystemTime(new Date('2026-10-20T18:01:00Z'));
     await vm.refresh(true);
     expect(vm.activityStore.ensure_loaded).toHaveBeenCalledTimes(1);
     expect(vm.nextDisabled).toBe(false);
-    vm.$destroy();
+    wrapper.unmount();
   });
 
   test('the label shows times, not a date-only day', () => {

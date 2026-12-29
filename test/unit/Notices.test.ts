@@ -1,21 +1,18 @@
-import Vue from 'vue';
-import { createLocalVue, mount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { reactive } from 'vue';
+import { mount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import { createPinia, setActivePinia } from 'pinia';
 import NoticeBell from '~/components/NoticeBell.vue';
 import NoticeHost from '~/components/NoticeHost.vue';
 import { useNoticesStore } from '~/stores/notices';
 import { createClient, getClient } from '~/util/awclient';
 
-const localVue = createLocalVue();
-localVue.use(BootstrapVue);
-
-const i18n = {
-  mocks: {
-    $t: (key: string) => key,
-  },
-  stubs: { icon: true },
-};
+const globalOptions = (stubs = {}) => ({
+  plugins: [createBootstrap(), bootstrapComponents],
+  mocks: { $t: (key: string) => key },
+  stubs: { icon: true, teleport: true, ...stubs },
+});
 
 describe('notices store', () => {
   beforeEach(() => setActivePinia(createPinia()));
@@ -77,7 +74,7 @@ describe('NoticeBell', () => {
   beforeEach(() => setActivePinia(createPinia()));
 
   function mountBell() {
-    return mount(NoticeBell, { localVue, ...i18n });
+    return mount(NoticeBell, { global: globalOptions() });
   }
 
   test('shows no dot while nothing is waiting', () => {
@@ -100,10 +97,9 @@ describe('NoticeHost', () => {
 
   function mountHost() {
     return mount(NoticeHost, {
-      localVue,
-      ...i18n,
       slots: { default: '<div data-testid="slotted">notice body</div>' },
       attachTo: document.body,
+      global: globalOptions(),
     });
   }
 
@@ -114,7 +110,7 @@ describe('NoticeHost', () => {
     expect(wrapper.find('[data-testid="slotted"]').exists()).toBe(true);
     expect(useNoticesStore().isOpen).toBe(false);
     expect(wrapper.find('.modal').isVisible()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('opening the host clears the unseen dot', async () => {
@@ -125,15 +121,13 @@ describe('NoticeHost', () => {
     await new Promise(resolve => setTimeout(resolve, 400));
     expect(notices.hasUnseen).toBe(false);
     expect(notices.count).toBe(1);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('closes when the user goes to another page, not when only the query changes', async () => {
-    const $route = Vue.observable({ path: '/activity/laptop/day', query: {} });
+    const $route = reactive({ path: '/activity/laptop/day', query: {} });
     const wrapper = mount(NoticeHost, {
-      localVue,
-      mocks: { ...i18n.mocks, $route },
-      stubs: i18n.stubs,
+      global: { ...globalOptions(), mocks: { ...globalOptions().mocks, $route } },
     });
     const notices = useNoticesStore();
     notices.open();
@@ -144,14 +138,14 @@ describe('NoticeHost', () => {
     $route.path = '/settings/general';
     await wrapper.vm.$nextTick();
     expect(notices.isOpen).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('says so when there is nothing to show', async () => {
     const wrapper = mountHost();
     await wrapper.vm.$nextTick();
     expect(wrapper.find('[data-testid="notice-empty"]').exists()).toBe(true);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -165,9 +159,7 @@ describe('release notice in the host', () => {
     // This test drives visibility directly; release discovery is covered below.
     // Do not let the mounted network/settings workflow race those transitions.
     const wrapper = mount({ ...NewReleaseNotification, mounted: jest.fn() }, {
-      localVue,
-      ...i18n,
-      stubs: { icon: true, 'router-link': true },
+      global: globalOptions({ 'router-link': true }),
     } as any);
     const notices = useNoticesStore();
     const vm: any = wrapper.vm;
@@ -186,7 +178,7 @@ describe('release notice in the host', () => {
     expect(notices.isOpen).toBe(false);
     await wrapper.vm.$nextTick();
     expect(notices.ids).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -213,9 +205,7 @@ describe('release notice persistence', () => {
     const NewReleaseNotification = (await import('~/components/NewReleaseNotification.vue'))
       .default;
     const wrapper = mount(NewReleaseNotification, {
-      localVue,
-      ...i18n,
-      stubs: { icon: true, 'router-link': true },
+      global: globalOptions({ 'router-link': true }),
     } as any);
     await new Promise(resolve => setTimeout(resolve, 20));
     return { wrapper, update, settings };
@@ -233,7 +223,7 @@ describe('release notice persistence', () => {
     });
     expect(useNoticesStore().ids).toEqual(['release']);
     expect(update).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('opening the host consumes the pending marker, so the next reload stays quiet', async () => {
@@ -248,7 +238,7 @@ describe('release notice persistence', () => {
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(settings.newReleaseCheckData.pendingVersion).toBeNull();
     expect(useNoticesStore().ids).toEqual(['release']); // still readable in this session
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('an unknown current version preserves the unread marker until a later reload', async () => {
@@ -263,7 +253,7 @@ describe('release notice persistence', () => {
     expect(settings.newReleaseCheckData.pendingVersion).toBe('9.9.9');
     expect(update).not.toHaveBeenCalled();
     expect(useNoticesStore().ids).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
     error.mockRestore();
   });
 
@@ -279,7 +269,7 @@ describe('release notice persistence', () => {
     expect(settings.newReleaseCheckData.pendingVersion).toBeNull();
     expect(useNoticesStore().hasUnseen).toBe(false);
     expect(useNoticesStore().ids).toEqual(['release']);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('reading an overdue notice starts a full backoff from viewing, not discovery', async () => {
@@ -297,7 +287,7 @@ describe('release notice persistence', () => {
     expect(deadline).toBeGreaterThanOrEqual(openedAt + 86400 * 1000);
     expect(deadline).toBeLessThanOrEqual(Date.now() + 86400 * 1000);
     expect(settings.newReleaseCheckData.pendingVersion).toBeNull();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('disable is visibly unavailable during the background save, then works', async () => {
@@ -329,7 +319,7 @@ describe('release notice persistence', () => {
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(settings.newReleaseCheckData.isEnabled).toBe(false);
     expect(wrapper.text()).toContain('ui.release.disabled');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a pending update the user has since installed is dropped, not shown', async () => {
@@ -342,7 +332,7 @@ describe('release notice persistence', () => {
     });
     expect(useNoticesStore().ids).toEqual([]);
     expect(settings.newReleaseCheckData.pendingVersion).toBeNull();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -357,9 +347,7 @@ describe('poll in the host', () => {
     const UserSatisfactionPoll = (await import('~/components/UserSatisfactionPoll.vue')).default;
     // Drive visibility directly; the settings/backoff workflow is covered in notificationPersistence.
     const wrapper = mount({ ...UserSatisfactionPoll, mounted: jest.fn() }, {
-      localVue,
-      ...i18n,
-      stubs: { icon: true },
+      global: globalOptions(),
     } as any);
     const vm: any = wrapper.vm;
     vm.saveData = jest.fn().mockResolvedValue(true);
@@ -383,7 +371,7 @@ describe('poll in the host', () => {
     notices.close();
     jest.advanceTimersByTime(60000);
     expect(notices.isOpen).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('counts a show once, when the host displays the poll', async () => {
@@ -400,7 +388,7 @@ describe('poll in the host', () => {
     notices.open();
     await wrapper.vm.$nextTick();
     expect(vm.saveData).toHaveBeenCalledTimes(1);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('does not open on its own when the display cannot be saved', async () => {
@@ -413,7 +401,7 @@ describe('poll in the host', () => {
     expect(vm.saveData).toHaveBeenCalledTimes(1);
     expect(openHost).not.toHaveBeenCalled();
     expect(notices.ids).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('does not reopen a host the user closed while the display was being saved', async () => {
@@ -430,7 +418,7 @@ describe('poll in the host', () => {
     await jest.advanceTimersByTimeAsync(0);
     expect(notices.isOpen).toBe(false);
     expect(vm.saveData).toHaveBeenCalledTimes(1);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('does not open the host when the poll is gone before the display is saved', async () => {
@@ -441,7 +429,7 @@ describe('poll in the host', () => {
     await wrapper.vm.$nextTick();
     await jest.advanceTimersByTimeAsync(8000);
     expect(vm.saveData).toHaveBeenCalledTimes(1);
-    wrapper.destroy();
+    wrapper.unmount();
     finishSave(true);
     await jest.advanceTimersByTimeAsync(0);
     expect(notices.isOpen).toBe(false);
@@ -454,7 +442,7 @@ describe('poll in the host', () => {
     vm.isPollVisible = true;
     await wrapper.vm.$nextTick();
     expect(vm.saveData).toHaveBeenCalledWith(expect.objectContaining({ timesPollIsShown: 1 }));
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('does not auto-open if the user already opened the host from the bell', async () => {
@@ -466,7 +454,7 @@ describe('poll in the host', () => {
     notices.close();
     jest.advanceTimersByTime(60000);
     expect(notices.isOpen).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('opening and closing the host before the poll is eligible does not schedule a reopen', async () => {
@@ -479,7 +467,7 @@ describe('poll in the host', () => {
     await wrapper.vm.$nextTick();
     jest.advanceTimersByTime(60000);
     expect(notices.isOpen).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a host opened and closed before the poll is eligible is not reopened later', async () => {
@@ -493,7 +481,7 @@ describe('poll in the host', () => {
     jest.advanceTimersByTime(60000);
     expect(notices.isOpen).toBe(false);
     expect(notices.ids).toEqual(['poll']);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each([false, true])(
@@ -535,7 +523,7 @@ describe('poll in the host', () => {
       expect(vm.isPosFollowUpVisible).toBe(!closeWhileSaving);
       expect(notices.ids).toEqual(closeWhileSaving ? [] : ['poll']);
       update.mockRestore();
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -560,7 +548,7 @@ describe('poll in the host', () => {
     await wrapper.vm.$nextTick();
     await wrapper.vm.$nextTick();
     expect(notices.ids).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('negative goes to the attributed feedback form', async () => {
@@ -573,7 +561,7 @@ describe('poll in the host', () => {
     expect(wrapper.find('[data-testid="poll-feedback"]').attributes('href')).toBe(
       'https://activitywatch.net/go/?src=inapp-survey&to=survey'
     );
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('uses the host Close for deferral, with only a secondary permanent opt-out', async () => {
@@ -590,7 +578,7 @@ describe('poll in the host', () => {
     expect(vm.saveData).not.toHaveBeenCalledWith(expect.objectContaining({ isEnabled: false }));
     // Closing is temporary: the prompt remains accessible from the bell this load.
     expect(notices.ids).toEqual(['poll']);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('shows all ways to help without disclosure, with funding and word of mouth before reviews', async () => {
@@ -608,7 +596,7 @@ describe('poll in the host', () => {
     expect(items.at(items.length - 1).text()).toContain('AlternativeTo');
     expect(step.text()).toContain('Discord');
     expect(step.text()).toContain('newsletter');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('does not ask people who already support ActivityWatch for support', async () => {
@@ -623,7 +611,7 @@ describe('poll in the host', () => {
     const step = wrapper.find('[data-testid="poll-positive-step"]');
     expect(step.find('[data-testid="poll-support"]').exists()).toBe(false);
     expect(step.text()).toContain('ui.userPoll.tellFriends');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each([false, true])(
@@ -639,7 +627,7 @@ describe('poll in the host', () => {
       await wrapper.vm.$nextTick();
       expect(notices.ids).toEqual(otherNotice ? ['release'] : []);
       expect(notices.isOpen).toBe(otherNotice);
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -651,6 +639,6 @@ describe('poll in the host', () => {
     await wrapper.vm.$nextTick();
     expect(vm.saveData).toHaveBeenCalledWith(expect.objectContaining({ isEnabled: false }));
     expect(vm.isPollVisible).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

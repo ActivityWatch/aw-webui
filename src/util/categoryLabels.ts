@@ -32,7 +32,7 @@ export function categorySegmentLabel(segment: string): string {
   const key = Object.prototype.hasOwnProperty.call(DEFAULT_SEGMENT_KEYS, segment)
     ? DEFAULT_SEGMENT_KEYS[segment]
     : undefined;
-  return key ? String(i18n.t(key)) : segment;
+  return key ? String(i18n.global.t(key)) : segment;
 }
 
 export function categoryPathLabel(path: string[] | null | undefined, sep = ' > '): string {

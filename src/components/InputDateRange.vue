@@ -4,23 +4,23 @@
 span.d-inline-flex.flex-wrap.align-items-center
   //- A date and its time wrap together, so a narrow dialog shows which is whose.
   span.d-inline-flex.align-items-center
-    input-date.mr-1(
-      :value="start", @input="$emit('update:start', $event)", :max="end || undefined"
+    input-date.me-1(
+      :model-value="start", @update:model-value="$emit('update:start', $event)", :max="end || undefined"
       :reset-button="clearableStart"
       :aria-label="$t('ui.timeInterval.startDate')"
     )
-    input.form-control.form-control-sm.mr-1(
+    input.form-control.form-control-sm.me-1(
       v-if="allowTime", type="time", :value="startTime", style="width: auto"
       @input="$emit('update:startTime', $event.target.value || null)"
       :aria-label="$t('ui.timeInterval.startTime')"
     )
   span.d-inline-flex.align-items-center
-    input-date.mr-1(
-      :value="end", @input="$emit('update:end', $event)", :min="start || undefined"
+    input-date.me-1(
+      :model-value="end", @update:model-value="$emit('update:end', $event)", :min="start || undefined"
       :placeholder="$t('ui.timeInterval.optional')", reset-button
       :aria-label="$t('ui.timeInterval.endDate')"
     )
-    input.form-control.form-control-sm.mr-1(
+    input.form-control.form-control-sm.me-1(
       v-if="allowTime", type="time", :value="endTime", style="width: auto"
       @input="$emit('update:endTime', $event.target.value || null)"
       :aria-label="$t('ui.timeInterval.endTime')"
@@ -42,5 +42,6 @@ export default {
     // The Timeline needs a start; an export may leave it open.
     clearableStart: { type: Boolean, default: false },
   },
+  emits: ['update:end', 'update:endTime', 'update:start', 'update:startTime'],
 };
 </script>

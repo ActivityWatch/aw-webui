@@ -1,22 +1,22 @@
 <template lang="pug">
 div
-  h3.mb-0.activity-heading {{ $t('activity.title') }} #[span.d-sm-inline.d-none {{ $t('activity.for') }} ]
+  h3.mb-0.activity-heading {{ $t('activity.title') }} #[span.d-sm-inline.d-none {{ $t('activity.for') + ' ' }}]
     span.text-muted.activity-period(:title="periodReadableRange")
-      span(v-if="periodIsBrowseable") {{ timeperiod | friendlyperiod }}
+      span(v-if="periodIsBrowseable") {{ friendlyperiod(timeperiod) }}
       span(v-else) {{ periodLengthTitle }}
 
   div.mb-3.text-muted.activity-metadata(style="font-size: 0.9em;")
     ul.list-group.list-group-horizontal-md
-      li.list-group-item.pl-0.pr-3.py-0.border-0
-        b.mr-1 {{ isMultidevice ? $t('activity.devices') : $t('activity.host') }}
+      li.list-group-item.ps-0.pe-3.py-0.border-0
+        b.me-1 {{ isMultidevice ? $t('activity.devices') : $t('activity.host') }}
         span(v-if="selectableHosts.length <= 1 && !isMultidevice") {{ host }}
         // Device selector: a single device, a subset, or "All devices".
         // The selection is encoded in the route's :host param, see util/multidevice.ts.
-        b-dropdown.host-selector(
+        b-dropdown.host-selector.d-inline-flex(
           v-else
           size="sm"
           variant="link"
-          toggle-class="p-0 text-muted host-selector-toggle"
+          toggle-class="p-0 text-muted text-decoration-none host-selector-toggle"
           data-testid="host-selector"
         )
           template(v-slot:button-content="")
@@ -26,7 +26,7 @@ div
             :active="hostSelection.all"
             data-testid="host-selector-all"
           )
-            icon.mr-1(name="layer-group")
+            icon.me-1(name="layer-group")
             | {{ $t('activity.allDevices') }}
           b-dropdown-divider
           b-dropdown-form.host-selector-form
@@ -38,13 +38,13 @@ div
               v-for="(h, index) in selectableHosts"
               :key="h"
             )
-              b-form-checkbox.mr-3(
-                :checked="selectedHosts.includes(h)"
+              b-form-checkbox.me-3(
+                :model-value="selectedHosts.includes(h)"
                 :disabled="selectedHosts.length === 1 && selectedHosts.includes(h)"
-                @change="toggleHost(h)"
+                @update:model-value="toggleHost(h)"
                 :data-testid="'host-selector-host-' + h"
               )
-                icon.mr-1(:name="isMobileHost(h) ? 'mobile' : 'desktop'" scale="0.8")
+                icon.me-1(:name="isMobileHost(h) ? 'mobile' : 'desktop'" scale="0.8")
                 | {{ h }}
               div.d-flex.align-items-center
                 b-button(
@@ -76,14 +76,14 @@ div
               :key="'unavailable-' + h"
               :data-testid="'host-selector-unavailable-' + h"
             )
-              b-form-checkbox.mr-3(:checked="false" disabled)
+              b-form-checkbox.me-3(:model-value="false" disabled)
                 | {{ h }} {{ $t('visualizations.noData') }}
-      li.list-group-item.pl-0.pr-3.py-0.border-0(:title="$t('activity.timeActiveTooltip')")
-        b.mr-1 {{ $t('activity.timeActive') }}
-        span {{ activityStore.active.duration | friendlyduration }}
+      li.list-group-item.ps-0.pe-3.py-0.border-0(:title="$t('activity.timeActiveTooltip')")
+        b.me-1 {{ $t('activity.timeActive') }}
+        span {{ friendlyduration(activityStore.active.duration) }}
       // One compact stacked bar whatever the device count; click it for a
       // per-device table, which grows vertically instead of wrapping.
-      li.list-group-item.pl-0.pr-3.py-0.border-0(
+      li.list-group-item.ps-0.pe-3.py-0.border-0(
         v-if="isMultidevice && hostDurations.length > 1"
         data-testid="device-breakdown"
       )
@@ -102,11 +102,11 @@ div
               :style="{ width: deviceShare(d) + '%', backgroundColor: deviceColor(i) }"
               :title="d.host + ': ' + secondsToDuration(d.duration)"
             )
-          icon.ml-1(:name="showDeviceBreakdown ? 'caret-down' : 'caret-right'" scale="0.8")
+          icon.ms-1(:name="showDeviceBreakdown ? 'caret-down' : 'caret-right'" scale="0.8")
         b-popover(
           target="device-breakdown-toggle-btn"
-          placement="bottomright"
-          triggers="click blur"
+          placement="bottom-start"
+          click
           custom-class="device-breakdown-popover"
           @show="showDeviceBreakdown = true"
           @hide="showDeviceBreakdown = false"
@@ -116,48 +116,48 @@ div
             data-testid="device-breakdown-table"
           )
             tr(v-for="(d, i) in hostDurations" :key="d.host")
-              td.pl-0.text-truncate.device-breakdown-host(:title="d.host")
-                span.device-breakdown-swatch.mr-1(:style="{ backgroundColor: deviceColor(i) }")
+              td.ps-0.text-truncate.device-breakdown-host(:title="d.host")
+                span.device-breakdown-swatch.me-1(:style="{ backgroundColor: deviceColor(i) }")
                 | {{ d.host }}
-              td.text-right.text-nowrap {{ d.duration | friendlyduration }}
+              td.text-end.text-nowrap {{ friendlyduration(d.duration) }}
               td.text-muted.text-nowrap
                 span(v-if="d.overlap >= 60") ({{ secondsToDuration(d.overlap) }} {{ $t('activity.overlap') }})
     b-alert.alert-compact.mb-1.small(
       v-if="isMultidevice && !multideviceNoteDismissed"
-      show
+      :model-value="true"
       variant="info"
       dismissible
-      @dismissed="dismissMultideviceNote"
+      @close="dismissMultideviceNote"
       data-testid="multidevice-note"
     ) {{ $t('activity.multideviceNote') }}
     ul.list-group.list-group-horizontal-md(v-if="periodLength != 'day'")
-      li.list-group-item.pl-0.pr-3.py-0.border-0
-        b.mr-1 {{ $t('activity.queryRange') }}
+      li.list-group-item.ps-0.pe-3.py-0.border-0
+        b.me-1 {{ $t('activity.queryRange') }}
         span {{ periodReadableRange }}
 
-  b-alert(v-if="invalidUrlPeriod" variant="warning" show) {{ $t('activity.invalidUrlPeriod') }}
-  b-alert(v-if="invalidRange" variant="warning" show) {{ periodLength === 'interval' ? $t('activity.invalidInterval') : $t('activity.invalidRange') }}
-  b-alert.py-1(v-if="intervalIssue" variant="warning" show data-testid="interval-issue")
+  b-alert(v-if="invalidUrlPeriod" variant="warning" :model-value="true") {{ $t('activity.invalidUrlPeriod') }}
+  b-alert(v-if="invalidRange" variant="warning" :model-value="true") {{ periodLength === 'interval' ? $t('activity.invalidInterval') : $t('activity.invalidRange') }}
+  b-alert.py-1(v-if="intervalIssue" variant="warning" :model-value="true" data-testid="interval-issue")
     span {{ intervalIssue.message }}
-    b-form-select.ml-2(
+    b-form-select.ms-2(
       v-if="intervalIssue.options"
       size="sm"
       style="width: auto"
       :options="intervalIssue.options"
       :aria-label="intervalIssue.message"
-      @change="editInterval(intervalIssue.field, intervalIssue.wall, $event)"
+      @update:model-value="editInterval(intervalIssue.field, intervalIssue.wall, $event)"
     )
   b-alert.activity-diagnostic(
     v-if="activityDiagnostic"
     variant="warning"
-    show
+    :model-value="true"
     data-testid="activity-diagnostic"
   )
     span {{ activityDiagnosticMessage }}
-    router-link.ml-1(to="/buckets") {{ $t('activity.diagnosticOpenRawData') }}
+    router-link.ms-1(to="/buckets") {{ $t('activity.diagnosticOpenRawData') }}
 
   div.activity-toolbar.d-flex.flex-wrap.align-items-center
-    div.d-flex.mr-2
+    div.d-flex.me-2
       b-button-group
         b-button.px-3(
           v-for="opt in primaryPeriods"
@@ -180,12 +180,12 @@ div
         ) {{ extendedPeriodLabel }}
       // Kebab sits outside the b-button-group so the last pressed pill
       // (whichever it is) keeps its rounded right corner.
-      b-dropdown.kebab-dropdown.ml-1(
+      b-dropdown.kebab-dropdown.ms-1(
         size="sm"
         variant="outline-secondary"
         toggle-class="border-0"
         no-caret
-        right
+        placement="bottom-end"
         :title="$t('ui.activity.moreRanges')"
         :aria-label="$t('ui.activity.moreDateRanges')"
       )
@@ -198,28 +198,27 @@ div
           @click="setDate(_date, opt.value)"
         ) {{ opt.text }}
 
-    b-input-group.mr-2(v-if="!invalidRange && periodLength !== 'all'" size="sm" style="width: auto")
-      b-input-group-prepend
-        b-button.px-2(:to="{ path: link_prefix + '/' + previousPeriod() + '/' + subview + '/' + currentViewId, query: $route.query }",
-                 variant="outline-dark",
-                 :title="$t('activity.previousPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })",
-                 :aria-label="$t('activity.previousPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })")
-          icon(name="arrow-left")
+    b-input-group.me-2(v-if="!invalidRange && periodLength !== 'all'" size="sm" style="width: auto")
+      b-button.px-2(:to="{ path: link_prefix + '/' + previousPeriod() + '/' + subview + '/' + currentViewId, query: $route.query }",
+               variant="outline-dark",
+               :title="$t('activity.previousPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })",
+               :aria-label="$t('activity.previousPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })")
+        icon(name="arrow-left")
       template(v-if="dateRange")
         input-date.activity-dateinput(
-          :value="dateRange.start"
+          :model-value="dateRange.start"
           :max="dateRange.end"
           :aria-label="$t('activity.rangeStart')"
           :title="$t('activity.rangeStart')"
-          @input="setRange($event, dateRange.end)"
+          @update:model-value="setRange($event, dateRange.end)"
         )
         input-date.activity-dateinput(
-          :value="dateRange.end"
+          :model-value="dateRange.end"
           :min="dateRange.start"
           :max="todayDate"
           :aria-label="$t('activity.rangeEnd')"
           :title="$t('activity.rangeEnd')"
-          @input="setRange(dateRange.start, $event)"
+          @update:model-value="setRange(dateRange.start, $event)"
         )
       template(v-else-if="exactInterval")
         input.form-control.form-control-sm.activity-datetimeinput(
@@ -242,29 +241,28 @@ div
         )
       input-date.activity-dateinput(
         v-else
-        :value="_date"
+        :model-value="_date"
         :max="todayDate"
         :title="periodIsBrowseable ? periodReadableRange : ''"
-        @input="setDate($event, periodLength)"
+        @update:model-value="setDate($event, periodLength)"
       )
-      b-input-group-append
-        b-button.px-2(:to="{ path: link_prefix + '/' + nextPeriod() + '/' + subview + '/' + currentViewId, query: $route.query }",
-                      :disabled="nextDisabled", variant="outline-dark",
-                      :title="$t('activity.nextPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })",
-                      :aria-label="$t('activity.nextPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })")
-          icon(name="arrow-right")
+      b-button.px-2(:to="{ path: link_prefix + '/' + nextPeriod() + '/' + subview + '/' + currentViewId, query: $route.query }",
+                    :disabled="nextDisabled", variant="outline-dark",
+                    :title="$t('activity.nextPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })",
+                    :aria-label="$t('activity.nextPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })")
+        icon(name="arrow-right")
 
-    div.ml-auto
+    div.ms-auto
       b-button-group(size="sm")
-        b-button.px-2(:pressed.sync="showOptions", variant="outline-dark", :title="$t('activity.filters')" :aria-label="$t('activity.filters')")
+        b-button.px-2(v-model:pressed="showOptions", variant="outline-dark", :title="$t('activity.filters')" :aria-label="$t('activity.filters')")
           icon(name="filter")
           span.d-none.d-md-inline
-            |  {{ $t('activity.filters') }}
-            b-badge(pill, variant="secondary" v-if="filters_set > 0").ml-2 {{ filters_set }}
+            | {{ ' ' + $t('activity.filters') }}
+            b-badge(pill, variant="secondary" v-if="filters_set > 0").ms-2 {{ filters_set }}
         b-button.px-2(@click="refresh(true)", variant="outline-dark", :title="$t('activity.refresh')" :aria-label="$t('activity.refresh')")
           icon(name="sync")
           span.d-none.d-md-inline
-            |  {{ $t('activity.refresh') }}
+            | {{ ' ' + $t('activity.refresh') }}
 
   div.row.activity-options-row(v-if="showOptions").my-3.py-3
     div.col-md-12
@@ -291,9 +289,9 @@ div
         | {{ $t('activity.stopwatchWipNote') }}
 
     div.col-md-6.mt-2.mt-md-0
-      b-form-group(:label="$t('activity.showCategory')" label-cols="5" label-cols-lg="4" style="font-size: 0.88em")
+      b-form-group.form-group(:label="$t('activity.showCategory')" label-cols="5" label-cols-lg="4" style="font-size: 0.88em")
         b-form-select(v-model="filter_category", :options="categoryOptions" size="sm")
-      b-form-group(
+      b-form-group.form-group(
         :label="$t('activity.hideCategories')"
         :description="$t('activity.hideCategoriesHelp')"
         label-cols="5"
@@ -345,7 +343,7 @@ div
 
   b-modal(id="new_view" ref="new_view" :title="$t('activity.newViewTitle')" :ok-disabled="viewSavePending" :cancel-disabled="newViewSaving" :hide-header-close="newViewSaving" :no-close-on-backdrop="newViewSaving" :no-close-on-esc="newViewSaving" @show="resetModal" @hidden="resetModal" @ok="handleOk")
     div.my-1
-      b-alert(:show="newViewError !== ''" variant="danger") {{ newViewError }}
+      b-alert(:model-value="newViewError !== ''" variant="danger") {{ newViewError }}
       b-input-group.my-1(:prepend="$t('activity.viewId')")
         b-form-input(v-model="new_view.id" :disabled="viewSavePending")
       b-input-group.my-1(:prepend="$t('activity.viewName')")
@@ -355,7 +353,7 @@ div
     router-view
 
     aw-devonly
-      b-btn(id="load-demo", @click="load_demo")
+      b-button(id="load-demo", @click="load_demo")
         | {{ $t('activity.loadDemo') }}
 </template>
 
@@ -384,8 +382,10 @@ div
   }
 }
 
+// `.nav-link` buttons take the full width otherwise.
 .activity-add-view {
   flex: none;
+  width: auto;
   align-self: stretch;
   padding: 0.25rem 1rem;
   color: inherit;
@@ -489,7 +489,7 @@ div
   flex: 1 1 10rem;
 }
 
-.activity-dateinput {
+:deep(.activity-dateinput) {
   // Keep the date picker compact and aligned with the period button-group
   // regardless of mode (day / week / month / year / N days). The full
   // human-readable range remains available via the input's tooltip and the
@@ -536,6 +536,7 @@ div
 </style>
 
 <script lang="ts">
+import { defineAsyncComponent } from 'vue';
 import { mapState } from 'pinia';
 import moment from 'moment';
 import { get_day_start_with_offset, get_today_with_offset, seconds_to_duration } from '~/util/time';
@@ -562,22 +563,6 @@ import {
 } from '~/util/timeperiod';
 import _ from 'lodash';
 import { readCategoryFilter } from '~/util/categoryFilter';
-
-import 'vue-awesome/icons/arrow-left';
-import 'vue-awesome/icons/arrow-right';
-import 'vue-awesome/icons/sync';
-import 'vue-awesome/icons/plus';
-import 'vue-awesome/icons/edit';
-import 'vue-awesome/icons/times';
-import 'vue-awesome/icons/save';
-import 'vue-awesome/icons/question-circle';
-import 'vue-awesome/icons/filter';
-import 'vue-awesome/icons/ellipsis-v';
-import 'vue-awesome/icons/layer-group';
-import 'vue-awesome/icons/mobile';
-import 'vue-awesome/icons/desktop';
-import 'vue-awesome/icons/caret-down';
-import 'vue-awesome/icons/caret-right';
 
 import InputDate from '~/components/InputDate.vue';
 import { useSettingsStore } from '~/stores/settings';
@@ -620,7 +605,9 @@ export default {
   name: 'Activity',
   components: {
     'input-date': InputDate,
-    'aw-watcher-liveness-banner': () => import('~/components/WatcherLivenessBanner.vue'),
+    'aw-watcher-liveness-banner': defineAsyncComponent(
+      () => import('~/components/WatcherLivenessBanner.vue')
+    ),
   },
   props: {
     host: String,
@@ -1235,7 +1222,7 @@ export default {
     }
   },
 
-  beforeDestroy: async function () {
+  beforeUnmount: async function () {
     if (this.navigationTimer !== null) clearInterval(this.navigationTimer);
     window.removeEventListener('focus', this.updateNavigationClock);
     document.removeEventListener('visibilitychange', this.updateNavigationClock);

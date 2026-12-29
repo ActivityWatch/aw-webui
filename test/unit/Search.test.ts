@@ -1,7 +1,7 @@
-import Vue from 'vue';
 import moment from 'moment';
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import { BButton, BFormInput } from 'bootstrap-vue';
+import { shallowMount } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { BButton, BFormInput } from 'bootstrap-vue-next';
 import SearchComponent from '~/views/Search.vue';
 
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
@@ -54,7 +54,7 @@ const deferred = () => {
 
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
-  await Vue.nextTick();
+  await nextTick();
 };
 
 const hit = title => ({ ...windowEvent, data: { ...windowEvent.data, title } });
@@ -200,7 +200,7 @@ describe('Search query failure isolation and request ownership', () => {
     const vm = searchVm(jest.fn().mockReturnValue(request.promise));
     const search = Search.methods.search.call(vm);
     await flush();
-    Search.beforeDestroy.call(vm);
+    Search.beforeUnmount.call(vm);
     request.resolve([[hit('gone')]]);
     await search;
     expect(vm.events).toBeNull();
@@ -243,9 +243,6 @@ describe('Search query failure isolation and request ownership', () => {
   });
 
   test('mounted button and Enter submissions keep the newest result; add-week resubmits coherently', async () => {
-    const localVue = createLocalVue();
-    for (const name of ['shortdate', 'shorttime', 'friendlyduration'])
-      localVue.filter(name, String);
     const old = deferred();
     mockBuckets.bucketsBrowser.mockReturnValue([]);
     const query = jest
@@ -253,23 +250,24 @@ describe('Search query failure isolation and request ownership', () => {
       .mockReturnValueOnce(old.promise)
       .mockResolvedValue([[hit('new')]]);
     const wrapper = shallowMount(SearchComponent, {
-      localVue,
-      mocks: { $aw: { query } },
-      stubs: {
-        'b-input': BFormInput,
-        'b-button': BButton,
-        'b-input-group': true,
-        'b-input-group-append': true,
-        'b-alert': true,
-        'aw-query-options': true,
-        'aw-selectable-eventview': {
-          name: 'aw-selectable-eventview',
-          props: ['events'],
-          template: '<div />',
-        },
-        icon: true,
-      },
       data: () => searchVm(query),
+      global: {
+        mocks: { $aw: { query }, shortdate: String, shorttime: String, friendlyduration: String },
+        renderStubDefaultSlot: true,
+        stubs: {
+          'b-form-input': BFormInput,
+          'b-button': BButton,
+          'b-input-group': true,
+          'b-alert': true,
+          'aw-query-options': true,
+          'aw-selectable-eventview': {
+            name: 'aw-selectable-eventview',
+            props: ['events'],
+            template: '<div />',
+          },
+          icon: true,
+        },
+      },
     });
     try {
       await wrapper.find('input').setValue('old');
@@ -295,7 +293,7 @@ describe('Search query failure isolation and request ownership', () => {
       ]);
       expect(query.mock.calls[2][1].join('\n')).toContain('new');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 

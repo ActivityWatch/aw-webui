@@ -19,12 +19,11 @@ interface Window {
 }
 
 declare module '*.vue' {
-  import Vue from 'vue';
-  export default Vue;
+  import type { DefineComponent } from 'vue';
+  const component: DefineComponent<Record<string, any>, Record<string, any>, any>;
+  export default component;
 }
 
 declare module '*.css';
 declare module '*.scss';
 declare module 'typeface-varela-round';
-declare module 'vue-datetime';
-declare module 'vue-awesome/components/Icon.vue';

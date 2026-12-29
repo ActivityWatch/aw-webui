@@ -1,17 +1,15 @@
 <template lang="pug">
   div
     //- Rendered inside the notice host's modal, so it never shifts the page layout.
-    b-alert(v-if="isVisible", variant="info", show, data-testid="release-notice")
+    b-alert(v-if="isVisible", variant="info", :model-value="true", data-testid="release-notice")
       | {{ $t('ui.release.newAvailable', { version: latestVersion }) }}
       | #[a(href="https://activitywatch.net/downloads/" target="_blank" class="alert-link") {{ $t('ui.release.download') }}],
       | {{ $t('ui.release.disablePrefix') }} #[button(type="button" class="btn btn-link p-0 align-baseline alert-link" :disabled="isSaving" @click="disableCheck" data-testid="disable-release-check") {{ $t('ui.release.disable') }}]
       | {{ $t('ui.release.disableSuffix') }}
-      button(type="button", class="close", @click="isVisible=false") &times;
 
-    b-alert(v-if="isFollowUpVisible", variant="success", show)
+    b-alert(v-if="isFollowUpVisible", variant="success", :model-value="true", dismissible, @close="isFollowUpVisible = false")
       | {{ $t('ui.release.disabled') }}
-      | #[router-link(to="/settings" class="alert-link" @click.native="openSettings") {{ $t('ui.release.settingsPage') }}].
-      button(type="button", class="close", @click="isFollowUpVisible=false") &times;
+      | #[router-link(to="/settings" class="alert-link" @click="openSettings") {{ $t('ui.release.settingsPage') }}].
 </template>
 
 <script lang="ts">

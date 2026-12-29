@@ -45,7 +45,7 @@ async function flush() {
 
 function mountTimeline() {
   return shallowMount(TimelineView, {
-    stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true },
+    global: { stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true } },
   });
 }
 
@@ -85,9 +85,9 @@ describe('Timeline event fetch failure', () => {
     await flush();
     expect((wrapper.vm as any).buckets).toHaveLength(1);
     const hostOptions = () =>
-      wrapper.findAll('#timeline-filter-host option').wrappers.map(option => option.text());
+      wrapper.findAll('#timeline-filter-host option').map(option => option.text());
     const clientOptions = () =>
-      wrapper.findAll('#timeline-filter-client option').wrappers.map(option => option.text());
+      wrapper.findAll('#timeline-filter-client option').map(option => option.text());
     expect(hostOptions()).toContain('laptop');
     expect(clientOptions()).toContain('window');
 

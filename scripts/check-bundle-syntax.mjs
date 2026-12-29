@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
  * Checks that every script of the built page can be read by a browser that knows JavaScript
- * up to ES2019, like the WebView Android 10 came with (Chromium 74). A single newer operator,
- * from a dependency or from webpack itself, leaves the page blank there.
+ * up to ES2019 and modules, like the WebView Android 10 came with (Chromium 74). A single newer
+ * operator, from a dependency or from the bundler itself, leaves the page blank there.
  * Usage: node scripts/check-bundle-syntax.mjs [dist]
  */
 import fs from 'fs';
 import path from 'path';
-import { parse } from 'acorn';
+import { parse, tokTypes } from 'acorn';
 
 const dist = process.argv[2] || 'dist';
 const files = fs
@@ -18,7 +18,17 @@ const errors = [];
 for (const file of files) {
   const source = fs.readFileSync(file, 'utf8');
   try {
-    parse(source, { ecmaVersion: 2019 });
+    // Modules, import() and import.meta came to browsers before the rest of ES2020.
+    parse(source, {
+      ecmaVersion: 2020,
+      sourceType: 'module',
+      onToken: token => {
+        if (token.type === tokTypes.questionDot || token.type === tokTypes.coalesce)
+          throw Object.assign(new Error('Newer than ES2019'), { pos: token.start });
+        if (token.type === tokTypes.num && typeof token.value === 'bigint')
+          throw Object.assign(new Error('Newer than ES2019'), { pos: token.start });
+      },
+    });
   } catch (error) {
     if (error.pos === undefined) throw error;
     const context = source.slice(Math.max(0, error.pos - 60), error.pos + 40);

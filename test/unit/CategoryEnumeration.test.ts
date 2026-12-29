@@ -1,14 +1,10 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
+import { shallowMount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
 import WorkReport from '~/views/WorkReport.vue';
 import Trends from '~/views/Trends.vue';
 
 jest.mock('~/util/awclient', () => ({ getClient: jest.fn() }));
-
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-localVue.filter('friendlyduration', value => String(value));
 const literal = ['Work>>>>Code'];
 const nested = ['Work', 'Code'];
 
@@ -33,24 +29,29 @@ function mountConsumer(component, pinia) {
       },
     },
     {
-      localVue,
-      pinia,
-      mocks: { $route: { params: {}, query: {} }, $t: key => key },
-      stubs: [
-        'b-form-group',
-        'b-form-select',
-        'b-form-input',
-        'b-button',
-        'b-button-group',
-        'b-alert',
-        'b-spinner',
-        'b-row',
-        'b-col',
-        'b-card',
-        'b-table',
-        'icon',
-        'aw-timeline-barchart',
-      ],
+      global: {
+        plugins: [pinia],
+        mocks: {
+          $route: { params: {}, query: {} },
+          $t: key => key,
+          friendlyduration: value => String(value),
+        },
+        stubs: {
+          'b-form-group': true,
+          'b-form-select': true,
+          'b-form-input': true,
+          'b-button': true,
+          'b-button-group': true,
+          'b-alert': true,
+          'b-spinner': true,
+          'b-row': true,
+          'b-col': true,
+          'b-card': true,
+          'b-table': true,
+          icon: true,
+          'aw-timeline-barchart': true,
+        },
+      },
     }
   );
 }
@@ -105,7 +106,7 @@ describe('complete category path enumeration', () => {
         keys(vm.addableCategoryOptions.slice(1).map(option => JSON.parse(option.value)))
       ).toEqual(keys([['Work'], nested]));
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -123,7 +124,7 @@ describe('complete category path enumeration', () => {
         await wrapper.setData({ selectedCategory: null });
         expect(vm.filterCategories).toBeNull();
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     }
   );

@@ -1,39 +1,39 @@
 <template lang="pug">
 div(v-if="viewMissing")
-  b-alert.mt-3(show variant="warning")
+  b-alert.mt-3(:model-value="true" variant="warning")
     | {{ $t('ui.activity.missingView', { view: view_id }) }}
     |
     router-link(:to="{ name: 'activity-view', params: {...$route.params, view_id: 'default'} }")
       | {{ $t('ui.activity.goDefault') }}
     | .
 div(v-else-if="view || editing")
-  b-alert.mt-3(:show="saveError !== ''" variant="danger")
+  b-alert.mt-3(:model-value="saveError !== ''" variant="danger")
     | {{ saveError }}
   //- Keep Save/Cancel available when removing the final view empties the draft.
-  draggable.row(v-if="view" v-model="elements" handle=".handle" :disabled="!editing || saving")
-    //- Keep each draft element's identity across reorder/removal. Replacing a
-      layout or discarding it rebuilds charts from the restored selections.
-    div.p-3(v-for="el in elements", :key="view.id + '-' + layoutRevision + '-' + elementKey(el)", :class="[visClass(el), {'summary-timeline': el.type === 'timeline_barchart'}]")
-      aw-selectable-vis(:id="view.elements.indexOf(el)" :type="el.type" :props="el.props" :width="el.width || null" :view-id="view.id" @onTypeChange="onTypeChange" @onWidthChange="onWidthChange" @onRemove="onRemove" :editable="editing && !saving" :disabled="saving")
+  draggable.row(v-if="view" v-model="elements" handle=".handle" :disabled="!editing || saving" :item-key="visKey")
+    template(#item="{ element: el }")
+      div.p-3(:class="[visClass(el), {'summary-timeline': el.type === 'timeline_barchart'}]")
+        aw-selectable-vis(:id="view.elements.indexOf(el)" :type="el.type" :props="el.props" :width="el.width || null" :view-id="view.id" @onTypeChange="onTypeChange" @onWidthChange="onWidthChange" @onRemove="onRemove" :editable="editing && !saving" :disabled="saving")
 
-    div.col-md-6.col-lg-4.p-3(v-if="editing")
-      b-button(@click="addVisualization" :disabled="saving" variant="outline-dark" block size="lg")
-        icon(name="plus")
-        span {{ $t('activityView.addVisualization') }}
+    template(#footer)
+      div.col-md-6.col-lg-4.p-3(v-if="editing")
+        b-button.w-100(@click="addVisualization" :disabled="saving" variant="outline-dark" size="lg")
+          icon(name="plus")
+          span {{ $t('activityView.addVisualization') }}
 
   div(v-if="editing").mt-2
     div.d-flex.flex-row-reverse
       b-button(variant="outline-dark" :disabled="saving" @click="discard")
         icon(name="times")
         span {{ $t('activityView.cancel') }}
-      b-button.mr-2(variant="success" :disabled="saving" @click="save")
+      b-button.me-2(variant="success" :disabled="saving" @click="save")
         icon(name="save")
         span {{ $t('activityView.save') }}
     div.mt-2.d-flex.flex-row-reverse
       b-button(variant="warning" size="sm" :disabled="saving" @click="restoreDefaults();")
         icon(name="undo")
         span {{ $t('activityView.restoreDefaults') }}
-      b-button.mr-2(v-if="view" variant="danger" size="sm" :disabled="saving" v-b-modal="'remove-view-modal-' + view.id")
+      b-button.me-2(v-if="view" variant="danger" size="sm" :disabled="saving" @click="showRemoveModal = true")
         icon(name="trash")
         span {{ $t('activityView.remove') }}
   div(v-else).d-flex.flex-row-reverse.mt-2
@@ -43,7 +43,7 @@ div(v-else-if="view || editing")
 
   b-modal(
     v-if="view"
-    :id="'remove-view-modal-' + view.id"
+    v-model="showRemoveModal"
     :title="$t('activityView.removeViewTitle')"
     centered
     :ok-title="$t('activityView.removeViewOk')"
@@ -62,12 +62,12 @@ div(v-else-if="view || editing")
     :ok-title="$t('ui.activity.add')"
     @ok="onCustomVisConfirm"
   )
-    b-form-group(:label="$t('ui.activity.watcherName')")
+    b-form-group.form-group(:label="$t('ui.activity.watcherName')")
       b-form-input(
         v-model="customVisWatcherName"
         placeholder="aw-watcher-"
       )
-    b-form-group(:label="$t('ui.activity.visualizationTitle')")
+    b-form-group.form-group(:label="$t('ui.activity.visualizationTitle')")
       b-form-input(
         v-model="customVisTitle"
         :placeholder="$t('ui.activity.myVisualization')"
@@ -75,11 +75,7 @@ div(v-else-if="view || editing")
 </template>
 
 <script lang="ts">
-import 'vue-awesome/icons/save';
-import 'vue-awesome/icons/times';
-import 'vue-awesome/icons/trash';
-import 'vue-awesome/icons/undo';
-
+import { toRaw } from 'vue';
 import draggable from 'vuedraggable';
 
 import { useViewsStore } from '~/stores/views';
@@ -104,6 +100,7 @@ export default {
       saveError: '',
       layoutRevision: 0,
       showCustomVisModal: false,
+      showRemoveModal: false,
       customVisWatcherName: 'aw-watcher-',
       customVisTitle: '',
       pendingCustomVisId: null as number | null,
@@ -161,7 +158,7 @@ export default {
       this.phoneQuery.addListener(this.onPhoneQueryChange);
     }
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (!this.phoneQuery) return;
     if (this.phoneQuery.removeEventListener) {
       this.phoneQuery.removeEventListener('change', this.onPhoneQueryChange);
@@ -174,8 +171,10 @@ export default {
       this.phoneViewport = event.matches;
     },
     elementKey(element): number {
-      if (!elementKeys.has(element)) elementKeys.set(element, nextElementKey++);
-      return elementKeys.get(element);
+      // The same element can arrive as a reactive proxy or as the raw object.
+      const raw = toRaw(element);
+      if (!elementKeys.has(raw)) elementKeys.set(raw, nextElementKey++);
+      return elementKeys.get(raw);
     },
     async save() {
       if (this.saving) return;
@@ -259,6 +258,11 @@ export default {
     },
     async onRemove(id) {
       await useViewsStore().removeVisualization({ view_id: this.view.id, el_id: id });
+    },
+    // Keep each draft element's identity across reorder/removal. Replacing a
+    // layout or discarding it rebuilds charts from the restored selections.
+    visKey(el) {
+      return this.view.id + '-' + this.layoutRevision + '-' + this.elementKey(el);
     },
     onWidthChange(id, width) {
       useViewsStore().setVisualizationWidth({ view_id: this.view.id, el_id: id, width });

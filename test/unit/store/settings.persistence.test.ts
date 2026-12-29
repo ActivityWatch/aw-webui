@@ -25,7 +25,7 @@ describe('settings persistence scope', () => {
   beforeEach(() => {
     server = { theme: 'auto', startOfWeek: 'Monday', futureSetting: { enabled: true } };
     localStorage.clear();
-    i18n.locale = 'en';
+    i18n.global.locale.value = 'en';
     mockDefaults.timeout = 0;
     mockGetSettings.mockReset().mockImplementation(async () => jsonCopy(server));
     mockPost.mockReset().mockImplementation(async (url, value) => {
@@ -194,7 +194,7 @@ describe('settings persistence scope', () => {
   test('a save captures nested values before transport waits and later local edits', async () => {
     const store = newSession();
     await store.load();
-    store.$patch({ newReleaseCheckData: { timesChecked: 2 } });
+    store.$patch({ newReleaseCheckData: { timesChecked: 2 } } as any);
     let release!: () => void;
     const read = new Promise<void>(resolve => {
       release = resolve;
@@ -299,7 +299,7 @@ describe('settings persistence scope', () => {
     expect(server).toMatchObject({ startOfWeek: 'Sunday', locale: 'de', startOfDay: '04:00' });
     expect(server.alerts).toBeUndefined();
     expect(store.hasStoredAlerts).toBe(false);
-    expect(i18n.locale).toBe('de');
+    expect(i18n.global.locale.value).toBe('de');
     expect(mockDefaults.timeout).toBe(45000);
   });
 
@@ -331,7 +331,7 @@ describe('settings persistence scope', () => {
     });
 
     expect(postedKeys().sort()).toEqual(['landingpage', 'locale', 'requestTimeout', 'theme']);
-    expect(i18n.locale).toBe('de');
+    expect(i18n.global.locale.value).toBe('de');
     expect(mockDefaults.timeout).toBe(45000);
     expect(localStorage.getItem('theme')).toBe('dark');
     expect(localStorage.getItem('landingpage')).toBe('/activity');

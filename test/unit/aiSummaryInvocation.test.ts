@@ -1,7 +1,8 @@
-import Vue from 'vue';
-import { createLocalVue, mount, Wrapper } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
-import { createPinia, defineStore, PiniaVuePlugin, setActivePinia } from 'pinia';
+import { mount, VueWrapper } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
+import { createPinia, defineStore, setActivePinia } from 'pinia';
 import AISummaryView from '~/views/AISummaryView.vue';
 import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
@@ -18,10 +19,6 @@ jest.mock('~/util/aiSummary', () => ({
   callLLM: jest.fn(),
 }));
 
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-localVue.use(BootstrapVue);
-
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: Error) => void;
@@ -36,7 +33,7 @@ function deferred<T>() {
 async function flush() {
   for (let i = 0; i < 8; i++) {
     await Promise.resolve();
-    await Vue.nextTick();
+    await nextTick();
   }
 }
 
@@ -116,7 +113,7 @@ const queryResult = () => [
 ];
 
 describe('AI Summary mounted invocation ownership', () => {
-  let wrapper: Wrapper<Vue>;
+  let wrapper: VueWrapper<any>;
   let buckets: ReturnType<typeof useTestBuckets>;
   let categories: ReturnType<typeof useTestCategories>;
   let query: jest.Mock;
@@ -127,9 +124,11 @@ describe('AI Summary mounted invocation ownership', () => {
 
   async function mountView() {
     wrapper = mount(AISummaryView as any, {
-      localVue,
-      mocks: { $t: (key: string) => key },
-      stubs: { icon: true },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        mocks: { $t: (key: string) => key },
+        stubs: { icon: true },
+      },
     });
     await flush();
   }
@@ -140,7 +139,7 @@ describe('AI Summary mounted invocation ownership', () => {
     expect(vm().loading).toBe(true);
     expect(generateButton().attributes('disabled')).toBeDefined();
     // Busy ownership must not be implemented by freezing the controls.
-    wrapper.findAll('select, input, textarea').wrappers.forEach(control => {
+    wrapper.findAll('select, input, textarea').forEach(control => {
       expect(control.attributes('disabled')).toBeUndefined();
     });
   }
@@ -163,7 +162,7 @@ describe('AI Summary mounted invocation ownership', () => {
     llm.mockResolvedValue('Fresh summary');
   });
   afterEach(() => {
-    if (wrapper) wrapper.destroy();
+    if (wrapper) wrapper.unmount();
   });
 
   test('changing host during a deferred query cancels provider dispatch and releases busy state only after settlement', async () => {
@@ -200,13 +199,13 @@ describe('AI Summary mounted invocation ownership', () => {
     [
       'private categories: loosen',
       async () => {
-        await wrapper.findAll('input[type="checkbox"]').at(1).setChecked(false);
+        await wrapper.findAll('input[type="checkbox"]').at(1).setValue(false);
       },
     ],
     [
       'uncategorized: restrict',
       async () => {
-        await wrapper.findAll('input[type="checkbox"]').at(0).setChecked(true);
+        await wrapper.findAll('input[type="checkbox"]').at(0).setValue(true);
       },
     ],
     [
@@ -452,8 +451,8 @@ describe('AI Summary mounted invocation ownership', () => {
     'privacy: private=%s uncategorized=%s domains=%s uncategorized app=%s',
     async (privateOn, uncategorizedOn, domains, uncategorizedApp) => {
       await mountView();
-      await wrapper.findAll('input[type="checkbox"]').at(1).setChecked(privateOn);
-      await wrapper.findAll('input[type="checkbox"]').at(0).setChecked(uncategorizedOn);
+      await wrapper.findAll('input[type="checkbox"]').at(1).setValue(privateOn);
+      await wrapper.findAll('input[type="checkbox"]').at(0).setValue(uncategorizedOn);
       await startQuery();
       pendingQuery.resolve(queryResult());
       await flush();
@@ -470,9 +469,9 @@ describe('AI Summary mounted invocation ownership', () => {
 
   test('restricting private filtering during a query cancels rather than leaking descendants/domains', async () => {
     await mountView();
-    await wrapper.findAll('input[type="checkbox"]').at(1).setChecked(false);
+    await wrapper.findAll('input[type="checkbox"]').at(1).setValue(false);
     await startQuery();
-    await wrapper.findAll('input[type="checkbox"]').at(1).setChecked(true);
+    await wrapper.findAll('input[type="checkbox"]').at(1).setValue(true);
     pendingQuery.resolve(queryResult());
     await flush();
     expect(llm).not.toHaveBeenCalled();
@@ -481,9 +480,9 @@ describe('AI Summary mounted invocation ownership', () => {
 
   test('loosening uncategorized filtering during a query also cancels', async () => {
     await mountView();
-    await wrapper.findAll('input[type="checkbox"]').at(0).setChecked(true);
+    await wrapper.findAll('input[type="checkbox"]').at(0).setValue(true);
     await startQuery();
-    await wrapper.findAll('input[type="checkbox"]').at(0).setChecked(false);
+    await wrapper.findAll('input[type="checkbox"]').at(0).setValue(false);
     pendingQuery.resolve(queryResult());
     await flush();
     expect(llm).not.toHaveBeenCalled();
@@ -625,7 +624,7 @@ describe('AI Summary mounted invocation ownership', () => {
         expect(llm).toHaveBeenCalledTimes(1);
       }
       const instance = vm();
-      wrapper.destroy();
+      wrapper.unmount();
       const responseAtDestroy = instance.llmResponse;
       const errorAtDestroy = instance.error;
       const previewAtDestroy = instance.aggregatedText;

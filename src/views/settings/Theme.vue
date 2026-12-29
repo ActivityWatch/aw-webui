@@ -12,7 +12,7 @@ div
           @click="theme = opt.value"
           variant="outline-dark"
         )
-          icon.mr-1(:name="opt.icon")
+          icon.me-1(:name="opt.icon")
           | {{ $t(`settings.theme.${opt.value}`) }}
       span(v-else)
         .aw-loading {{ $t('common.loading') }}
@@ -22,13 +22,10 @@ div
 </template>
 
 <script lang="ts">
-import 'vue-awesome/icons/desktop';
-import 'vue-awesome/icons/sun';
-import 'vue-awesome/icons/moon';
 import { mapState } from 'pinia';
 import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
-import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
+import { applyTheme } from '~/util/theme';
 
 export default {
   name: 'Theme',
@@ -53,22 +50,7 @@ export default {
         console.log('Set theme to ' + value);
         this.saveSetting('theme', value);
 
-        // Determine the actual theme to apply
-        const detectedTheme = value === 'auto' ? detectPreferredTheme() : value;
-
-        // Apply newly set theme
-        // Create Dark Theme Element
-        const themeLink = document.createElement('link');
-        themeLink.href = DARK_THEME_HREF;
-        themeLink.rel = 'stylesheet';
-
-        // Remove existing theme link if present
-        document.querySelector(`link[href="${new URL(themeLink.href).pathname}"]`)?.remove();
-
-        // Append Dark Theme Element if dark theme should be applied
-        if (detectedTheme === 'dark') {
-          document.querySelector('head').appendChild(themeLink);
-        }
+        applyTheme(value);
       },
     },
   },

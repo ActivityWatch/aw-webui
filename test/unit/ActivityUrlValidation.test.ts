@@ -1,5 +1,6 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import { createPinia, setActivePinia } from 'pinia';
 import ActivityComponent from '~/views/activity/Activity.vue';
 
@@ -124,23 +125,14 @@ describe('Activity URL date and period validation', () => {
     t: (k: string, params?: Record<string, unknown>) => string = (k: string) => k
   ) {
     const vm = makeVm(periodLength, date);
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
-    localVue.filter('friendlyduration', value => value);
-    localVue.filter('friendlyperiod', value => value.start);
     // Keep the production clock lifecycle, without starting queries or installing watchers.
     const wrapper = shallowMount(
-      { ...Activity, mounted: [], watch: {} },
       {
-        localVue,
-        stubs: ['router-view', 'aw-devonly', 'aw-periodusage', 'icon'],
-        propsData: { host: 'test', periodLength, date },
-        mocks: {
-          $t: t,
-          $route: { params: {}, query: {}, meta: { subview: 'view' } },
-          $router: { push: jest.fn() },
-        },
+        ...Activity,
+        mounted: [],
+        watch: {},
         computed: {
+          ...Activity.computed,
           activityDiagnostic: () => null,
           isMultidevice: () => false,
           views: () => [],
@@ -148,6 +140,21 @@ describe('Activity URL date and period validation', () => {
           hosts: () => [],
           periodusage: () => [],
           timeperiod: () => vm.timeperiod,
+        },
+      },
+      {
+        props: { host: 'test', periodLength, date },
+        global: {
+          plugins: [createBootstrap(), bootstrapComponents],
+          mocks: {
+            $t: t,
+            $route: { params: {}, query: {}, meta: { subview: 'view' } },
+            $router: { push: jest.fn() },
+            friendlyduration: value => value,
+            friendlyperiod: value => value.start,
+          },
+          renderStubDefaultSlot: true,
+          stubs: { 'router-view': true, 'aw-devonly': true, 'aw-periodusage': true, icon: true },
         },
       }
     );
@@ -161,13 +168,13 @@ describe('Activity URL date and period validation', () => {
     expect(buttons.length).toBe(3);
     expect(buttons.at(0).text()).toBe('activity.periodDay');
     expect(buttons.at(0).attributes('pressed')).toBe('true');
-    wrapper.findComponent({ name: 'InputDate' }).vm.$emit('input', '2026-10-10');
+    wrapper.findComponent({ name: 'InputDate' }).vm.$emit('update:modelValue', '2026-10-10');
     await wrapper.vm.$nextTick();
     expect((wrapper.vm as any).$router.push).toHaveBeenCalledWith({
       path: '/activity/test/day/2026-10-10/view/',
       query: {},
     });
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('the unknown-period toolbar uses day in previous/next button labels', () => {
@@ -175,14 +182,15 @@ describe('Activity URL date and period validation', () => {
       params?.period ? `${k}:${params.period}` : k;
     const wrapper = mountToolbar('foo', '2026-10-15', t);
     try {
-      const prevBtn = wrapper.find('.activity-toolbar b-input-group-prepend-stub b-button-stub');
-      const nextBtn = wrapper.find('.activity-toolbar b-input-group-append-stub b-button-stub');
+      const [prevBtn, nextBtn] = wrapper.findAll(
+        '.activity-toolbar b-input-group-stub b-button-stub'
+      );
       expect(prevBtn.attributes('title')).toBe('activity.previousPeriod:day');
       expect(prevBtn.attributes('aria-label')).toBe('activity.previousPeriod:day');
       expect(nextBtn.attributes('title')).toBe('activity.nextPeriod:day');
       expect(nextBtn.attributes('aria-label')).toBe('activity.nextPeriod:day');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -190,7 +198,7 @@ describe('Activity URL date and period validation', () => {
   test('the day picker cannot select a date after today', () => {
     const wrapper = mountToolbar('day', '2026-10-15');
     expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-20');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('the mounted day picker advances at the configured start of day', async () => {
@@ -203,9 +211,9 @@ describe('Activity URL date and period validation', () => {
       jest.advanceTimersByTime(60000);
       await wrapper.vm.$nextTick();
       expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-21');
-      expect(wrapper.props('date')).toBe('2026-10-15');
+      expect((wrapper.props() as any).date).toBe('2026-10-15');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -220,7 +228,7 @@ describe('Activity URL date and period validation', () => {
         await wrapper.vm.$nextTick();
         expect(wrapper.findComponent({ name: 'InputDate' }).props('max')).toBe('2026-10-22');
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     }
   );

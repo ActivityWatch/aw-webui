@@ -112,7 +112,7 @@ test.each(['range', 'interval', 'all'])(
     store.buckets.window = ['window_host'];
     store.buckets.afk = ['afk_host'];
     store.query_hosts = ['host'];
-    const vm = context({ activityStore: store, loadEarliestDate: jest.fn() });
+    const vm: any = context({ activityStore: store, loadEarliestDate: jest.fn() });
     store.query_options = { host: 'host', timeperiod: vm.timeperiod } as any;
     let finish;
     const query = jest

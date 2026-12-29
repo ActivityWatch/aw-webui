@@ -1,8 +1,9 @@
 import { shallowMount } from '@vue/test-utils';
+import { h } from 'vue';
 import TimelineBarChart from '~/visualizations/TimelineBarChart.vue';
 
 // Exercise the component's computed data, not the canvas renderer's ESM entrypoint.
-jest.mock('vue-chartjs/legacy', () => ({ Bar: { render: h => h('div') } }));
+jest.mock('vue-chartjs', () => ({ Bar: { render: () => h('div') } }));
 jest.mock('chart.js/auto', () => ({}));
 
 const HOUR = 3600000;
@@ -18,7 +19,7 @@ describe('exact interval stack bounds', () => {
       { label: 'b', data: [...values] },
     ];
     const wrapper = shallowMount(TimelineBarChart, {
-      propsData: {
+      props: {
         datasets,
         timeperiod_start: '2026-10-20T13:00:00Z',
         timeperiod_length: [span, 'milliseconds'],
@@ -32,7 +33,7 @@ describe('exact interval stack bounds', () => {
       });
     }
     expect(datasets[0].data).toEqual(values);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each([
@@ -41,7 +42,7 @@ describe('exact interval stack bounds', () => {
     [1, 'day', false],
   ])('does not clamp non-hourly or non-opted-in data (%p, %p, %p)', (count, unit, clamp) => {
     const wrapper = shallowMount(TimelineBarChart, {
-      propsData: {
+      props: {
         datasets: [{ label: 'a', data: [2] }],
         timeperiod_start: '2026-10-20T13:00:00Z',
         timeperiod_length: [count, unit],
@@ -49,21 +50,21 @@ describe('exact interval stack bounds', () => {
       },
     });
     expect((wrapper.vm as any).chartData.datasets[0].data).toEqual([2]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
 describe('tooltip label', () => {
   const label = (dataset: { label?: string }, y: number) => {
     const wrapper = shallowMount(TimelineBarChart, {
-      propsData: {
+      props: {
         datasets: [{ label: 'a', data: [1] }],
         timeperiod_start: '2026-10-20T00:00:00Z',
         timeperiod_length: [1, 'day'],
       },
     });
     const callback = (wrapper.vm as any).chartOptions.plugins.tooltip.callbacks.label;
-    wrapper.destroy();
+    wrapper.unmount();
     return callback({ dataset, parsed: { y } });
   };
 

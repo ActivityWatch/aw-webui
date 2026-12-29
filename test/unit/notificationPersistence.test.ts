@@ -1,4 +1,4 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
+import { shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import moment from 'moment';
 import NewReleaseNotification from '~/components/NewReleaseNotification.vue';
@@ -41,11 +41,8 @@ describe('notification settings persistence', () => {
   let server: Record<string, any>;
   let wrappers: any[];
   const mountNotification = component => {
-    const localVue = createLocalVue();
     const wrapper: any = shallowMount(component, {
-      localVue,
-      mocks: { $t: key => key },
-      stubs: ['b-alert', 'router-link'],
+      global: { mocks: { $t: key => key }, stubs: { 'b-alert': true, 'router-link': true } },
     });
     wrappers.push(wrapper);
     return wrapper;
@@ -73,7 +70,7 @@ describe('notification settings persistence', () => {
     });
   });
   afterEach(() => {
-    wrappers.forEach(wrapper => wrapper.destroy());
+    wrappers.forEach(wrapper => wrapper.unmount());
     jest.restoreAllMocks();
   });
 
@@ -119,7 +116,7 @@ describe('notification settings persistence', () => {
     expect(useSettingsStore()._storedKeys).not.toContain(key);
     expect(failed.vm[visible]).toBe(false);
     expect(mockGetRelease).not.toHaveBeenCalled();
-    failed.destroy();
+    failed.unmount();
     newSession();
     const retried = mountNotification(component);
     await flush();
@@ -244,7 +241,7 @@ describe('notification settings persistence', () => {
     const left = mountNotification(UserSatisfactionPoll);
     await flush();
     expect(left.vm.isPollVisible).toBe(true);
-    left.destroy(); // page left before the dwell time, bell never opened
+    left.unmount(); // page left before the dwell time, bell never opened
     newSession();
     const back = mountNotification(UserSatisfactionPoll);
     await flush();

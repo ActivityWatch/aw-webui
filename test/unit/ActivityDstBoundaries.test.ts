@@ -1,3 +1,4 @@
+import { h } from 'vue';
 import { execFileSync } from 'child_process';
 import path from 'path';
 import moment from 'moment';
@@ -6,7 +7,7 @@ import SelectableVisualization from '~/components/SelectableVisualization.vue';
 import TimelineBarChart from '~/visualizations/TimelineBarChart.vue';
 import { dateToTimeperiod, timeperiodsHoursOfPeriod } from '~/util/timeperiod';
 
-jest.mock('vue-chartjs/legacy', () => ({ Bar: { render: h => h('div') } }));
+jest.mock('vue-chartjs', () => ({ Bar: { render: () => h('div') } }));
 jest.mock('chart.js/auto', () => ({}));
 
 if (!process.env.AW_UI_DST_ZONE) {

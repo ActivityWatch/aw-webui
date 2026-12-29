@@ -1,4 +1,4 @@
-import { createLocalVue, mount, Wrapper } from '@vue/test-utils';
+import { mount, VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import moment from 'moment';
 import SelectableVisualization from '~/components/SelectableVisualization.vue';
@@ -12,11 +12,6 @@ import { getColorFromString } from '~/util/color';
 const DATE = '2026-09-01';
 const AFK_BUCKET = 'aw-watcher-afk_test';
 const WINDOW_BUCKET = 'aw-watcher-window_test';
-
-// Register the actual globally registered child, just as main.js does, without
-// importing unrelated charts. Neither target component nor D3 is stubbed.
-const localVue = createLocalVue();
-localVue.component('aw-sunburst-clock', SunburstClock);
 
 interface ArcDatum {
   depth: number;
@@ -35,14 +30,14 @@ async function flushClock() {
 }
 
 describe('Sunburst Clock through its mounted visualization caller', () => {
-  let wrapper: Wrapper<any>;
+  let wrapper: VueWrapper<any>;
 
   beforeEach(() => {
     setActivePinia(createPinia());
   });
 
   afterEach(() => {
-    if (wrapper) wrapper.destroy();
+    if (wrapper) wrapper.unmount();
     document.body.innerHTML = '';
   });
 
@@ -89,11 +84,12 @@ describe('Sunburst Clock through its mounted visualization caller', () => {
     });
 
     wrapper = mount(SelectableVisualization, {
-      localVue,
       attachTo: document.body,
-      propsData: { type: 'sunburst_clock', editable: false },
-      mocks: { $aw: { query } },
-      stubs: ['b-alert', 'icon'],
+      props: { type: 'sunburst_clock', editable: false },
+      global: {
+        mocks: { $aw: { query } },
+        stubs: { 'b-alert': true, icon: true, 'aw-sunburst-clock': SunburstClock },
+      },
     });
     await flushClock();
     await wrapper.vm.$nextTick();
@@ -103,7 +99,9 @@ describe('Sunburst Clock through its mounted visualization caller', () => {
   }
 
   function windowArc(): BoundPath {
-    const paths = Array.from(wrapper.element.querySelectorAll<BoundPath>('#container path'));
+    const paths = Array.from(
+      (wrapper.element as Element).querySelectorAll<BoundPath>('#container path')
+    );
     const path = paths.find(p => p.__data__.data.data.title === 'Project Alpha');
     expect(path).toBeDefined();
     return path;
@@ -146,7 +144,7 @@ describe('Sunburst Clock through its mounted visualization caller', () => {
       expect(Number(startPoint[2])).toBeCloseTo(0, 2);
 
       const tickLabels = Array.from(
-        wrapper.element.querySelectorAll<SVGTextElement>('#container text')
+        (wrapper.element as Element).querySelectorAll<SVGTextElement>('#container text')
       );
       for (const [label, x, y] of [
         ['00:00', 0, -135],
@@ -159,7 +157,9 @@ describe('Sunburst Clock through its mounted visualization caller', () => {
         expect(Number(tick.getAttribute('x'))).toBeCloseTo(x, 8);
         expect(Number(tick.getAttribute('y'))).toBeCloseTo(y, 8);
       }
-      const lines = Array.from(wrapper.element.querySelectorAll<SVGLineElement>('#container line'));
+      const lines = Array.from(
+        (wrapper.element as Element).querySelectorAll<SVGLineElement>('#container line')
+      );
       expect(
         lines.some(
           line =>
@@ -185,7 +185,7 @@ describe('Sunburst Clock through its mounted visualization caller', () => {
     await mountClock('04:30');
     expect(windowArc().style.fill).toBe('#123456');
     const statusPath = Array.from(
-      wrapper.element.querySelectorAll<BoundPath>('#container path')
+      (wrapper.element as Element).querySelectorAll<BoundPath>('#container path')
     ).find(p => p.__data__.data.data.status === 'not-afk');
     expect(statusPath).toBeDefined();
     expect(statusPath.style.fill).toBe(getColorFromString('not-afk'));

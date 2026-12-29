@@ -1,7 +1,7 @@
 import moment from 'moment';
 import { i18n, setAppLocale } from '~/i18n';
-import { createLocalVue, mount } from '@vue/test-utils';
-import { createPinia, setActivePinia, PiniaVuePlugin } from 'pinia';
+import { mount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 
 // Kept in its own file: vis-timeline must be evaluated for the first time inside
 // the test, which any static import of it elsewhere in the file would prevent.
@@ -29,15 +29,10 @@ describe('vis-timeline locale (#1324)', () => {
         return this.classList.contains('vis-text') ? 50 : 800;
       });
     const height = jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(30);
-    const localVue = createLocalVue();
-    localVue.use(PiniaVuePlugin);
     const pinia = createPinia();
     setActivePinia(pinia);
     const wrapper = mount(VisTimeline, {
-      localVue,
-      pinia,
-      i18n,
-      propsData: {
+      props: {
         buckets: [],
         categorizedEvents: [
           {
@@ -49,7 +44,7 @@ describe('vis-timeline locale (#1324)', () => {
         showRowLabels: true,
         queriedInterval: [moment('2026-03-01'), moment('2026-04-01')],
       },
-      stubs: { EventEditor: true },
+      global: { plugins: [pinia, i18n], stubs: { EventEditor: true } },
     });
     try {
       await wrapper.vm.$nextTick();
@@ -63,7 +58,7 @@ describe('vis-timeline locale (#1324)', () => {
       expect(
         wrapper
           .findAll('.vis-time-axis')
-          .wrappers.map(axis => axis.text())
+          .map(axis => axis.text())
           .join(' ')
       ).toContain('März');
       expect(vm.groupData.get('__categorized__').content).toBe('Kategorisiert');
@@ -76,11 +71,11 @@ describe('vis-timeline locale (#1324)', () => {
       expect(
         wrapper
           .findAll('.vis-time-axis')
-          .wrappers.map(axis => axis.text())
+          .map(axis => axis.text())
           .join(' ')
       ).toContain('March');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
       width.mockRestore();
       height.mockRestore();
     }

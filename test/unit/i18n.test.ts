@@ -49,7 +49,7 @@ describe('i18n', () => {
   test('initial locale comes from localStorage when valid', async () => {
     localStorage.setItem('locale', 'uk');
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('uk');
+    expect(i18n.global.locale.value).toBe('uk');
   });
 
   test('initial locale detects browser language', async () => {
@@ -58,7 +58,7 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('de');
+    expect(i18n.global.locale.value).toBe('de');
   });
 
   test('initial locale detects Chinese browser language', async () => {
@@ -67,7 +67,7 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('zh-CN');
+    expect(i18n.global.locale.value).toBe('zh-CN');
   });
 
   test('initial locale detects Spanish browser language', async () => {
@@ -76,14 +76,14 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('es');
+    expect(i18n.global.locale.value).toBe('es');
   });
 
   test('setAppLocale switches to Spanish messages', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('es');
-    expect(i18n.locale).toBe('es');
-    expect(i18n.t('common.save')).not.toBe('Save');
+    expect(i18n.global.locale.value).toBe('es');
+    expect(i18n.global.t('common.save')).not.toBe('Save');
     expect(document.documentElement.lang).toBe('es');
     expect(localStorage.getItem('locale')).toBe('es');
   });
@@ -94,7 +94,7 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('ar');
+    expect(i18n.global.locale.value).toBe('ar');
     expect(document.documentElement.lang).toBe('ar');
     expect(document.documentElement.dir).toBe('rtl');
   });
@@ -102,8 +102,8 @@ describe('i18n', () => {
   test('switching to Arabic sets rtl and switching back restores ltr', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('ar');
-    expect(i18n.locale).toBe('ar');
-    expect(i18n.t('common.save')).not.toBe('Save');
+    expect(i18n.global.locale.value).toBe('ar');
+    expect(i18n.global.t('common.save')).not.toBe('Save');
     expect(document.documentElement.lang).toBe('ar');
     expect(document.documentElement.dir).toBe('rtl');
     expect(localStorage.getItem('locale')).toBe('ar');
@@ -127,14 +127,14 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('hi');
+    expect(i18n.global.locale.value).toBe('hi');
   });
 
   test('setAppLocale switches to Hindi messages', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('hi');
-    expect(i18n.locale).toBe('hi');
-    expect(i18n.t('common.save')).not.toBe('Save');
+    expect(i18n.global.locale.value).toBe('hi');
+    expect(i18n.global.t('common.save')).not.toBe('Save');
     expect(document.documentElement.lang).toBe('hi');
     expect(localStorage.getItem('locale')).toBe('hi');
   });
@@ -164,7 +164,7 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('ja');
+    expect(i18n.global.locale.value).toBe('ja');
     expect(document.documentElement.lang).toBe('ja');
     expect(document.documentElement.dir).toBe('ltr');
   });
@@ -176,7 +176,7 @@ describe('i18n', () => {
     });
     localStorage.setItem('locale', 'ja');
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('ja');
+    expect(i18n.global.locale.value).toBe('ja');
     expect(document.documentElement.lang).toBe('ja');
   });
 
@@ -186,7 +186,7 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('id');
+    expect(i18n.global.locale.value).toBe('id');
     expect(document.documentElement.lang).toBe('id');
     expect(document.documentElement.dir).toBe('ltr');
   });
@@ -199,7 +199,7 @@ describe('i18n', () => {
         configurable: true,
       });
       const { i18n } = await loadI18n();
-      expect(i18n.locale).toBe('id');
+      expect(i18n.global.locale.value).toBe('id');
       expect(document.documentElement.lang).toBe('id');
     }
   );
@@ -211,7 +211,7 @@ describe('i18n', () => {
     });
     localStorage.setItem('locale', 'id');
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('id');
+    expect(i18n.global.locale.value).toBe('id');
     expect(document.documentElement.lang).toBe('id');
     expect(document.documentElement.dir).toBe('ltr');
   });
@@ -219,8 +219,8 @@ describe('i18n', () => {
   test('setAppLocale switches to Japanese messages', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('ja');
-    expect(i18n.locale).toBe('ja');
-    expect(i18n.t('common.save')).toBe('保存');
+    expect(i18n.global.locale.value).toBe('ja');
+    expect(i18n.global.t('common.save')).toBe('保存');
     expect(document.documentElement.lang).toBe('ja');
     expect(document.documentElement.dir).toBe('ltr');
     expect(localStorage.getItem('locale')).toBe('ja');
@@ -267,14 +267,14 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('fr');
+    expect(i18n.global.locale.value).toBe('fr');
   });
 
   test('setAppLocale switches to French messages', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('fr');
-    expect(i18n.locale).toBe('fr');
-    expect(i18n.t('common.save')).not.toBe('Save');
+    expect(i18n.global.locale.value).toBe('fr');
+    expect(i18n.global.t('common.save')).not.toBe('Save');
     expect(document.documentElement.lang).toBe('fr');
     expect(localStorage.getItem('locale')).toBe('fr');
   });
@@ -285,14 +285,14 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('pt-BR');
+    expect(i18n.global.locale.value).toBe('pt-BR');
   });
 
   test('setAppLocale switches to Brazilian Portuguese messages', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('pt-BR');
-    expect(i18n.locale).toBe('pt-BR');
-    expect(i18n.t('common.save')).not.toBe('Save');
+    expect(i18n.global.locale.value).toBe('pt-BR');
+    expect(i18n.global.t('common.save')).not.toBe('Save');
     expect(document.documentElement.lang).toBe('pt-BR');
     expect(document.documentElement.dir).toBe('ltr');
     expect(localStorage.getItem('locale')).toBe('pt-BR');
@@ -317,8 +317,8 @@ describe('i18n', () => {
   test('setAppLocale switches to Indonesian messages', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('id');
-    expect(i18n.locale).toBe('id');
-    expect(i18n.t('common.save')).toBe('Simpan');
+    expect(i18n.global.locale.value).toBe('id');
+    expect(i18n.global.t('common.save')).toBe('Simpan');
     expect(document.documentElement.lang).toBe('id');
     expect(localStorage.getItem('locale')).toBe('id');
   });
@@ -367,7 +367,7 @@ describe('i18n', () => {
         configurable: true,
       });
       const { i18n } = await loadI18n();
-      expect(i18n.locale).toBe('bn');
+      expect(i18n.global.locale.value).toBe('bn');
       expect(document.documentElement.lang).toBe('bn');
       expect(document.documentElement.dir).toBe('ltr');
     }
@@ -380,15 +380,15 @@ describe('i18n', () => {
     });
     localStorage.setItem('locale', 'bn');
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('bn');
+    expect(i18n.global.locale.value).toBe('bn');
   });
 
   test('setAppLocale switches to Bengali messages and persists', async () => {
     const { setAppLocale, i18n, LANGUAGE_NAMES } = await loadI18n();
     await setAppLocale('bn');
-    expect(i18n.locale).toBe('bn');
+    expect(i18n.global.locale.value).toBe('bn');
     expect(LANGUAGE_NAMES.bn).toBe('বাংলা');
-    expect(i18n.t('common.save')).not.toBe('Save');
+    expect(i18n.global.t('common.save')).not.toBe('Save');
     expect(document.documentElement.lang).toBe('bn');
     expect(document.documentElement.dir).toBe('ltr');
     expect(localStorage.getItem('locale')).toBe('bn');
@@ -402,7 +402,7 @@ describe('i18n', () => {
     for (const locale of SUPPORTED) {
       if (locale === 'zh-CN') continue;
       await setAppLocale(locale);
-      expect([locale, i18n.t('settings.notifications.categoryHelp')]).toEqual([
+      expect([locale, i18n.global.t('settings.notifications.categoryHelp')]).toEqual([
         locale,
         expect.stringMatching(/\bAll\b/),
       ]);
@@ -412,7 +412,7 @@ describe('i18n', () => {
   test('Bengali notification help preserves the literal total-time category', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('bn');
-    expect(i18n.t('settings.notifications.categoryHelp')).toContain('"All"');
+    expect(i18n.global.t('settings.notifications.categoryHelp')).toContain('"All"');
   });
 
   test('switching from Arabic to Bengali restores ltr', async () => {
@@ -457,7 +457,7 @@ describe('i18n', () => {
         configurable: true,
       });
       const { i18n } = await loadI18n();
-      expect(i18n.locale).toBe('ur');
+      expect(i18n.global.locale.value).toBe('ur');
       expect(document.documentElement.lang).toBe('ur');
       expect(document.documentElement.dir).toBe('rtl');
     }
@@ -466,7 +466,7 @@ describe('i18n', () => {
   test('initial Urdu locale comes from localStorage', async () => {
     localStorage.setItem('locale', 'ur');
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('ur');
+    expect(i18n.global.locale.value).toBe('ur');
     expect(document.documentElement.lang).toBe('ur');
     expect(document.documentElement.dir).toBe('rtl');
   });
@@ -474,13 +474,13 @@ describe('i18n', () => {
   test('switching ur -> en -> ur toggles lang, dir and persists the locale', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('ur');
-    expect(i18n.locale).toBe('ur');
-    expect(i18n.t('common.save')).not.toBe('Save');
+    expect(i18n.global.locale.value).toBe('ur');
+    expect(i18n.global.t('common.save')).not.toBe('Save');
     expect(document.documentElement.lang).toBe('ur');
     expect(document.documentElement.dir).toBe('rtl');
     expect(localStorage.getItem('locale')).toBe('ur');
     await setAppLocale('en');
-    expect(i18n.locale).toBe('en');
+    expect(i18n.global.locale.value).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dir).toBe('ltr');
     expect(localStorage.getItem('locale')).toBe('en');
@@ -493,7 +493,7 @@ describe('i18n', () => {
   test('Urdu notification help preserves the total-time category sentinel', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('ur');
-    expect(i18n.t('settings.notifications.categoryHelp')).toContain('"All"');
+    expect(i18n.global.t('settings.notifications.categoryHelp')).toContain('"All"');
   });
 
   test('Urdu dates use Urdu month names and Western digits', async () => {
@@ -514,13 +514,13 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('en');
+    expect(i18n.global.locale.value).toBe('en');
   });
 
   test('setAppLocale updates i18n, moment, document, and storage', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('zh-CN');
-    expect(i18n.locale).toBe('zh-CN');
+    expect(i18n.global.locale.value).toBe('zh-CN');
     expect(document.documentElement.lang).toBe('zh-CN');
     expect(localStorage.getItem('locale')).toBe('zh-CN');
   });
@@ -531,14 +531,14 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('sw');
+    expect(i18n.global.locale.value).toBe('sw');
   });
 
   test('setAppLocale switches to Swahili messages', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('sw');
-    expect(i18n.locale).toBe('sw');
-    expect(i18n.t('common.save')).toBe('Hifadhi');
+    expect(i18n.global.locale.value).toBe('sw');
+    expect(i18n.global.t('common.save')).toBe('Hifadhi');
     expect(document.documentElement.lang).toBe('sw');
     expect(localStorage.getItem('locale')).toBe('sw');
   });
@@ -549,14 +549,14 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe('ko');
+    expect(i18n.global.locale.value).toBe('ko');
   });
 
   test('setAppLocale switches to Korean messages', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('ko');
-    expect(i18n.locale).toBe('ko');
-    expect(i18n.t('common.save')).toBe('저장');
+    expect(i18n.global.locale.value).toBe('ko');
+    expect(i18n.global.t('common.save')).toBe('저장');
     expect(document.documentElement.lang).toBe('ko');
     expect(localStorage.getItem('locale')).toBe('ko');
   });
@@ -582,7 +582,7 @@ describe('i18n', () => {
       configurable: true,
     });
     const { i18n } = await loadI18n();
-    expect(i18n.locale).toBe(expected);
+    expect(i18n.global.locale.value).toBe(expected);
     expect(document.documentElement.lang).toBe(expected);
     expect(document.documentElement.dir).toBe('ltr');
   });
@@ -596,7 +596,7 @@ describe('i18n', () => {
       });
       localStorage.setItem('locale', saved);
       const { i18n } = await loadI18n();
-      expect(i18n.locale).toBe(saved);
+      expect(i18n.global.locale.value).toBe(saved);
       expect(document.documentElement.lang).toBe(saved);
     }
   );
@@ -604,9 +604,9 @@ describe('i18n', () => {
   test('setAppLocale switches to Traditional Chinese messages and persists', async () => {
     const { setAppLocale, i18n, LANGUAGE_NAMES } = await loadI18n();
     await setAppLocale('zh-TW');
-    expect(i18n.locale).toBe('zh-TW');
+    expect(i18n.global.locale.value).toBe('zh-TW');
     expect(LANGUAGE_NAMES['zh-TW']).toBe('繁體中文');
-    expect(i18n.t('common.save')).toBe('儲存');
+    expect(i18n.global.t('common.save')).toBe('儲存');
     expect(document.documentElement.lang).toBe('zh-TW');
     expect(document.documentElement.dir).toBe('ltr');
     expect(localStorage.getItem('locale')).toBe('zh-TW');
@@ -615,11 +615,11 @@ describe('i18n', () => {
   test('switching zh-CN -> zh-TW -> zh-CN changes messages without mixing scripts', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('zh-CN');
-    const simplified = i18n.t('common.save');
+    const simplified = i18n.global.t('common.save');
     await setAppLocale('zh-TW');
-    expect(i18n.t('common.save')).not.toBe(simplified);
+    expect(i18n.global.t('common.save')).not.toBe(simplified);
     await setAppLocale('zh-CN');
-    expect(i18n.t('common.save')).toBe(simplified);
+    expect(i18n.global.t('common.save')).toBe(simplified);
   });
 
   test('switching from Arabic to Traditional Chinese restores ltr', async () => {
@@ -637,14 +637,14 @@ describe('i18n', () => {
       const { setAppLocale, i18n } = await loadI18n();
       await setAppLocale('zh-TW');
       const path = `settings.notifications.${key}`;
-      expect(i18n.te(path, 'zh-TW')).toBe(true);
-      expect(i18n.t(path)).not.toBe(i18n.t(path, 'en'));
+      expect(i18n.global.te(path, 'zh-TW')).toBe(true);
+      expect(i18n.global.t(path)).not.toBe(i18n.global.t(path, {}, { locale: 'en' }));
     }
   );
 
   test('Traditional Chinese falls back to English, not Simplified Chinese', async () => {
     const { i18n } = await loadI18n();
-    expect(i18n.fallbackLocale).toBe('en');
+    expect(i18n.global.fallbackLocale.value).toBe('en');
   });
 
   test('Traditional Chinese dates use the zh-tw Moment locale', async () => {
@@ -680,17 +680,17 @@ describe('i18n', () => {
   test('setAppLocale falls back to en for invalid locale', async () => {
     const { setAppLocale, i18n } = await loadI18n();
     await setAppLocale('not-a-locale');
-    expect(i18n.locale).toBe('en');
+    expect(i18n.global.locale.value).toBe('en');
     expect(document.documentElement.lang).toBe('en');
     expect(localStorage.getItem('locale')).toBe('en');
   });
 
   test('other locales than English load on first use', async () => {
     const { setAppLocale, i18n } = await loadI18n();
-    expect(i18n.availableLocales).not.toContain('de');
+    expect(i18n.global.availableLocales).not.toContain('de');
     await setAppLocale('de');
-    expect(i18n.availableLocales).toContain('de');
-    expect(i18n.t('nav.timeline')).toBe('Zeitleiste');
+    expect(i18n.global.availableLocales).toContain('de');
+    expect(i18n.global.t('nav.timeline')).toBe('Zeitleiste');
   });
 
   test('a slower locale fetch does not overwrite a newer choice', async () => {
@@ -698,7 +698,7 @@ describe('i18n', () => {
     const deSwitch = setAppLocale('de');
     await setAppLocale('en');
     await deSwitch;
-    expect(i18n.locale).toBe('en');
+    expect(i18n.global.locale.value).toBe('en');
     expect(localStorage.getItem('locale')).toBe('en');
   });
 
@@ -708,7 +708,7 @@ describe('i18n', () => {
     const de = setAppLocale('de');
     const fr = setAppLocale('fr');
     await expect(Promise.all([de, fr])).resolves.toEqual(['fr', 'fr']);
-    expect(i18n.locale).toBe('fr');
+    expect(i18n.global.locale.value).toBe('fr');
   });
 
   describe('when a locale chunk fails to download', () => {
@@ -729,8 +729,8 @@ describe('i18n', () => {
     test('startup falls back to English', async () => {
       localStorage.setItem('locale', 'de');
       const { i18n } = await loadI18n();
-      expect(i18n.locale).toBe('en');
-      expect(i18n.t('nav.timeline')).toBe('Timeline');
+      expect(i18n.global.locale.value).toBe('en');
+      expect(i18n.global.t('nav.timeline')).toBe('Timeline');
       expect(document.documentElement.lang).toBe('en');
       expect(require('moment').locale()).toBe('en');
       expect(consoleError).toHaveBeenCalled();
@@ -741,7 +741,7 @@ describe('i18n', () => {
       const { setAppLocale, i18n } = await loadI18n();
       // A failed download leaves `sv` applied, so the caller must not assume `de`.
       await expect(setAppLocale('de')).resolves.toBe('sv');
-      expect(i18n.locale).toBe('sv');
+      expect(i18n.global.locale.value).toBe('sv');
       // A bundled locale applies synchronously and resolves to itself.
       await expect(setAppLocale('en')).resolves.toBe('en');
     });
@@ -750,8 +750,8 @@ describe('i18n', () => {
       localStorage.setItem('locale', 'sv');
       const { setAppLocale, i18n } = await loadI18n();
       await setAppLocale('de');
-      expect(i18n.locale).toBe('sv');
-      expect(i18n.availableLocales).not.toContain('de');
+      expect(i18n.global.locale.value).toBe('sv');
+      expect(i18n.global.availableLocales).not.toContain('de');
       expect(document.documentElement.lang).toBe('sv');
       expect(document.documentElement.dir).toBe('ltr');
       expect(require('moment').locale()).toBe('sv');

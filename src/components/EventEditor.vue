@@ -1,8 +1,8 @@
 <template lang="pug">
-b-modal(v-if="event && event.id", :id="'edit-modal-' + event.id", ref="eventEditModal", :title="$t('ui.eventEditor.editTitle')", centered, hide-footer, :no-close-on-backdrop="busy", :no-close-on-esc="busy", :hide-header-close="busy")
-  b-alert(v-if="error" show variant="danger")
+b-modal(v-if="event && event.id", :model-value="open", @update:model-value="onOpenChange", :title="$t('ui.eventEditor.editTitle')", centered, hide-footer, :no-close-on-backdrop="busy", :no-close-on-esc="busy", :hide-header-close="busy")
+  b-alert(v-if="error" :model-value="true" variant="danger")
     | {{ error }}
-    b-button.ml-2(v-if="!draftReady", @click="getEvent", :disabled="busy", size="sm")
+    b-button.ms-2(v-if="!draftReady", @click="getEvent", :disabled="busy", size="sm")
       | {{ $t('activity.refresh') }}
 
   div(v-if="!draftReady && !error")
@@ -18,14 +18,16 @@ b-modal(v-if="event && event.id", :id="'edit-modal-' + event.id", ref="eventEdit
         td {{ event.id }}
       tr
         th {{ $t('ui.eventEditor.start') }}
-        datetime(type="datetime" v-model="start" :disabled="busy")
+        td
+          input(type="datetime-local" step="1" v-model="start" :disabled="busy")
       tr
         th {{ $t('ui.eventEditor.end') }}
-        datetime(type="datetime" v-model="end" :disabled="busy")
+        td
+          input(type="datetime-local" step="1" v-model="end" :disabled="busy")
       tr
         th {{ $t('ui.eventEditor.duration') }}
-        td {{ editedEvent.duration | friendlyduration }}
-    b-alert.mt-2(v-if="endBeforeStart" show variant="warning" data-testid="end-before-start")
+        td {{ friendlyduration(editedEvent.duration) }}
+    b-alert.mt-2(v-if="endBeforeStart" :model-value="true" variant="warning" data-testid="end-before-start")
       | {{ $t('ui.eventEditor.endBeforeStart') }}
 
     hr
@@ -36,33 +38,35 @@ b-modal(v-if="event && event.id", :id="'edit-modal-' + event.id", ref="eventEdit
         th {{ $t('ui.eventEditor.value') }}
       tr(v-for="(v, k) in editableData" :key="k")
         td
-          b-input(disabled, :value="k", size="sm")
+          b-form-input(disabled, :model-value="k", size="sm")
         td
-          b-checkbox(v-if="typeof event.data[k] === typeof true", v-model="editedEvent.data[k]", :disabled="busy", style="margin: 0.25em")
-          b-input(v-if="typeof event.data[k] === typeof 'string'", v-model="editedEvent.data[k]", :disabled="busy", size="sm")
-          b-input(v-if="typeof event.data[k] === 'number'", v-model.number="editedEvent.data[k]", :disabled="busy", size="sm", type="number")
+          b-form-checkbox(v-if="typeof event.data[k] === typeof true", v-model="editedEvent.data[k]", :disabled="busy", style="margin: 0.25em")
+          b-form-input(v-if="typeof event.data[k] === typeof 'string'", v-model="editedEvent.data[k]", :disabled="busy", size="sm")
+          b-form-input(v-if="typeof event.data[k] === 'number'", v-model.number="editedEvent.data[k]", :disabled="busy", size="sm", type="number")
 
-    b-form-group.mt-2(v-if="editableTags" :label="$t('stopwatch.tagsLabel')" :label-for="'event-tags-' + event.id")
+    b-form-group.form-group.mt-2(v-if="editableTags" :label="$t('stopwatch.tagsLabel')" :label-for="'event-tags-' + event.id")
       b-form-tags(
         :input-id="'event-tags-' + event.id"
         :input-attrs="{ 'data-testid': 'event-tags' }"
-        v-model="tags"
+        :model-value="tags"
+        @update:model-value="setTags"
         :disabled="busy"
         separator=","
         add-on-change
         :placeholder="$t('stopwatch.tagsLabel')"
         :add-button-text="$t('ui.activity.add')"
-        :tag-remove-label="$t('activityView.remove')"
       )
+        template(#tag="{ tag, removeTag }")
+          b-form-tag(:remove-label="$t('activityView.remove')" :disabled="busy" @remove="removeTag(tag)") {{ tag }}
 
     hr
 
 
-    div.float-left
+    div.float-start
       b-button.mx-1(@click="delete_", variant="danger", :disabled="busy")
         icon.mx-1(name="trash")
         | {{ $t('common.delete') }}
-    div.float-right
+    div.float-end
       b-button.mx-1(@click="close", :disabled="busy")
         icon.mx-1(name="times")
         | {{ $t('common.cancel') }}
@@ -74,6 +78,7 @@ b-modal(v-if="event && event.id", :id="'edit-modal-' + event.id", ref="eventEdit
 <style lang="scss"></style>
 
 <script lang="ts">
+import { toRaw } from 'vue';
 // This EventEditor can be used to edit events in a specific bucket.
 //
 // It is used in:
@@ -84,19 +89,19 @@ b-modal(v-if="event && event.id", :id="'edit-modal-' + event.id", ref="eventEdit
 
 import moment from 'moment';
 import _ from 'lodash';
+import { friendlyduration } from '~/util/filters';
 import { parseTags } from '~/util/tags';
-
-import 'vue-awesome/icons/times';
-import 'vue-awesome/icons/save';
-import 'vue-awesome/icons/trash';
 
 export default {
   name: 'EventEditor',
   props: {
     event: { type: Object },
     bucket_id: { type: String, required: true },
+    // Whether the editor dialog is shown (v-model:open)
+    open: { type: Boolean, default: false },
     editableTags: { type: Boolean, default: false },
   },
+  emits: ['save', 'delete', 'saved', 'deleted', 'close', 'update:open'],
   data() {
     return {
       editedEvent: null,
@@ -129,7 +134,7 @@ export default {
       return (
         this.editedEvent !== null &&
         this.draftIdentity === this.selectionIdentity &&
-        this.draftSource === this.event
+        toRaw(this.draftSource) === toRaw(this.event)
       );
     },
     busy() {
@@ -141,7 +146,7 @@ export default {
     },
     start: {
       get: function () {
-        return moment(this.editedEvent.timestamp).format();
+        return moment(this.editedEvent.timestamp).format('YYYY-MM-DDTHH:mm:ss');
       },
       set: function (dt) {
         // vue-datetime can emit empty values or forward native input events.
@@ -154,7 +159,7 @@ export default {
     end: {
       get: function () {
         const end = moment(this.editedEvent.timestamp).add(this.editedEvent.duration, 'seconds');
-        return end.format();
+        return end.format('YYYY-MM-DDTHH:mm:ss');
       },
       set: function (dt) {
         if (typeof dt !== 'string' || !moment(dt, moment.ISO_8601, true).isValid()) return;
@@ -170,11 +175,16 @@ export default {
   mounted: async function () {
     await this.getEvent();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.disposed = true;
     this.loadSequence++;
   },
   methods: {
+    // The tag field lets a tag through that is there already.
+    setTags(tags: string[]) {
+      this.tags = _.uniq(tags);
+    },
+    friendlyduration,
     async save() {
       if (!this.draftReady || this.disposed || this.endBeforeStart) return;
       // Capture before any async suspension: another selection can change
@@ -253,11 +263,9 @@ export default {
       const verb = name === 'delete' ? 'delete' : 'save';
       return serverMessage || (e && e.message) || `Failed to ${verb} event.`;
     },
-    // Hiding is best-effort: the modal may already be gone if a parent
-    // re-rendered or destroyed this component.
+    // The parent owns the open state (v-model:open).
     hideModal() {
-      const modal = this.$refs.eventEditModal;
-      if (modal) modal.hide();
+      this.$emit('update:open', false);
     },
     async getEvent() {
       const source = this.selectionSource;
@@ -300,6 +308,10 @@ export default {
       if (this.pending) return;
       this.hideModal();
       this.$emit('close', this.event);
+    },
+    onOpenChange(isOpen: boolean) {
+      if (isOpen) this.$emit('update:open', true);
+      else this.close();
     },
   },
 };

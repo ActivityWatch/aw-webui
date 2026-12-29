@@ -10,7 +10,7 @@ mixin navMain
 
   // If multiple (or no) activity views are available
   b-nav-item-dropdown(v-if="!activityViews || activityViews.length !== 1")
-    template(slot="button-content")
+    template(#button-content)
       div.d-inline.px-2.px-lg-1
         icon(name="calendar-day")
         | {{ $t('nav.activity') }}
@@ -41,7 +41,7 @@ mixin navMain
 
 mixin navTools(desktop)
   b-nav-item-dropdown
-    template(slot="button-content")
+    template(#button-content)
       div.d-inline.px-2.px-lg-1
         icon(name="tools")
         | {{ $t('nav.tools') }}
@@ -97,8 +97,8 @@ mixin navTools(desktop)
 //- Flat entries in the drawer; one dropdown in the desktop navbar, where three
 //- more inline links would run into the absolutely centered brand.
 mixin navNativeDropdown
-  b-nav-item-dropdown(v-if="nativeMenuActions.length" right data-testid="navbar-native-menu")
-    template(slot="button-content")
+  b-nav-item-dropdown(v-if="nativeMenuActions.length" placement="bottom-end" data-testid="navbar-native-menu")
+    template(#button-content)
       div.d-inline.px-2.px-lg-1
         icon(name="mobile")
         | {{ $t('nav.app') }}
@@ -130,14 +130,20 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
     b-navbar-nav.aw-brand-phone.d-block.d-lg-none
       b-navbar-brand(to="/" style="background-color: transparent;")
         img.aligh-middle(src="/logo.png" style="height: 1.5em;")
-        span.ml-2.align-middle(style="font-size: 1em; color: #000;") {{ $t('app.name') }}
-        b-badge.ml-2.align-middle(v-if="researchEdition" variant="info" data-testid="research-edition-badge") {{ $t('app.researchEdition') }}
+        span.ms-2.align-middle(style="font-size: 1em; color: #000;") {{ $t('app.name') }}
+        b-badge.ms-2.align-middle(v-if="researchEdition" variant="info" data-testid="research-edition-badge") {{ $t('app.researchEdition') }}
 
     // Phone/tablet: the bell sits beside the drawer toggle, not inside the drawer
-    notice-bell.ml-auto.d-lg-none
+    notice-bell.ms-auto.d-lg-none
 
-    // Opens the drawer (b-sidebar listens to the same toggle event as b-collapse)
-    b-navbar-toggle(target="nav-drawer" data-testid="nav-drawer-toggle")
+    // Opens the drawer. Not a `target` toggle: the lazy offcanvas has no
+    // element to find by id until it is first shown.
+    b-navbar-toggle(
+      @click="drawerOpen = !drawerOpen"
+      aria-controls="nav-drawer"
+      :aria-expanded="drawerOpen ? 'true' : 'false'"
+      data-testid="nav-drawer-toggle"
+    )
 
     // Desktop: inline navigation. Never toggled open below lg; phones use the drawer.
     b-collapse#nav-collapse(is-nav)
@@ -147,24 +153,23 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
       // Brand on large screens (centered)
       b-navbar-nav.abs-center.d-none.d-lg-block
         b-navbar-brand(to="/" style="background-color: transparent;")
-          img.ml-0.aligh-middle(src="/logo.png" style="height: 1.5em;")
-          span.ml-2.align-middle(style="font-size: 1.0em; color: #000;") {{ $t('app.name') }}
-          b-badge.ml-2.align-middle(v-if="researchEdition" variant="info" data-testid="research-edition-badge") {{ $t('app.researchEdition') }}
+          img.ms-0.aligh-middle(src="/logo.png" style="height: 1.5em;")
+          span.ms-2.align-middle(style="font-size: 1.0em; color: #000;") {{ $t('app.name') }}
+          b-badge.ms-2.align-middle(v-if="researchEdition" variant="info" data-testid="research-edition-badge") {{ $t('app.researchEdition') }}
 
-      b-navbar-nav.ml-auto
+      b-navbar-nav.ms-auto
         +navTools(true)
         notice-bell
 
     // Phone/tablet: modal side drawer. Closes on route change, Escape and
     // backdrop tap; traps focus while open and returns it to the toggle.
-    b-sidebar#nav-drawer.aw-nav-drawer(
+    b-offcanvas#nav-drawer.aw-nav-drawer.bg-white(
       v-model="drawerOpen"
       :title="$t('app.name')"
-      backdrop
+      placement="start"
       lazy
       shadow
       width="min(85vw, 320px)"
-      bg-variant="white"
       data-testid="nav-drawer"
     )
       b-navbar-nav.px-2
@@ -180,33 +185,6 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
 
 <script lang="ts">
 // only import the icons you use to reduce bundle size
-import 'vue-awesome/icons/calendar-day';
-import 'vue-awesome/icons/briefcase';
-import 'vue-awesome/icons/dollar-sign';
-import 'vue-awesome/icons/calendar-week';
-import 'vue-awesome/icons/stream';
-import 'vue-awesome/icons/database';
-import 'vue-awesome/icons/search';
-import 'vue-awesome/icons/code';
-import 'vue-awesome/icons/tags';
-import 'vue-awesome/icons/chart-line';
-import 'vue-awesome/icons/chart-pie';
-import 'vue-awesome/icons/flag-checkered';
-import 'vue-awesome/icons/stopwatch';
-import 'vue-awesome/icons/robot';
-import 'vue-awesome/icons/cog';
-import 'vue-awesome/icons/tools';
-import 'vue-awesome/icons/history';
-import 'vue-awesome/icons/project-diagram';
-import 'vue-awesome/icons/ellipsis-h';
-import 'vue-awesome/icons/mobile';
-import 'vue-awesome/icons/desktop';
-import 'vue-awesome/icons/layer-group';
-import 'vue-awesome/icons/sync';
-import 'vue-awesome/icons/key';
-import 'vue-awesome/icons/external-link-alt';
-import 'vue-awesome/icons/pause';
-import 'vue-awesome/icons/play';
 
 import _ from 'lodash';
 
@@ -218,7 +196,7 @@ import { ALL_DEVICES, formatHostParam } from '~/util/multidevice';
 import { connectNativeBridge, NATIVE_MENU_ACTIONS, NativeBridge } from '~/util/nativeBridge';
 
 export default {
-  name: 'Header',
+  name: 'AwHeader',
   data() {
     return {
       activityViews: null,
@@ -241,6 +219,10 @@ export default {
     },
   },
   watch: {
+    // bootstrap-vue's b-sidebar closed itself on navigation; b-offcanvas doesn't.
+    $route() {
+      this.drawerOpen = false;
+    },
     drawerOpen(isOpen: boolean) {
       // Lets Android Back dismiss the drawer before leaving the page.
       this.nativeBridge?.reportMenu(isOpen);
@@ -305,7 +287,7 @@ export default {
 
     this.activityViews = activityViews;
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.nativeBridge?.disconnect();
     if (this.desktopQuery) {
       if (typeof this.desktopQuery.removeEventListener === 'function') {
@@ -364,7 +346,37 @@ export default {
   }
 }
 
-.aw-nav-drawer ::v-deep {
+.abs-center {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+</style>
+
+<style lang="scss">
+.nav-item {
+  .nav-link {
+    color: var(--aw-nav-color, #555) !important;
+  }
+}
+
+// Not scoped: the drawer is drawn outside of this component.
+.aw-nav-drawer {
+  font-family: 'Varela Round', sans-serif;
+
+  .offcanvas-header {
+    padding: 0.5rem 1rem;
+  }
+
+  .offcanvas-title {
+    font-size: 1.5rem;
+    font-weight: bold;
+  }
+
+  .offcanvas-body {
+    padding: 0;
+  }
+
   .nav-link,
   .dropdown-item {
     display: flex;
@@ -376,19 +388,16 @@ export default {
     margin-left: 0;
     margin-right: 0;
   }
-}
 
-.abs-center {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-</style>
-
-<style lang="scss">
-.nav-item {
-  .nav-link {
-    color: #555 !important;
+  // An opened list pushes the entries below it down instead of covering them.
+  .dropdown-menu {
+    position: static !important;
+    width: 100%;
+    transform: none !important;
   }
+}
+
+[data-bs-theme='light'] .aw-nav-drawer .offcanvas-title {
+  color: #343a40;
 }
 </style>

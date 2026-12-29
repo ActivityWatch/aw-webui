@@ -4,7 +4,7 @@ div
     div
       h5.mt-1.mb-2.mb-sm-0 {{ $t('settings.daystart.startOfDay') }}
     div
-      b-input(type="time" size="sm" :key="startOfDayInputKey" :value="startOfDay" @change="startOfDay = $event" @blur="resetInvalidStartOfDay")
+      b-form-input(type="time" size="sm" :key="startOfDayInputKey" v-model.lazy="startOfDay" @blur="resetInvalidStartOfDay")
   small.text-muted
     | {{ $t('settings.daystart.startOfDayHelp') }}
 

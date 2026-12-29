@@ -1,5 +1,6 @@
-import { createLocalVue, mount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { mount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import Component from '~/visualizations/TopBucketData.vue';
 
 const TopBucketData: any = Component;
@@ -13,14 +14,14 @@ jest.mock('~/stores/buckets', () => ({
 }));
 
 test('a saved prefix is shown selected under All devices', async () => {
-  const localVue = createLocalVue();
-  localVue.use(BootstrapVue);
   const wrapper = mount(TopBucketData, {
-    localVue,
-    propsData: { initialBucketId: 'aw-watcher-media-player_', initialField: 'title' },
+    props: { initialBucketId: 'aw-watcher-media-player_', initialField: 'title' },
     methods: { loadEvents: jest.fn() },
-    mocks: { $t: (key: string) => key },
-    stubs: { 'aw-summary': true },
+    global: {
+      plugins: [createBootstrap(), bootstrapComponents],
+      mocks: { $t: (key: string) => key },
+      stubs: { 'aw-summary': true },
+    },
   });
   try {
     await wrapper.vm.$nextTick();
@@ -37,6 +38,6 @@ test('a saved prefix is shown selected under All devices', async () => {
       'aw-watcher-media-player_old',
     ]);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });

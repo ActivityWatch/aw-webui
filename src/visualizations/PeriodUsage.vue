@@ -29,6 +29,7 @@ export default {
     category_history: { type: Object, default: () => ({}) },
     show_categories: { type: Boolean, default: false },
   },
+  emits: ['update'],
   watch: {
     periodusage_arr: 'redraw',
     category_history: 'redraw',

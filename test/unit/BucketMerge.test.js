@@ -25,7 +25,7 @@ async function mountWith(fromEvents, toEvents) {
   // The template uses $t; without an installed i18n instance the global
   // vue-i18n mixin throws on `this._i18n._t`. Mock the key lookup so the test
   // does not depend on whether another module happened to install the plugin.
-  const wrapper = shallowMount(BucketMerge, { mocks: { $t: key => key } });
+  const wrapper = shallowMount(BucketMerge, { global: { mocks: { $t: key => key } } });
   await flushPromises();
   await wrapper.vm.$nextTick();
   wrapper.vm.bucket_from = 'from';

@@ -1,5 +1,6 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import moment from 'moment';
 import QueryExplorer from '~/views/QueryExplorer.vue';
 
@@ -8,9 +9,6 @@ const mockCategories = { load: jest.fn(), classes_for_query: [] };
 
 jest.mock('~/stores/settings', () => ({ useSettingsStore: () => mockSettings }));
 jest.mock('~/stores/categories', () => ({ useCategoryStore: () => mockCategories }));
-
-const localVue = createLocalVue();
-localVue.use(BootstrapVue);
 
 function deferred() {
   let resolve: (value: any) => void;
@@ -36,21 +34,26 @@ describe('Query Explorer submission ownership', () => {
   });
 
   afterEach(() => {
-    wrappers.forEach(wrapper => wrapper.destroy());
+    wrappers.forEach(wrapper => wrapper.unmount());
     wrappers.length = 0;
     jest.clearAllMocks();
   });
 
   function mountExplorer(query = jest.fn()) {
     const wrapper: any = shallowMount(QueryExplorer, {
-      localVue,
-      mocks: { $route: { query: { q: 'RETURN = "old";' } }, $aw: { query } },
-      stubs: {
-        icon: true,
-        'aw-selectable-eventview': {
-          name: 'EventResults',
-          props: ['events', 'event_type'],
-          template: '<div />',
+      // jsdom does not refresh the computed style of detached elements, which isVisible() reads.
+      attachTo: document.body,
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        mocks: { $route: { query: { q: 'RETURN = "old";' } }, $aw: { query } },
+        renderStubDefaultSlot: true,
+        stubs: {
+          icon: true,
+          'aw-selectable-eventview': {
+            name: 'EventResults',
+            props: ['events', 'event_type'],
+            template: '<div />',
+          },
         },
       },
     });
@@ -255,9 +258,7 @@ describe('Query Explorer submission ownership', () => {
     jest.useFakeTimers().setSystemTime(new Date(2026, 9, 20, 18, 0, 0));
     try {
       const wrapper = mountExplorer();
-      const max = wrapper
-        .findAll('input[type="date"]')
-        .wrappers.map(input => input.attributes('max'));
+      const max = wrapper.findAll('input[type="date"]').map(input => input.attributes('max'));
       expect(max).toEqual(['2026-10-20', '2026-10-21']);
     } finally {
       jest.useRealTimers();
@@ -286,14 +287,14 @@ describe('Query Explorer submission ownership', () => {
       await wrapper.setData({ startdate: '2026-10-01', enddate: '2026-10-03' });
       jest.advanceTimersByTime(60000);
       await wrapper.vm.$nextTick();
-      expect(wrapper.findAll('input[type="date"]').wrappers.map(i => i.attributes('max'))).toEqual([
+      expect(wrapper.findAll('input[type="date"]').map(i => i.attributes('max'))).toEqual([
         '2026-10-21',
         '2026-10-22',
       ]);
       expect(wrapper.vm.startdate).toBe('2026-10-01');
       expect(wrapper.vm.enddate).toBe('2026-10-03');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
       jest.useRealTimers();
     }
   });
@@ -311,7 +312,7 @@ describe('Query Explorer submission ownership', () => {
         expect(wrapper.vm.today).toBe('2026-10-22');
         expect(wrapper.vm.tomorrow).toBe('2026-10-23');
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
         jest.useRealTimers();
       }
     }
@@ -322,7 +323,7 @@ describe('Query Explorer submission ownership', () => {
     const wrapper = mountExplorer();
     const vm = wrapper.vm;
     try {
-      wrapper.destroy();
+      wrapper.unmount();
       const stoppedAt = vm.dateClock;
       jest.setSystemTime(new Date(2026, 9, 22, 9));
       jest.advanceTimersByTime(60000);

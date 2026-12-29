@@ -73,13 +73,11 @@ describe('awclient auth bootstrap', () => {
   });
 
   test('still finds the code after the router has put a slash in front of it', () => {
-    const Vue = require('vue').default || require('vue');
-    const VueRouter = require('vue-router').default || require('vue-router');
+    const { createRouter, createWebHashHistory } = require('vue-router');
     const { getOneTimeCodeFromLocation } = require('~/util/awclient');
-    Vue.use(VueRouter);
-    window.history.replaceState({}, '', '/#code=abc123');
+    window.history.replaceState(null, '', '/#code=abc123');
     // Hash mode, like src/route.ts, which main.ts imports before it reads the code.
-    new VueRouter({ routes: [] });
+    createRouter({ history: createWebHashHistory(), routes: [{ path: '/', component: {} }] });
 
     expect(window.location.hash).toBe('#/code=abc123');
     expect(getOneTimeCodeFromLocation(window.location)).toBe('abc123');

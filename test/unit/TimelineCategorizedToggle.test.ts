@@ -55,7 +55,7 @@ function mountWith(showCategorized: boolean | undefined) {
     update: mockUpdate,
   });
   const wrapper = shallowMount(TimelineView, {
-    stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true },
+    global: { stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true } },
   });
   wrapper.setData({ daterange: [moment.utc('2026-12-16'), moment.utc('2026-12-17')] });
   return wrapper;

@@ -7,14 +7,13 @@ div
       @input="updateFromInput"
       placeholder="#FF00FF"
     )
-    b-input-group-append
-      b-button.px-2(variant="outline-secondary" style="border-color: #AAA; border-left: 0; border-right: 0" @click="togglePicker()")
-        div.current-color(:style="{ backgroundColor: colorValue }")
-      b-btn.px-1(variant="outline-secondary", style="border-color: #AAA", @click="randomColor()" :title="$t('ui.colorPicker.randomize')")
-        icon(name="sync" scale="1")
+    b-button.px-2(variant="outline-secondary" style="border-color: #AAA; border-left: 0; border-right: 0" @click="togglePicker()")
+      div.current-color(:style="{ backgroundColor: colorValue }")
+    b-button.px-1(variant="outline-secondary", style="border-color: #AAA", @click="randomColor()" :title="$t('ui.colorPicker.randomize')")
+      icon(name="sync" scale="1")
 
   div(style="position: relative")
-    picker(:value="colors" @input="updateFromPicker" v-if="displayPicker")
+    picker(:modelValue="colors" @update:modelValue="updateFromPicker" v-if="displayPicker")
 </template>
 
 <style>
@@ -34,15 +33,14 @@ div
 
 <script lang="ts">
 // Based on https://codepen.io/Brownsugar/pen/NaGPKy
-import 'vue-awesome/icons/sync';
-
-import { Compact } from 'vue-color';
+import { Compact } from '@ckpack/vue-color';
 
 export default {
   components: {
     picker: Compact,
   },
-  props: { value: { type: String, default: '#000000' } },
+  props: { modelValue: { type: String, default: '#000000' } },
+  emits: ['update:modelValue'],
   data() {
     return {
       colors: {
@@ -56,12 +54,18 @@ export default {
     colorValue(val) {
       if (val) {
         this.updateColors(val);
-        this.$emit('input', val);
+        this.$emit('update:modelValue', val);
+      }
+    },
+    modelValue(val) {
+      const nextColor = val || '#000000';
+      if (nextColor !== this.colorValue) {
+        this.setColor(nextColor);
       }
     },
   },
   mounted() {
-    this.setColor(this.value);
+    this.setColor(this.modelValue || '#000000');
   },
   methods: {
     setColor(color) {
@@ -112,7 +116,7 @@ export default {
       this.colorValue = '#' + (0x1000000 + Math.random() * 0xffffff).toString(16).substr(1, 6);
     },
     documentClick(e) {
-      const el = this.$refs.colorpicker;
+      const el = this.$refs.colorpicker.$el;
       const target = e.target;
       if (el !== target && !el.contains(target)) {
         this.hidePicker();

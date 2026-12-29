@@ -409,6 +409,7 @@ export default {
     importBuckets: '버킷 가져오기',
     importPlaceholder: '파일을 선택하거나 여기에 끌어다 놓으세요...',
     importDrop: '여기에 파일을 놓으세요...',
+    importBrowse: '찾아보기',
     importHelp:
       '가져올 수 있는 파일은 버킷 하나 또는 여러 개를 내보낸 JSON 파일입니다. 같은 이름의 버킷이 있으면 가져오기에 실패합니다.',
     exportBuckets: '버킷 내보내기',

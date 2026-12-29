@@ -16,34 +16,46 @@ async function mountEditor(viewId = 'default') {
   const persist = jest.spyOn(settings, 'save').mockResolvedValue(undefined);
   const replace = jest.fn();
   const wrapper = shallowMount(ActivityView, {
-    propsData: { view_id: viewId },
-    mocks: {
-      $route: { params: {}, path: `/activity/view/${viewId}` },
-      $router: { replace },
-      $t: key => key,
-    },
+    props: { view_id: viewId },
     data: () => ({ editing: true }),
-    directives: { 'b-modal': () => undefined },
-    stubs: {
-      draggable: { template: '<div><slot /></div>' },
-      'b-button': {
-        template: '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+    global: {
+      directives: { 'b-modal': () => undefined },
+      mocks: {
+        $route: { params: {}, path: `/activity/view/${viewId}` },
+        $router: { replace },
+        $t: key => key,
       },
-      'b-alert': { props: ['show'], template: '<div v-if="show" role="alert"><slot /></div>' },
-      'b-modal': true,
-      'b-form-group': true,
-      'b-form-input': true,
-      'router-link': true,
-      icon: true,
+      stubs: {
+        draggable: {
+          props: ['modelValue'],
+          template: `<div>
+            <template v-for="element in modelValue"><slot name="item" :element="element" /></template>
+            <slot name="footer" />
+          </div>`,
+        },
+        'b-button': {
+          emits: ['click'],
+          template: '<button @click="$emit(\'click\')"><slot /></button>',
+        },
+        'b-alert': {
+          props: ['modelValue'],
+          template: '<div v-if="modelValue" role="alert"><slot /></div>',
+        },
+        'b-modal': true,
+        'b-form-group': true,
+        'b-form-input': true,
+        'router-link': true,
+        icon: true,
+      },
     },
   });
   const click = async (name: string) => {
-    const button = wrapper.findAll('button').wrappers.find(b => b.text().includes(name));
+    const button = wrapper.findAll('button').find(b => b.text().includes(name));
     expect(button).toBeDefined();
     await button.trigger('click');
   };
   const remove = async () => {
-    wrapper.findAll('b-modal-stub').at(0).vm.$emit('ok');
+    (wrapper.findAllComponents('b-modal-stub').at(0) as any).vm.$emit('ok');
     await flush();
   };
   return { wrapper, settings, views, persist, replace, click, remove };
@@ -78,7 +90,7 @@ test.each(['default', 'only'])(
     expect((wrapper.vm as any).editing).toBe(false);
     await views.load();
     expect(views.views).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
   }
 );
 
@@ -95,7 +107,7 @@ test('failed empty-layout persistence displays the error and allows retry', asyn
   await flush();
   expect(settings.views).toEqual([]);
   expect(persist).toHaveBeenCalledTimes(2);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test('Cancel after deleting the last view restores the confirmed layout without writing', async () => {
@@ -106,7 +118,7 @@ test('Cancel after deleting the last view restores the confirmed layout without 
   expect(views.views).toEqual(confirmed);
   expect(persist).not.toHaveBeenCalled();
   expect((wrapper.vm as any).editing).toBe(false);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test('an empty draft still offers Restore defaults', async () => {
@@ -116,5 +128,5 @@ test('an empty draft still offers Restore defaults', async () => {
   await click('activityView.restoreDefaults');
   expect(views.views.length).toBeGreaterThan(0);
   expect(settings.views).toEqual(confirmed);
-  wrapper.destroy();
+  wrapper.unmount();
 });

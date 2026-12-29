@@ -1,19 +1,19 @@
 <template lang="pug">
 div.mx-3
   b-form
-    b-form-group(:label="$t('ui.calendar.source')")
+    b-form-group.form-group(:label="$t('ui.calendar.source')")
       select(:value="activeSource", @change="source = $event.target.value")
         option(value="category", :disabled="!hasCategories") {{ $t('ui.calendar.categories') }}
         option(value="bucket") {{ $t('ui.calendar.rawBucket') }}
-    b-form-group(v-if="activeSource === 'bucket'", :label="$t('ui.calendar.bucket')")
+    b-form-group.form-group(v-if="activeSource === 'bucket'", :label="$t('ui.calendar.bucket')")
       select(v-model="selectedBucket")
         option(v-for="bucket in buckets", :value="bucket.id") {{ bucket.id }}
-    b-form-group(:label="$t('ui.calendar.show')")
+    b-form-group.form-group(:label="$t('ui.calendar.show')")
       select(v-model="view")
         option(value="timeGridDay") {{ $t('ui.calendar.day') }}
         option(value="timeGridWeek") {{ $t('ui.calendar.week') }}
-    b-form-group
-      b-checkbox(v-model="fitToActive")
+    b-form-group.form-group
+      b-form-checkbox(v-model="fitToActive")
         | {{ $t('ui.calendar.fitActive') }}
   FullCalendar(ref="fullCalendar", :options="calendarOptions")
 </template>
@@ -22,7 +22,7 @@ div.mx-3
 import { getTitleAttr, getColorFromString } from '../util/color';
 import moment from 'moment';
 import _ from 'lodash';
-import FullCalendar from '@fullcalendar/vue';
+import FullCalendar from '@fullcalendar/vue3';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { calendarTimeBounds } from '~/util/calendar';
 import { useCategoryStore } from '~/stores/categories';

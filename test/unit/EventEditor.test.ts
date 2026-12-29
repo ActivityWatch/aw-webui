@@ -1,11 +1,25 @@
-import { createLocalVue, mount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { mount } from '@vue/test-utils';
+import { h, reactive, toRaw } from 'vue';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 
 import EventEditor from '~/components/EventEditor.vue';
 
-const localVue = createLocalVue();
-localVue.use(BootstrapVue);
-localVue.filter('friendlyduration', v => String(v));
+const mountOptions = $aw => ({
+  plugins: [createBootstrap(), bootstrapComponents],
+  mocks: { $aw },
+  stubs: { icon: true },
+});
+
+// The editor closes by asking its parent to set `open` to false.
+const closeRequests = wrapper =>
+  (wrapper.emitted('update:open') || []).filter(([isOpen]) => !isOpen);
+
+// setProps queues the prop update. This writes the prop the component reads, to
+// exercise the interval after props change but before watchers.
+const assignProp = (wrapper, name, value) => {
+  wrapper.vm.$.props[name] = value;
+};
 
 // A promise whose settlement the test controls, so "request in flight" is an
 // observable state rather than a race.
@@ -23,10 +37,10 @@ const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
-// BootstrapVue renders modal body content into document.body, and only once
-// the modal is shown — so visible-text assertions have to open it first.
+// The modal renders its body into document.body, and only once it is shown —
+// so visible-text assertions have to open it first.
 async function showModal(wrapper) {
-  wrapper.vm.$refs.eventEditModal.show();
+  await wrapper.setProps({ open: true });
   await flush();
   await wrapper.vm.$nextTick();
 }
@@ -53,10 +67,8 @@ function mountEditor({ event = makeEvent(), getEvent, replaceEvent, deleteEvent 
   };
 
   const wrapper: any = mount(EventEditor, {
-    localVue,
-    propsData: { event, bucket_id: 'test-bucket' },
-    mocks: { $aw },
-    stubs: { datetime: true, icon: true },
+    props: { event, bucket_id: 'test-bucket', open: false },
+    global: mountOptions($aw),
     attachTo: document.body,
   });
 
@@ -98,7 +110,7 @@ describe('EventEditor end before start', () => {
     await wrapper.vm.save();
     expect($aw.replaceEvent).toHaveBeenCalledTimes(1);
     expect($aw.replaceEvent.mock.calls[0][1].duration).toBeGreaterThan(0);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -117,7 +129,7 @@ describe('EventEditor invalid datetime input', () => {
 
     await wrapper.vm.save();
     expect($aw.replaceEvent).toHaveBeenCalledWith('test-bucket', original);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -137,13 +149,12 @@ describe('EventEditor save', () => {
       replaceEvent: jest.fn().mockReturnValue(inFlight.promise),
     });
     await flush();
-    const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
 
     wrapper.vm.save();
     await flush();
 
     expect(wrapper.emitted('save')).toBeUndefined();
-    expect(hide).not.toHaveBeenCalled();
+    expect(closeRequests(wrapper)).toHaveLength(0);
     expect(wrapper.vm.busy).toBe(true);
 
     inFlight.resolve();
@@ -153,7 +164,6 @@ describe('EventEditor save', () => {
   test('emits save once with the edited event, then closes', async () => {
     const { wrapper, $aw } = mountEditor();
     await flush();
-    const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
 
     wrapper.vm.editedEvent.data.title = 'edited';
     await wrapper.vm.save();
@@ -164,7 +174,7 @@ describe('EventEditor save', () => {
     expect(wrapper.emitted('save')).toHaveLength(1);
     // Payload compatibility: save emits the edited event.
     expect(wrapper.emitted('save')[0][0].data.title).toBe('edited');
-    expect(hide).toHaveBeenCalledTimes(1);
+    expect(closeRequests(wrapper)).toHaveLength(1);
     expect(wrapper.vm.busy).toBe(false);
   });
 
@@ -184,7 +194,7 @@ describe('EventEditor save', () => {
     expect(payload.data.title).toBe('submitted');
     expect(payload.duration).toBe(60);
     expect($aw.replaceEvent.mock.calls[0][1]).toEqual(payload);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('closes the modal before notifying the parent', async () => {
@@ -192,10 +202,10 @@ describe('EventEditor save', () => {
     await flush();
 
     const order = [];
-    jest
-      .spyOn(wrapper.vm.$refs.eventEditModal, 'hide')
-      .mockImplementation(() => order.push('hide'));
-    wrapper.vm.$on('save', () => order.push('emit'));
+    await wrapper.setProps({
+      'onUpdate:open': () => order.push('hide'),
+      onSave: () => order.push('emit'),
+    });
 
     await wrapper.vm.save();
     await flush();
@@ -211,7 +221,6 @@ describe('EventEditor save', () => {
     const { wrapper } = mountEditor({ replaceEvent });
     await flush();
     await showModal(wrapper);
-    const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
 
     wrapper.vm.editedEvent.data.title = 'edited';
     await wrapper.vm.save();
@@ -219,7 +228,7 @@ describe('EventEditor save', () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.emitted('save')).toBeUndefined();
-    expect(hide).not.toHaveBeenCalled();
+    expect(closeRequests(wrapper)).toHaveLength(0);
     expect(wrapper.vm.error).toBe('server exploded');
     expect(visibleText()).toContain('server exploded');
     // The user's edit is still there to retry with.
@@ -316,13 +325,12 @@ describe('EventEditor delete', () => {
       deleteEvent: jest.fn().mockReturnValue(inFlight.promise),
     });
     await flush();
-    const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
 
     wrapper.vm.delete_();
     await flush();
 
     expect(wrapper.emitted('delete')).toBeUndefined();
-    expect(hide).not.toHaveBeenCalled();
+    expect(closeRequests(wrapper)).toHaveLength(0);
 
     inFlight.resolve();
     await flush();
@@ -332,7 +340,6 @@ describe('EventEditor delete', () => {
     const event = makeEvent();
     const { wrapper, $aw } = mountEditor({ event });
     await flush();
-    const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
 
     await wrapper.vm.delete_();
     await flush();
@@ -340,8 +347,8 @@ describe('EventEditor delete', () => {
     expect($aw.deleteEvent).toHaveBeenCalledWith('test-bucket', event.id);
     expect(wrapper.emitted('delete')).toHaveLength(1);
     // Payload compatibility: delete emits the original event.
-    expect(wrapper.emitted('delete')[0][0]).toBe(event);
-    expect(hide).toHaveBeenCalledTimes(1);
+    expect(toRaw(wrapper.emitted('delete')[0][0])).toBe(event);
+    expect(closeRequests(wrapper)).toHaveLength(1);
   });
 
   test('a failed delete emits nothing and surfaces the error', async () => {
@@ -376,12 +383,11 @@ describe('EventEditor cancel', () => {
   test('closes without sending a mutation request when idle', async () => {
     const { wrapper, $aw } = mountEditor();
     await flush();
-    const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
 
     wrapper.vm.close();
     await flush();
 
-    expect(hide).toHaveBeenCalledTimes(1);
+    expect(closeRequests(wrapper)).toHaveLength(1);
     expect(wrapper.emitted('close')).toHaveLength(1);
     expect($aw.replaceEvent).not.toHaveBeenCalled();
     expect($aw.deleteEvent).not.toHaveBeenCalled();
@@ -393,13 +399,12 @@ describe('EventEditor cancel', () => {
       replaceEvent: jest.fn().mockReturnValue(inFlight.promise),
     });
     await flush();
-    const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
 
     wrapper.vm.save();
     await flush();
     wrapper.vm.close();
 
-    expect(hide).not.toHaveBeenCalled();
+    expect(closeRequests(wrapper)).toHaveLength(0);
     expect(wrapper.emitted('close')).toBeUndefined();
 
     inFlight.resolve();
@@ -413,7 +418,7 @@ describe('EventEditor cancel', () => {
     });
     await flush();
 
-    const modal = wrapper.findComponent({ ref: 'eventEditModal' });
+    const modal = wrapper.findComponent({ name: 'BModal' });
     expect(modal.props('noCloseOnEsc')).toBe(false);
     expect(modal.props('noCloseOnBackdrop')).toBe(false);
 
@@ -461,14 +466,16 @@ describe('EventEditor inside a parent that reacts to success', () => {
           this.event = null;
         },
       },
-      render(h) {
+      render() {
         return h(
           'div',
           this.event
             ? [
                 h(EventEditor, {
-                  props: { event: this.event, bucket_id: 'test-bucket' },
-                  on: { save: this.onSave },
+                  event: this.event,
+                  bucket_id: 'test-bucket',
+                  open: true,
+                  onSave: this.onSave,
                 }),
               ]
             : []
@@ -477,9 +484,7 @@ describe('EventEditor inside a parent that reacts to success', () => {
     };
 
     const wrapper: any = mount(Parent, {
-      localVue,
-      mocks: { $aw },
-      stubs: { datetime: true, icon: true },
+      global: mountOptions($aw),
       attachTo: document.body,
     });
     return { wrapper, $aw, saved };
@@ -505,8 +510,8 @@ describe('EventEditor inside a parent that reacts to success', () => {
     });
     await flush();
 
+    // The parent renders the editor open.
     const editor = wrapper.findComponent(EventEditor);
-    await showModal(editor);
     await editor.vm.save();
     await flush();
     await editor.vm.$nextTick();
@@ -545,7 +550,7 @@ describe('EventEditor draft ownership', () => {
     expect(wrapper.vm.editedEvent.id).toBe(2);
     await wrapper.vm.save();
     expect($aw.replaceEvent).toHaveBeenCalledWith('other-bucket', makeEvent(2));
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('selection changes hide the old draft and block saving until the new load succeeds', async () => {
@@ -574,7 +579,7 @@ describe('EventEditor draft ownership', () => {
     await flush();
     await wrapper.vm.save();
     expect($aw.replaceEvent).toHaveBeenCalledWith('other-bucket', makeEvent(2));
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('reopening the same event discards cancelled edits and reloads current server data', async () => {
@@ -604,18 +609,18 @@ describe('EventEditor draft ownership', () => {
     await flush();
     await wrapper.vm.save();
     expect($aw.replaceEvent).toHaveBeenCalledWith('test-bucket', current);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('same-tick replacement with the same ID blocks old-draft mutations before watchers', async () => {
     const { wrapper, $aw } = mountEditor();
     await flush();
-    wrapper.vm.$props.event = makeEvent();
+    assignProp(wrapper, 'event', reactive(makeEvent()));
     await wrapper.vm.save();
     await wrapper.vm.delete_();
     expect($aw.replaceEvent).not.toHaveBeenCalled();
     expect($aw.deleteEvent).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each(['success', 'failure'])(
@@ -624,16 +629,15 @@ describe('EventEditor draft ownership', () => {
       const save = deferred();
       const { wrapper } = mountEditor({ replaceEvent: jest.fn().mockReturnValue(save.promise) });
       await flush();
-      const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
       const saving = wrapper.vm.save();
       // Settle before the replacement watcher runs: source identity must guard
       // the completion independently of the load sequence.
-      wrapper.vm.$props.event = makeEvent();
+      assignProp(wrapper, 'event', reactive(makeEvent()));
       if (outcome === 'success') save.resolve();
       else save.reject(new Error('obsolete save failed'));
       await saving;
       await flush();
-      expect(hide).not.toHaveBeenCalled();
+      expect(closeRequests(wrapper)).toHaveLength(0);
       expect(wrapper.vm.error).toBe('');
       expect(wrapper.emitted('save')).toBeUndefined();
       if (outcome === 'success') {
@@ -641,7 +645,7 @@ describe('EventEditor draft ownership', () => {
       } else {
         expect(wrapper.emitted('saved')).toBeUndefined();
       }
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -661,7 +665,7 @@ describe('EventEditor draft ownership', () => {
     reload.resolve(current);
     await flush();
     expect(wrapper.vm.editedEvent).toEqual(current);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each(['save', 'delete_'])(
@@ -689,14 +693,13 @@ describe('EventEditor draft ownership', () => {
       await wrapper.setProps({ event: makeEvent() });
       await flush();
       expect(wrapper.vm.editedEvent.data.title).toBe('original');
-      const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
 
       mutation.resolve();
       await writing;
       expect(wrapper.vm.draftReady).toBe(false);
       expect(wrapper.vm.editedEvent).toBeNull();
       expect(getEvent).toHaveBeenCalledTimes(4);
-      expect(hide).not.toHaveBeenCalled();
+      expect(closeRequests(wrapper)).toHaveLength(0);
       expect(wrapper.emitted(action === 'save' ? 'saved' : 'deleted')).toHaveLength(1);
       await wrapper.vm.save();
       await wrapper.vm.delete_();
@@ -716,7 +719,7 @@ describe('EventEditor draft ownership', () => {
         await wrapper.vm.save();
         expect(request).toHaveBeenCalledTimes(1);
       }
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -745,7 +748,7 @@ describe('EventEditor draft ownership', () => {
     confirmedLoad.resolve(confirmed);
     await flush();
     expect(wrapper.vm.editedEvent).toEqual(confirmed);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a bucket-only change reloads even when the event ID and prop object are unchanged', async () => {
@@ -767,7 +770,7 @@ describe('EventEditor draft ownership', () => {
     await flush();
     await wrapper.vm.save();
     expect($aw.replaceEvent).toHaveBeenCalledWith('other-bucket', nextEvent);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('an obsolete failure cannot replace the current draft or error', async () => {
@@ -784,7 +787,7 @@ describe('EventEditor draft ownership', () => {
 
     expect(wrapper.vm.editedEvent.id).toBe(2);
     expect(wrapper.vm.error).toBe('');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a current load error is visible and can be retried without enabling stale saves', async () => {
@@ -810,7 +813,7 @@ describe('EventEditor draft ownership', () => {
     expect(wrapper.vm.editedEvent.id).toBe(1);
     await wrapper.vm.save();
     expect($aw.replaceEvent).toHaveBeenCalledTimes(1);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a newer reload of the same selection owns its draft', async () => {
@@ -828,7 +831,7 @@ describe('EventEditor draft ownership', () => {
     oldLoad.resolve(makeEvent());
     await flush();
     expect(wrapper.vm.editedEvent).toEqual(newest);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('returning to the original selection does not revive its obsolete load', async () => {
@@ -851,19 +854,17 @@ describe('EventEditor draft ownership', () => {
     returningLoad.resolve({ ...makeEvent(), data: { title: 'fresh' } });
     await flush();
     expect(wrapper.vm.editedEvent.data.title).toBe('fresh');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('same-tick bucket changes cannot submit the old draft before its watcher runs', async () => {
     const { wrapper, $aw } = mountEditor();
     await flush();
-    // setProps itself queues the prop update. Assign the reactive prop here
-    // to exercise the narrower interval after props change but before watchers.
-    wrapper.vm.$props.bucket_id = 'other-bucket';
+    assignProp(wrapper, 'bucket_id', 'other-bucket');
     await wrapper.vm.save();
     expect($aw.replaceEvent).not.toHaveBeenCalled();
     await wrapper.vm.$nextTick();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('clearing selection invalidates the draft and both mutation actions', async () => {
@@ -875,13 +876,13 @@ describe('EventEditor draft ownership', () => {
     await wrapper.vm.delete_();
     expect($aw.replaceEvent).not.toHaveBeenCalled();
     expect($aw.deleteEvent).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('destruction invalidates a pending load', async () => {
     const load = deferred();
     const { wrapper } = mountEditor({ getEvent: jest.fn().mockReturnValue(load.promise) });
-    wrapper.destroy();
+    wrapper.unmount();
     load.resolve(makeEvent());
     await flush();
     expect(wrapper.vm.editedEvent).toBeNull();
@@ -891,16 +892,15 @@ describe('EventEditor draft ownership', () => {
     const save = deferred();
     const { wrapper } = mountEditor({ replaceEvent: jest.fn().mockReturnValue(save.promise) });
     await flush();
-    const hide = jest.spyOn(wrapper.vm.$refs.eventEditModal, 'hide');
     const saving = wrapper.vm.save();
     await wrapper.setProps({ bucket_id: 'other-bucket' });
     await flush();
     save.resolve();
     await saving;
-    expect(hide).not.toHaveBeenCalled();
+    expect(closeRequests(wrapper)).toHaveLength(0);
     expect(wrapper.emitted('save')).toBeUndefined();
     expect(wrapper.emitted('saved')[0][1]).toBe('test-bucket');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a completed delete after destruction reports only the original bucket completion', async () => {
@@ -910,12 +910,13 @@ describe('EventEditor draft ownership', () => {
     });
     await flush();
     const deleting = wrapper.vm.delete_();
-    wrapper.destroy();
+    wrapper.unmount();
+    // Vue drops events of an unmounted component before they are recorded.
+    const emit = jest.spyOn(wrapper.vm.$, 'emit');
     deletion.resolve();
     await deleting;
     expect($aw.deleteEvent).toHaveBeenCalledWith('test-bucket', 1);
-    expect(wrapper.emitted('delete')).toBeUndefined();
-    expect(wrapper.emitted('deleted')[0]).toEqual([makeEvent(), 'test-bucket']);
+    expect(emit.mock.calls).toEqual([['deleted', makeEvent(), 'test-bucket']]);
   });
 
   test('an old mutation failure cannot overwrite the new selection error', async () => {
@@ -935,6 +936,6 @@ describe('EventEditor draft ownership', () => {
     save.reject(new Error('obsolete save failed'));
     await saving;
     expect(wrapper.vm.error).toBe('current load failed');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

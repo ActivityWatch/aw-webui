@@ -1,13 +1,9 @@
-import { createLocalVue, mount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { mount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import { createTestingPinia } from '@pinia/testing';
-import { PiniaVuePlugin } from 'pinia';
 import DaystartSettings from '~/views/settings/DaystartSettings.vue';
 import { useSettingsStore } from '~/stores/settings';
-
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-localVue.use(BootstrapVue);
 
 // ActivityWatch/aw-webui#1328 (lower impact): clearing the time input saved
 // startOfDay: '', which renders hour labels as "NaN".
@@ -17,9 +13,10 @@ describe('DaystartSettings start of day', () => {
     const settings = useSettingsStore();
     settings.$patch({ startOfDay: '04:00' });
     const wrapper: any = mount(DaystartSettings, {
-      localVue,
-      pinia,
-      mocks: { $t: (key: string) => key },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents, pinia],
+        mocks: { $t: (key: string) => key },
+      },
     });
     return { wrapper, settings };
   }

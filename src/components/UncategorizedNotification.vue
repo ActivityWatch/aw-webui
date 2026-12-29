@@ -2,7 +2,7 @@
 div
   //- Rendered inside the notice host's modal, so it never shifts the page layout.
   //- No dismiss button here: the host has Close, and the settings link turns it off.
-  b-alert(v-if="isVisible", variant="info", show, data-testid="uncategorized-notice")
+  b-alert(v-if="isVisible", variant="info", :model-value="true", data-testid="uncategorized-notice")
     p
       | #[b {{ $t('uncategorized.title') }}]
       br
@@ -153,7 +153,7 @@ export default {
     document.addEventListener('visibilitychange', this.resyncClock);
     window.addEventListener('focus', this.resyncClock);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.clockTimer) clearTimeout(this.clockTimer);
     document.removeEventListener('visibilitychange', this.resyncClock);
     window.removeEventListener('focus', this.resyncClock);

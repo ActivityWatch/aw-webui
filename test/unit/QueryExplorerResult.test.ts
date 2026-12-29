@@ -1,5 +1,6 @@
-import { createLocalVue, mount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { mount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import SelectableEventView from '~/components/SelectableEventView.vue';
 import QueryExplorer from '~/views/QueryExplorer.vue';
 
@@ -8,10 +9,6 @@ const mockCategories = { load: jest.fn(), classes_for_query: [] };
 
 jest.mock('~/stores/settings', () => ({ useSettingsStore: () => mockSettings }));
 jest.mock('~/stores/categories', () => ({ useCategoryStore: () => mockCategories }));
-
-const localVue = createLocalVue();
-localVue.use(BootstrapVue);
-localVue.component('aw-selectable-eventview', SelectableEventView);
 
 const event = {
   timestamp: '2026-10-31T12:00:00Z',
@@ -28,22 +25,25 @@ describe('Query Explorer result-shape admission', () => {
   });
 
   afterEach(() => {
-    wrappers.forEach(wrapper => wrapper.destroy());
+    wrappers.forEach(wrapper => wrapper.unmount());
     wrappers.length = 0;
   });
 
   function mountExplorer(query = jest.fn()) {
     const wrapper: any = mount(QueryExplorer, {
-      localVue,
-      mocks: { $route: { query: { q: 'RETURN = 42;' } }, $aw: { query } },
-      stubs: {
-        icon: true,
-        'vis-timeline': true,
-        'aw-summary': true,
-        'aw-eventlist': {
-          name: 'EventListStub',
-          props: ['events'],
-          template: '<div class="eventlist-stub" />',
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        mocks: { $route: { query: { q: 'RETURN = 42;' } }, $aw: { query } },
+        stubs: {
+          icon: true,
+          'vis-timeline': true,
+          'aw-summary': true,
+          'aw-eventlist': {
+            name: 'EventListStub',
+            props: ['events'],
+            template: '<div class="eventlist-stub" />',
+          },
+          'aw-selectable-eventview': SelectableEventView,
         },
       },
     });

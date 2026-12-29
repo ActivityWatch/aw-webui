@@ -1,5 +1,6 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import { createPinia, setActivePinia } from 'pinia';
 import ActivityComponent from '~/views/activity/Activity.vue';
 import { useBucketsStore } from '~/stores/buckets';
@@ -18,26 +19,14 @@ function bucketsFor(host: string) {
 }
 
 function mountActivity(host: string) {
-  const localVue = createLocalVue();
-  localVue.use(BootstrapVue);
-  localVue.filter('friendlyduration', value => value);
-  localVue.filter('friendlyperiod', value => value.start);
   // The real watchers stay on; only the network-touching methods are stubbed.
   wrapper = shallowMount(
     {
       ...Activity,
       mounted: [],
       methods: { ...Activity.methods, refresh: jest.fn(), loadEarliestDate: jest.fn() },
-    },
-    {
-      localVue,
-      propsData: { host, periodLength: 'day', date: '2026-12-03' },
-      stubs: ['router-view', 'aw-devonly', 'aw-periodusage', 'icon'],
-      mocks: {
-        $route: { params: {}, query: {}, meta: { subview: 'view' } },
-        $router: { push: jest.fn() },
-      },
       computed: {
+        ...Activity.computed,
         isMultidevice: () => false,
         views: () => [],
         buckets: () => [],
@@ -45,8 +34,23 @@ function mountActivity(host: string) {
         periodusage: () => [],
         timeperiod: () => TIMEPERIOD,
       },
+    },
+    {
+      props: { host, periodLength: 'day', date: '2026-12-03' },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        mocks: {
+          $route: { params: {}, query: {}, meta: { subview: 'view' } },
+          $router: { push: jest.fn() },
+          friendlyduration: value => value,
+          friendlyperiod: value => value.start,
+        },
+        stubs: { 'router-view': true, 'aw-devonly': true, 'aw-periodusage': true, icon: true },
+      },
     }
   );
+  // Unmounting resets the store, which would abort the API client's requests.
+  jest.spyOn(wrapper.vm.activityStore, 'reset').mockResolvedValue(undefined);
   return wrapper.vm;
 }
 
@@ -73,7 +77,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (wrapper) wrapper.destroy();
+  if (wrapper) wrapper.unmount();
   wrapper = undefined;
 });
 
@@ -126,7 +130,7 @@ test('tells the notice host which period is shown, only while the view is open',
   await wrapper.setProps({ periodLength: 'week' });
   expect(notices.activityPeriod.periodLength).toBe('week');
 
-  wrapper.destroy();
+  wrapper.unmount();
   wrapper = undefined;
   expect(notices.activityPeriod).toBeNull();
 });

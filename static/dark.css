@@ -2,6 +2,7 @@
 
 :root {
   color-scheme: dark;
+  --aw-nav-color: #e9ebf0;
 }
 
 a, button, span, div, select {
@@ -18,6 +19,7 @@ body {
 
 hr {
   border-color: #282c32;
+  opacity: 1;
 }
 
 .aw-container {
@@ -30,20 +32,12 @@ hr {
   border-color: #282c32 !important;
 }
 
-.nav-item a.nav-link {
-  color: #e9ebf0 !important;
-}
-
 .nav-item:hover {
   background-color: #282c32 !important;
 }
 
 .navbar-brand span {
   color: #e9ebf0 !important;
-}
-
-.navbar-toggler-icon {
-  filter: invert(1);
 }
 
 .dropdown-menu {
@@ -56,17 +50,20 @@ hr {
   border-top-color: #282c32 !important;
 }
 
-/* Phone navigation drawer: b-sidebar renders .bg-white/.text-dark, which
-   would leave the light nav-link color above on a white panel. */
-.aw-nav-drawer .b-sidebar {
+/* Phone navigation drawer: the offcanvas has .bg-white, which would leave
+   the light nav-link color above on a white panel. */
+.aw-nav-drawer.offcanvas {
   background-color: #1a1d24 !important;
   border-color: #282c32 !important;
   color: #e9ebf0 !important;
 }
 
-.aw-nav-drawer .b-sidebar-header,
-.aw-nav-drawer .b-sidebar-header .close {
+.aw-nav-drawer .offcanvas-header {
   color: #e9ebf0 !important;
+}
+
+.aw-nav-drawer .offcanvas-header .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
 }
 
 /* Bootstrap popovers/tooltips render white-on-white in dark mode because
@@ -88,16 +85,16 @@ hr {
   color: #e9ebf0 !important;
 }
 
-.popover .arrow::before {
+.popover .popover-arrow::before {
   border-color: #2f343c !important;
 }
 
-.popover .arrow::after {
+.popover .popover-arrow::after {
   border-color: #21252c !important;
 }
 
-.popover.bs-popover-bottom .arrow::after,
-.popover.bs-popover-auto[x-placement^='bottom'] .arrow::after {
+.popover.bs-popover-bottom .popover-arrow::after,
+.popover.bs-popover-auto[data-popper-placement^='bottom'] .popover-arrow::after {
   border-bottom-color: #1a1d24 !important;
 }
 
@@ -106,7 +103,7 @@ hr {
   color: #e9ebf0 !important;
 }
 
-.tooltip .arrow::before {
+.tooltip .tooltip-arrow::before {
   border-color: #2f343c !important;
 }
 
@@ -129,7 +126,7 @@ hr {
   background-color: #282c32 !important;
 }
 
-.custom-select, .form-control, select {
+.form-select, .form-control, select {
   background-color: #1a1d24 !important;
   border-color: #282c32 !important;
   color: #e9ebf0 !important;
@@ -161,7 +158,7 @@ hr {
   background-color: #0f131a !important;
 }
 
-.input-group-append button {
+.input-group > .btn {
   border-color: #282c32 !important;
 }
 
@@ -202,23 +199,6 @@ hr {
      read as elevated surfaces rather than blending with the page. */
   background-color: #21252c !important;
   border-color: #2f343c !important;
-}
-
-.custom-file-label {
-  background-color: #282c32 !important;
-  border-color: #282c32 !important;
-  color: #e9ebf0 !important;
-}
-
-.card .custom-file {
-  margin-bottom: 15px !important;
-}
-
-.card .custom-file label:after {
-  border-color: #282c32 !important;
-  background-color: #0f131a !important;
-  color: #e9ebf0 !important;
-  cursor: pointer;
 }
 
 .field {
@@ -336,34 +316,6 @@ div[style="color: rgb(85, 85, 85); font-size: 0.9em;"] {
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='101' height='101' preserveAspectRatio='none' fill='white'%3E%3Cpath opacity='.4' d='m51 1 25 23 24 22H1l25-22z'/%3E%3Cpath opacity='.8' d='m51 101 25-23 24-22H1l25 22z'/%3E%3C/svg%3E") !important;
 }
 
-.alert-success {
-  color: hsl(135, 70%, 90%);
-  background-color: hsl(135, 60%, 30%);
-  border-color: hsl(135, 60%, 25%);
-}
-
-.alert-info {
-  color: hsl(190, 70%, 90%);
-  background-color: hsl(190, 60%, 30%);
-  border-color: hsl(190, 60%, 25%);
-}
-
-.alert-warning {
-  color: hsl(45, 70%, 90%);
-  background-color: hsl(45, 60%, 30%);
-  border-color: hsl(45, 60%, 25%);
-}
-
-.alert-danger {
-  color: hsl(355, 70%, 90%);
-  background-color: hsl(355, 60%, 30%);
-  border-color: hsl(355, 60%, 25%);
-}
-
-.alert-dismissible .close {
-  text-shadow: none;
-}
-
 /* Links inside dark-mode colored alerts inherit Bootstrap's default
    darker variant which sits ~equal-luminance with the alert background.
    Push them brighter and underline so they read clearly. */
@@ -409,7 +361,7 @@ div[style="color: rgb(85, 85, 85); font-size: 0.9em;"] {
   color: #e9ebf0 !important;
 }
 
-.input-time-interval .btn-group input[type='radio']:checked + label {
+.input-time-interval .btn-group input[type='radio']:checked + label.btn-light {
   background: #e9ebf0 !important;
   border-color: #e9ebf0 !important;
   color: #1a1d24 !important;
@@ -508,4 +460,48 @@ label.btn-outline-danger {
   background-color: #e9ebf0 !important;
   color: #0f131a !important;
   border-color: #e9ebf0 !important;
+}
+
+.btn-outline-secondary:not(:hover):not(.active) {
+  color: #e9ebf0 !important;
+}
+
+/* Bootstrap's colors for text are made for a light page. */
+.text-danger {
+  color: #ff7b85 !important;
+}
+
+.text-success {
+  color: #5fd37c !important;
+}
+
+.text-info {
+  color: #5ccbdc !important;
+}
+
+.text-primary {
+  color: #66b0ff !important;
+}
+
+/* Score and labels with a color of their own */
+[style*="color: green"] {
+  color: #5fd37c !important;
+}
+
+[style*="color: red"] {
+  color: #ff7b85 !important;
+}
+
+.pagination-header {
+  color: #adb5bd !important;
+}
+
+.activity-view-tabs .nav-link.router-link-exact-active,
+.activity-view-tabs .nav-link.router-link-exact-active h6 {
+  color: #5cb3ff !important;
+}
+
+.btn-outline-secondary.active:not(:hover),
+input:checked + .btn-outline-secondary:not(:hover) {
+  color: #fff !important;
 }

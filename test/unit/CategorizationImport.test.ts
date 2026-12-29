@@ -1,8 +1,10 @@
-import { createLocalVue, mount, Wrapper } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
-import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
+import { mount, VueWrapper } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
+import { createPinia, setActivePinia } from 'pinia';
 import cloneDeep from 'lodash/cloneDeep';
-import Vue from 'vue';
+
 import CategorizationSettings from '~/views/settings/CategorizationSettings.vue';
 import { useCategoryStore } from '~/stores/categories';
 import { Category } from '~/util/classes';
@@ -10,10 +12,6 @@ import { downloadFile } from '~/util/export';
 
 // Only the download transport is replaced; parsing, cleaning and store actions are real.
 jest.mock('~/util/export', () => ({ downloadFile: jest.fn().mockResolvedValue(undefined) }));
-
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-localVue.use(BootstrapVue);
 
 const category = (name: string, regex = name): Category => ({
   name: [name],
@@ -55,7 +53,7 @@ const invalidMembers: [string, unknown][] = [
 
 type ImportMode = 'replace' | 'layer' | 'legacy';
 
-let wrapper: Wrapper<Vue>;
+let wrapper: VueWrapper;
 let store: ReturnType<typeof useCategoryStore>;
 let alertSpy: jest.SpyInstance;
 
@@ -63,7 +61,7 @@ let alertSpy: jest.SpyInstance;
 // its import continuation and the resulting reactive render before asserting.
 async function flushImport() {
   await new Promise(resolve => setTimeout(resolve, 0));
-  await localVue.nextTick();
+  await nextTick();
 }
 
 async function mountSettings(dirty = false) {
@@ -85,18 +83,19 @@ async function mountSettings(dirty = false) {
   jest.spyOn(store, 'load').mockImplementation(() => undefined);
   jest.spyOn(store, 'save');
   wrapper = mount(CategorizationSettings, {
-    localVue,
-    pinia,
-    mocks: { $route: { query: {} }, $t: (key: string) => key },
-    stubs: {
-      CategoryEditTree: true,
-      CategoryEditModal: true,
-      CategoryBuilder: true,
-      icon: true,
-      // Keep the actual settings buttons and handlers, but avoid modal portals/transitions.
-      'b-modal': {
-        props: ['value'],
-        template: '<section v-if="value" role="dialog"><slot /></section>',
+    global: {
+      plugins: [createBootstrap(), bootstrapComponents, pinia],
+      mocks: { $route: { query: {} }, $t: (key: string) => key },
+      stubs: {
+        CategoryEditTree: true,
+        CategoryEditModal: true,
+        CategoryBuilder: true,
+        icon: true,
+        // Keep the actual settings buttons and handlers, but avoid modal portals/transitions.
+        'b-modal': {
+          props: ['modelValue'],
+          template: '<section v-if="modelValue" role="dialog"><slot /></section>',
+        },
       },
     },
   });
@@ -141,7 +140,7 @@ async function selectFile(file: ReturnType<typeof fileFor>) {
 }
 
 async function clickButton(key: string) {
-  const button = wrapper.findAll('button').wrappers.find(candidate => candidate.text() === key);
+  const button = wrapper.findAll('button').find(candidate => candidate.text() === key);
   if (!button) throw new Error(`Missing settings button: ${key}`);
   await button.trigger('click');
   await flushImport();
@@ -163,7 +162,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  wrapper?.destroy();
+  wrapper?.unmount();
   jest.restoreAllMocks();
 });
 

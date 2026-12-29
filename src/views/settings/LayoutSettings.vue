@@ -8,14 +8,14 @@ form(@submit.prevent="save")
       input#layout-text-size.form-control.layout-number(type="number" min="80" max="150" step="1" v-model="draftTextSize" aria-describedby="layout-text-help")
       small#layout-text-help.form-text.text-muted {{ $t('settings.layout.textHelp') }}
     .form-group.mb-3
-      .custom-control.custom-checkbox.mb-2
-        input#layout-automatic-width.custom-control-input(type="checkbox" v-model="automaticWidth")
-        label.custom-control-label(for="layout-automatic-width") {{ $t('settings.layout.automaticWidth') }}
+      .form-check.mb-2
+        input#layout-automatic-width.form-check-input(type="checkbox" v-model="automaticWidth")
+        label.form-check-label(for="layout-automatic-width") {{ $t('settings.layout.automaticWidth') }}
       label(for="layout-content-width") {{ $t('settings.layout.contentWidth') }}
       input#layout-content-width.form-control.layout-number(type="number" min="600" max="2400" step="1" v-model="draftContentWidth" :disabled="automaticWidth" aria-describedby="layout-width-help")
       small#layout-width-help.form-text.text-muted {{ $t('settings.layout.widthHelp') }}
     .d-flex.flex-wrap
-      button.btn.btn-primary.mr-2.mb-2(type="submit") {{ $t(saving ? 'settings.layout.saving' : 'settings.layout.save') }}
+      button.btn.btn-primary.me-2.mb-2(type="submit") {{ $t(saving ? 'settings.layout.saving' : 'settings.layout.save') }}
       button.btn.btn-outline-secondary.mb-2(type="button" data-testid="layout-reset" @click="reset") {{ $t('settings.layout.reset') }}
   p.text-danger.mt-2.mb-0(v-if="error" role="alert") {{ error }}
   p.text-success.mt-2.mb-0(v-else-if="saved" role="status") {{ $t('settings.layout.saved') }}

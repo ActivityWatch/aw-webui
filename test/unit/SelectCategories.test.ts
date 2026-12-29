@@ -1,16 +1,12 @@
-import Vue from 'vue';
-import { createLocalVue, mount, Wrapper } from '@vue/test-utils';
-import { BootstrapVue } from 'bootstrap-vue';
-import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
+import { mount, VueWrapper } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
+import { createPinia, setActivePinia } from 'pinia';
 import SelectCategories from '~/components/SelectCategories.vue';
 import SelectCategoriesOrPattern from '~/components/SelectCategoriesOrPattern.vue';
 import { useCategoryStore } from '~/stores/categories';
 import { Category } from '~/util/classes';
-
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-localVue.use(BootstrapVue);
-localVue.component('aw-select-categories', SelectCategories);
 
 const fixtures: Category[] = [
   { name: ['Work'], rule: { type: 'regex', regex: 'work' } },
@@ -25,16 +21,16 @@ const fixtures: Category[] = [
 ];
 
 async function settle() {
-  await Vue.nextTick();
-  await Vue.nextTick();
+  await nextTick();
+  await nextTick();
 }
 
-function latest(wrapper: Wrapper<Vue>) {
-  const events = wrapper.emitted('input') || [];
+function latest(wrapper: VueWrapper) {
+  const events = wrapper.emitted('update:modelValue') || [];
   return events[events.length - 1]?.[0];
 }
 
-async function choose(wrapper: Wrapper<Vue>, index: number) {
+async function choose(wrapper: VueWrapper, index: number) {
   // Exercise Bootstrap's real select -> tags change -> v-model pipeline.
   const select = wrapper.find('select');
   (select.element as HTMLSelectElement).selectedIndex = index + 1;
@@ -43,7 +39,7 @@ async function choose(wrapper: Wrapper<Vue>, index: number) {
 }
 
 describe('structural category selectors', () => {
-  let wrappers: Wrapper<Vue>[];
+  let wrappers: VueWrapper[];
 
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -54,20 +50,33 @@ describe('structural category selectors', () => {
   });
 
   afterEach(() => {
-    wrappers.forEach(wrapper => wrapper.destroy());
+    wrappers.forEach(wrapper => wrapper.unmount());
     jest.restoreAllMocks();
   });
 
   function selector(propsData = {}) {
-    const wrapper = mount(SelectCategories, { localVue, propsData });
+    const wrapper = mount(SelectCategories, {
+      props: {
+        ...propsData,
+        // The parent's half of v-model.
+        'onUpdate:modelValue': (modelValue: string[][]) => wrapper.setProps({ modelValue }),
+      },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        stubs: { 'aw-select-categories': SelectCategories },
+      },
+    });
     wrappers.push(wrapper);
     return wrapper;
   }
 
   function combined(filterCategories: string[][] = []) {
     const wrapper = mount(SelectCategoriesOrPattern, {
-      localVue,
-      propsData: { filterCategories },
+      props: { filterCategories },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        stubs: { 'aw-select-categories': SelectCategories },
+      },
     });
     wrappers.push(wrapper);
     return wrapper;
@@ -98,14 +107,14 @@ describe('structural category selectors', () => {
   });
 
   test('initial and updated value props drive visible tags without input feedback', async () => {
-    const wrapper = selector({ value: [['Work > Code']] });
+    const wrapper = selector({ modelValue: [['Work > Code']] });
     await settle();
     expect(wrapper.findAll('.b-form-tag')).toHaveLength(1);
     expect(wrapper.find('.b-form-tag').text()).toContain('Work > Code');
-    await wrapper.setProps({ value: [['Work', 'Code'], fixtures[8].name] });
+    await wrapper.setProps({ modelValue: [['Work', 'Code'], fixtures[8].name] });
     expect(wrapper.findAll('.b-form-tag')).toHaveLength(2);
-    expect(wrapper.emitted('input')).toBeUndefined();
-    await wrapper.setProps({ value: [] });
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    await wrapper.setProps({ modelValue: [] });
     expect(wrapper.findAll('.b-form-tag')).toHaveLength(0);
   });
 
@@ -186,18 +195,18 @@ describe('structural category selectors', () => {
     expect(
       selector()
         .findAll('option')
-        .wrappers.map(o => o.text())
+        .map(o => o.text())
     ).not.toContain('Uncategorized');
 
     const wrapper = selector({ includeUncategorized: true });
-    const texts = wrapper.findAll('option').wrappers.map(o => o.text());
+    const texts = wrapper.findAll('option').map(o => o.text());
     expect(texts.filter(text => text === 'Uncategorized')).toHaveLength(1);
     await choose(wrapper, fixtures.length);
     expect(latest(wrapper)).toEqual([['Uncategorized']]);
 
     useCategoryStore().classes.push({ name: ['Uncategorized'], rule: { type: null } });
     await settle();
-    const again = wrapper.findAll('option').wrappers.map(o => o.text());
+    const again = wrapper.findAll('option').map(o => o.text());
     expect(again.filter(text => text === 'Uncategorized')).toHaveLength(1);
   });
 });

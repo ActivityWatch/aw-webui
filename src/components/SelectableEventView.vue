@@ -1,7 +1,7 @@
 <template lang="pug">
 div
   div.form-group
-    select.form-control(v-model="vis_method")
+    select.form-select(v-model="vis_method")
       option(value="eventlist") {{ $t('ui.eventView.eventList') }}
       option(value="timeline") {{ $t('ui.eventView.timeline') }}
       option(value="summary") {{ $t('ui.eventView.summary') }}

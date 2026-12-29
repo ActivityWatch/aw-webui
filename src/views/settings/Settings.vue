@@ -10,19 +10,21 @@ div
           :key="group.id"
           :active="activeGroup === group.id"
           :to="`/settings/${group.id}`"
-          link-classes="settings-nav__link"
+          link-class="settings-nav__link"
           replace
         ) {{ group.label }}
 
     div.settings-content
-      template(v-for="group in groups")
-        section.settings-section(v-show="activeGroup === group.id" :key="group.id")
+      template(v-for="group in groups" :key="group.id")
+        section.settings-section(v-show="activeGroup === group.id")
           h4.settings-section__title {{ group.label }}
           p.text-muted.small.mb-3(v-if="group.help") {{ group.help }}
           component(v-for="comp in group.components" :key="comp.name" :is="comp.name")
 </template>
 
 <script lang="ts">
+import { useModalController } from 'bootstrap-vue-next';
+import { msgBoxConfirm } from '~/util/confirm';
 import { useSettingsStore } from '~/stores/settings';
 import { useCategoryStore } from '~/stores/categories';
 
@@ -71,7 +73,8 @@ export default {
   async beforeRouteLeave(to, from, next) {
     const categoryStore = useCategoryStore();
     if (categoryStore.classes_unsaved_changes) {
-      const confirmed = await this.$bvModal.msgBoxConfirm(
+      const confirmed = await msgBoxConfirm(
+        this.modalController,
         this.$t('settings.unsavedCategoriesLeave'),
         {
           title: this.$t('settings.unsavedCategoriesLeaveTitle'),
@@ -147,6 +150,8 @@ export default {
     },
   },
   async created() {
+    // A plain instance property: setup() bindings would change what tests see as wrapper.vm.
+    this.modalController = useModalController();
     await this.init();
   },
   methods: {
@@ -173,19 +178,19 @@ export default {
   align-self: start;
 }
 
-::v-deep .settings-nav .nav-link {
+:deep(.settings-nav .nav-link) {
   color: #495057;
   border-radius: 0.25rem;
   padding: 0.5rem 0.75rem;
   margin-bottom: 0.125rem;
 }
 
-::v-deep .settings-nav .nav-link:hover {
+:deep(.settings-nav .nav-link:hover) {
   background-color: #f0f1f3;
 }
 
-::v-deep .settings-nav .nav-link.active,
-::v-deep .settings-nav .nav-link.active:hover {
+:deep(.settings-nav .nav-link.active),
+:deep(.settings-nav .nav-link.active:hover) {
   background-color: #495057 !important;
   color: #fff !important;
 }
@@ -202,16 +207,16 @@ export default {
   margin-bottom: 0.25rem;
 }
 
-.settings-section ::v-deep > * + * {
+.settings-section :deep(> * + *) {
   margin-top: 1.25rem;
 }
 
-.settings-section ::v-deep .form-group,
-.settings-section ::v-deep .b-form-group {
+.settings-section :deep(.form-group),
+.settings-section :deep(.form-group) {
   margin-bottom: 0;
 }
 
-.settings-section ::v-deep hr {
+.settings-section :deep(hr) {
   margin: 1.5rem 0;
 }
 
@@ -227,13 +232,13 @@ export default {
     max-width: 100%;
   }
 
-  ::v-deep .settings-nav .nav {
+  :deep(.settings-nav .nav) {
     flex-direction: row !important;
     flex-wrap: wrap;
     gap: 0.25rem;
   }
 
-  ::v-deep .settings-nav .nav-link {
+  :deep(.settings-nav .nav-link) {
     white-space: nowrap;
     padding: 0.375rem 0.625rem;
   }

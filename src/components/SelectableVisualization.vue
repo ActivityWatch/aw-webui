@@ -4,13 +4,13 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     icon.handle(name="bars" v-if="editable" style="opacity: 0.6; cursor: grab;")
     | {{ is_known_type ? visualizations[type].title : type }}
   div(v-if="editable").vis-style-dropdown-btn
-    b-dropdown.mr-1(size="sm" variant="outline-secondary" right)
+    b-dropdown.me-1(size="sm" variant="outline-secondary" placement="bottom-end")
       template(v-slot:button-content="")
         icon(name="cog")
       b-dropdown-item(v-for="t in types" :key="t" variant="outline-secondary" @click="$emit('onTypeChange', id, t)")
         | {{ visualizations[t].title }} #[span.small.text-warning(v-if="!visualizations[t].available") {{ $t('visualizations.noData') }}]
     //- The clock draws at a fixed size, so it is always full width.
-    b-dropdown.mr-1(v-if="type != 'sunburst_clock'" size="sm" variant="outline-secondary" right :title="$t('visualizations.width')")
+    b-dropdown.me-1(v-if="type != 'sunburst_clock'" size="sm" variant="outline-secondary" placement="bottom-end" :title="$t('visualizations.width')")
       template(v-slot:button-content="")
         icon(name="arrows-alt-h")
       b-dropdown-header {{ $t('visualizations.width') }}
@@ -20,17 +20,17 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
       icon(name="times")
 
   div(v-if="!supports_period")
-    b-alert.small.px-2.py-1(show variant="warning")
+    b-alert.small.px-2.py-1(:model-value="true" variant="warning")
       | {{ $t('visualizations.unsupportedPeriod') }}
 
   div(v-if="!is_known_type")
-    b-alert.small.px-2.py-1(show variant="warning")
+    b-alert.small.px-2.py-1(:model-value="true" variant="warning")
       | {{ $t('visualizations.unknownType') }}
 
   div(v-else-if="activityStore.buckets.loaded")
     // Check data prerequisites
     div(v-if="!has_prerequisites")
-      b-alert.small.px-2.py-1(show variant="warning")
+      b-alert.small.px-2.py-1(:model-value="true" variant="warning")
         | {{ $t('visualizations.missingWatcher') }}
         | #[a(href="https://docs.activitywatch.net/en/latest/watchers.html") {{ $t('visualizations.docLink') }}]
 
@@ -49,7 +49,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
                  :namefunc="e => e.data.classname",
                  :colorfunc="e => e.data.app",
                  with_limit)
-    b-alert.small.px-2.py-1(v-if="isBrowserVis && browserAllowlistMiss" show variant="info")
+    b-alert.small.px-2.py-1(v-if="isBrowserVis && browserAllowlistMiss" :model-value="true" variant="info")
       | {{ $t('activity.browserAllowlistMiss') }}
       |  (#[a(href="https://github.com/ActivityWatch/aw-webui/issues/927") #927])
     div(v-if="type == 'top_domains'")
@@ -121,6 +121,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
 
 <style lang="scss">
 .vis-style-dropdown-btn {
+  display: flex;
   position: absolute;
   top: 0.8em;
   right: 0.8em;
@@ -133,10 +134,6 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
 
 <script lang="ts">
 import _ from 'lodash';
-import 'vue-awesome/icons/arrows-alt-h';
-import 'vue-awesome/icons/cog';
-import 'vue-awesome/icons/times';
-import 'vue-awesome/icons/bars';
 
 import { buildBarchartDataset } from '~/util/datasets';
 
@@ -172,6 +169,7 @@ export default {
     editable: { type: Boolean, default: true },
     disabled: { type: Boolean, default: false },
   },
+  emits: ['onRemove', 'onTypeChange', 'onWidthChange'],
   data: function () {
     return {
       activityStore: useActivityStore(),

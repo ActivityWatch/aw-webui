@@ -69,7 +69,7 @@ test('empty and overlong category totals never create nonfinite or overflowing s
 
 test('wrapper opts out by default and redraws when category colouring changes', async () => {
   const wrapper = mount(PeriodUsage, {
-    propsData: {
+    props: {
       periodusage_arr: usage,
       category_history: { [timeperiodToStr(period)]: categories },
     },
@@ -81,7 +81,7 @@ test('wrapper opts out by default and redraws when category colouring changes', 
     await wrapper.setProps({ show_categories: false });
     expect(wrapper.findAll('.period-category')).toHaveLength(0);
   } finally {
-    wrapper.destroy();
+    wrapper.unmount();
   }
 });
 

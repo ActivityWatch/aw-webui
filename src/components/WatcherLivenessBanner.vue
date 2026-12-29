@@ -4,21 +4,21 @@ div
     v-for="stale in staleWatchers"
     :key="stale.type"
     variant="warning"
-    show
+    :model-value="true"
     dismissible
-    :dismiss-label="$t('ui.notices.close')"
-    @dismissed="dismiss(stale.type)"
+    :close-label="$t('ui.notices.close')"
+    @close="dismiss(stale.type)"
   )
     b {{ $t('activity.watcherLiveness.stopped') }}
     //- Explicit space: pug emits no whitespace between this text and the next tag.
     |  {{ $t('activity.watcherLiveness.lastReported', { name: stale.name, ago: reportedAgo(stale) }) }}{{ ' ' }}
-    i18n(path="activity.watcherLiveness.hint" tag="span")
+    i18n-t(scope="global" keypath="activity.watcherLiveness.hint" tag="span")
       template(v-slot:link)
         a(href="https://docs.activitywatch.net/en/latest/troubleshooting.html" target="_blank" rel="noopener") {{ $t('activity.watcherLiveness.restart') }}
 </template>
 
 <script lang="ts">
-import Vue from 'vue';
+import { defineComponent } from 'vue';
 import moment from 'moment';
 import { mapStores } from 'pinia';
 import { useBucketsStore } from '~/stores/buckets';
@@ -32,7 +32,7 @@ interface StaleWatcher {
   minutesAgo: number;
 }
 
-export default Vue.extend({
+export default defineComponent({
   name: 'aw-watcher-liveness-banner',
   props: {
     host: {
@@ -126,7 +126,7 @@ export default Vue.extend({
     void this.refreshMetadata();
     this.refreshTimer = setInterval(() => void this.refreshMetadata(), 60000);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.refreshTimer !== null) clearInterval(this.refreshTimer);
   },
   methods: {

@@ -1,13 +1,10 @@
-import { shallowMount, createLocalVue } from '@vue/test-utils';
+import { shallowMount } from '@vue/test-utils';
+import { reactive } from 'vue';
 import EventList from '~/visualizations/EventList.vue';
 
-const localVue = createLocalVue();
-localVue.filter('friendlytime', v => String(v));
-localVue.filter('friendlyduration', v => String(v));
-
-// Transparent stub so @click on <b-button> is forwarded to the native button.
+// Listeners and attributes on <b-button> fall through to the native button.
 const ClickableBButton = {
-  template: '<button v-on="$listeners" v-bind="$props"><slot></slot></button>',
+  template: '<button><slot></slot></button>',
 };
 
 function makeEvents(n) {
@@ -21,14 +18,17 @@ function makeEvents(n) {
 
 function mountList(n) {
   return shallowMount(EventList, {
-    localVue,
-    propsData: { events: makeEvents(n), bucket_id: 'test-bucket' },
-    stubs: {
-      'b-card': true,
-      'b-button': ClickableBButton,
-      'b-btn': true,
-      icon: true,
-      'event-editor': true,
+    props: { events: makeEvents(n), bucket_id: 'test-bucket' },
+    global: {
+      renderStubDefaultSlot: true,
+      mocks: { friendlytime: v => String(v), friendlyduration: v => String(v) },
+      stubs: {
+        'b-card': true,
+        'b-button': ClickableBButton,
+        'b-btn': true,
+        icon: true,
+        'event-editor': true,
+      },
     },
   });
 }
@@ -61,20 +61,20 @@ describe('EventList', () => {
     expect(wrapper.vm.displayed_events).toHaveLength(200);
   });
 
-  test('saving a later event with Vue.set preserves paging', async () => {
-    const state = localVue.observable({ events: makeEvents(250) });
+  test('saving a later event preserves paging', async () => {
+    const state = reactive({ events: makeEvents(250) });
     const wrapper = mountList(250);
     await wrapper.setProps({ events: state.events });
     await wrapper.find('button.show-more').trigger('click');
     const updatedEvent = { ...state.events[150], data: { title: 'edited event' } };
 
-    // Bucket.updateEvent replaces an entry in its reactive array with $set.
-    localVue.set(state.events, 150, updatedEvent);
+    // Bucket.updateEvent replaces an entry in its reactive array.
+    state.events[150] = updatedEvent;
     await wrapper.vm.$nextTick();
 
     expect(wrapper.vm.displayed_events).toHaveLength(200);
-    expect(wrapper.vm.displayed_events[150]).toBe(updatedEvent);
-    wrapper.destroy();
+    expect(wrapper.vm.displayed_events[150]).toEqual(updatedEvent);
+    wrapper.unmount();
   });
 
   test('paging resets when events prop changes', async () => {

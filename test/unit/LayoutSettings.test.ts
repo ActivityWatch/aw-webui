@@ -8,9 +8,9 @@ jest.mock('~/util/awclient', () => ({
 }));
 jest.mock('~/stores/server', () => ({ useServerStore: () => ({ getInfo: jest.fn() }) }));
 
-import Vue from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, shallowMount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { useSettingsStore } from '~/stores/settings';
 
 import App from '~/App.vue';
@@ -18,7 +18,7 @@ import { i18n } from '~/i18n';
 
 const flush = async () => {
   await new Promise(resolve => setTimeout(resolve, 0));
-  await Vue.nextTick();
+  await nextTick();
 };
 
 beforeEach(() => {
@@ -316,7 +316,7 @@ describe('layout draft controls', () => {
     await flush();
     expect([store.textSize, store.contentWidth]).toEqual([125, 1800]);
     expect(wrapper.find('[role="status"]').text()).toContain('saved');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each(['textSize', 'contentWidth'])(
@@ -331,7 +331,7 @@ describe('layout draft controls', () => {
         server[url.split('/').pop()] = value;
       });
       if (remoteKey === 'textSize') {
-        await wrapper.find('#layout-automatic-width').setChecked(false);
+        await wrapper.find('#layout-automatic-width').setValue(false);
         await wrapper.find('#layout-content-width').setValue('2100');
       } else {
         await wrapper.find('#layout-text-size').setValue('125');
@@ -345,7 +345,7 @@ describe('layout draft controls', () => {
       );
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
       expect(wrapper.find('[role="status"]').text()).toContain('saved');
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -371,7 +371,7 @@ describe('layout draft controls', () => {
         edited ? ['/0/settings/textSize'] : []
       );
       expect(wrapper.find('[role="status"]').text()).toContain('saved');
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -388,7 +388,7 @@ describe('layout draft controls', () => {
     expect((wrapper.find('#layout-text-size').element as HTMLInputElement).value).toBe('140');
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
     expect(wrapper.find('[role="alert"]').text()).toContain('changed elsewhere');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('rejects out-of-range drafts without saving and resets both persisted values', async () => {
@@ -404,23 +404,23 @@ describe('layout draft controls', () => {
     await wrapper.find('[data-testid="layout-reset"]').trigger('click');
     await flush();
     expect([store.textSize, store.contentWidth]).toEqual([100, 0]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('explicit width saves without changing text, and Automatic restores route defaults', async () => {
     const store = await persistentStore();
     await store.update({ textSize: 140 });
     const wrapper = mount(LayoutSettings as any);
-    await wrapper.find('#layout-automatic-width').setChecked(false);
+    await wrapper.find('#layout-automatic-width').setValue(false);
     await wrapper.find('#layout-content-width').setValue('2100');
     await wrapper.find('form').trigger('submit');
     await flush();
     expect([store.textSize, store.contentWidth]).toEqual([140, 2100]);
-    await wrapper.find('#layout-automatic-width').setChecked(true);
+    await wrapper.find('#layout-automatic-width').setValue(true);
     await wrapper.find('form').trigger('submit');
     await flush();
     expect([store.textSize, store.contentWidth]).toEqual([140, 0]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('does not report success while a request is pending, or after a draft changes', async () => {
@@ -445,7 +445,7 @@ describe('layout draft controls', () => {
     expect(wrapper.find('[role="status"]').exists()).toBe(true);
     await wrapper.find('#layout-text-size').setValue('120');
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('a partially rejected save restores both applied values and warns about server uncertainty', async () => {
@@ -457,14 +457,14 @@ describe('layout draft controls', () => {
       return originalPost(url, ...args);
     });
     await wrapper.find('#layout-text-size').setValue('130');
-    await wrapper.find('#layout-automatic-width').setChecked(false);
+    await wrapper.find('#layout-automatic-width').setValue(false);
     await wrapper.find('#layout-content-width').setValue('1800');
     await wrapper.find('form').trigger('submit');
     await flush();
     expect([store.textSize, store.contentWidth]).toEqual([100, 0]);
     expect(wrapper.find('[role="alert"]').text()).toContain('may have reached the server');
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each(['textSize', 'contentWidth'])(
@@ -479,7 +479,7 @@ describe('layout draft controls', () => {
         return originalPost(url, ...args);
       });
       await wrapper.find('#layout-text-size').setValue('130');
-      await wrapper.find('#layout-automatic-width').setChecked(false);
+      await wrapper.find('#layout-automatic-width').setValue(false);
       await wrapper.find('#layout-content-width').setValue('1800');
       await wrapper.find('form').trigger('submit');
       await flush();
@@ -488,7 +488,7 @@ describe('layout draft controls', () => {
       if (revertedKey === 'textSize') {
         await wrapper.find('#layout-text-size').setValue('100');
       } else {
-        await wrapper.find('#layout-automatic-width').setChecked(true);
+        await wrapper.find('#layout-automatic-width').setValue(true);
       }
       mockPost.mockImplementation(originalPost);
       await wrapper.find('form').trigger('submit');
@@ -499,7 +499,7 @@ describe('layout draft controls', () => {
       expect(wrapper.find('[role="status"]').text()).toContain('saved');
       await store.load();
       expect([store.textSize, store.contentWidth]).toEqual(expected);
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -520,7 +520,7 @@ describe('layout draft controls', () => {
     // The backend is per-key, not transactional: text did reach the server.
     await store.load();
     expect([store.textSize, store.contentWidth]).toEqual([100, 2400]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each([false, true])(
@@ -555,7 +555,7 @@ describe('layout draft controls', () => {
       expect(wrapper.find('[role="status"]').text()).toContain('saved');
       await store.load();
       expect([store.textSize, store.contentWidth]).toEqual([100, 0]);
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -567,7 +567,7 @@ describe('layout draft controls', () => {
       if (key === 'textSize') {
         await wrapper.find('#layout-text-size').setValue('125');
       } else {
-        await wrapper.find('#layout-automatic-width').setChecked(false);
+        await wrapper.find('#layout-automatic-width').setValue(false);
         await wrapper.find('#layout-content-width').setValue('1800');
       }
       const originalPost = mockPost.getMockImplementation();
@@ -589,12 +589,12 @@ describe('layout draft controls', () => {
       await flush();
       expect(store[key]).toBe(key === 'textSize' ? 125 : 1800);
       expect(wrapper.find('[role="status"]').exists()).toBe(true);
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
   test('new layout messages use English fallback in another locale', () => {
-    expect(i18n.t('settings.layout.textSize', 'sv')).toBe('Text size (%)');
+    expect(i18n.global.t('settings.layout.textSize', 'sv')).toBe('Text size (%)');
   });
 
   test('shows a save error, no success and restores applied layout while retaining retryable drafts', async () => {
@@ -608,7 +608,7 @@ describe('layout draft controls', () => {
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
     expect(store.textSize).toBe(100);
     expect((wrapper.find('#layout-text-size').element as HTMLInputElement).value).toBe('130');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -619,34 +619,36 @@ describe('applied layout', () => {
       const store = await persistentStore();
       document.documentElement.style.setProperty('font-size', '17px', 'important');
       const wrapper = shallowMount(App as any, {
-        mocks: { $route: { meta: { fullContainer } } },
-        stubs: [
-          'aw-header',
-          'aw-footer',
-          'error-boundary',
-          'user-satisfaction-poll',
-          'new-release-notification',
-          'router-view',
-        ],
+        global: {
+          mocks: { $route: { meta: { fullContainer } } },
+          stubs: {
+            'aw-header': true,
+            'aw-footer': true,
+            'error-boundary': true,
+            'user-satisfaction-poll': true,
+            'new-release-notification': true,
+            'router-view': true,
+          },
+        },
       });
       await flush();
       const container = wrapper.find('.aw-content');
       expect(container.classes()).toContain(fullContainer ? 'container-fluid' : 'container');
       expect((container.element as HTMLElement).style.maxWidth).toBe('');
       store.$patch({ textSize: 150, contentWidth: 1800 });
-      await Vue.nextTick();
+      await nextTick();
       expect(document.documentElement.style.fontSize).toBe('150%');
       expect((container.element as HTMLElement).style.maxWidth).toBe('1800px');
       expect((container.element as HTMLElement).style.width).toBe('100%');
       expect(wrapper.attributes('style')).toBeUndefined();
       store.$patch({ contentWidth: 0 });
-      await Vue.nextTick();
+      await nextTick();
       expect((container.element as HTMLElement).style.maxWidth).toBe('');
-      wrapper.destroy();
+      wrapper.unmount();
       expect(document.documentElement.style.fontSize).toBe('17px');
       expect(document.documentElement.style.getPropertyPriority('font-size')).toBe('important');
       store.$patch({ textSize: 80 });
-      await Vue.nextTick();
+      await nextTick();
       expect(document.documentElement.style.fontSize).toBe('17px');
       document.documentElement.style.removeProperty('font-size');
     }

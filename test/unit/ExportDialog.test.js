@@ -4,19 +4,22 @@ import ExportDialog from '~/components/ExportDialog.vue';
 // Like BModal for the dialog: its props, its slot, its events.
 const BModal = {
   name: 'BModal',
-  props: ['visible', 'title', 'okTitle', 'okDisabled', 'cancelTitle', 'centered'],
+  props: ['modelValue', 'title', 'okTitle', 'okDisabled', 'cancelTitle', 'centered'],
   template: '<div class="modal-stub"><slot /></div>',
 };
 
 const mountDialog = (propsData = {}) =>
   shallowMount(ExportDialog, {
-    propsData: { visible: true, ...propsData },
-    mocks: { $t: (key, args) => (args ? `${key} ${JSON.stringify(args)}` : key) },
-    stubs: {
-      'b-modal': BModal,
-      'b-form-group': true,
-      'b-form-radio-group': true,
-      'b-alert': true,
+    props: { visible: true, ...propsData },
+    global: {
+      mocks: { $t: (key, args) => (args ? `${key} ${JSON.stringify(args)}` : key) },
+      stubs: {
+        'b-modal': BModal,
+        'b-form-group': true,
+        'b-form-radio-group': true,
+        'b-alert': true,
+      },
+      renderStubDefaultSlot: true,
     },
   });
 

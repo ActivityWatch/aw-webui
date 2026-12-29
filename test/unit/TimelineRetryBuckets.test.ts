@@ -58,7 +58,7 @@ describe('Timeline Retry refreshes the bucket catalogue', () => {
       mockGetBuckets.mockResolvedValue([bucket('surviving'), bucket('deleted')]);
       mockGetEvents.mockResolvedValue(events);
       const wrapper = shallowMount(TimelineView, {
-        stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true },
+        global: { stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true } },
       });
       wrapper.setData({ daterange: day('2026-10-18') });
       await flush();
@@ -106,7 +106,7 @@ describe('Timeline Retry refreshes the bucket catalogue', () => {
         limit: -1,
       });
       expect(mockGetEvents.mock.calls.every(([id]) => id === 'surviving')).toBe(true);
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 
@@ -114,7 +114,7 @@ describe('Timeline Retry refreshes the bucket catalogue', () => {
     mockGetBuckets.mockResolvedValue([bucket('deleted')]);
     mockGetEvents.mockResolvedValue(events);
     const wrapper = shallowMount(TimelineView, {
-      stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true },
+      global: { stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true } },
     });
     wrapper.setData({ daterange: day('2026-10-18') });
     await flush();
@@ -135,7 +135,7 @@ describe('Timeline Retry refreshes the bucket catalogue', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(wrapper.find('.aw-loading').exists()).toBe(false);
     expect((wrapper.vm as any).buckets).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each([false, true])(
@@ -144,7 +144,7 @@ describe('Timeline Retry refreshes the bucket catalogue', () => {
       mockGetBuckets.mockResolvedValue([bucket('surviving'), bucket('deleted')]);
       mockGetEvents.mockResolvedValue(events);
       const wrapper = shallowMount(TimelineView, {
-        stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true },
+        global: { stubs: { 'vis-timeline': true, 'aw-devonly': true, 'aw-calendar': true } },
       });
       wrapper.setData({ daterange: day('2026-10-18') });
       await flush();
@@ -182,7 +182,7 @@ describe('Timeline Retry refreshes the bucket catalogue', () => {
       expect(mockGetEvents).toHaveBeenCalledWith('surviving', expect.any(Object));
       expect((wrapper.vm as any).buckets.map(b => b.id)).toEqual(['surviving']);
       expect((wrapper.vm as any).buckets[0].events).toEqual(events);
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 });

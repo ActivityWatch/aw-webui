@@ -1,11 +1,9 @@
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import Vue from 'vue';
+
 import SelectableEventView from '~/components/SelectableEventView.vue';
 import Summary from '~/visualizations/Summary.vue';
 import summary from '~/visualizations/summary';
-
-Vue.component('aw-summary', Summary);
 
 const event = {
   timestamp: '2026-10-31T12:00:00Z',
@@ -33,9 +31,12 @@ describe('SelectableEventView summary key', () => {
 
   test('redraws labels and colors when the data key changes without replacing events', async () => {
     const wrapper = mount(SelectableEventView, {
-      propsData: { events: [event] },
-      stubs: { 'vis-timeline': true, 'aw-eventlist': true },
+      props: { events: [event] },
       attachTo: document.body,
+      global: {
+        components: { 'aw-summary': Summary },
+        stubs: { 'vis-timeline': true, 'aw-eventlist': true },
+      },
     });
     try {
       wrapper.setData({ vis_method: 'summary' });
@@ -55,15 +56,18 @@ describe('SelectableEventView summary key', () => {
       expect(wrapper.vm.summaryKey).toBe('app');
       expect(svgName(wrapper)).toBe('APP_ONE');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
   test('keeps an equivalent new event array able to redraw after the key is already app', async () => {
     const wrapper = mount(SelectableEventView, {
-      propsData: { events: [event] },
-      stubs: { 'vis-timeline': true, 'aw-eventlist': true },
+      props: { events: [event] },
       attachTo: document.body,
+      global: {
+        components: { 'aw-summary': Summary },
+        stubs: { 'vis-timeline': true, 'aw-eventlist': true },
+      },
     });
     try {
       wrapper.setData({ vis_method: 'summary' });
@@ -78,7 +82,7 @@ describe('SelectableEventView summary key', () => {
       await flush(wrapper);
       expect(svgName(wrapper)).toBe('APP_ONE');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -88,7 +92,7 @@ describe('SelectableEventView summary key', () => {
     const colorA = e => e.data.title;
     const colorB = e => e.data.app;
     const wrapper = mount(Summary, {
-      propsData: {
+      props: {
         fields: [event],
         namefunc: nameA,
         colorfunc: colorA,
@@ -103,11 +107,11 @@ describe('SelectableEventView summary key', () => {
         namefunc: nameB,
         colorfunc: colorB,
       });
-      await wrapper.vm.$nextTick();
+      await flush(wrapper);
       expect(spy).toHaveBeenCalledTimes(1);
       expect(svgName(wrapper)).toBe('APP_ONE');
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });

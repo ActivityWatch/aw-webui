@@ -14,7 +14,7 @@ import { View, defaultViews } from '~/stores/views';
 import type { PrivacyFilterRule } from '~/util/privacyFilters';
 import type { TimelineTimeFormat } from '~/util/timelineTimeFormat';
 import { cloneDeep, isEqual } from 'lodash';
-import { AppLocale, i18n, isAppLocale, setAppLocale } from '~/i18n';
+import { AppLocale, getAppLocale, isAppLocale, setAppLocale } from '~/i18n';
 
 function jsonEq(a: any, b: any) {
   try {
@@ -379,8 +379,8 @@ export const useSettingsStore = defineStore('settings', {
         // preference survives on the server and is retried on the next load.
         const applied = await setAppLocale(this.locale);
         if (applied !== this.locale) this.$patch({ locale: applied });
-      } else if (isAppLocale(i18n.locale)) {
-        this.$patch({ locale: i18n.locale as AppLocale });
+      } else if (isAppLocale(getAppLocale())) {
+        this.$patch({ locale: getAppLocale() as AppLocale });
       }
 
       // Since `requestTimeout` is used to initialize the client, we need to set it again

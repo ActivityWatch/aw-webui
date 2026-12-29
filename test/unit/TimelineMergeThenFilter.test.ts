@@ -43,11 +43,13 @@ async function flush() {
 
 function mountTimeline() {
   return shallowMount(TimelineView, {
-    stubs: {
-      'aw-timeline-event-list': true,
-      'vis-timeline': true,
-      'aw-devonly': true,
-      'aw-calendar': true,
+    global: {
+      stubs: {
+        'aw-timeline-event-list': true,
+        'vis-timeline': true,
+        'aw-devonly': true,
+        'aw-calendar': true,
+      },
     },
   });
 }

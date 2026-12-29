@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { nextTick } from 'vue';
 import { mount as fullMount, shallowMount } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
 import WatcherLivenessBanner from '~/components/WatcherLivenessBanner.vue';
@@ -15,9 +15,10 @@ const bucket = (id, type, age, hostname = 'desktop') => ({
 const flush = async () => {
   await Promise.resolve();
   await Promise.resolve();
-  await Vue.nextTick();
+  await nextTick();
 };
 
+// jest-setup's $t stub is English-only: tests in other languages mock it with i18n.global.t.
 describe('watcher liveness banner', () => {
   let store;
   let wrapper;
@@ -29,11 +30,11 @@ describe('watcher liveness banner', () => {
     store.buckets = [bucket('window-synced', 'currentwindow', 0), bucket('afk', 'afkstatus', 0)];
   });
   afterEach(() => {
-    if (wrapper) wrapper.destroy();
+    if (wrapper) wrapper.unmount();
     jest.useRealTimers();
   });
   const mount = (host = 'desktop') =>
-    shallowMount(WatcherLivenessBanner, { propsData: { host }, stubs: ['b-alert'] });
+    shallowMount(WatcherLivenessBanner, { props: { host }, global: { stubs: ['b-alert'] } });
 
   test('does not overlap slow requests and hides warnings after a failed refresh', async () => {
     let resolve;
@@ -81,7 +82,7 @@ describe('watcher liveness banner', () => {
     jest.advanceTimersByTime(60000);
     await flush();
     expect(wrapper.vm.staleWatchers).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
     const calls = store.loadBuckets.mock.calls.length;
     jest.advanceTimersByTime(60000);
     await flush();
@@ -103,9 +104,9 @@ describe('watcher liveness banner', () => {
     await flush();
     expect(wrapper.vm.staleWatchers).toHaveLength(1);
     wrapper.vm.dismiss('afk');
-    await Vue.nextTick();
+    await nextTick();
     expect(wrapper.vm.staleWatchers).toEqual([]);
-    wrapper.destroy();
+    wrapper.unmount();
     wrapper = mount();
     await flush();
     expect(wrapper.vm.staleWatchers).toEqual([]);
@@ -139,7 +140,7 @@ describe('watcher liveness banner', () => {
       bucket('other-afk', 'afkstatus', 10, 'other'),
     ];
     wrapper.setProps({ host: 'other' });
-    await Vue.nextTick();
+    await nextTick();
     expect(store.loadBuckets).toHaveBeenCalledTimes(1);
     expect(wrapper.vm.metadataFresh).toBe(false);
     expect(wrapper.vm.staleWatchers).toEqual([]);
@@ -163,22 +164,19 @@ describe('watcher liveness banner', () => {
   });
 
   test('renders the banner in the app locale, with its plural rules (#1324)', async () => {
-    // The global $t stub is English-only; render through the real vue-i18n
-    // instance, then restore the stub so later tests stay hermetic.
-    const originalT = Vue.prototype.$t;
-    Vue.prototype.$t = function (key, values) {
-      return this.$i18n.t(key, values);
-    };
     store.buckets = [bucket('window-synced', 'currentwindow', 0), bucket('afk', 'afkstatus', 6)];
     const render = async () => {
       wrapper = fullMount(WatcherLivenessBanner, {
-        propsData: { host: 'desktop' },
-        i18n,
-        stubs: { 'b-alert': { template: '<div><slot /></div>' } },
+        props: { host: 'desktop' },
+        global: {
+          plugins: [i18n],
+          mocks: { $t: i18n.global.t },
+          stubs: { 'b-alert': { template: '<div><slot /></div>' } },
+        },
       });
       await flush();
       const text = wrapper.text().replace(/\s+/g, ' ');
-      wrapper.destroy();
+      wrapper.unmount();
       wrapper = undefined;
       return text;
     };
@@ -203,30 +201,28 @@ describe('watcher liveness banner', () => {
       );
     } finally {
       await setAppLocale('en');
-      Vue.prototype.$t = originalT;
     }
   });
 
   test('translates the banner dismiss button label (#1324)', async () => {
-    const originalT = Vue.prototype.$t;
-    Vue.prototype.$t = function (key, values) {
-      return this.$i18n.t(key, values);
-    };
     store.buckets = [bucket('window-synced', 'currentwindow', 0), bucket('afk', 'afkstatus', 6)];
     const dismissLabel = async () => {
       const w = fullMount(WatcherLivenessBanner, {
-        propsData: { host: 'desktop' },
-        i18n,
-        stubs: {
-          'b-alert': {
-            props: ['dismissLabel'],
-            template: '<div :data-dismiss-label="dismissLabel"><slot /></div>',
+        props: { host: 'desktop' },
+        global: {
+          plugins: [i18n],
+          mocks: { $t: i18n.global.t },
+          stubs: {
+            'b-alert': {
+              props: ['closeLabel'],
+              template: '<div :data-close-label="closeLabel"><slot /></div>',
+            },
           },
         },
       });
       await flush();
-      const label = w.find('[data-dismiss-label]').attributes('data-dismiss-label');
-      w.destroy();
+      const label = w.find('[data-close-label]').attributes('data-close-label');
+      w.unmount();
       return label;
     };
     try {
@@ -238,7 +234,6 @@ describe('watcher liveness banner', () => {
       expect(await dismissLabel()).toBe('Close');
     } finally {
       await setAppLocale('en');
-      Vue.prototype.$t = originalT;
     }
   });
 });

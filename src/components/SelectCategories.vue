@@ -8,6 +8,7 @@ b-form-tags#tags-component-select(
   template(v-slot="{ tags, inputAttrs, inputHandlers, disabled, removeTag }")
     b-form-select(
       v-bind="inputAttrs"
+      :model-value="inputAttrs.value"
       v-on="inputHandlers"
       :disabled="disabled || options.length === 0"
       :options="options"
@@ -28,16 +29,16 @@ b-form-tags#tags-component-select(
 
 <script lang="ts">
 import _ from 'lodash';
-import Vue, { PropType } from 'vue';
+import { defineComponent, type PropType } from 'vue';
 import { useCategoryStore } from '~/stores/categories';
 import { categoryPathLabel } from '~/util/categoryLabels';
 
 const SEP = ' > ';
 const UNCATEGORIZED = ['Uncategorized'];
 
-export default Vue.extend({
+export default defineComponent({
   props: {
-    value: {
+    modelValue: {
       type: Array as PropType<string[][]>,
       default: () => [],
     },
@@ -48,15 +49,16 @@ export default Vue.extend({
       default: false,
     },
   },
+  emits: ['update:modelValue'],
   computed: {
     // Bootstrap tags require strings; serialize paths, never their display labels.
     selectedTags: {
       get(): string[] {
-        return this.value.map(path => JSON.stringify(path));
+        return this.modelValue.map(path => JSON.stringify(path));
       },
       set(tags: string[]) {
         this.$emit(
-          'input',
+          'update:modelValue',
           tags.map(tag => JSON.parse(tag))
         );
       },

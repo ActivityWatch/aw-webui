@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { BFormInput, BFormSelect } from 'bootstrap-vue';
+import { BFormInput, BFormSelect } from 'bootstrap-vue-next';
 import { createPinia, setActivePinia } from 'pinia';
 import ActivityView from '~/views/activity/ActivityView.vue';
 import SelectableVisualization from '~/components/SelectableVisualization.vue';
@@ -41,27 +41,35 @@ function mountEditor() {
   views.loadViews(copy(confirmed));
   jest.spyOn(views, 'load').mockImplementation(async () => views.loadViews(copy(confirmed)));
   const wrapper = mount(ActivityView, {
-    mocks: { $route: { params: {}, path: '/activity/view/default' }, $t: key => key },
     data: () => ({ editing: true }),
-    directives: { 'b-modal': () => undefined },
-    stubs: {
-      draggable: { template: '<div><slot /></div>' },
-      'aw-selectable-vis': SelectableVisualization,
-      'aw-top-bucket-data': TopBucketData,
-      'b-form-select': BFormSelect,
-      'b-form-input': BFormInput,
-      'b-button': {
-        template: '<button v-bind="$attrs" @click="$emit(\'click\')"><slot /></button>',
+    global: {
+      directives: { 'b-modal': () => undefined },
+      mocks: { $route: { params: {}, path: '/activity/view/default' }, $t: key => key },
+      stubs: {
+        draggable: {
+          props: ['modelValue', 'itemKey'],
+          template: `<div>
+            <template v-for="element in modelValue" :key="itemKey(element)">
+              <slot name="item" :element="element" />
+            </template>
+            <slot name="footer" />
+          </div>`,
+        },
+        'aw-selectable-vis': SelectableVisualization,
+        'aw-top-bucket-data': TopBucketData,
+        'b-form-select': BFormSelect as any,
+        'b-form-input': BFormInput,
+        'b-button': { template: '<button><slot /></button>' },
+        'b-row': { template: '<div><slot /></div>' },
+        'b-col': { template: '<div><slot /></div>' },
+        'b-form-group': { template: '<div><slot /></div>' },
+        'b-dropdown': true,
+        'b-dropdown-item': true,
+        'b-alert': true,
+        'b-modal': true,
+        'aw-summary': true,
+        icon: true,
       },
-      'b-row': { template: '<div><slot /></div>' },
-      'b-col': { template: '<div><slot /></div>' },
-      'b-form-group': { template: '<div><slot /></div>' },
-      'b-dropdown': true,
-      'b-dropdown-item': true,
-      'b-alert': true,
-      'b-modal': true,
-      'aw-summary': true,
-      icon: true,
     },
   });
   return { wrapper, views };
@@ -87,7 +95,7 @@ test('Cancel restores the rendered bucket, field and custom field, not only the 
 
   await wrapper
     .findAll('button')
-    .wrappers.find(b => b.text().includes('activityView.cancel'))
+    .find(b => b.text().includes('activityView.cancel'))
     .trigger('click');
   await flush();
   const restored = wrapper.findComponent(TopBucketData);
@@ -95,7 +103,7 @@ test('Cancel restores the rendered bucket, field and custom field, not only the 
   expect((restored.findAll('select').at(1).element as HTMLSelectElement).value).toBe('__custom');
   expect((restored.find('input').element as HTMLInputElement).value).toBe('title');
   expect(views.views).toEqual(confirmed);
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test('a failed Cancel retains the current chart and editable selections', async () => {
@@ -106,14 +114,14 @@ test('a failed Cancel retains the current chart and editable selections', async 
   jest.spyOn(views, 'load').mockRejectedValue(new Error('offline'));
   await wrapper
     .findAll('button')
-    .wrappers.find(b => b.text().includes('activityView.cancel'))
+    .find(b => b.text().includes('activityView.cancel'))
     .trigger('click');
   await flush();
   expect(wrapper.findComponent(TopBucketData).vm).toBe(original.vm);
   expect((original.find('input').element as HTMLInputElement).value).toBe('app');
   expect(wrapper.find('button[variant="success"]').exists()).toBe(true);
   expect(original.find('input').attributes('disabled')).toBeUndefined();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test('Restore defaults rebuilds same-position charts with the default selection', async () => {
@@ -125,14 +133,14 @@ test('Restore defaults rebuilds same-position charts with the default selection'
   jest.spyOn(views, 'restoreDefaults').mockImplementation(() => views.loadViews(copy(confirmed)));
   await wrapper
     .findAll('button')
-    .wrappers.find(b => b.text().includes('activityView.restoreDefaults'))
+    .find(b => b.text().includes('activityView.restoreDefaults'))
     .trigger('click');
   await flush();
   expect(wrapper.findComponent(TopBucketData).vm).not.toBe(original.vm);
   expect(
     (wrapper.findComponent(TopBucketData).find('input').element as HTMLInputElement).value
   ).toBe('title');
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test.each([false, true])(
@@ -151,7 +159,7 @@ test.each([false, true])(
     const chart = wrapper.findComponent(TopBucketData);
     const controls = chart.findAll('select, input');
     expect(controls.length).toBe(3);
-    controls.wrappers.forEach(control => expect(control.attributes('disabled')).toBeDefined());
+    controls.forEach(control => expect(control.attributes('disabled')).toBeDefined());
     // A queued update must not mutate the snapshot while persistence is pending.
     chart.vm.$emit('update-props', { bucketId: 'second', field: 'app', customField: '' });
     await flush();
@@ -160,10 +168,10 @@ test.each([false, true])(
     await flush();
     chart
       .findAll('select, input')
-      .wrappers.forEach(control => expect(control.attributes('disabled')).toBeUndefined());
+      .forEach(control => expect(control.attributes('disabled')).toBeUndefined());
     await chart.find('input').setValue('app');
     expect(views.views[0].elements[0].props.customField).toBe('app');
-    wrapper.destroy();
+    wrapper.unmount();
   }
 );
 
@@ -197,7 +205,7 @@ test.each([false, true])(
     finish();
     await flush();
     expect(views.views[0].elements[0].props.field).toBe('app');
-    wrapper.destroy();
+    wrapper.unmount();
   }
 );
 
@@ -211,7 +219,7 @@ test('a remounted editor observes the shared save lock', async () => {
   views.saving = false;
   await flush();
   expect(wrapper.find('button[variant="success"]').attributes('disabled')).toBeUndefined();
-  wrapper.destroy();
+  wrapper.unmount();
 });
 
 test('reordered charts keep their own selections through Save unlock', async () => {
@@ -231,5 +239,5 @@ test('reordered charts keep their own selections through Save unlock', async () 
   const charts = wrapper.findAllComponents(TopBucketData);
   expect((charts.at(0).find('select').element as HTMLSelectElement).value).toBe('second');
   expect((charts.at(1).find('select').element as HTMLSelectElement).value).toBe('first');
-  wrapper.destroy();
+  wrapper.unmount();
 });

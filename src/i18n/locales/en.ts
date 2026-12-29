@@ -435,6 +435,7 @@ export default {
     importBuckets: 'Import buckets',
     importPlaceholder: 'Choose or drop a file here...',
     importDrop: 'Drop file here...',
+    importBrowse: 'Browse',
     importHelp:
       'A valid file to import is a JSON file from either an export of a single bucket or an export from multiple buckets. If there are buckets with the same name the import will fail.',
     exportBuckets: 'Export buckets',

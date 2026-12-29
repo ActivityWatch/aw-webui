@@ -2,13 +2,13 @@
 div
   h3.text-break
     | {{ id }}
-    button#bucket-details-help.btn.btn-link.p-0.ml-2.text-muted(v-if="bucket" type="button" :aria-label="$t('common.moreInformation')")
+    button#bucket-details-help.btn.btn-link.p-0.ms-2.text-muted(v-if="bucket" type="button" :aria-label="$t('common.moreInformation')")
       icon(name="question-circle")
-  b-popover(v-if="bucket" target="bucket-details-help" triggers="hover focus click blur" placement="bottom")
+  b-popover(v-if="bucket" target="bucket-details-help" placement="bottom")
     | {{ $t('ui.bucketDetail.help') }}
     p.mb-0.mt-2
       a(href="https://docs.activitywatch.net/en/latest/buckets-and-events.html" target="_blank" rel="noopener") {{ $t('home.documentation') }}
-  b-alert(v-if="notFound", show, variant="warning")
+  b-alert(v-if="notFound", :model-value="true", variant="warning")
     | {{ $t('extraViews.bucket.notFound', { id }) }}
     |
     router-link(to="/buckets") {{ $t('extraViews.bucket.seeAll') }}
@@ -25,7 +25,7 @@ div
         td {{ bucket.hostname }}
       tr
         th {{ $t('ui.bucketDetail.created') }}
-        td {{ bucket.created | iso8601 }}
+        td {{ iso8601(bucket.created) }}
       tr(v-if="bucket.metadata")
         th {{ $t('ui.bucketDetail.firstLastEvent') }}
         td
@@ -40,8 +40,8 @@ div
 
     input-timeinterval(v-model="daterange", :maxDuration="maxDuration")
 
-    b-alert(v-if="showingMostRecent", variant="info", show)
-      | {{ $t('extraViews.bucket.noEventsPrefix') }} {{ lastEventTime | friendlytime }}{{ $t('extraViews.bucket.noEventsSuffix', { count: events.length }) }}
+    b-alert(v-if="showingMostRecent", variant="info", :model-value="true")
+      | {{ $t('extraViews.bucket.noEventsPrefix') }} {{ friendlytime(lastEventTime) }}{{ $t('extraViews.bucket.noEventsSuffix', { count: events.length }) }}
 
     vis-timeline(:buckets="[bucket_with_events]", :showRowLabels="false")
 
@@ -61,9 +61,9 @@ div
 </style>
 
 <script lang="ts">
-import 'vue-awesome/icons/question-circle';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
+import { iso8601 } from '~/util/filters';
 
 export default {
   name: 'Bucket',
@@ -96,7 +96,8 @@ export default {
     bucket_with_events() {
       return {
         ...this.bucket,
-        events: this.events,
+        // A copy, so that replacing one event changes what the timeline watches.
+        events: [...this.events],
       };
     },
   },
@@ -139,6 +140,7 @@ export default {
     }
   },
   methods: {
+    iso8601,
     getEvents: async function (bucket_id) {
       // A newer request (other bucket or time range) supersedes this one; drop late responses.
       const requestId = ++this.eventsRequestId;
@@ -208,9 +210,7 @@ export default {
         // A refresh started before this save may contain the old event data.
         // Supersede it so it cannot replace the confirmed edit in either view.
         this.eventsRequestId++;
-        // This is needed instead of this.events[i] because insides of arrays
-        // are not reactive in Vue.
-        this.$set(this.events, i, event);
+        this.events[i] = event;
       } else {
         console.error(':(');
       }

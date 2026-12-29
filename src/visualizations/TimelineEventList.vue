@@ -5,7 +5,7 @@ div.timeline-event-list
       tr
         th {{ $t('ui.eventEditor.start') }}
         th {{ $t('ui.eventEditor.end') }}
-        th.text-right {{ $t('ui.eventEditor.duration') }}
+        th.text-end {{ $t('ui.eventEditor.duration') }}
         th {{ $t('ui.eventEditor.bucket') }}
         th {{ $t('extraViews.search.title') }}
     tbody
@@ -13,17 +13,17 @@ div.timeline-event-list
         // ≤/≥: clipped to the selected range, the event extends beyond it
         td.text-nowrap {{ row.clippedStart ? '≤ ' : '' }}{{ formatTime(row.start) }}
         td.text-nowrap {{ row.clippedEnd ? '≥ ' : '' }}{{ formatTime(row.end) }}
-        td.text-nowrap.text-right
+        td.text-nowrap.text-end
           | {{ row.clippedStart || row.clippedEnd ? '≥ ' : '' }}{{ formatDuration(row.duration) }}
         td.text-nowrap
           | {{ row.bucketId }}
-          small.text-muted.ml-1(v-if="row.hostname") ({{ row.hostname }})
+          small.text-muted.ms-1(v-if="row.hostname") ({{ row.hostname }})
         td.timeline-event-list__title
           b(v-if="row.label") {{ row.label }}
           span.text-muted(v-if="row.detail")
             | {{ row.label ? ' — ' : '' }}{{ row.detail }}
   div.d-flex.align-items-center
-    small.text-muted.mr-2 {{ $t('ui.timeline.listShowing', { shown: visibleRows.length, total: rows.length }) }}
+    small.text-muted.me-2 {{ $t('ui.timeline.listShowing', { shown: visibleRows.length, total: rows.length }) }}
     b-button(v-if="visibleRows.length < rows.length", size="sm", variant="outline-secondary", @click="showMore")
       | {{ $t('ui.timeline.showMore') }}
 </template>

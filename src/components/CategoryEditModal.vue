@@ -1,11 +1,11 @@
 <template lang="pug">
 // The category edit modal
-b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="resetModal" @hidden="hidden" @ok="handleOk" @keydown.native.enter="handleEnter" :ok-disabled="!canSubmit")
+b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="resetModal" @hidden="hidden" @ok="handleOk" @keydown.enter="handleEnter" :ok-disabled="!canSubmit")
   div.my-1
     b-input-group.my-1(:prepend="$t('ui.categoryEditor.name')")
       b-form-input(v-model="editing.name")
     b-input-group(:prepend="$t('ui.categoryEditor.parent')")
-      b-select(v-model="editing.parent", :options="allCategories")
+      b-form-select(v-model="editing.parent", :options="allCategories")
     small.text-danger(v-if="nameCollision && nameCollision.descendant")
       | {{ $t('ui.categoryEditor.descendantTaken', { path: nameCollision.path.join(' > ') }) }}
     small.text-danger(v-else-if="nameTaken")
@@ -16,7 +16,7 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
   div.my-1
     b {{ $t('ui.categoryEditor.rule') }}
     b-input-group.my-1(:prepend="$t('ui.categoryEditor.type')")
-      b-select(v-model="editing.rule.type", :options="allRuleTypes")
+      b-form-select(v-model="editing.rule.type", :options="allRuleTypes")
     div(v-if="editing.rule.type === 'regex'")
       b-form-checkbox.my-2(v-model="editing.by_field" switch)
         | {{ $t('ui.categoryEditor.byField') }}
@@ -26,26 +26,24 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
         small.text-muted {{ $t('ui.categoryEditor.byFieldHelp') }}
       div.my-1(v-else v-for="(pattern, index) in editing.rulePatterns" :key="index")
         b-input-group
-          b-input-group-prepend
-            span.input-group-text {{ $t('ui.categoryEditor.pattern') }} {{ index + 1 }}
+          span.input-group-text {{ $t('ui.categoryEditor.pattern') }} {{ index + 1 }}
           b-form-input(v-model="editing.rulePatterns[index]" :aria-label="$t('ui.categoryEditor.pattern') + ' ' + (index + 1)")
-          b-input-group-append
-            b-btn(variant="outline-danger" @click="removePattern(index)" :disabled="editing.rulePatterns.length <= 1" :aria-label="$t('ui.categoryEditor.removePattern', { number: index + 1 })")
-              icon(name="trash")
-      b-btn.mt-1(v-if="!editing.by_field" size="sm" variant="outline-primary" @click="addPattern()" :aria-label="$t('ui.categoryEditor.addPattern')")
+          b-button(variant="outline-danger" @click="removePattern(index)" :disabled="editing.rulePatterns.length <= 1" :aria-label="$t('ui.categoryEditor.removePattern', { number: index + 1 })")
+            icon(name="trash")
+      b-button.mt-1(v-if="!editing.by_field" size="sm" variant="outline-primary" @click="addPattern()" :aria-label="$t('ui.categoryEditor.addPattern')")
         icon(name="plus")
       div.d-flex.mt-2
         div.flex-grow-1
           b-form-checkbox(v-model="editing.rule.ignore_case" switch)
             | {{ $t('ui.categoryEditor.caseInsensitive') }}
         div.flex-grow-1
-          small.text-right
+          small.text-end
             div.text-danger(v-if="!validPattern") {{ $t('settings.activePattern.invalid') }}
             div.text-warning(v-if="validPattern && broad_pattern") {{ $t('settings.activePattern.tooBroad') }}
       div.mt-2(v-if="!editing.by_field")
         small.text-muted {{ $t('ui.categoryEditor.matchFields') }}
         div.d-flex.flex-wrap
-          b-form-checkbox.mr-3(
+          b-form-checkbox.me-3(
             v-for="key in fieldOptions"
             :key="key"
             v-model="editing.match_fields"
@@ -96,13 +94,15 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
 
   hr
   div.my-1
-    b-btn(variant="danger", @click="removeAndClose")
+    b-button(variant="danger", @click="removeAndClose")
       icon(name="trash")
       | {{ $t('ui.categoryEditor.remove') }}
 </template>
 
 <script lang="ts">
 import _ from 'lodash';
+import { useModalController } from 'bootstrap-vue-next';
+import { msgBoxConfirm } from '~/util/confirm';
 import ColorPicker from '~/components/ColorPicker.vue';
 import { parseCategoryScore } from '~/util/categoryScore';
 import { splitRegexPipe, joinRegexPipe } from '~/util/validate';
@@ -115,9 +115,6 @@ import {
   normalizeSelectKeys,
   isEmptyCategoryParent,
 } from '~/util/classes';
-
-import 'vue-awesome/icons/trash';
-import 'vue-awesome/icons/plus';
 
 function samePatterns(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((p, i) => p === b[i]);
@@ -167,6 +164,7 @@ export default {
     // if real categories live under its name.
     isDraft: { type: Boolean, default: false },
   },
+  emits: ['hidden', 'ok'],
   data: function () {
     return {
       categoryStore: useCategoryStore(),
@@ -312,6 +310,10 @@ export default {
       this.showModal();
     }
   },
+  created() {
+    // A plain instance property: setup() bindings would change what tests see as wrapper.vm.
+    this.modalController = useModalController();
+  },
   methods: {
     storedFields(): Record<string, string> | undefined {
       return normalizeRuleFields(this.editing.field_patterns);
@@ -368,8 +370,9 @@ export default {
         : this.categoryStore.removal_descendants(this.categoryId).length;
       if (childCount > 0) {
         const name = removed.name.join(' > ');
-        const confirmed = await this.$bvModal.msgBoxConfirm(
-          this.$tc('ui.categoryEditor.removeWithSubcategories', childCount, { name }),
+        const confirmed = await msgBoxConfirm(
+          this.modalController,
+          this.$t('ui.categoryEditor.removeWithSubcategories', { name }, childCount),
           {
             title: this.$t('ui.categoryEditor.remove'),
             okTitle: this.$t('ui.categoryEditor.remove'),

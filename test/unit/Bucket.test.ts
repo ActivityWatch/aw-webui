@@ -1,4 +1,4 @@
-import Vue from 'vue';
+import { nextTick, reactive } from 'vue';
 import { shallowMount } from '@vue/test-utils';
 import BucketComponent from '~/views/Bucket.vue';
 
@@ -15,7 +15,7 @@ const knownBucket = {
   client: 'test',
 };
 // Reactive like the real Pinia store, so the view's `bucket` computed sees a refresh.
-const mockState = Vue.observable({ buckets: [] });
+const mockState = reactive({ buckets: [] });
 
 jest.mock('~/util/awclient', () => ({
   getClient: () => ({ countEvents: mockCountEvents }),
@@ -35,23 +35,26 @@ const InputTimeIntervalStub = {
   template: '<div class="timeinterval" />',
   mounted() {
     const t = iso => ({ format: () => iso });
-    this.$emit('input', [t('2026-10-01T00:00:00Z'), t('2026-10-02T00:00:00Z')]);
+    this.$emit('update:modelValue', [t('2026-10-01T00:00:00Z'), t('2026-10-02T00:00:00Z')]);
   },
 };
 
 function mountBucket(id): any {
   return shallowMount(Bucket, {
-    propsData: { id },
-    stubs: {
-      'b-alert': { template: '<div class="alert"><slot /></div>' },
-      'router-link': { template: '<a><slot /></a>' },
-      'input-timeinterval': InputTimeIntervalStub,
-      'vis-timeline': true,
-      'aw-eventlist': true,
-      'b-popover': true,
-      icon: true,
+    props: { id },
+    global: {
+      stubs: {
+        'b-alert': { template: '<div class="alert"><slot /></div>' },
+        'router-link': { template: '<a><slot /></a>' },
+        'input-timeinterval': InputTimeIntervalStub,
+        'vis-timeline': true,
+        'aw-eventlist': true,
+        'b-popover': true,
+        icon: true,
+      },
+      renderStubDefaultSlot: true,
+      mocks: { friendlytime: v => v },
     },
-    filters: { iso8601: v => v },
   });
 }
 
@@ -92,9 +95,11 @@ describe('Bucket view', () => {
     expect(helpButton.attributes('aria-label')).toBe('More information');
     const help = wrapper.find('b-popover-stub');
     expect(help.attributes('target')).toBe('bucket-details-help');
-    expect(help.attributes('triggers')).toBe('hover focus click blur');
+    // Opens on hover and focus unless told otherwise.
+    expect(help.attributes()).not.toHaveProperty('manual');
+    expect(help.attributes()).not.toHaveProperty('click');
     expect(help.find('a').attributes('href')).toContain('buckets-and-events.html');
-    expect(wrapper.findAll('th').wrappers.map(row => row.text())).toEqual([
+    expect(wrapper.findAll('th').map(row => row.text())).toEqual([
       'Type:',
       'Client:',
       'Device:',
@@ -104,9 +109,9 @@ describe('Bucket view', () => {
     expect(wrapper.findAll('tr').at(4).find('td').text()).toBe('0');
 
     mockState.buckets = [{ ...knownBucket, data: { source: 'import' } }];
-    await Vue.nextTick();
+    await nextTick();
     expect(wrapper.findAll('tr').at(5).text()).toContain('import');
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('shows a count of 0 when aw-client returns the raw response', async () => {

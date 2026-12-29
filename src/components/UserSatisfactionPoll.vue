@@ -5,7 +5,7 @@
     div(v-if="isPollVisible", data-testid="poll-ask")
       p {{ $t('ui.userPoll.askQuestion') }}
       div.d-flex.flex-column.flex-sm-row
-        b-button.mb-2.mr-sm-2(variant="success", data-testid="poll-positive", :disabled="isSaving", @click="choose(true)")
+        b-button.mb-2.me-sm-2(variant="success", data-testid="poll-positive", :disabled="isSaving", @click="choose(true)")
           | {{ $t('ui.userPoll.workingWell') }}
         b-button.mb-2(variant="outline-secondary", data-testid="poll-negative", :disabled="isSaving", @click="choose(false)")
           | {{ $t('ui.userPoll.couldBeBetter') }}
@@ -99,7 +99,7 @@ export default {
       }
     },
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.cancelDwell();
     useNoticesStore().withdraw(NOTICE_ID);
   },

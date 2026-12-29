@@ -1,8 +1,10 @@
-import { createLocalVue, mount } from '@vue/test-utils';
+import { mount } from '@vue/test-utils';
 import CategoryTree from '~/visualizations/CategoryTree.vue';
 
-const localVue = createLocalVue();
-localVue.filter('friendlyduration', duration => `${duration}s`);
+jest.mock('~/util/filters', () => ({
+  ...jest.requireActual('~/util/filters'),
+  friendlyduration: duration => `${duration}s`,
+}));
 
 const event = (name: string[], duration: number) => ({
   timestamp: '2026-01-01T00:00:00Z',
@@ -15,19 +17,20 @@ describe('CategoryTree structural identity', () => {
 
   function render(events) {
     wrapper = mount(CategoryTree, {
-      localVue,
-      propsData: { events },
-      stubs: { icon: true, 'b-checkbox': true },
+      props: { events },
+      global: {
+        stubs: { icon: true, 'b-form-checkbox': true },
+      },
     });
     return wrapper;
   }
 
-  const rows = () => wrapper.findAll('.category-row').wrappers;
+  const rows = () => wrapper.findAll('.category-row');
   const row = title => rows().find(r => r.find('.category-title').text() === title);
   const titles = () => rows().map(r => r.find('.category-title').text());
   const icon = title => row(title).find('icon-stub').attributes('name');
 
-  afterEach(() => wrapper?.destroy());
+  afterEach(() => wrapper?.unmount());
 
   test('includes implicit parents, reconciles duration and preserves readable labels and input', async () => {
     const events = [event(['Work>Code'], 60), event(['Work', 'Code', 'Review'], 120)];
@@ -107,15 +110,16 @@ describe('CategoryTree structural identity', () => {
 describe('CategoryTree percentages', () => {
   test('keep one decimal instead of rounding to whole percent', async () => {
     const wrapper = mount(CategoryTree, {
-      localVue,
-      propsData: { events: [event(['Media'], 996), event(['Work'], 4)] },
-      stubs: { icon: true, 'b-checkbox': true },
+      props: { events: [event(['Media'], 996), event(['Work'], 4)] },
+      global: {
+        stubs: { icon: true, 'b-form-checkbox': true },
+      },
     });
     wrapper.setData({ show_perc: true });
     await wrapper.vm.$nextTick();
-    const values = wrapper.findAll('.category-value').wrappers.map(w => w.text());
+    const values = wrapper.findAll('.category-value').map(w => w.text());
     // 4s of 1000s is 0.4%, not "0%" (Math.round ignores a second argument)
     expect(values).toEqual(['99.6%', '0.4%']);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });

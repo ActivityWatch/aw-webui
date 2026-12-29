@@ -1,6 +1,5 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
+import { shallowMount } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
-import { PiniaVuePlugin } from 'pinia';
 import CategoryEditTree from '~/components/CategoryEditTree.vue';
 import ColorPicker from '~/components/ColorPicker.vue';
 
@@ -8,14 +7,9 @@ import ColorPicker from '~/components/ColorPicker.vue';
 // imported color could add arbitrary declarations (e.g. a full-page overlay).
 const injected = 'red; position: fixed; inset: 0; z-index: 99999';
 
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-
 function colorDot(color: string): HTMLElement {
   const wrapper = shallowMount(CategoryEditTree, {
-    localVue,
-    pinia: createTestingPinia({ createSpy: jest.fn }),
-    propsData: {
+    props: {
       _class: {
         id: 0,
         name: ['Work'],
@@ -24,12 +18,15 @@ function colorDot(color: string): HTMLElement {
         children: [],
       },
     },
-    mocks: { $t: (key: string) => key },
-    stubs: { icon: true },
+    global: {
+      plugins: [createTestingPinia({ createSpy: jest.fn })],
+      mocks: { $t: (key: string) => key },
+      stubs: { icon: true },
+    },
   });
-  // The color dot is the only `.ml-1` circle; the row's other circle is the
+  // The color dot is the only `.ms-1` circle; the row's other circle is the
   // tree bullet, which would satisfy a check over all icons on its own.
-  const dots = wrapper.findAll('icon-stub.ml-1[name="circle"]');
+  const dots = wrapper.findAll('icon-stub.ms-1[name="circle"]');
   expect(dots.length).toBe(1);
   return dots.at(0).element as HTMLElement;
 }
@@ -47,11 +44,13 @@ test('CategoryEditTree color dot still shows a valid color', () => {
   expect(dot.style.position).toBe('');
 });
 
-test('ColorPicker does not apply declarations smuggled in a color', () => {
+test('ColorPicker does not apply declarations smuggled in a color', async () => {
   const wrapper = shallowMount(ColorPicker, {
-    propsData: { value: injected },
-    mocks: { $t: (key: string) => key },
+    props: { modelValue: injected },
+    global: { mocks: { $t: (key: string) => key } },
   });
+  expect((wrapper.vm as any).colorValue).toBe(injected);
+  await wrapper.vm.$nextTick();
   const swatch = wrapper.find('.current-color').element as HTMLElement;
   expect(swatch.style.position).toBe('');
   expect(swatch.style.zIndex).toBe('');

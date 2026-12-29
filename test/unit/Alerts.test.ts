@@ -1,6 +1,7 @@
-import { createLocalVue, mount, shallowMount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 import { createPinia, setActivePinia } from 'pinia';
-import BootstrapVue from 'bootstrap-vue';
 import moment from 'moment';
 
 import Alerts from '~/views/Alerts.vue';
@@ -9,11 +10,6 @@ import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 import { getDefaultAlertGoals } from '~/util/alerts';
 import { seconds_to_duration } from '~/util/time';
-
-const localVue = createLocalVue();
-localVue.use(BootstrapVue);
-localVue.filter('friendlyduration', v => String(v));
-localVue.filter('friendlytime', v => String(v));
 
 // Mounts the view with a stubbed $aw client. Buckets are pre-seeded so
 // mounted() resolves a hostname without reaching for the global AWClient.
@@ -38,16 +34,17 @@ function mountAlerts({ startOfDay = '04:00', storedAlerts = undefined, full = fa
     { id: 'aw-watcher-afk_testhost', type: 'afkstatus', hostname: 'testhost', data: {} },
   ]);
 
-  const viewVue = full ? createLocalVue() : localVue;
-  if (full) {
-    viewVue.use(BootstrapVue);
-    viewVue.filter('friendlyduration', seconds_to_duration);
-    viewVue.filter('friendlytime', v => String(v));
-  }
   const wrapper: any = (full ? mount : shallowMount)(Alerts, {
-    localVue: viewVue,
-    mocks: { $aw: { query } },
-    stubs: { icon: true },
+    global: {
+      plugins: [createBootstrap(), bootstrapComponents],
+      renderStubDefaultSlot: true,
+      mocks: {
+        $aw: { query },
+        friendlyduration: full ? seconds_to_duration : v => String(v),
+        friendlytime: v => String(v),
+      },
+      stubs: { icon: true },
+    },
   });
   wrapper.setData({ hostname: 'testhost' });
 
@@ -199,7 +196,7 @@ describe('Alerts goal progress', () => {
     expect(wrapper.vm.alertTime(['Workout'])).toBe(600);
     expect(wrapper.vm.alertTime(['Missing'])).toBe(0);
     expect(wrapper.vm.alertTime(['undefined'])).toBe(0);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('keeps delimiter-bearing names distinct from multi-segment paths', async () => {
@@ -218,7 +215,7 @@ describe('Alerts goal progress', () => {
     expect(wrapper.vm.alertTime(['Work', 'Code'])).toBe(70);
     expect(wrapper.vm.alertTime(['Work', 'Code,Review'])).toBe(40);
     expect(wrapper.vm.alertTime(['Work', 'Code', 'Review'])).toBe(50);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('mounted cards show real duration formatting and switch completion at the minute boundary', async () => {
@@ -251,7 +248,7 @@ describe('Alerts goal progress', () => {
     expect(wrapper.find('.card').text()).toContain('1m 0s / 1 minutes');
     expect(wrapper.find('.card .text-success').exists()).toBe(true);
     expect(wrapper.find('.card .text-muted[name="times"]').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each([
@@ -274,11 +271,11 @@ describe('Alerts goal progress', () => {
 
     expect(wrapper.find('.text-success').exists()).toBe(complete);
     expect(wrapper.find('.text-muted[name="times"]').exists()).toBe(!complete);
-    // The filter receives seconds; only the completion comparison converts minutes.
+    // The formatter receives seconds; only the completion comparison converts minutes.
     expect(wrapper.text()).toContain(`${seconds} / ${goal} minutes`);
     expect(settingsStore.alerts).toEqual(stored);
     expect(update).not.toHaveBeenCalled();
-    wrapper.destroy();
+    wrapper.unmount();
   });
 });
 
@@ -464,11 +461,11 @@ describe('Alerts goal persistence', () => {
       }
       expect(wrapper.vm.alerts).toEqual(stored);
       expect(settingsStore.alerts).toEqual(stored);
-      wrapper.destroy();
+      wrapper.unmount();
       const remounted = mountAlerts();
       await settle();
       expect(remounted.wrapper.vm.alerts).toEqual(stored);
-      remounted.wrapper.destroy();
+      remounted.wrapper.unmount();
       save.mockRestore();
       errors.mockRestore();
     }
@@ -531,7 +528,7 @@ describe('Alerts auto-refresh', () => {
     const callsWhileMounted = query.mock.calls.length;
     expect(callsWhileMounted).toBeGreaterThan(0);
 
-    wrapper.destroy();
+    wrapper.unmount();
     jest.advanceTimersByTime(30000);
     await flush();
     expect(query).toHaveBeenCalledTimes(callsWhileMounted);
@@ -557,7 +554,7 @@ describe('Alerts goal on a deleted category', () => {
     useCategoryStore().load([{ name: ['Work', 'Code'], rule: { type: 'none' } }]);
     await wrapper.vm.$nextTick();
 
-    const cards = wrapper.findAll('.card').wrappers.map(card => card.text());
+    const cards = wrapper.findAll('.card').map(card => card.text());
     expect(cards.map(text => text.includes('no longer exists'))).toEqual([false, true, false]);
     expect(cards.map(text => text.includes('Current'))).toEqual([true, false, true]);
 
@@ -566,7 +563,7 @@ describe('Alerts goal on a deleted category', () => {
       { id: 'other', categories: [{ name: ['Work', 'Deleted'], rule: { type: 'none' } }] },
     ];
     await wrapper.vm.$nextTick();
-    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+    expect(wrapper.findAll('.card').map(c => c.text().includes('exists'))).toEqual([
       false,
       false,
       false,
@@ -574,7 +571,7 @@ describe('Alerts goal on a deleted category', () => {
     // Not when that set is active: a category deleted there is hidden by a tombstone.
     useCategoryStore().active_set_ids = ['default', 'other'];
     await wrapper.vm.$nextTick();
-    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+    expect(wrapper.findAll('.card').map(c => c.text().includes('exists'))).toEqual([
       false,
       true,
       false,
@@ -584,7 +581,7 @@ describe('Alerts goal on a deleted category', () => {
     // An empty list is loaded too: then every goal on a category is orphaned.
     useCategoryStore().load([]);
     await wrapper.vm.$nextTick();
-    expect(wrapper.findAll('.card').wrappers.map(c => c.text().includes('exists'))).toEqual([
+    expect(wrapper.findAll('.card').map(c => c.text().includes('exists'))).toEqual([
       true,
       true,
       false,
@@ -622,14 +619,14 @@ describe('Alerts device', () => {
     const { wrapper } = await mountWithHosts('laptop');
     expect(wrapper.find('b#alerts-device').text()).toBe('laptop');
     expect(wrapper.find('select#alerts-device').exists()).toBe(false);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('counts another device once it is chosen', async () => {
     const { wrapper, query } = await mountWithHosts('desktop', 'laptop', 'unknown');
     const select = wrapper.find('select#alerts-device');
     expect(select.element.value).toBe('desktop');
-    expect(select.findAll('option').wrappers.map(o => o.text())).toEqual(['desktop', 'laptop']);
+    expect(select.findAll('option').map(o => o.text())).toEqual(['desktop', 'laptop']);
 
     query.mockResolvedValueOnce(work(60));
     await wrapper.vm.check();
@@ -645,7 +642,7 @@ describe('Alerts device', () => {
     await settle();
     expect(query.mock.calls[1][1].join()).toContain('aw-watcher-window_laptop');
     expect(wrapper.vm.alertTime(['Work'])).toBe(600);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test.each(['resolves', 'rejects'])(
@@ -677,7 +674,7 @@ describe('Alerts device', () => {
       expect(wrapper.vm.alertTime(['Work'])).toBe(120);
       expect(wrapper.vm.error).toBe('');
       logged.mockRestore();
-      wrapper.destroy();
+      wrapper.unmount();
     }
   );
 });

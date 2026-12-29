@@ -9,15 +9,17 @@ const event = {
 
 function mountView(events: unknown, vis_method = 'eventlist') {
   const wrapper: any = mount(SelectableEventView, {
-    propsData: { events, event_type: 'currentwindow' },
-    stubs: {
-      'vis-timeline': true,
-      'aw-eventlist': {
-        name: 'EventListStub',
-        props: ['events'],
-        template: '<div class="eventlist-stub" />',
+    props: { events, event_type: 'currentwindow' },
+    global: {
+      stubs: {
+        'vis-timeline': true,
+        'aw-eventlist': {
+          name: 'EventListStub',
+          props: ['events'],
+          template: '<div class="eventlist-stub" />',
+        },
+        'aw-summary': true,
       },
-      'aw-summary': true,
     },
   });
   if (vis_method !== wrapper.vm.vis_method) {
@@ -34,7 +36,7 @@ describe('SelectableEventView result admission', () => {
       expect(wrapper.find('.eventlist-stub').exists()).toBe(true);
       expect(wrapper.find('pre.result-fallback').exists()).toBe(false);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -45,7 +47,7 @@ describe('SelectableEventView result admission', () => {
       expect(wrapper.find('.eventlist-stub').exists()).toBe(true);
       expect(wrapper.find('pre.result-fallback').exists()).toBe(false);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -64,7 +66,7 @@ describe('SelectableEventView result admission', () => {
       expect(fallback.exists()).toBe(true);
       expect(fallback.text()).toContain(snippet);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 
@@ -85,7 +87,7 @@ describe('SelectableEventView result admission', () => {
           false
         );
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     });
 
@@ -98,7 +100,7 @@ describe('SelectableEventView result admission', () => {
           true
         );
       } finally {
-        wrapper.destroy();
+        wrapper.unmount();
       }
     });
   });
@@ -110,7 +112,7 @@ describe('SelectableEventView result admission', () => {
       expect(wrapper.find('.eventlist-stub').exists()).toBe(false);
       expect(wrapper.find('pre').exists()).toBe(true);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
     }
   });
 });

@@ -36,8 +36,7 @@ async function flush() {
 // The real range control, since it decides whether there is a range to load.
 async function openTimeline(query: Record<string, string>) {
   const wrapper = shallowMount(TimelineView, {
-    mocks: { $route: { query } },
-    stubs: { 'input-timeinterval': InputTimeInterval },
+    global: { mocks: { $route: { query } }, stubs: { 'input-timeinterval': InputTimeInterval } },
   });
   await flush();
   return wrapper;
@@ -50,7 +49,7 @@ describe('Timeline opened from a link', () => {
     // Never answers, so a range that is loaded stays at "Loading...".
     mockGetBucketsWithEvents.mockReset().mockReturnValue(new Promise(() => undefined));
   });
-  afterEach(() => wrapper.destroy());
+  afterEach(() => wrapper.unmount());
 
   test.each([
     ['too long', '2026-09-01T00:00:00Z', '2026-10-27T00:00:00Z', 'daterangeTooLong'],

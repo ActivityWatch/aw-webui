@@ -1,16 +1,11 @@
-import { createLocalVue, shallowMount } from '@vue/test-utils';
-import { PiniaVuePlugin, createPinia, setActivePinia } from 'pinia';
-import VueI18n from 'vue-i18n';
+import { shallowMount } from '@vue/test-utils';
+import { createPinia, setActivePinia } from 'pinia';
 import SupporterSettings from '~/views/settings/SupporterSettings.vue';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { i18n } from '~/i18n';
 
 jest.mock('~/util/awclient', () => ({ getClient: jest.fn() }));
-
-const localVue = createLocalVue();
-localVue.use(PiniaVuePlugin);
-localVue.use(VueI18n);
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('SupporterSettings', () => {
@@ -33,15 +28,12 @@ describe('SupporterSettings', () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
     localStorage.clear();
     wrapper = shallowMount(SupporterSettings, {
-      localVue,
-      pinia,
-      i18n,
-      stubs: ['b-form-checkbox'],
+      global: { plugins: [pinia, i18n], stubs: { 'b-form-checkbox': true } },
     });
   });
 
   afterEach(() => {
-    wrapper.destroy();
+    wrapper.unmount();
     jest.restoreAllMocks();
     localStorage.clear();
   });
@@ -87,15 +79,12 @@ describe('SupporterSettings', () => {
     await flush();
     expect(post).toHaveBeenCalledWith('/0/settings/supporter', true, expect.anything());
     const firstSave = wrapper.vm.saveQueue;
-    wrapper.destroy();
+    wrapper.unmount();
     // Settings.init() reloads the persisted value on each route entry.
     await store.load();
     expect(store.supporter).toBe(true); // Pending local choice survives the route-entry reload.
     wrapper = shallowMount(SupporterSettings, {
-      localVue,
-      pinia,
-      i18n,
-      stubs: ['b-form-checkbox'],
+      global: { plugins: [pinia, i18n], stubs: { 'b-form-checkbox': true } },
     });
     expect(wrapper.vm.supporter).toBe(true);
     wrapper.vm.supporter = false;
@@ -216,12 +205,9 @@ describe('SupporterSettings', () => {
     expect(wrapper.vm.supporter).toBe(false);
     expect(wrapper.find('[role="alert"]').text()).toContain('Failed to save settings');
     expect(wrapper.find('[role="alert"]').text()).toContain('connection lost');
-    wrapper.destroy();
+    wrapper.unmount();
     wrapper = shallowMount(SupporterSettings, {
-      localVue,
-      pinia,
-      i18n,
-      stubs: ['b-form-checkbox'],
+      global: { plugins: [pinia, i18n], stubs: { 'b-form-checkbox': true } },
     });
     expect(wrapper.find('[role="alert"]').text()).toContain('connection lost');
 
@@ -234,12 +220,9 @@ describe('SupporterSettings', () => {
 
   it('honours the legacy flag until an explicit choice clears it', async () => {
     localStorage.setItem('aw-supporter', 'true');
-    wrapper.destroy();
+    wrapper.unmount();
     wrapper = shallowMount(SupporterSettings, {
-      localVue,
-      pinia,
-      i18n,
-      stubs: ['b-form-checkbox'],
+      global: { plugins: [pinia, i18n], stubs: { 'b-form-checkbox': true } },
     });
     expect(wrapper.vm.supporter).toBe(true);
     wrapper.vm.supporter = false;
@@ -251,12 +234,9 @@ describe('SupporterSettings', () => {
 
   it('keeps the legacy flag when clearing it fails to save', async () => {
     localStorage.setItem('aw-supporter', 'true');
-    wrapper.destroy();
+    wrapper.unmount();
     wrapper = shallowMount(SupporterSettings, {
-      localVue,
-      pinia,
-      i18n,
-      stubs: ['b-form-checkbox'],
+      global: { plugins: [pinia, i18n], stubs: { 'b-form-checkbox': true } },
     });
     // Server unreachable: the save cannot read current settings, and the
     // reconciling reload fails too.
@@ -275,8 +255,10 @@ describe('SupporterSettings', () => {
   it('clears the legacy flag for a remounted switch when a pending save completes', async () => {
     localStorage.setItem('aw-supporter', 'true');
     const mount = () =>
-      shallowMount(SupporterSettings, { localVue, pinia, i18n, stubs: ['b-form-checkbox'] });
-    wrapper.destroy();
+      shallowMount(SupporterSettings, {
+        global: { plugins: [pinia, i18n], stubs: { 'b-form-checkbox': true } },
+      });
+    wrapper.unmount();
     wrapper = mount();
     let release;
     const gate = new Promise(resolve => {
@@ -294,7 +276,7 @@ describe('SupporterSettings', () => {
     wrapper.vm.supporter = false;
     const inFlight = wrapper.vm.saveQueue;
     // Leave and reopen Settings while the save is still in flight.
-    wrapper.destroy();
+    wrapper.unmount();
     wrapper = mount();
     release();
     await inFlight;

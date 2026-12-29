@@ -22,7 +22,7 @@ jest.mock('vis-timeline/styles/vis-timeline-graph2d.css', () => ({}));
 
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
-import { createLocalVue, shallowMount } from '@vue/test-utils';
+import { shallowMount } from '@vue/test-utils';
 import { Timeline } from 'vis-timeline/esnext';
 import { useSettingsStore } from '~/stores/settings';
 import { timelineAxisOptions } from '~/util/timelineTimeFormat';
@@ -92,8 +92,10 @@ describe('timeline time format preference', () => {
     const store = useSettingsStore();
     await store.load();
     const wrapper = shallowMount(TimelineDurationSettings as any, {
-      stubs: { 'b-select': true, 'b-form-input': true },
-      mocks: { $t: (key: string) => key },
+      global: {
+        mocks: { $t: (key: string) => key },
+        stubs: { 'b-select': true, 'b-form-input': true },
+      },
     });
     (wrapper.vm as any).timelineTimeFormat = '12h';
     await new Promise(resolve => setTimeout(resolve));
@@ -111,10 +113,11 @@ describe('timeline time format preference', () => {
 describe('VisTimeline time format', () => {
   async function mountTimeline() {
     const wrapper = shallowMount(VisTimeline as any, {
-      localVue: createLocalVue(),
-      stubs: ['EventEditor', 'b-alert', 'b-button', 'icon'],
-      mocks: { $t: (key: string) => key },
-      propsData: { events: [] },
+      props: { events: [] },
+      global: {
+        mocks: { $t: (key: string) => key },
+        stubs: { EventEditor: true, 'b-alert': true, 'b-button': true, icon: true },
+      },
     });
     await wrapper.vm.$nextTick();
     return wrapper;

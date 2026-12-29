@@ -1,5 +1,6 @@
-import { createLocalVue, mount } from '@vue/test-utils';
-import { createPinia, setActivePinia, PiniaVuePlugin } from 'pinia';
+import { mount } from '@vue/test-utils';
+import { toRaw } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
 import SelectableEventView from '~/components/SelectableEventView.vue';
 import Summary from '~/visualizations/Summary.vue';
 import { useCategoryStore } from '~/stores/categories';
@@ -11,21 +12,20 @@ const events = [
 ];
 
 function makeView(inputEvents = events) {
-  const localVue = createLocalVue();
-  localVue.use(PiniaVuePlugin);
   const pinia = createPinia();
   setActivePinia(pinia);
-  localVue.component('aw-summary', Summary);
   return mount(SelectableEventView, {
-    localVue,
-    pinia,
-    propsData: { events: inputEvents },
-    mocks: { $t: key => key },
-    stubs: {
-      'aw-eventlist': { name: 'EventListStub', props: ['events'], template: '<div />' },
-      'vis-timeline': { name: 'TimelineStub', props: ['buckets'], template: '<div />' },
-      'b-button': true,
-      icon: true,
+    props: { events: inputEvents },
+    global: {
+      plugins: [pinia],
+      mocks: { $t: key => key },
+      stubs: {
+        'aw-eventlist': { name: 'EventListStub', props: ['events'], template: '<div />' },
+        'vis-timeline': { name: 'TimelineStub', props: ['buckets'], template: '<div />' },
+        'b-button': true,
+        icon: true,
+        'aw-summary': Summary,
+      },
     },
   });
 }
@@ -40,12 +40,13 @@ describe('SelectableEventView summary', () => {
       ['B', 600],
       ['A', 120],
     ]);
-    expect(
-      wrapper.findAll('svg > g > rect').wrappers.map(rect => rect.attributes('width'))
-    ).toEqual(['100%', '20%']);
+    expect(wrapper.findAll('svg > g > rect').map(rect => rect.attributes('width'))).toEqual([
+      '100%',
+      '20%',
+    ]);
     expect(events).toEqual(original);
-    expect(wrapper.props('events')).toBe(events);
-    wrapper.destroy();
+    expect(toRaw(wrapper.props('events'))).toBe(events);
+    wrapper.unmount();
   });
 
   test('regroups when a different data key is selected and keeps raw views unchanged', async () => {
@@ -65,11 +66,13 @@ describe('SelectableEventView summary', () => {
     ]);
     expect(wrapper.findAll('svg > g > rect').at(0).attributes('width')).toBe('100%');
     await wrapper.setData({ vis_method: 'eventlist' });
-    expect(wrapper.findComponent({ name: 'EventListStub' }).props('events')).toBe(events);
-    expect(wrapper.props('events')).toBe(events);
+    expect(toRaw(wrapper.findComponent({ name: 'EventListStub' }).props('events'))).toBe(events);
+    expect(toRaw(wrapper.props('events'))).toBe(events);
     await wrapper.setData({ vis_method: 'timeline' });
-    expect(wrapper.findComponent({ name: 'TimelineStub' }).props('buckets')[0].events).toBe(events);
-    wrapper.destroy();
+    expect(toRaw(wrapper.findComponent({ name: 'TimelineStub' }).props('buckets')[0].events)).toBe(
+      events
+    );
+    wrapper.unmount();
   });
 
   test('keeps category arrays with comma-containing elements separate', async () => {
@@ -96,7 +99,7 @@ describe('SelectableEventView summary', () => {
       [['Work,Email'], 60],
     ]);
     expect(wrapper.findAll('svg > g > rect').length).toBe(2);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('groups equivalent JSON objects recursively while preserving array order', async () => {
@@ -116,7 +119,7 @@ describe('SelectableEventView summary', () => {
       [different, 60],
     ]);
     expect(JSON.stringify(input)).toBe(original);
-    wrapper.destroy();
+    wrapper.unmount();
   });
 
   test('skips non-positive durations before summing and omits non-positive-only groups', async () => {
@@ -134,9 +137,9 @@ describe('SelectableEventView summary', () => {
         .props('fields')
         .map(e => [e.data.title, e.duration])
     ).toEqual([['A', 60]]);
-    expect(
-      wrapper.findAll('svg > g > rect').wrappers.map(rect => rect.attributes('width'))
-    ).toEqual(['100%']);
-    wrapper.destroy();
+    expect(wrapper.findAll('svg > g > rect').map(rect => rect.attributes('width'))).toEqual([
+      '100%',
+    ]);
+    wrapper.unmount();
   });
 });

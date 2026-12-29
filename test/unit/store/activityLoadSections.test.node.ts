@@ -1,3 +1,4 @@
+import { spyOnGetter } from '../helpers/spyOnGetter';
 import { createPinia, setActivePinia } from 'pinia';
 
 import { useActivityStore } from '~/stores/activity';
@@ -189,9 +190,9 @@ describe('activity load sections', () => {
     function stubMultideviceLoad(store: ReturnType<typeof useActivityStore>) {
       const buckets = useBucketsStore();
       jest.spyOn(buckets, 'ensureLoaded').mockResolvedValue(undefined as any);
-      jest.spyOn(buckets, 'bucketsWindow').mockImplementation((h: string) => [`window_${h}`]);
-      jest.spyOn(buckets, 'bucketsAFK').mockImplementation((h: string) => [`afk_${h}`]);
-      jest.spyOn(buckets, 'bucketsAndroid').mockReturnValue([]);
+      spyOnGetter(buckets, 'bucketsWindow').mockImplementation((h: string) => [`window_${h}`]);
+      spyOnGetter(buckets, 'bucketsAFK').mockImplementation((h: string) => [`afk_${h}`]);
+      spyOnGetter(buckets, 'bucketsAndroid').mockReturnValue([]);
       jest.spyOn(store, 'resolve_multidevice_hosts').mockReturnValue(['a', 'b']);
       jest.spyOn(store, 'get_buckets_multidevice').mockImplementation(() => {
         store.buckets.editor = ['aw-watcher-vim_test'];

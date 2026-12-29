@@ -4,19 +4,19 @@ div
     div
       h5.mb-1 {{ $t('settings.notifications.activityTitle') }}
       small.text-muted {{ $t('settings.notifications.activityHelp') }}
-    b-btn(@click="save" size="sm" variant="primary" :disabled="saving || loading || loadFailed")
+    b-button(@click="save" size="sm" variant="primary" :disabled="saving || loading || loadFailed")
       | {{ saving ? $t('settings.notifications.saving') : $t('common.save') }}
 
-  b-alert(v-if="error" show variant="danger")
+  b-alert(v-if="error" :model-value="true" variant="danger")
     | {{ error }}
-    b-btn.ml-2(
+    b-button.ms-2(
       v-if="loadFailed"
       size="sm"
       variant="outline-danger"
       :disabled="loading"
       @click="retryLoad"
     ) {{ $t('common.retry') }}
-  b-alert(v-if="success" show variant="success" dismissible @dismissed="success = false") {{ $t('settings.notifications.saved') }}
+  b-alert(v-if="success" :model-value="true" variant="success" dismissible @close="success = false") {{ $t('settings.notifications.saved') }}
 
   div(v-if="loading")
     b-spinner(small) {{ $t('common.loading') }}
@@ -24,15 +24,15 @@ div
   //- Hidden after a failed load: edits there could not be saved, and a
   //- successful Retry would replace them.
   div(v-else-if="!loadFailed")
-    b-form-group.mb-3
+    b-form-group.form-group.mb-3
       b-form-checkbox(v-model="enabled" switch)
         | {{ $t('extraViews.notifications.enabled') }}
-        small.text-muted.ml-2 {{ $t('extraViews.notifications.enabledHelp') }}
+        small.text-muted.ms-2 {{ $t('extraViews.notifications.enabledHelp') }}
       p.small.mb-0.mt-1(v-if="config.enabled && liveness" :class="livenessClass" data-test="aw-notify-liveness")
         | {{ $t(`settings.notifications.liveness${liveness[0].toUpperCase()}${liveness.slice(1)}`) }}
 
     template(v-if="enabled")
-      b-form-group(:label="$t('settings.notifications.desktopOptions')")
+      b-form-group.form-group(:label="$t('settings.notifications.desktopOptions')")
         small.d-block.text-muted.mb-2 {{ $t('settings.notifications.desktopOptionsHelp') }}
         b-form-checkbox(
           v-for="option in notificationOptions"
@@ -41,7 +41,7 @@ div
           :data-testid="option.key"
           switch
         ) {{ $t(option.label) }}
-      b-form-group(
+      b-form-group.form-group(
         :label="$t('settings.notifications.httpPort')"
         label-for="aw-notify-http-port"
         :description="$t('settings.notifications.httpPortHelp')"
@@ -61,49 +61,46 @@ div
         | {{ $t('settings.notifications.alertsHelp') }}
 
       div(v-if="alerts.length === 0")
-        p.text-muted.font-italic {{ $t('settings.notifications.noAlerts') }}
+        p.text-muted.fst-italic {{ $t('settings.notifications.noAlerts') }}
 
       b-card.mb-2(v-for="(alert, idx) in alerts" :key="idx")
         div.d-flex.align-items-start
           div.flex-grow-1
-            b-form-group(:label="$t('settings.notifications.label')" label-cols-sm="3" label-size="sm")
-              b-input(v-model="alert.label" size="sm" :placeholder="$t('settings.notifications.labelPlaceholder')")
-            b-form-group(:label="$t('settings.notifications.category')" label-cols-sm="3" label-size="sm")
-              b-input(
+            b-form-group.form-group(:label="$t('settings.notifications.label')" label-cols-sm="3" label-size="sm")
+              b-form-input(v-model="alert.label" size="sm" :placeholder="$t('settings.notifications.labelPlaceholder')")
+            b-form-group.form-group(:label="$t('settings.notifications.category')" label-cols-sm="3" label-size="sm")
+              b-form-input(
                 v-model="alert.category"
                 size="sm"
                 :placeholder="$t('settings.notifications.all')"
               )
               small.form-text.text-muted
                 | {{ $t('settings.notifications.categoryHelp') }}
-            b-form-group(
+            b-form-group.form-group(
               :label="$t('settings.notifications.thresholds')"
               label-cols-sm="3"
               label-size="sm"
               :invalid-feedback="thresholdError(alert.thresholdStr)"
               :state="thresholdState(alert.thresholdStr)"
             )
-              b-input(
+              b-form-input(
                 v-model="alert.thresholdStr"
                 size="sm"
                 :placeholder="$t('settings.notifications.thresholdsPlaceholder')"
                 :state="thresholdState(alert.thresholdStr)"
               )
               small.form-text.text-muted {{ $t('settings.notifications.thresholdsHelp') }}
-            b-form-group(:label="$t('settings.notifications.type')" label-cols-sm="3" label-size="sm")
+            b-form-group.form-group(:label="$t('settings.notifications.type')" label-cols-sm="3" label-size="sm")
               b-form-radio-group(v-model="alert.positive" :options="goalOptions" size="sm")
-          b-btn.ml-2(@click="removeAlert(idx)" variant="outline-danger" size="sm" :title="$t('settings.notifications.removeAlert')")
+          b-button.ms-2(@click="removeAlert(idx)" variant="outline-danger" size="sm" :title="$t('settings.notifications.removeAlert')")
             icon(name="trash")
 
-      b-btn.mt-1(@click="addAlert" variant="outline-secondary" size="sm")
+      b-button.mt-1(@click="addAlert" variant="outline-secondary" size="sm")
         icon(name="plus")
         |  {{ $t('settings.notifications.addAlert') }}
 </template>
 
 <script lang="ts">
-import 'vue-awesome/icons/plus';
-import 'vue-awesome/icons/trash';
-
 import { getClient } from '~/util/awclient';
 import {
   AW_NOTIFY_BUCKET_PREFIX,
@@ -196,7 +193,7 @@ export default {
     await this.refreshLiveness();
     this.syncLivenessPolling();
   },
-  beforeDestroy() {
+  beforeUnmount() {
     this.destroyed = true;
     this.stopLivenessPolling();
   },

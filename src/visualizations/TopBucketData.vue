@@ -2,14 +2,14 @@
 div
   b-row
     b-col(cols="12", md="6").mb-2
-      b-form-group(:label="$t('ui.topBucket.bucket')")
+      b-form-group.form-group(:label="$t('ui.topBucket.bucket')")
         b-form-select(
           v-model="selectedBucketId",
           :options="bucketOptions",
           :disabled="disabled || bucketOptions.length === 0 || loading"
         )
     b-col(cols="12", md="6").mb-2
-      b-form-group
+      b-form-group.form-group
         template(#label="")
           span {{ $t('ui.topBucket.field') }}
           span.info-icon(
@@ -26,16 +26,16 @@ div
           :placeholder="$t('ui.topBucket.fieldPlaceholder')",
           :disabled="disabled || loading"
         )
-  b-alert.mt-2(v-if="error", show, variant="danger") {{ error }}
-  b-alert.mt-2(v-else-if="!selectedBucketId" show variant="info")
+  b-alert.mt-2(v-if="error", :model-value="true", variant="danger") {{ error }}
+  b-alert.mt-2(v-else-if="!selectedBucketId" :model-value="true" variant="info")
     | {{ $t('ui.topBucket.selectWatcher') }}
-  b-alert.mt-2(v-else-if="!loading && aggregated.length === 0" show variant="warning")
+  b-alert.mt-2(v-else-if="!loading && aggregated.length === 0" :model-value="true" variant="warning")
     | {{ $t('ui.topBucket.noEvents') }}
 
   div.mt-2
     div.text-center.py-4(v-if="loading")
       b-spinner(small type="grow" :label="$t('common.loading')")
-      span.ml-2 {{ $t('ui.topBucket.loadingEvents') }}
+      span.ms-2 {{ $t('ui.topBucket.loadingEvents') }}
     aw-summary(
       v-else-if="aggregated.length",
       :fields="aggregated",
@@ -89,6 +89,7 @@ export default {
     initialCustomField: { type: String, default: '' },
     disabled: { type: Boolean, default: false },
   },
+  emits: ['update-props'],
   data() {
     return {
       bucketsStore: useBucketsStore(),

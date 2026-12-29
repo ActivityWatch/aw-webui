@@ -1,19 +1,19 @@
 <template lang="pug">
 //- One dialog for every export of Raw Data: a bucket (JSON or CSV), or all buckets (JSON).
-b-modal(:visible="visible", :title="title", centered,
+b-modal(:model-value="visible", :title="title", centered,
         :ok-title="$t('common.export')", :ok-disabled="invalid || unresolvable || timeWithoutDate",
         :cancel-title="$t('common.cancel')",
         @show="reset", @ok="submit", @hidden="$emit('close')")
-  input-date-range(ref="range", :start.sync="from", :end.sync="to",
-                   :start-time.sync="fromTime", :end-time.sync="toTime", :allow-time="allowTime", clearable-start)
+  input-date-range(ref="range", v-model:start="from", v-model:end="to",
+                   v-model:start-time="fromTime", v-model:end-time="toTime", :allow-time="allowTime", clearable-start)
   p.small.text-muted.mt-2.mb-0 {{ $t('buckets.exportRangeHelp') }}
-  b-form-group.mt-3.mb-0(v-if="bucketId", :label="$t('buckets.exportFormat')")
+  b-form-group.form-group.mt-3.mb-0(v-if="bucketId", :label="$t('buckets.exportFormat')")
     b-form-radio-group.export-format(v-model="format", :options="formats")
-  b-alert.mt-3.mb-0(v-if="invalid", variant="warning", show)
+  b-alert.mt-3.mb-0(v-if="invalid", variant="warning", :model-value="true")
     | {{ $t('ui.timeInterval.invalidRange') }}
-  b-alert.mt-3.mb-0(v-if="unresolvable", variant="warning", show)
+  b-alert.mt-3.mb-0(v-if="unresolvable", variant="warning", :model-value="true")
     | {{ $t('ui.timeInterval.unresolvableTime') }}
-  b-alert.mt-3.mb-0(v-if="timeWithoutDate", variant="warning", show)
+  b-alert.mt-3.mb-0(v-if="timeWithoutDate", variant="warning", :model-value="true")
     | {{ $t('buckets.exportTimeNeedsDate') }}
 </template>
 
@@ -35,6 +35,7 @@ export default {
     initialFromTime: { type: String, default: '' },
     initialToTime: { type: String, default: '' },
   },
+  emits: ['close', 'export'],
   data() {
     return { from: '', to: '', fromTime: '', toTime: '', format: 'json' };
   },

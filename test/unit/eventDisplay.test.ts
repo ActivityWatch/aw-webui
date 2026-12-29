@@ -36,12 +36,12 @@ test('does not interpret an unrelated event field as idle status', () => {
 test('uses translated status labels and English fallback without changing selected locale', () => {
   setAppLocale('de');
   expect(getEventDisplayTitle({ type: 'afkstatus' }, event('afk'))).toBe('Inactive');
-  expect(i18n.locale).toBe('de');
-  const original = i18n.getLocaleMessage('de');
+  expect(i18n.global.locale.value).toBe('de');
+  const original = i18n.global.getLocaleMessage('de');
   try {
-    i18n.mergeLocaleMessage('de', { common: { inactive: 'Inaktiv' } });
+    i18n.global.mergeLocaleMessage('de', { common: { inactive: 'Inaktiv' } });
     expect(getEventDisplayTitle({ type: 'afkstatus' }, event('afk'))).toBe('Inaktiv');
   } finally {
-    i18n.setLocaleMessage('de', original);
+    i18n.global.setLocaleMessage('de', original);
   }
 });

@@ -1,7 +1,7 @@
-import Vue from 'vue';
+import { defineComponent } from 'vue';
 
 // Date bounds must advance even when a view stays mounted overnight.
-export default Vue.extend({
+export default defineComponent({
   data() {
     return {
       dateClock: Date.now(),
@@ -15,7 +15,7 @@ export default Vue.extend({
     window.addEventListener('focus', this.refreshDateClock);
     document.addEventListener('focusin', this.refreshDateClock);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     if (this.dateClockTimer !== null) clearInterval(this.dateClockTimer);
     document.removeEventListener('visibilitychange', this.refreshDateClock);
     window.removeEventListener('focus', this.refreshDateClock);

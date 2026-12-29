@@ -1,0 +1,185 @@
+// Bootstrap 5, with the colors and proportions ActivityWatch had with Bootstrap 4.
+$primary: #007bff;
+$success: #28a745;
+$info: #17a2b8;
+$dark: #343a40;
+$code-color: #e83e8c;
+// White text on the colors above, as before (the default asks for 4.5).
+$min-contrast-ratio: 3;
+$color-contrast-dark: #212529;
+$btn-hover-bg-shade-amount: 18%;
+
+$body-color: #3c4257; // $textColor in globals.scss
+$body-emphasis-color: #212529;
+$body-secondary-color: #6c757d;
+$hr-color: #000;
+$hr-opacity: 0.1;
+
+$border-radius: 0.25rem;
+$border-radius-sm: 0.2rem;
+$border-radius-lg: 0.3rem;
+
+// Links are underlined on hover only.
+$link-decoration: none;
+$link-hover-decoration: underline;
+$link-hover-color: #0056b3;
+
+// Headings have the same size on phones as on larger screens.
+$enable-rfs: false;
+
+$grid-gutter-width: 30px;
+
+// Tables show the page behind them.
+$table-bg: transparent;
+$table-cell-padding-y: 0.75rem;
+$table-cell-padding-x: 0.75rem;
+$table-cell-padding-y-sm: 0.3rem;
+$table-cell-padding-x-sm: 0.3rem;
+
+$card-spacer-y: 1.25rem;
+$card-spacer-x: 1.25rem;
+$card-cap-padding-y: 0.75rem;
+
+$list-group-color: inherit;
+$list-group-item-padding-y: 0.75rem;
+$list-group-item-padding-x: 1.25rem;
+
+// Jumps on a page stay jumps, as before.
+$enable-smooth-scroll: false;
+$dropdown-color: #212529;
+$dropdown-link-color: #212529;
+$dropdown-item-padding-x: 1.5rem;
+$btn-close-width: 0.75em;
+
+$navbar-light-toggler-border-color: rgba(0, 0, 0, 0.1);
+
+$badge-font-size: 75%;
+$badge-padding-y: 0.25em;
+$badge-padding-x: 0.4em;
+
+$input-color: #495057;
+$input-border-color: #ced4da;
+$input-group-addon-bg: #e9ecef;
+// Visible on white, also when unchecked.
+$form-check-input-border: 1px solid #adb5bd;
+$form-check-label-disabled-opacity: 0.8;
+// Two small arrows, up and down.
+$form-select-indicator: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><path fill='#343a40' d='M2 0L0 2h4zm0 5L0 3h4z'/></svg>");
+$form-select-bg-size: 8px 10px;
+$form-select-indicator-padding: 1.75rem;
+
+$alert-padding-y: 0.75rem;
+$alert-padding-x: 1.25rem;
+$success-text-emphasis: #155724;
+$success-bg-subtle: #d4edda;
+$success-border-subtle: #c3e6cb;
+$info-text-emphasis: #0c5460;
+$info-bg-subtle: #d1ecf1;
+$info-border-subtle: #bee5eb;
+$warning-text-emphasis: #856404;
+$warning-bg-subtle: #fff3cd;
+$warning-border-subtle: #ffeeba;
+$danger-text-emphasis: #721c24;
+$danger-bg-subtle: #f8d7da;
+$danger-border-subtle: #f5c6cb;
+
+// The dark theme (data-bs-theme="dark"). static/dark.css adds what is not Bootstrap's.
+$body-color-dark: #e9ebf0;
+$body-bg-dark: #1a1d24;
+$body-emphasis-color-dark: #fff;
+$body-secondary-color-dark: #adb5bd;
+$body-secondary-bg-dark: #282c32;
+$body-tertiary-bg-dark: #21252c;
+$border-color-dark: #3d444d;
+$link-color-dark: #66b0ff;
+$link-hover-color-dark: #99caff;
+$code-color-dark: #f783b6;
+$form-select-indicator-dark: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><path fill='#dee2e6' d='M2 0L0 2h4zm0 5L0 3h4z'/></svg>");
+$success-text-emphasis-dark: hsl(135, 70%, 90%);
+$success-bg-subtle-dark: hsl(135, 60%, 23%);
+$success-border-subtle-dark: hsl(135, 60%, 30%);
+$info-text-emphasis-dark: hsl(190, 70%, 90%);
+$info-bg-subtle-dark: hsl(190, 60%, 25%);
+$info-border-subtle-dark: hsl(190, 60%, 32%);
+$warning-text-emphasis-dark: hsl(45, 70%, 90%);
+$warning-bg-subtle-dark: hsl(45, 60%, 25%);
+$warning-border-subtle-dark: hsl(45, 60%, 32%);
+$danger-text-emphasis-dark: hsl(355, 70%, 90%);
+$danger-bg-subtle-dark: hsl(355, 60%, 30%);
+$danger-border-subtle-dark: hsl(355, 60%, 38%);
+
+@import 'bootstrap/scss/bootstrap';
+
+// Bootstrap 5 dropped .form-group and .form-inline, which the forms are laid out with.
+.form-group {
+  margin-bottom: 1rem;
+}
+
+.form-inline {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+
+  .form-group {
+    margin-bottom: 0;
+  }
+}
+
+// Beside its label where there is room.
+.form-select {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+// Columns are what buttons in a corner of them are placed against.
+.row > * {
+  position: relative;
+}
+
+label {
+  margin-bottom: 0.5rem;
+}
+
+.form-check-label,
+.btn {
+  margin-bottom: 0;
+}
+
+// Sortable column heads: two arrows, the active one stronger, instead of an icon
+// that moves the label.
+@function sort-arrows($up, $down) {
+  @return url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='101' height='101' preserveAspectRatio='none'><path opacity='#{$up}' d='m51 1 25 23 24 22H1l25-22z'/><path opacity='#{$down}' d='m51 101 25-23 24-22H1l25 22z'/></svg>");
+}
+
+.b-table-sortable-column {
+  padding-inline-end: calc(0.75rem + 0.65em) !important;
+  background-repeat: no-repeat;
+  background-position: right 0.375rem center;
+  background-size: 0.65em 1em;
+  cursor: pointer;
+
+  > svg {
+    display: none;
+  }
+
+  [dir='rtl'] & {
+    background-position-x: 0.375rem;
+  }
+
+  &[aria-sort='none'] {
+    background-image: sort-arrows(0.3, 0.3);
+  }
+
+  &[aria-sort='ascending'] {
+    background-image: sort-arrows(1, 0.3);
+  }
+
+  &[aria-sort='descending'] {
+    background-image: sort-arrows(0.3, 1);
+  }
+}
+
+// The gap Bootstrap 4 left between a button and its menu.
+.dropdown-menu {
+  margin-top: 0.125rem;
+}

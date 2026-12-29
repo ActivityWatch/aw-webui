@@ -1,5 +1,6 @@
-import { createLocalVue, mount, shallowMount } from '@vue/test-utils';
-import BootstrapVue from 'bootstrap-vue';
+import { mount, shallowMount } from '@vue/test-utils';
+import { createBootstrap } from 'bootstrap-vue-next';
+import bootstrapComponents from '~/plugins/bootstrap';
 
 import ApiTokenPrompt from '~/components/ApiTokenPrompt.vue';
 import {
@@ -10,7 +11,7 @@ import {
 } from '~/util/apiTokenPrompt';
 
 function mountPrompt() {
-  return shallowMount(ApiTokenPrompt, { mocks: { $t: (key: string) => key } } as never);
+  return shallowMount(ApiTokenPrompt, { global: { mocks: { $t: (key: string) => key } } } as never);
 }
 
 describe('ApiTokenPrompt', () => {
@@ -18,7 +19,7 @@ describe('ApiTokenPrompt', () => {
 
   test('Esc and the close button dismiss the prompt like Cancel', async () => {
     const vm = mountPrompt().vm as unknown as { onHide(e: { trigger: string }): void };
-    for (const trigger of ['esc', 'headerclose']) {
+    for (const trigger of ['esc', 'close']) {
       const prompt401 = requestApiToken(false);
       vm.onHide({ trigger });
       await expect(prompt401).resolves.toBeNull();
@@ -26,14 +27,14 @@ describe('ApiTokenPrompt', () => {
   });
 
   test('a prop-driven hide does not cancel a prompt re-opened after a wrong key', async () => {
-    const vm = mountPrompt().vm as unknown as { onHide(e: { trigger: null }): void };
+    const vm = mountPrompt().vm as unknown as { onHide(e: { trigger: string }): void };
     const first = requestApiToken(false);
     submitApiToken('wrong-key');
     await expect(first).resolves.toBe('wrong-key');
 
     // The retry fails and re-opens the prompt before the old hide event arrives.
     const second = requestApiToken(true);
-    vm.onHide({ trigger: null });
+    vm.onHide({ trigger: '' });
 
     expect(apiTokenPromptState.visible).toBe(true);
     expect(apiTokenPromptState.rejected).toBe(true);
@@ -42,14 +43,17 @@ describe('ApiTokenPrompt', () => {
   });
 
   test('a wrong key re-opens the real modal with the rejected message', async () => {
-    const localVue = createLocalVue();
-    localVue.use(BootstrapVue);
+    // jsdom has no layout: without this the modal's focus trap finds nothing to focus.
+    const clientRects = jest
+      .spyOn(Element.prototype, 'getClientRects')
+      .mockReturnValue([{}] as unknown as DOMRectList);
     const wrapper = mount(ApiTokenPrompt, {
-      localVue,
       attachTo: document.body,
-      // The modal shows itself from its transition hooks, which a stub never runs.
-      stubs: { transition: false },
-      mocks: { $t: (key: string) => key },
+      global: {
+        plugins: [createBootstrap(), bootstrapComponents],
+        mocks: { $t: (key: string) => key },
+        stubs: { transition: false },
+      },
     } as never);
     // Let the modal's show/hide transitions and portal run.
     const settle = async () => {
@@ -98,7 +102,8 @@ describe('ApiTokenPrompt', () => {
       await settle();
       expect(shown()).toBe(false);
     } finally {
-      wrapper.destroy();
+      wrapper.unmount();
+      clientRects.mockRestore();
     }
   });
 });
