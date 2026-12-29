@@ -44,6 +44,16 @@ export default {
     reddit: 'Reddit',
     donate: '贊助',
   },
+  apiToken: {
+    title: '需要 API 金鑰',
+    help: '此 ActivityWatch 伺服器需要 API 金鑰。請輸入伺服器設定檔中 [auth] 區段的 api_key。',
+    label: 'API 金鑰',
+    rejected: '伺服器拒絕了這組金鑰。請確認後再試一次。',
+    storageNote: '金鑰只會保留在目前的瀏覽器分頁中。',
+    connect: '連線',
+    cancelled: '未提供 API 金鑰，無法載入儀表板。',
+    enterKey: '輸入 API 金鑰',
+  },
   common: {
     retry: '重試',
     loading: '載入中…',
@@ -263,6 +273,17 @@ export default {
     notifications: {
       title: '通知',
       help: '設定 Android 與桌面版共用的 aw-notify 提醒門檻。',
+      desktopOptions: '桌面通知',
+      desktopOptionsHelp: '這些選項用於設定桌面版的 aw-notify 模組。',
+      hourly_checkins: '每小時提醒',
+      new_day_greetings: '每日問候',
+      server_monitoring: '伺服器狀態通知',
+      productivity_score: '生產力分數',
+      httpPort: '模組通知用的 HTTP 連接埠',
+      httpPortHelp:
+        '輸入 0 可停用本機 HTTP 通知伺服器，或指定 1 到 65535 之間的連接埠（例如 5667）。',
+      httpPortInvalid: '請輸入 0 到 65535 之間的整數。',
+      restartHelp: '儲存這些桌面選項的變更後，請重新啟動 aw-notify。',
       activityTitle: '活動通知',
       activityHelp: '設定 Android 與桌面版的 aw-notify 提醒',
       saving: '儲存中…',
@@ -551,6 +572,7 @@ export default {
   visualizations: {
     noData: '（無資料）',
     unsupportedPeriod: '此功能不支援目前選擇的時間區段。',
+    unknownType: '此版本的 ActivityWatch 無法辨識這種視覺化類型。',
     missingWatcher: '此功能缺少必要追蹤元件（監測器）的資料。',
     docLink: '查看說明文件',
     width: '寬度',
@@ -893,6 +915,7 @@ export default {
     alerts: {
       earlyDev: '此功能仍處於早期開發階段。',
       noHost: '目前沒有同時具備視窗與 AFK 資料桶的主機，因此提醒尚無法執行。',
+      categoryMissing: '此分類已不存在。請刪除這個目標後重新新增。',
       goalName: '目標名稱',
       category: '分類',
       current: '目前',
@@ -1015,6 +1038,7 @@ export default {
         '請輸入有限數值，或選擇「繼承上層分類分數」。小數請輸入 1.125，整數請輸入 1125，請勿使用 1,125。',
       scoreHint:
         '分數會在「{score}」視覺化中加總。若要在「{activity}」頁面顯示，請點選「{editView}」，再點選「{addVisualization}」，然後在新面板的設定選單中選擇「{score}」。點選「{save}」即可保留。',
+      nameTaken: '同一個上層分類下已有同名的分類。',
       descendantTaken: '子分類將被移至 {path}，但該分類已存在。請先重新命名或移動該分類。',
       remove: '移除分類',
       removeWithSubcategories: '移除「{name}」及其子分類？ | 移除「{name}」及其 {count} 個子分類？',
@@ -1094,6 +1118,10 @@ export default {
       id: 'ID',
     },
     userPoll: {
+      askQuestion: '您覺得 ActivityWatch 用起來如何？',
+      workingWell: '很好用',
+      couldBeBetter: '還有改善空間',
+      forum: '論壇',
       dontShowAgain: '不再顯示',
       positiveIntro: '很高興聽到您喜歡 ActivityWatch，但我們還能做得更好！',
       supportLink: '贊助 ActivityWatch',
