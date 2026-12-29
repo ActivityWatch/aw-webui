@@ -416,7 +416,7 @@ export default {
     },
     title: 'Aktivitet',
     browserAllowlistMiss:
-      'Inget matchande webbläsarfönster för den här perioden. Om du surfade i en Chromium-/Firefox-fork kanske dess appnamn inte känns igen ännu.',
+      'Inget webbläsarfönster hittades för den här perioden. Använder du en mindre vanlig webbläsare? Öppna inställningarna för dess ActivityWatch-tillägg, välj ”Other...” under ”Browser” och skriv webbläsarens namn med små bokstäver, till exempel waterfox. Sidorna räknas från och med då.',
     for: 'för',
     host: 'Värd:',
     devices: 'Enheter:',
