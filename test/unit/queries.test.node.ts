@@ -1240,6 +1240,9 @@ describe('desktop browser AFK filtering', () => {
   });
 });
 
+// Any union of the raw stopwatch list into events, flooded or not.
+const RAW_STOPWATCH_UNION = /events = union_no_overlap\((flood\()?stopwatch_events\b/;
+
 describe('exclude_categories', () => {
   const categories: any[] = [[['Work'], { type: 'regex', regex: 'vim' }]];
   const desktop: DesktopQueryParams = {
@@ -1312,10 +1315,10 @@ describe('exclude_categories', () => {
         'stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", [["Uncategorized"]]);'
       );
       expect(stopwatchHide).toBeGreaterThan(-1);
-      expect(q.indexOf('events = union_no_overlap(stopwatch_shown, events);')).toBeGreaterThan(
-        stopwatchHide
-      );
-      expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+      expect(
+        q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
+      ).toBeGreaterThan(stopwatchHide);
+      expect(q).not.toMatch(RAW_STOPWATCH_UNION);
       // Only stopwatch sessions are hidden per host; windows still reserve
       // their priority until the shared hide runs after the host union.
       expect(q.match(/events = exclude_keyvals\(events, "\$category"/g)).toHaveLength(1);
@@ -1481,7 +1484,9 @@ describe('exclude_categories', () => {
         'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
       );
       expect(clip).toBeGreaterThan(-1);
-      expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
+      expect(clip).toBeLessThan(
+        q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
+      );
     });
 
     test('clips desktop browser results to what is left when hiding', () => {
@@ -1507,7 +1512,9 @@ describe('exclude_categories', () => {
     });
     const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
     expect(clip).toBeGreaterThan(q.indexOf('events = exclude_keyvals('));
-    expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
+    expect(clip).toBeLessThan(
+      q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
+    );
   });
 
   test('hides stopwatch sessions on their own so they do not cut the window time under them', () => {
@@ -1521,14 +1528,14 @@ describe('exclude_categories', () => {
     const swHide = q.indexOf(
       `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${hide});`
     );
-    const union = q.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    const union = q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);');
     expect(windowHide).toBeGreaterThan(q.indexOf('events = categorize('));
     expect(q).toContain('stopwatch_shown = categorize(stopwatch_events,');
     expect(swHide).toBeGreaterThan(-1);
     // Union runs after both sides are hidden, never on the raw window events.
     expect(union).toBeGreaterThan(windowHide);
     expect(union).toBeGreaterThan(swHide);
-    expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(q).not.toMatch(RAW_STOPWATCH_UNION);
     expect(q).toContain(
       'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
     );
@@ -1555,7 +1562,7 @@ describe('exclude_categories', () => {
     });
     expect(q).not.toContain('filter_period_intersect(browser_events, events)');
     expect(q).not.toContain('stopwatch_shown');
-    expect(q).toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(q).toContain('events = union_no_overlap(flood(stopwatch_events, 0), events);');
   });
 
   test('appQuery passes the list to the Android path', () => {
@@ -1594,7 +1601,9 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
       bid_stopwatch: 'aw-stopwatch_testhost',
       categories: [[['Work'], { type: 'regex', regex: 'github' }]],
     });
-    const stopwatchIdx = query.indexOf('events = union_no_overlap(stopwatch_events, events);');
+    const stopwatchIdx = query.indexOf(
+      'events = union_no_overlap(flood(stopwatch_events, 0), events);'
+    );
     const mergeIdx = query.indexOf('events = merge_subwatcher_fields(');
     const categorizeIdx = query.indexOf('events = categorize(');
     const splitIdx = query.indexOf('events = split_url_events(events);');
@@ -1623,7 +1632,7 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
       'browser_events = filter_period_intersect(browser_events, events);'
     );
     const stopwatchHideIdx = query.indexOf('stopwatch_shown = exclude_keyvals(');
-    const unionIdx = query.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    const unionIdx = query.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);');
     expect(mergeIdx).toBeGreaterThan(-1);
     expect(splitIdx).toBeGreaterThan(mergeIdx);
     expect(categorizeIdx).toBeGreaterThan(splitIdx);
@@ -1631,7 +1640,7 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
     expect(clipIdx).toBeGreaterThan(hideIdx);
     expect(stopwatchHideIdx).toBeGreaterThan(clipIdx);
     expect(unionIdx).toBeGreaterThan(stopwatchHideIdx);
-    expect(query).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(query).not.toMatch(RAW_STOPWATCH_UNION);
   });
 
   test('omits browser enrichment when categorization is disabled', () => {
