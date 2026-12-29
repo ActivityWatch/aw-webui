@@ -1,4 +1,4 @@
-import os from 'os';
+import buildWorkers from './scripts/build-workers.js';
 import path from 'path';
 import webpack from 'webpack';
 import CopyWebpackPlugin from 'copy-webpack-plugin';
@@ -25,13 +25,9 @@ const { values: cliArgs } = parseArgs({
 });
 const onAndroid = cliArgs.os === 'android';
 
-// vue-cli sizes thread-loader from os.cpus() (every host core), which ignores a
-// cgroup CPU quota. availableParallelism() honours it, so a CPU-limited
-// container or agent slot gets as many workers as it has CPU to run them.
-const buildWorkers = os.availableParallelism() - 1;
-
 export default {
-  parallel: buildWorkers > 0 ? buildWorkers : false,
+  // CPU affinity alone can exceed the cgroup quota on shared build hosts.
+  parallel: buildWorkers(),
   pages: {
     index: {
       entry: './src/main.ts',
