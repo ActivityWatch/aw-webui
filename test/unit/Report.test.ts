@@ -25,6 +25,15 @@ function mountReport() {
     stubs: {
       icon: true,
       'aw-timeline-barchart': TimelineBarChart,
+      'vis-timeline': {
+        name: 'VisTimelineStub',
+        props: ['events', 'queriedInterval'],
+        render: h => h('div'),
+      },
+      'aw-select-categories-or-pattern': {
+        name: 'SelectCategoriesOrPattern',
+        render: h => h('div'),
+      },
       'aw-selectable-eventview': { props: ['events'], render: h => h('div') },
     },
   });
@@ -97,6 +106,27 @@ test.each([false, true])(
     wrapper.destroy();
   }
 );
+
+test('existing categories compete with unselected rules, a custom regex does not', async () => {
+  const work = [['Work'], { type: 'regex', regex: 'Acme' }];
+  const im = [['Comms', 'IM'], { type: 'regex', regex: 'Slack' }];
+  useCategoryStore().classes = [work, im].map(([name, rule]) => ({ name, rule })) as any;
+  const { wrapper, vm } = mountReport();
+  vm.filterCategories = [work];
+  await vm.generate();
+  const existing = query.mock.calls[0][1].join('');
+  expect(existing).toContain(`categorize(events, ${JSON.stringify([work, im])})`);
+  expect(existing).toContain('filter_keyvals(events, "$category", [["Work"]])');
+
+  const custom = [['searched'], { type: 'regex', regex: 'Acme' }];
+  wrapper.findComponent({ name: 'SelectCategoriesOrPattern' }).vm.$emit('update:mode', 'custom');
+  vm.filterCategories = [custom];
+  await vm.generate();
+  const searched = query.mock.calls[1][1].join('');
+  expect(searched).toContain(`categorize(events, ${JSON.stringify([custom])})`);
+  expect(searched).toContain('filter_keyvals(events, "$category", [["searched"]])');
+  wrapper.destroy();
+});
 
 function deferred() {
   let resolve: (value: any) => void;
@@ -219,5 +249,22 @@ test('an older completion does not stop the newer loading state, even when the l
   expect(vm.error).toBe('latest failure');
   expect(vm.result).toBe(result);
   expect(vm.status).toBeNull();
+  wrapper.destroy();
+});
+
+test('the timeline covers the period of the report, also when it found nothing', async () => {
+  const { wrapper, vm } = mountReport();
+  const interval = () =>
+    (wrapper.findComponent({ name: 'VisTimelineStub' }).props() as any).queriedInterval?.map(time =>
+      time.format('YYYY-MM-DD')
+    );
+  await vm.generate();
+  expect(interval()).toEqual(['2026-10-01', '2026-10-02']);
+
+  query.mockResolvedValue([[]]);
+  vm.queryOptions = { ...vm.queryOptions, start: '2020-01-01', stop: '2020-01-03' };
+  await vm.generate();
+  expect(vm.events).toEqual([]);
+  expect(interval()).toEqual(['2020-01-01', '2020-01-03']);
   wrapper.destroy();
 });

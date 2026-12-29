@@ -26,6 +26,8 @@ export default {
     syncSettings: '同期設定',
     apiAuthentication: 'API 認証',
     openInBrowser: 'ブラウザで開く',
+    pauseLogging: 'ウェブとメディアの記録を一時停止',
+    resumeLogging: 'ウェブとメディアの記録を再開',
     app: 'アプリ',
   },
   footer: {
@@ -113,6 +115,10 @@ export default {
       groupGranularity: '短いイベントをまとめる（秒）',
       groupGranularityHelp:
         '連続する短いイベントをこの長さのグループにまとめます。0にすると無効になります。タイムラインの時間フィルターは独立して動作し、グループ化する前にイベントを除外します。',
+      timeFormat: '時刻の形式',
+      timeFormat24h: '24時間制 (13:00)',
+      timeFormat12h: '12時間制 (1:00 PM)',
+      timeFormatHelp: 'タイムラインの時間軸とイベントのツールチップでの時刻の表示方法です。',
     },
     landingPage: {
       title: '起動時のページ',
@@ -157,6 +163,7 @@ export default {
       help1: 'この正規表現に一致するアプリやタイトルは、AFK として扱われません。',
       help2:
         '会議やコントローラーを使うゲームなど、入力がなくてもアクティブな時間として扱いたい場合に使用できます。空の文字列を指定すると無効になります。',
+      caseSensitive: '大文字と小文字は区別されます。zoom は Zoom に一致しません。',
       example: '式の例:',
       invalid: '無効なパターン',
       tooBroad: 'パターンが広すぎます',
@@ -268,14 +275,18 @@ export default {
       loadFailed: '設定の読み込みに失敗しました: {error}',
       saveFailed: '設定の保存に失敗しました: {error}',
       thresholdsInvalid: 'しきい値は、正の整数の分数をカンマ区切りで指定してください。',
+      livenessRunning: 'aw-notify は実行中です。',
+      livenessStopped:
+        'aw-notify から過去 30 秒間応答がありません。通知が有効な間は ActivityWatch と一緒に起動します。停止したままの場合は ActivityWatch を再起動してください。',
+      livenessNever:
+        'aw-notify はまだこのサーバーに応答していません。ActivityWatch を再起動するか、トレイメニューで Enable notifications をオンにしてください。',
     },
     privacyFilters: {
       title: 'プライバシーフィルター',
       discard: '破棄',
       save: '保存',
       help: '機密性の高いイベントデータを、保存前に削除または伏せ字にする正規表現ベースのルールです。',
-      settingHelp: 'ルールはサーバー設定',
-      serverHelp: 'に保存され、aw-server-rust で使用されます。',
+      settingHelp: 'ルールはサーバー設定 {setting} に保存されます。',
       disabledHelp: 'この機能を無効にするには、エディターを空にするか [] を保存してください。',
       unsavedChanges: '未保存の変更があります。',
       ruleHelp: '各ルールには次が必要です:',
@@ -360,10 +371,9 @@ export default {
     importing: 'インポート中...',
     importSuccess: 'インポートが完了しました！',
     importFailedGeneric: 'インポートに失敗しました。詳細は aw-server のログを確認してください',
-    importHelpNew:
-      '1つまたは複数のバケットからエクスポートした JSON ファイルを指定してください。同じ ID のバケットがすでに存在する場合、インポートは失敗します。',
+    importHelpNew: '1つまたは複数のバケットからエクスポートした JSON ファイルを指定してください。',
     exportHelp:
-      'このサーバー上のすべてのバケットを1つの JSON ファイルとしてダウンロードします。バックアップにご利用ください。',
+      'このサーバー上のすべてのバケットを1つの JSON ファイルとしてダウンロードします。バックアップにご利用ください。カテゴリと設定は含まれません。カテゴリは「設定」>「カテゴリ分け」からエクスポートしてください。',
     currentDevice: '（現在のデバイス）',
     lastUpdated: '最終更新：',
     firstSeen: '初回検出：',
@@ -382,6 +392,14 @@ export default {
     exportBuckets: 'バケットをエクスポート',
     exportAllJson: 'すべてのバケットを JSON でエクスポート',
     exporting: 'エクスポート中...',
+    exportBucket: 'エクスポート…',
+    exportAll: 'すべてのバケットをエクスポート…',
+    exportBucketTitle: '{bucket} をエクスポート',
+    exportAllTitle: 'すべてのバケットをエクスポート',
+    exportFormat: '形式',
+    exportRangeHelp:
+      '時刻にはローカルのタイムゾーンを使用します。空欄の側には制限がかかりません。両方を空欄にすると、すべてをエクスポートします。',
+    exportTimeNeedsDate: '時刻に対応する日付を選ぶか、時刻を消去してください。',
     tools: 'ツール',
     deleteFailed: '削除に失敗しました。一部のバケットが削除されていない可能性があります。',
     exportFailed: 'エクスポートに失敗しました：{error}',
@@ -424,6 +442,12 @@ export default {
     includeStopwatch: '手動で記録したイベント（ストップウォッチ）を含める',
     newView: '新しいビュー',
     loadDemo: 'デモデータを読み込む',
+    colorPeriodCategories: 'バーをカテゴリごとに色分け',
+    periodCategoryHint:
+      'バーの高さはデバイスのアクティブ時間のままです。灰色は未分類または利用できない部分を示します。アクティブ時間を超えるカテゴリの合計は収まるよう縮小されます。',
+    periodCategoryNormalized: 'カテゴリの割合をデバイスのアクティブ時間に合わせて縮小しました',
+    periodCategoryError:
+      'カテゴリの色を読み込めませんでした。オプションを一度オフにしてからオンにすると再試行します。',
     periodDay: '日',
     periodWeek: '週',
     periodMonth: '月',
@@ -523,6 +547,11 @@ export default {
     unsupportedPeriod: 'この機能は現在の期間には対応していません。',
     missingWatcher: 'この機能に必要なウォッチャーのデータがありません。',
     docLink: 'ドキュメント',
+    width: '幅',
+    widthAuto: '自動',
+    widthFull: '全幅',
+    widthHalf: '半分の幅',
+    widthThird: '3分の1',
     allCategories: 'すべて',
     topApps: '上位アプリケーション',
     topTitles: '上位ウィンドウタイトル',
@@ -553,6 +582,8 @@ export default {
     scrollHint: 'スクロールでズーム、スワイプまたは横スクロールでパン、矢印キーで移動',
     loading: '読み込み中...',
     categorizedRow: '分類済み',
+    loadError: 'この範囲のイベントを読み込めませんでした。',
+    retry: '再試行',
   },
   stopwatch: {
     title: 'ストップウォッチ',
@@ -960,7 +991,11 @@ export default {
       rule: 'ルール',
       type: '種類',
       pattern: 'パターン',
+      addPattern: 'パターンを追加',
+      removePattern: 'パターン {number} を削除',
       caseInsensitive: '大文字と小文字を区別しない',
+      byField: 'フィールドごとにパターンを指定し、すべてに一致',
+      byFieldHelp: '例: app が「mstsc」で title が「office」。空欄のフィールドは確認しません。',
       matchFields: '一致対象のフィールド',
       matchFieldsHelp: '空欄にすると、すべての文字列フィールドに一致します (既定)。',
       color: '色',
@@ -970,9 +1005,13 @@ export default {
       score: 'スコア',
       invalidScore:
         '有限の数値を入力するか、「親のスコアを継承」を選んでください。 1,125 の代わりに、小数なら 1.125、整数なら 1125 と入力してください。',
+      scoreHint:
+        'スコアは「{score}」ビジュアライゼーションで集計されます。「{activity}」ページに表示するには、「{editView}」、「{addVisualization}」の順にクリックし、新しいパネルの設定メニューから「{score}」を選んでください。最後に「{save}」をクリックすると、変更が保存されます。',
       descendantTaken:
         'サブカテゴリの移動先 {path} は既に存在します。先にそのカテゴリの名前を変更するか移動してください。',
       remove: 'カテゴリを削除',
+      removeWithSubcategories:
+        '「{name}」を削除しますか?「{name}」の下のサブカテゴリ {count} 件も削除されます。',
       noRule: 'ルールなし',
       none: 'なし',
       regularExpression: '正規表現',
@@ -1031,6 +1070,7 @@ export default {
       none: 'なし',
       groupByCategory: 'カテゴリでグループ化',
       groupByBucketType: 'バケットの種類でグループ化',
+      showCategorizedRow: '「分類済み」行を表示',
       groupedEvents: '{count}件のイベント · {duration}',
       collapseGroups: 'グループを折りたたむ',
       groupBreakdown: 'アクティビティの内訳',
@@ -1044,13 +1084,9 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'こんにちは！ ActivityWatch をしばらくご利用いただいています。友人や同僚にどのくらいおすすめしたいと思いますか？ 1～10 の10段階でお答えください (10が最もおすすめしたい)',
       dontShowAgain: '今後表示しない',
-      submit: '送信',
       positiveIntro: 'ActivityWatch をお楽しみいただけてうれしく思います。さらに良くしていきます！',
-      positiveHelp: '次のような方法でご協力いただけると助かります:',
-      support: '支援する:',
+      supportLink: 'ActivityWatch を支援する',
       tellFriends: '友人や同僚に伝える',
       social: 'SNSで紹介する。公式アカウントはこちら:',
       rate: '評価する:',
@@ -1060,7 +1096,6 @@ export default {
         'ActivityWatch をお気に召さなかったとのこと、申し訳ありません。改善に努めますので、次のような方法でご協力いただけるとありがたく思います:',
       feedback: '記入する:',
       vote: '新機能に投票する:',
-      feedbackPrefix: '記入する:',
       feedbackForm: 'フィードバックフォーム',
     },
   },

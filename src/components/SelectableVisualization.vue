@@ -2,13 +2,20 @@
 div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !settingsStore.hideUnsupportedVisualizations")
   h5
     icon.handle(name="bars" v-if="editable" style="opacity: 0.6; cursor: grab;")
-    | {{ visualizations[type].title }}
+    | {{ is_known_type ? visualizations[type].title : type }}
   div(v-if="editable").vis-style-dropdown-btn
     b-dropdown.mr-1(size="sm" variant="outline-secondary" right)
       template(v-slot:button-content="")
         icon(name="cog")
       b-dropdown-item(v-for="t in types" :key="t" variant="outline-secondary" @click="$emit('onTypeChange', id, t)")
         | {{ visualizations[t].title }} #[span.small.text-warning(v-if="!visualizations[t].available") {{ $t('visualizations.noData') }}]
+    //- The clock draws at a fixed size, so it is always full width.
+    b-dropdown.mr-1(v-if="type != 'sunburst_clock'" size="sm" variant="outline-secondary" right :title="$t('visualizations.width')")
+      template(v-slot:button-content="")
+        icon(name="arrows-alt-h")
+      b-dropdown-header {{ $t('visualizations.width') }}
+      b-dropdown-item(v-for="w in widths" :key="String(w.value)" :active="w.value === activeWidth" @click="$emit('onWidthChange', id, w.value)")
+        | {{ $t(w.label) }}
     b-button.p-0(size="sm", variant="outline-danger" @click="$emit('onRemove', id)")
       icon(name="times")
 
@@ -16,7 +23,11 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     b-alert.small.px-2.py-1(show variant="warning")
       | {{ $t('visualizations.unsupportedPeriod') }}
 
-  div(v-if="activityStore.buckets.loaded")
+  div(v-if="!is_known_type")
+    b-alert.small.px-2.py-1(show variant="warning")
+      | {{ $t('visualizations.unknownType') }}
+
+  div(v-else-if="activityStore.buckets.loaded")
     // Check data prerequisites
     div(v-if="!has_prerequisites")
       b-alert.small.px-2.py-1(show variant="warning")
@@ -77,12 +88,12 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
       aw-summary(:fields="activityStore.category.top",
                  :namefunc="e => categoryPathLabel(e.data['$category'])",
                  :colorfunc="e => e.data['$category']",
-                 :linkfunc="e => '#' + $route.path + '?category=' + encodeURIComponent(e.data['$category'].join('>'))",
+                 :linkfunc="e => categoryLink(e.data['$category'])",
                  with_limit)
     div(v-if="type == 'category_tree'")
       aw-categorytree(:events="activityStore.category.top")
     div(v-if="type == 'category_sunburst'")
-      aw-sunburst-categories(:data="top_categories_hierarchy", style="height: 20em")
+      aw-sunburst-categories(:data="top_categories_hierarchy", :style="{ height: sunburstHeight }")
     div(v-if="type == 'timeline_barchart'")
       aw-timeline-barchart(:datasets="datasets", :timeperiod_start="activityStore.query_options.timeperiod.start", :timeperiod_length="activityStore.query_options.timeperiod.length", :timeperiod_offset="activityStore.query_options.timeperiod.offset", :clamp_hourly="true", style="height: 100")
     div(v-if="type == 'sunburst_clock' && isSingleDay")
@@ -122,6 +133,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
 
 <script lang="ts">
 import _ from 'lodash';
+import 'vue-awesome/icons/arrows-alt-h';
 import 'vue-awesome/icons/cog';
 import 'vue-awesome/icons/times';
 import 'vue-awesome/icons/bars';
@@ -139,6 +151,7 @@ import { useSettingsStore } from '~/stores/settings';
 import { isBrowserAllowlistMiss } from '~/util/browserAllowlist';
 import { isExactTimeperiod, timeperiodEnd } from '~/util/timeperiod';
 import { categoryPathLabel } from '~/util/categoryLabels';
+import { pathBasename } from '~/util/paths';
 
 import moment from 'moment';
 
@@ -154,6 +167,7 @@ export default {
     id: Number,
     type: String,
     props: Object,
+    width: { type: Number, default: null },
     viewId: { type: String, default: '' },
     editable: { type: Boolean, default: true },
     disabled: { type: Boolean, default: false },
@@ -185,28 +199,35 @@ export default {
         'top_stopwatches',
         'top_bucket_data',
       ],
-      // TODO: Move this function somewhere else
-      top_editor_files_namefunc: e => {
-        let f = e.data.file || '';
-        f = f.split('/');
-        f = f[f.length - 1];
-        return f;
-      },
+      top_editor_files_namefunc: e => pathBasename(e.data.file || ''),
       top_editor_files_hoverfunc: e => {
         return 'file: ' + e.data.file + '\n' + 'project: ' + e.data.project;
       },
-      // TODO: Move this function somewhere else
-      top_editor_projects_namefunc: e => {
-        let f = e.data.project || '';
-        f = f.split('/');
-        f = f[f.length - 1];
-        return f;
-      },
+      top_editor_projects_namefunc: e => pathBasename(e.data.project || ''),
       top_editor_projects_hoverfunc: e => e.data.project,
       timeline_buckets: null,
     };
   },
   computed: {
+    // Only 1|2|3 are selectable; any other stored value renders as the type
+    // default, so the menu must highlight Automatic for it too.
+    activeWidth() {
+      return [1, 2, 3].includes(this.width) ? this.width : null;
+    },
+    // The sunburst draws at the smaller of its width and height, so a wider card
+    // only helps if it also gets taller. Capped by the viewport for phones,
+    // where every card is full width.
+    sunburstHeight() {
+      return { 1: 'min(36em, 85vw)', 2: 'min(28em, 85vw)' }[this.activeWidth] || '20em';
+    },
+    widths() {
+      return [
+        { value: null, label: 'visualizations.widthAuto' },
+        { value: 1, label: 'visualizations.widthFull' },
+        { value: 2, label: 'visualizations.widthHalf' },
+        { value: 3, label: 'visualizations.widthThird' },
+      ];
+    },
     visualizations: function () {
       return {
         top_apps: {
@@ -287,8 +308,12 @@ export default {
         },
       };
     },
+    // A view saved by another version, or imported, can hold a type this one doesn't have.
+    is_known_type() {
+      return this.types.includes(this.type);
+    },
     has_prerequisites() {
-      return this.visualizations[this.type].available;
+      return this.is_known_type && this.visualizations[this.type].available;
     },
     isBrowserVis() {
       return ['top_domains', 'top_urls', 'top_browser_titles'].includes(this.type);
@@ -364,6 +389,9 @@ export default {
   },
   methods: {
     categoryPathLabel,
+    categoryLink(path: string[]) {
+      return this.$router.resolve({ path: this.$route.path, query: { categoryPath: path } }).href;
+    },
     onWatcherPropsChange(newProps) {
       if (!this.viewId || this.disabled) return;
       const mergedProps = { ...(this.props || {}), ...newProps };

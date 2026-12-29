@@ -202,8 +202,8 @@ div
       b-input-group-prepend
         b-button.px-2(:to="{ path: link_prefix + '/' + previousPeriod() + '/' + subview + '/' + currentViewId, query: $route.query }",
                  variant="outline-dark",
-                 :title="$t('activity.previousPeriod', { period: periodLength })",
-                 :aria-label="$t('activity.previousPeriod', { period: periodLength })")
+                 :title="$t('activity.previousPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })",
+                 :aria-label="$t('activity.previousPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })")
           icon(name="arrow-left")
       template(v-if="dateRange")
         input-date.activity-dateinput(
@@ -250,8 +250,8 @@ div
       b-input-group-append
         b-button.px-2(:to="{ path: link_prefix + '/' + nextPeriod() + '/' + subview + '/' + currentViewId, query: $route.query }",
                       :disabled="nextDisabled", variant="outline-dark",
-                      :title="$t('activity.nextPeriod', { period: periodLength })",
-                      :aria-label="$t('activity.nextPeriod', { period: periodLength })")
+                      :title="$t('activity.nextPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })",
+                      :aria-label="$t('activity.nextPeriod', { period: unknownUrlPeriod ? 'day' : periodLength })")
           icon(name="arrow-right")
 
     div.ml-auto
@@ -278,6 +278,11 @@ div
         | {{ $t('activity.audibleActive') }}
         icon#includeAudibleHelp(name="question-circle" style="opacity: 0.4")
         b-tooltip(target="includeAudibleHelp" v-b-tooltip.hover :title="$t('activity.filterAudibleTooltip')")
+
+      b-form-checkbox(v-model="showPeriodCategories" :disabled="!periodCategoriesAvailable" size="sm")
+        | {{ $t('activity.colorPeriodCategories') }}
+        icon#periodCategoriesHelp(name="question-circle" style="opacity: 0.4")
+        b-tooltip(target="periodCategoriesHelp" v-b-tooltip.hover :title="$t('activity.periodCategoryHint')")
 
       b-form-checkbox(v-if="devmode" v-model="include_stopwatch" size="sm")
         // WIP: https://github.com/ActivityWatch/aw-webui/pull/368
@@ -313,10 +318,12 @@ div
     span(:title="$t('activity.allTimeSlowHint')") 🐌 {{ $t('activity.allTimeSlowHint') }}
   // Neighbouring periods of a custom range aren't meaningful, and 31 of
   // them can span decades of AFK data for long ranges.
-  aw-periodusage(v-else-if="periodLength !== 'range' && periodLength !== 'interval'", :periodusage_arr="periodusage", @update="setUsagePeriod")
+  div(v-else-if="periodLength !== 'range' && periodLength !== 'interval'")
+    aw-periodusage(:periodusage_arr="periodusage", :category_history="activityStore.periodCategoryHistory", :show_categories="showPeriodCategories && periodCategoriesAvailable", @update="setUsagePeriod")
+    span.small.text-danger(v-if="periodCategoriesAvailable && periodCategoryError", role="status")
+      | {{ $t('activity.periodCategoryError') }}
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
-  aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
 
   div.row.mt-4.activity-view-navigation
     ul.nav.nav-tabs.activity-view-tabs
@@ -554,6 +561,7 @@ import {
   periodReadable,
 } from '~/util/timeperiod';
 import _ from 'lodash';
+import { readCategoryFilter } from '~/util/categoryFilter';
 
 import 'vue-awesome/icons/arrow-left';
 import 'vue-awesome/icons/arrow-right';
@@ -577,6 +585,7 @@ import { useCategoryStore } from '~/stores/categories';
 import { useActivityStore, QueryOptions } from '~/stores/activity';
 import { useViewsStore } from '~/stores/views';
 import { useBucketsStore } from '~/stores/buckets';
+import { useNoticesStore } from '~/stores/notices';
 import {
   ALL_DEVICES,
   HostSelection,
@@ -601,11 +610,16 @@ import {
   activityDiagnostic as diagnoseActivity,
 } from '~/util/activityDiagnostics';
 
+// Category colors query every neighbouring bar in daily chunks: 31 bars x 7
+// days is ~217 requests on Week, but ~930 on Month and ~11k on Year, which
+// never finishes in practice. Offer them only where the request count stays
+// bounded.
+const PERIOD_CATEGORY_LENGTHS = ['day', 'week', 'last7d'];
+
 export default {
   name: 'Activity',
   components: {
     'input-date': InputDate,
-    'aw-uncategorized-notification': () => import('~/components/UncategorizedNotification.vue'),
     'aw-watcher-liveness-banner': () => import('~/components/WatcherLivenessBanner.vue'),
   },
   props: {
@@ -645,10 +659,17 @@ export default {
       // Bumped only when the reporting day really changes (see syncDayClock), so
       // computeds that read it are invalidated at the day boundary and nowhere else.
       dayClock: 0,
+      // The notice above the tabs as of the last finished query, and the device
+      // and period it was for. A refresh of the same period keeps it on screen
+      // until the new result is in, so the tabs don't move while loading.
+      settledDiagnostic: null as { key: string; value: ActivityDiagnostic | null } | null,
       // Force flag handed from a refresh() that deferred to the timeperiod watcher.
       deferredRolloverForce: false,
+      // Retained across the earliest-date lookup until the next Activity load.
+      deferredAllTimeForce: false,
       navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
+      periodCategoryError: false,
       multideviceNoteDismissed: isMultideviceNoteDismissed(),
       showDeviceBreakdown: false,
       // First day with data for the host, used by All time
@@ -676,6 +697,11 @@ export default {
     };
   },
   computed: {
+    periodCategoriesAvailable(): boolean {
+      return (
+        PERIOD_CATEGORY_LENGTHS.includes(this.periodLength) && this.activityStore.category.available
+      );
+    },
     hostPriorityKey(): string {
       // Settings reloads replace the array even when its contents are identical.
       return JSON.stringify(this.settingsStore.multideviceHostOrder);
@@ -705,20 +731,28 @@ export default {
     // getter and setter for filter_category, getting and setting $route.query
     filter_category: {
       get() {
-        if (!this.$route.query.category) return null;
-        return this.$route.query.category.split('>');
+        return readCategoryFilter(this.$route.query);
       },
       set(value) {
-        if (value == null) {
-          this.$router.push({ query: _.omit(this.$route.query, 'category') });
-        } else {
-          this.$router.push({ query: { ...this.$route.query, category: value.join('>') } });
-        }
+        const query = _.omit(this.$route.query, ['category', 'categoryPath']);
+        this.$router.push({ query: value == null ? query : { ...query, categoryPath: value } });
       },
     },
 
     // Categories hidden by default, persisted in settings (not the URL) so
     // that e.g. Uncategorized stays hidden across sessions.
+    // Remembered in the settings, like the hidden categories below.
+    showPeriodCategories: {
+      get(): boolean {
+        return this.settingsStore.activityPeriodCategories === true;
+      },
+      set(value: boolean) {
+        this.settingsStore
+          .update({ activityPeriodCategories: value })
+          .catch(e => console.error('Failed to save the category colors choice', e));
+      },
+    },
+
     hidden_categories: {
       get(): string[][] {
         return this.settingsStore.activityHiddenCategories || [];
@@ -826,15 +860,34 @@ export default {
       if (['range', 'interval', 'all'].includes(this.periodLength) || !this.date) return false;
       return !moment(this.date, 'YYYY-MM-DD', true).isValid();
     },
-    activityDiagnostic: function (): ActivityDiagnostic | null {
+    activityQueryComplete: function (): boolean {
+      return this.activityStore.loaded && this.activityStore.window.top_apps !== null;
+    },
+    activityDiagnosticKey: function (): string {
+      return JSON.stringify([this.host, this.timeperiod]);
+    },
+    currentActivityDiagnostic: function (): ActivityDiagnostic | null {
       return diagnoseActivity({
         host: this.host,
         buckets: this.bucketsStore.buckets,
         isMultidevice: this.isMultidevice,
         isMobile: this.isMobileHost(this.host),
-        queryComplete: this.activityStore.loaded && this.activityStore.window.top_apps !== null,
+        queryComplete: this.activityQueryComplete,
         rawWindowDuration: this.activityStore.window.raw_duration,
       });
+    },
+    activityDiagnostic: function (): ActivityDiagnostic | null {
+      const settled = this.settledDiagnostic;
+      // Only while loading: a failed load must not leave the old notice up.
+      if (
+        this.refreshing &&
+        !this.activityQueryComplete &&
+        settled &&
+        settled.key === this.activityDiagnosticKey
+      ) {
+        return settled.value;
+      }
+      return this.currentActivityDiagnostic;
     },
     activityDiagnosticMessage: function (): string {
       if (!this.activityDiagnostic) return '';
@@ -986,6 +1039,9 @@ export default {
       if (!this.timeperiod || this.periodLength === 'interval') return [];
       return this.activityStore.getActiveHistoryAroundTimeperiod(this.timeperiod);
     },
+    noticePeriod() {
+      return { periodLength: this.periodLength, timeperiod: this.timeperiod };
+    },
     timeperiod: function () {
       const settingsStore = useSettingsStore();
 
@@ -1087,10 +1143,23 @@ export default {
     },
   },
   watch: {
+    // The uncategorized notice lives in the app-wide notice host, outside this view.
+    noticePeriod: {
+      handler(value) {
+        useNoticesStore().activityPeriod = value;
+      },
+      immediate: true,
+    },
+    currentActivityDiagnostic: 'settleActivityDiagnostic',
+    activityQueryComplete: 'settleActivityDiagnostic',
     hostPriorityKey() {
       // moveHost refreshes after save: an early refresh aborts the shared
       // client's in-flight settings request, losing persistence on reload.
       if (this.isMultidevice && !this.prioritySaving) this.refresh();
+    },
+    // Fires for the toggle and when the remembered choice arrives with the settings.
+    showPeriodCategories() {
+      this.loadPeriodCategories();
     },
     async needsCategoryHistory(needed) {
       // Switched to a view with the timeline barchart after a load that skipped it
@@ -1115,6 +1184,13 @@ export default {
       this.refresh();
     },
     periodLength: function () {
+      if (['range', 'interval', 'all'].includes(this.periodLength)) {
+        // All time has no timeperiod until the earliest date arrives, so
+        // refresh() can return before its finally block cancels category work.
+        // Leave the shared client alone: it may be saving settings or looking up that date.
+        this.activityStore.periodCategoryGeneration++;
+        this.periodCategoryError = false;
+      }
       this.loadEarliestDate();
     },
     viewSavePending(isPending) {
@@ -1164,12 +1240,29 @@ export default {
     window.removeEventListener('focus', this.updateNavigationClock);
     document.removeEventListener('visibilitychange', this.updateNavigationClock);
     document.removeEventListener('focusin', this.updateNavigationClock);
+    useNoticesStore().activityPeriod = null;
     this.priorityDisposed = true;
     // Cancels pending requests and resets store
     await this.activityStore.reset();
   },
 
   methods: {
+    settleActivityDiagnostic: function () {
+      if (!this.activityQueryComplete) return;
+      // After a host or period switch this watcher runs before the new load
+      // starts, while the store still holds the previous query's result. Saving
+      // that under the new key would show the old device's notice on the new one.
+      const loaded = this.activityStore.query_options;
+      if (
+        !loaded ||
+        JSON.stringify([loaded.host, loaded.timeperiod]) !== this.activityDiagnosticKey
+      )
+        return;
+      this.settledDiagnostic = {
+        key: this.activityDiagnosticKey,
+        value: this.currentActivityDiagnostic,
+      };
+    },
     // Compares against the cached todayDate, which tracks startOfDay reactively,
     // so a settings change never counts as a day change. Returns true on a change.
     syncDayClock: function (): boolean {
@@ -1180,6 +1273,30 @@ export default {
     updateNavigationClock: function () {
       this.navigationNow = Date.now();
       this.syncDayClock();
+    },
+    async loadPeriodCategories() {
+      this.periodCategoryError = false;
+      if (
+        this.priorityDisposed ||
+        !this.showPeriodCategories ||
+        !PERIOD_CATEGORY_LENGTHS.includes(this.periodLength)
+      ) {
+        this.activityStore.periodCategoryGeneration++;
+        return;
+      }
+      if (!this.timeperiod || this.refreshing) return;
+      const loading = this.activityStore.ensure_period_category_history(this.timeperiod);
+      const generation = this.activityStore.periodCategoryGeneration;
+      try {
+        await loading;
+      } catch (e) {
+        if (
+          e.message !== 'canceled' &&
+          this.showPeriodCategories &&
+          generation === this.activityStore.periodCategoryGeneration
+        )
+          this.periodCategoryError = true;
+      }
     },
     secondsToDuration(seconds: number): string {
       return seconds_to_duration(seconds);
@@ -1477,6 +1594,9 @@ export default {
         return;
       }
       if (force && this.periodLength === 'all') {
+        // Set before awaiting: the timeperiod watcher can run before this
+        // refresh resumes, and must force its load without repeating the lookup.
+        this.deferredAllTimeForce = true;
         // Cancel the running All time query now rather than after the lookup
         getClient().abort();
         if (await this.loadEarliestDate(true)) {
@@ -1495,6 +1615,10 @@ export default {
       if (!this.timeperiod) {
         // All time before the earliest date is known; the timeperiod watcher refreshes later
         return;
+      }
+      if (this.deferredAllTimeForce) {
+        force = true;
+        this.deferredAllTimeForce = false;
       }
       const queryOptions: QueryOptions = {
         timeperiod: this.timeperiod,
@@ -1536,7 +1660,10 @@ export default {
       } catch (e) {
         if (e.message !== 'canceled') throw e;
       } finally {
-        if (generation === this.refreshGeneration) this.refreshing = false;
+        if (generation === this.refreshGeneration) {
+          this.refreshing = false;
+          if (this.showPeriodCategories) await this.loadPeriodCategories();
+        }
       }
     },
 

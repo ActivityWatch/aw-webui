@@ -24,3 +24,51 @@ describe('day-only clock mounting', () => {
     wrapper.destroy();
   });
 });
+
+describe('sunburst height', () => {
+  test.each([
+    [null, '20em'],
+    [1, 'min(36em, 85vw)'],
+    [2, 'min(28em, 85vw)'],
+    [3, '20em'],
+  ])('chosen width %p draws it %s high', (width, expected) => {
+    const wrapper: any = shallowMount(SelectableVisualization, {
+      propsData: { type: 'category_sunburst', editable: false, width },
+      stubs: ['b-alert', 'icon'],
+    });
+    expect(wrapper.vm.sunburstHeight).toBe(expected);
+    wrapper.destroy();
+  });
+});
+
+describe('unknown visualization type', () => {
+  const mountUnknown = (type: string, editable: boolean) =>
+    shallowMount(SelectableVisualization, {
+      propsData: { id: 3, type, editable },
+      stubs: {
+        'b-alert': { template: '<div class="alert"><slot /></div>' },
+        'b-button': { template: '<button @click="$emit(\'click\')"><slot /></button>' },
+        'b-dropdown': true,
+        'b-dropdown-header': true,
+        'b-dropdown-item': true,
+        icon: true,
+      },
+    });
+
+  test.each(['from_a_newer_version', 'constructor'])('%p shows a message', type => {
+    const store = useActivityStore();
+    store.$patch({ buckets: { loaded: true } } as any);
+    const wrapper = mountUnknown(type, false);
+    expect(wrapper.find('h5').text()).toBe(type);
+    expect(wrapper.findAll('.alert')).toHaveLength(1);
+    expect(wrapper.find('.alert').text()).toContain('does not know this visualization type');
+    wrapper.destroy();
+  });
+
+  test('can be removed while editing', async () => {
+    const wrapper = mountUnknown('from_a_newer_version', true);
+    await wrapper.find('button').trigger('click');
+    expect(wrapper.emitted().onRemove).toEqual([[3]]);
+    wrapper.destroy();
+  });
+});

@@ -140,7 +140,7 @@ mixin brand
 div(:class="{'fixed-top-padding': fixedTopMenu}")
   b-navbar.aw-navbar(toggleable="lg" :fixed="fixedTopMenu ? 'top' : null")
     // Brand on mobile
-    b-navbar-nav.d-block.d-lg-none
+    b-navbar-nav.aw-brand-phone.d-block.d-lg-none
       +brand
 
     // Phone/tablet: the bell sits beside the drawer toggle, not inside the drawer
@@ -212,6 +212,8 @@ import 'vue-awesome/icons/layer-group';
 import 'vue-awesome/icons/sync';
 import 'vue-awesome/icons/key';
 import 'vue-awesome/icons/external-link-alt';
+import 'vue-awesome/icons/pause';
+import 'vue-awesome/icons/play';
 
 import _ from 'lodash';
 
@@ -341,6 +343,20 @@ export default {
   background-color: white;
   border: solid $lightBorderColor;
   border-width: 0 0 1px 0;
+  // A second row would cover the top of the page, which only leaves room for one.
+  flex-wrap: nowrap;
+}
+
+// With large text on a narrow phone, shorten the name rather than wrap the menu button.
+.aw-brand-phone {
+  min-width: 0;
+
+  .navbar-brand {
+    display: block;
+    margin-right: 0.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .nav-item {

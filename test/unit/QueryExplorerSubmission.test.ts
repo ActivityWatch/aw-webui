@@ -137,6 +137,38 @@ describe('Query Explorer submission ownership', () => {
     expect(wrapper.vm.error).toBe('Current failure');
   });
 
+  test('hides previous query results after a failure and shows results after a successful rerun', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([oldEvents])
+      .mockRejectedValueOnce({ response: { data: { message: 'Invalid query' } } })
+      .mockResolvedValueOnce([[...newEvents, ...initialEvents]]);
+    const wrapper = mountExplorer(query);
+
+    await wrapper.vm.query();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findComponent({ name: 'EventResults' }).isVisible()).toBe(true);
+    expect(wrapper.text()).toContain('Number of events: 1');
+
+    await wrapper.setData({ query_code: 'RETURN = nope(;' });
+    await wrapper.vm.query();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.alert-danger').text()).toBe('Invalid query');
+    expect(wrapper.vm.events).toEqual(oldEvents);
+    expect(wrapper.findComponent({ name: 'EventResults' }).isVisible()).toBe(false);
+    expect(wrapper.text()).not.toContain('Number of events:');
+
+    await wrapper.setData({ query_code: 'RETURN = "new";' });
+    await wrapper.vm.query();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.error).toBe('');
+    expect(wrapper.findComponent({ name: 'EventResults' }).props('events')).toEqual([
+      ...newEvents,
+      ...initialEvents,
+    ]);
+    expect(wrapper.text()).toContain('Number of events: 2');
+  });
+
   test.each([
     [
       { response: { data: { message: 'Invalid query' } }, message: 'Request failed' },
@@ -334,8 +366,22 @@ describe('Query Explorer submission ownership', () => {
     const wrapper = mountExplorer(query);
     await wrapper.setData({ query_code: 'a = __CATEGORIES__; RETURN = __CATEGORIES__;' });
     await wrapper.vm.query();
-    const json = JSON.stringify(rules);
+    // The servers don't un-double backslashes, so the regex must arrive as `^\$$`.
+    const json =
+      '[[["Finance","$$$"],{"type":"regex","regex":"^\\$$"}],' +
+      '[["Odd","a$`b$\'c$&d"],{"type":"none"}]]';
     expect(query.mock.calls[0][1]).toEqual([`a = ${json};`, `RETURN = ${json};`]);
+  });
+
+  test('closes a category rule ending in a backslash', async () => {
+    mockCategories.classes_for_query = [[['Files'], { type: 'regex', regex: 'C:\\\\' }]];
+    const query = jest.fn().mockResolvedValue([[]]);
+    const wrapper = mountExplorer(query);
+    await wrapper.setData({ query_code: 'RETURN = __CATEGORIES__;' });
+    await wrapper.vm.query();
+    expect(query.mock.calls[0][1]).toEqual([
+      'RETURN = [[["Files"],{"type":"regex","regex":"C:\\\\(?:)"}]];',
+    ]);
   });
 
   test('leaves a quoted __CATEGORIES__ search text alone and fills the real placeholder', async () => {

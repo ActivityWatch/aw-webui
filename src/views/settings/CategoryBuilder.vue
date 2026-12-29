@@ -50,10 +50,10 @@ div
     div(v-else-if="words_by_duration.length > 0")
       div.row.category-builder-word(v-for="word in words_visible" :key="word.word")
         div.col.hover-highlight
-          div.d-flex.flex-row.py-2
-            div.flex-grow-1
+          div.d-flex.flex-row.flex-wrap.py-2
+            div.category-builder-word-text
               | {{ word.word }} ({{ Math.round(word.duration) }}s)
-            div.flex-grow-0
+            div.category-builder-word-actions
               b-button.mr-1(size="sm" @click="createRule(word.word)" variant="success")
                 | {{ $t('ui.categoryBuilder.newRule') }}
               b-button.mr-1(size="sm" @click="appendRule(word.word)" variant="warning")
@@ -69,7 +69,7 @@ div
                 th {{ $t('ui.categoryBuilder.titleColumn') }}
                 th.text-right {{ $t('ui.categoryBuilder.duration') }}
               tr(v-for="event in showing_events[1]")
-                td {{ event.data.title || event.data.app }}
+                td.category-builder-text {{ event.data.title || event.data.app }}
                 td.text-right {{ Math.round(event.duration) }}s
             hr
       div.d-flex.align-items-center.mt-3(v-if="hasMoreWords")
@@ -89,11 +89,12 @@ div
       b-button(size="sm" variant="link" @click="resetIgnoredWords()") {{ $t('extraViews.categoryBuilder.reset') }}
       div(v-if="show_ignored")
         div.d-flex.flex-row.align-items-center.py-1(v-for="word in ignored_words" :key="word")
-          span.flex-grow-1 {{ word }}
+          span.category-builder-text.flex-grow-1 {{ word }}
           b-button(size="sm" variant="outline-dark" @click="unignoreWord(word)") {{ $t('extraViews.categoryBuilder.unignore') }}
 
   div(v-if="create.categoryId !== null")
     CategoryEditModal(:categoryId="create.categoryId",
+                      :isDraft="true",
                       @ok="createRuleOk()"
                       @hidden="createRuleCancel()")
 
@@ -105,7 +106,7 @@ div
                    :state="validCategory"
                    required)
         b-form-select#append-category(v-model="append.category")
-          b-form-select-option(v-for="cat in allCategoriesSelect" :value="cat.value" :key="cat.id") {{ cat.text }}
+          b-form-select-option(v-for="cat in appendableCategories" :value="cat.value" :key="cat.id") {{ cat.text }}
       b-form-group(:label="$t('ui.categoryBuilder.word')")
         b-form-input(v-model="append.word")
         small
@@ -117,6 +118,19 @@ div
 <style>
 .hover-highlight:hover {
   background-color: #eee;
+}
+
+/* A word can be a whole web address or file name: break it instead of pushing
+   the buttons (and, on phones, the menu) off the screen. The buttons move below
+   the word when there is no room for both. */
+.category-builder-word-text {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.category-builder-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 </style>
 
@@ -229,6 +243,12 @@ export default {
   },
   computed: {
     ...mapState(useCategoryStore, ['allCategoriesSelect', 'classes_unsaved_changes']),
+    // A word can't be appended to a rule whose fields all have to match.
+    appendableCategories() {
+      return this.allCategoriesSelect.filter(
+        cat => !this.categoryStore.get_category(cat.value)?.rule?.fields
+      );
+    },
     // Compare query contents, not array identity: saves may rebuild an equivalent
     // class list. Every effective rule change (including imports/set switches)
     // must invalidate suggestions, regardless of which editor action made it.
@@ -516,7 +536,7 @@ export default {
         // Only while this exact rule is still in the list: an import or set
         // switch may have reused its id for an unrelated rule.
         if (draft.id !== undefined && this.categoryStore.classes.includes(draft)) {
-          this.categoryStore.removeClass(draft.id);
+          this.categoryStore.removeClass(draft.id, false);
         }
         // Ask the store what is still unsaved rather than restoring a flag read
         // before the placeholder: a save finishing while the draft was open

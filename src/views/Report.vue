@@ -10,7 +10,7 @@ div
   b-alert(v-if="error" show variant="danger")
     | {{error}}
 
-  aw-select-categories-or-pattern(v-model="filterCategories")
+  aw-select-categories-or-pattern(v-model="filterCategories" @update:mode="filterMode = $event")
     template(v-slot:input-group-append="")
       b-button(type="button", @click="generate()" variant="success" :disabled="!has_pattern")
         icon(name="search")
@@ -52,7 +52,7 @@ div
 
     hr
 
-    vis-timeline(:events="events.slice(0, 500)" filterShortEvents=true)
+    vis-timeline(:events="events.slice(0, 500)" :queriedInterval="result.interval" filterShortEvents=true)
     div.small.text-muted(v-if="events.length > 500")
       | {{ $t('ui.report.recentEvents', { shown: 500, total: events.length }) }}
 
@@ -113,6 +113,7 @@ export default {
       show_options: false,
       queryOptions: {},
       filterCategories: [],
+      filterMode: 'categories',
     };
   },
   computed: {
@@ -137,7 +138,13 @@ export default {
       try {
         // Controls remain editable; all result data belongs to this resolved request.
         const options = _.cloneDeep(this.queryOptions);
-        const categories = _.cloneDeep(this.filterCategories);
+        const selected = _.cloneDeep(this.filterCategories);
+        // The server assigns the deepest matching rule, so unselected rules must
+        // compete too. Otherwise their events are counted as a selected category.
+        const categories =
+          this.filterMode === 'custom'
+            ? selected
+            : _.cloneDeep(this.categoryStore.classes_for_query);
         const classes = _.cloneDeep(this.categoryStore.classes);
         const start = moment(options.start);
         const end = moment(options.stop);
@@ -152,7 +159,7 @@ export default {
           ...this.bucketsStore.desktopBucketIds(options.hostname),
           filter_afk: options.filter_afk,
           categories,
-          filter_categories: categories.map(c => c[0]),
+          filter_categories: selected.map(c => c[0]),
         });
         query += '; RETURN = events;';
         const data = await getClient().query(
@@ -162,7 +169,7 @@ export default {
         if (generation !== this.generation) return;
         const events = _.orderBy(data[0], ['timestamp'], ['desc']);
         const datasets = reportChartDatasets(events, period, classes);
-        this.result = { events, datasets, period };
+        this.result = { events, datasets, period, interval: [start, end] };
         this.error = '';
         this.queryTime = moment().diff(time);
       } catch (e) {

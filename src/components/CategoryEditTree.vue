@@ -2,7 +2,7 @@
 div
   div.row.py-2.class
     div.col-8.col-md-4
-      span(:style="{ marginLeft: (1.5 * depth) + 'em', cursor: _class.children.length > 0 ? 'pointer' : null}" @click="expanded = !expanded")
+      span(:style="{ marginLeft: (1.5 * depth) + 'em', cursor: _class.children.length > 0 ? 'pointer' : null }" @click="expanded = !expanded")
         span(v-if="_class.children.length > 0" style="opacity: 0.8")
           icon(:name="expanded ? 'regular/minus-square' : 'regular/plus-square'" scale="0.8")
         span(v-else style="opacity: 0.6")
@@ -17,12 +17,16 @@ div
     div.col-4.col-md-8
       span.d-none.d-md-inline
         span(v-if="_class.rule.type === 'regex'")
-          | {{ $t('ui.categoryEditor.rule') }} ({{_class.rule.type}}): #[code {{_class.rule.regex}}]
+          | {{ $t('ui.categoryEditor.rule') }} ({{_class.rule.type}}):
+          |
+          span(v-if="_class.rule.fields")
+            span.mr-2(v-for="(pattern, field) in _class.rule.fields" :key="field") {{ field }}: #[code {{ pattern }}]
+          code(v-else) {{_class.rule.regex}}
           span.text-muted(v-if="_class.rule.select_keys && _class.rule.select_keys.length")
             |  [{{ _class.rule.select_keys.join(', ') }}]
         span.text-muted(v-else) {{ $t('ui.categoryEditor.noRule') }}
       span.float-right
-        b-btn.ml-1.border-0(size="sm", variant="outline-secondary", @click="showEditModal(_class.id)" pill)
+        b-btn.ml-1.border-0(size="sm", variant="outline-secondary", :disabled="_class.id === undefined || _class.id === null", @click="showEditModal(_class.id)" pill)
           icon(name="edit")
         b-btn.ml-1.border-0(size="sm", variant="outline-success", @click="addSubclass(_class); expanded = true" pill)
           icon(name="plus")
@@ -96,6 +100,9 @@ export default {
       this.editingId = lastId;
     },
     showEditModal: function () {
+      if (this._class.id === undefined || this._class.id === null) {
+        return;
+      }
       this.editingId = this._class.id;
     },
     hideEditModal: function () {
