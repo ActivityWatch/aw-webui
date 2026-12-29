@@ -301,7 +301,7 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
   border-radius: 12px;
   background: transparent;
   color: inherit;
-  text-align: left;
+  text-align: start;
   font: inherit;
   cursor: pointer;
   text-decoration: none;
@@ -333,7 +333,7 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
   outline-offset: -2px;
 }
 .phone-row .chevron {
-  margin-left: auto;
+  margin-inline-start: auto;
   width: 18px;
   flex-basis: 18px;
 }
@@ -341,9 +341,10 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
   transform: rotate(180deg);
 }
 .phone-nested {
-  margin: 0 0 4px 22px;
-  padding-left: 17px;
-  border-left: 1.5px solid var(--phone-line);
+  margin-block-end: 4px;
+  margin-inline-start: 22px;
+  padding-inline-start: 17px;
+  border-inline-start: 1.5px solid var(--phone-line);
 }
 .phone-nested .phone-row {
   gap: 12px;
@@ -365,7 +366,7 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
   color: var(--phone-muted);
 }
 .phone-switch {
-  margin-left: auto;
+  margin-inline-start: auto;
   width: 38px;
   height: 22px;
   flex: 0 0 38px;
@@ -418,35 +419,7 @@ import 'vue-awesome/icons/robot';
 import 'vue-awesome/icons/cog';
 import 'vue-awesome/icons/tools';
 import 'vue-awesome/icons/bug';
-import {
-  Activity,
-  Briefcase,
-  Bug,
-  ChartColumn,
-  ChartGantt,
-  ChartLine,
-  ChartPie,
-  ChevronDown,
-  ChevronRight,
-  CircleDollarSign,
-  Code,
-  Database,
-  ExternalLink,
-  Flag,
-  History as HistoryIcon,
-  KeyRound,
-  Laptop,
-  Layers,
-  Network,
-  RefreshCw,
-  Search,
-  Settings,
-  Smartphone,
-  Sparkles,
-  Tags,
-  Timer,
-  Wrench,
-} from 'lucide-vue';
+import phoneIcons from '~/util/phoneIcons';
 import 'vue-awesome/icons/history';
 import 'vue-awesome/icons/project-diagram';
 import 'vue-awesome/icons/ellipsis-h';
@@ -470,35 +443,7 @@ import { connectNativeBridge, NATIVE_MENU_ACTIONS, NativeBridge } from '~/util/n
 
 export default {
   name: 'Header',
-  components: {
-    Activity,
-    Briefcase,
-    Bug,
-    ChartColumn,
-    ChartGantt,
-    ChartLine,
-    ChartPie,
-    ChevronDown,
-    ChevronRight,
-    CircleDollarSign,
-    Code,
-    Database,
-    ExternalLink,
-    Flag,
-    History: HistoryIcon,
-    KeyRound,
-    Laptop,
-    Layers,
-    Network,
-    RefreshCw,
-    Search,
-    Settings,
-    Smartphone,
-    Sparkles,
-    Tags,
-    Timer,
-    Wrench,
-  },
+  components: phoneIcons,
   data() {
     return {
       activityViews: null,
@@ -571,7 +516,8 @@ export default {
         this.nativeHostname = hostname;
       },
       onOpenMenu: () => {
-        if (!this.desktopQuery?.matches) this.drawerOpen = true;
+        if (this.desktopQuery?.matches) this.nativeBridge?.reportMenu(false);
+        else this.drawerOpen = true;
       },
       onCloseMenu: () => {
         this.drawerOpen = false;

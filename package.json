@@ -52,7 +52,7 @@
     "keycharm": "^0.4.0",
     "less": "^4.9.1",
     "less-loader": "^13.1",
-    "lucide-vue": "0.517.0",
+    "lucide": "1.96.0",
     "luxon": "^1.24.1",
     "papaparse": "^5.7.1",
     "pinia": "^2.0.13",

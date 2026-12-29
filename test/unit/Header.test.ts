@@ -403,6 +403,18 @@ describe('Header native Android actions', () => {
     wrapper.destroy();
   });
 
+  test('a wide page explicitly declines native open-menu so the app can fall back', async () => {
+    installBridge({ actions: ['sync-settings'] });
+    const wrapper = mountWithDrawer();
+    await flushPromises();
+    await wrapper.setData({ desktopQuery: { matches: true }, drawerOpen: false });
+    bridge.emit(JSON.stringify({ type: 'open-menu', version: 1 }));
+    await flushPromises();
+    expect((wrapper.vm as any).drawerOpen).toBe(false);
+    expect(bridge.sent).toContainEqual({ type: 'menu', open: false });
+    wrapper.destroy();
+  });
+
   test('logging Cancel keeps the menu open and waits for the app state', async () => {
     installBridge({ actions: ['pause-logging'] });
     const wrapper = mountWithDrawer();

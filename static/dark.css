@@ -84,6 +84,10 @@ hr {
   color: #e9ebf0 !important;
 }
 
+.aw-nav-drawer .phone-footer .phone-row {
+  color: var(--phone-muted) !important;
+}
+
 .aw-nav-drawer .phone-row.selected,
 .aw-nav-drawer .phone-row.parent {
   color: var(--phone-accent) !important;
