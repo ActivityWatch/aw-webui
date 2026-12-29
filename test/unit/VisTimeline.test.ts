@@ -480,6 +480,22 @@ describe('VisTimeline scroll bounds (#996)', () => {
     return vm;
   }
 
+  test('a queried interval of more than three months can be shown whole', () => {
+    const vm = makeVm();
+    vm.update();
+    const defaultZoomMax = vm.options.zoomMax;
+    expect(defaultZoomMax).toBeGreaterThan(dayEnd.valueOf() - dayStart.valueOf());
+
+    const yearEarlier = dayEnd.clone().subtract(1, 'year');
+    vm.queriedInterval = [yearEarlier, dayEnd];
+    vm.update();
+    expect(vm.options.zoomMax).toBe(dayEnd.valueOf() - yearEarlier.valueOf());
+
+    vm.queriedInterval = [dayStart, dayEnd];
+    vm.update();
+    expect(vm.options.zoomMax).toBe(defaultZoomMax);
+  });
+
   test('bounds scrolling to the queried interval without updateTimelineWindow', () => {
     const vm = makeVm();
 

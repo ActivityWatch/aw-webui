@@ -52,7 +52,7 @@ div
 
     hr
 
-    vis-timeline(:events="events.slice(0, 500)" filterShortEvents=true)
+    vis-timeline(:events="events.slice(0, 500)" :queriedInterval="result.interval" filterShortEvents=true)
     div.small.text-muted(v-if="events.length > 500")
       | {{ $t('ui.report.recentEvents', { shown: 500, total: events.length }) }}
 
@@ -169,7 +169,7 @@ export default {
         if (generation !== this.generation) return;
         const events = _.orderBy(data[0], ['timestamp'], ['desc']);
         const datasets = reportChartDatasets(events, period, classes);
-        this.result = { events, datasets, period };
+        this.result = { events, datasets, period, interval: [start, end] };
         this.error = '';
         this.queryTime = moment().diff(time);
       } catch (e) {
