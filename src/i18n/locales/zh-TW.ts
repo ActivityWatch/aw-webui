@@ -426,7 +426,7 @@ export default {
     },
     title: '活動',
     browserAllowlistMiss:
-      '此期間內找不到相符的瀏覽器視窗。如果您使用的是 Chromium/Firefox 衍生版本，其應用程式名稱可能尚未被辨識。',
+      '此期間內找不到瀏覽器視窗。您使用的是較少見的瀏覽器嗎？請在該瀏覽器中開啟 ActivityWatch 擴充功能的設定，在「Browser」中選擇「Other...」，並以小寫字母輸入瀏覽器名稱，例如 waterfox。此後的網頁將會納入統計。',
     for: '──',
     host: '主機：',
     devices: '裝置：',

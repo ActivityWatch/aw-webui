@@ -467,7 +467,7 @@ export default {
     periodCategoryError:
       'Could not load category colors. Turn the option off and on again to retry.',
     browserAllowlistMiss:
-      'No matching browser window for this period. If you were browsing in a Chromium/Firefox fork, its app name may not be recognized yet.',
+      'No browser window found for this period. Is your browser a less common one? Open the settings of its ActivityWatch extension, choose “Other...” under “Browser” and type its name in lowercase letters, such as waterfox. Pages count from then on.',
     for: 'for',
     host: 'Host:',
     devices: 'Devices:',
