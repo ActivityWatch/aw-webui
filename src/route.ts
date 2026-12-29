@@ -98,4 +98,25 @@ const router = createRouter({
   ],
 });
 
+// The router only listens to the address once its first page is up, and then puts that
+// page's address back. Follow an address that was set while the page was still loading.
+let earlyAddress: string | null = null;
+let isRouterReady = false;
+const followEarlyAddress = () => {
+  if (isRouterReady && earlyAddress && earlyAddress !== router.currentRoute.value.fullPath) {
+    router.replace(earlyAddress);
+  }
+};
+const noteEarlyAddress = (event: HashChangeEvent) => {
+  earlyAddress = new URL(event.newURL).hash.slice(1);
+  followEarlyAddress();
+};
+window.addEventListener('hashchange', noteEarlyAddress);
+router.isReady().finally(() => {
+  isRouterReady = true;
+  followEarlyAddress();
+  // The browser reports a change a little after it happened.
+  setTimeout(() => window.removeEventListener('hashchange', noteEarlyAddress), 100);
+});
+
 export default router;

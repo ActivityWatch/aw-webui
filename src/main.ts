@@ -47,7 +47,8 @@ const app = createApp(App);
 
 // Register plugins
 app.use(router);
-app.use(createBootstrap());
+// Its button groups are all called "Group", in English, unless told otherwise.
+app.use(createBootstrap({ components: { BButtonGroup: { ariaLabel: '' } } }));
 app.use(bootstrapComponents);
 app.use(pinia);
 app.use(i18n);

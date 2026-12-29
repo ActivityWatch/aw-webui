@@ -15,12 +15,11 @@ b-dropdown(
   wrapper-class="dropdown input-date"
   :toggle-class="['form-control', 'form-control-sm', 'input-date-toggle', $attrs.class]"
   :aria-label="toggleLabel"
-  :title="title"
   @shown="focusActiveDay"
 )
   template(#button-content)
     icon(name="regular/calendar")
-    span {{ modelValue ? formatDate(modelValue) : emptyText }}
+    span.flex-grow-1(:title="title") {{ modelValue ? formatDate(modelValue) : emptyText }}
   li.input-date-calendar(@keydown.esc.stop="close")
     div.input-date-nav(role="group" :aria-label="$t('datepicker.nav')")
       button.btn.btn-sm(

@@ -160,7 +160,11 @@ export default defineConfig(({ mode }) => {
     },
     publicDir: './static',
     resolve: {
-      alias: { '~': path.resolve(__dirname, 'src') },
+      alias: [
+        { find: '~', replacement: path.resolve(__dirname, 'src') },
+        // moment's languages belong to this copy of it, not to its ES module.
+        { find: /^moment$/, replacement: 'moment/moment.js' },
+      ],
     },
     define: {
       PRODUCTION,
