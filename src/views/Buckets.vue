@@ -275,6 +275,7 @@ import { useBucketsStore } from '~/stores/buckets';
 import { getStoredApiToken } from '~/util/awclient';
 import {
   androidExportFromUrl,
+  exportErrorMessage,
   downloadBlob,
   ExportRange,
   exportRangeQuery,
@@ -574,8 +575,8 @@ export default {
         });
         await downloadBlob(filename, response.data, 'application/json');
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        this.export_error = this.$t('buckets.exportFailed', { error: msg });
+        const error = await exportErrorMessage(e);
+        this.export_error = this.$t('buckets.exportFailed', { error });
         console.error('JSON export failed:', e);
       } finally {
         this.export_inflight = Math.max(0, this.export_inflight - 1);
@@ -614,8 +615,8 @@ export default {
         });
         await downloadBlob(filename, response.data, 'text/csv');
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        this.export_error = this.$t('buckets.exportFailed', { error: msg });
+        const error = await exportErrorMessage(e);
+        this.export_error = this.$t('buckets.exportFailed', { error });
         console.error('CSV export failed:', e);
       } finally {
         this.export_inflight = Math.max(0, this.export_inflight - 1);
