@@ -340,7 +340,7 @@ describe('poll in the host', () => {
 
     jest.advanceTimersByTime(7999);
     expect(notices.isOpen).toBe(false);
-    jest.advanceTimersByTime(1);
+    await jest.advanceTimersByTimeAsync(1);
     expect(notices.isOpen).toBe(true);
 
     // The user closes it; it does not reopen by itself.
@@ -365,6 +365,50 @@ describe('poll in the host', () => {
     await wrapper.vm.$nextTick();
     expect(vm.saveData).toHaveBeenCalledTimes(1);
     wrapper.destroy();
+  });
+
+  test('does not open on its own when the display cannot be saved', async () => {
+    const { wrapper, vm, notices } = await mountPoll();
+    vm.saveData = jest.fn().mockResolvedValue(false);
+    const openHost = jest.spyOn(notices, 'open');
+    vm.isPollVisible = true;
+    await wrapper.vm.$nextTick();
+    await jest.advanceTimersByTimeAsync(8000);
+    expect(vm.saveData).toHaveBeenCalledTimes(1);
+    expect(openHost).not.toHaveBeenCalled();
+    expect(notices.ids).toEqual([]);
+    wrapper.destroy();
+  });
+
+  test('does not reopen a host the user closed while the display was being saved', async () => {
+    const { wrapper, vm, notices } = await mountPoll();
+    let finishSave: (saved: boolean) => void;
+    vm.saveData = jest.fn(() => new Promise(resolve => (finishSave = resolve)));
+    vm.isPollVisible = true;
+    await wrapper.vm.$nextTick();
+    await jest.advanceTimersByTimeAsync(8000);
+    notices.open();
+    await wrapper.vm.$nextTick();
+    notices.close();
+    finishSave(true);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(notices.isOpen).toBe(false);
+    expect(vm.saveData).toHaveBeenCalledTimes(1);
+    wrapper.destroy();
+  });
+
+  test('does not open the host when the poll is gone before the display is saved', async () => {
+    const { wrapper, vm, notices } = await mountPoll();
+    let finishSave: (saved: boolean) => void;
+    vm.saveData = jest.fn(() => new Promise(resolve => (finishSave = resolve)));
+    vm.isPollVisible = true;
+    await wrapper.vm.$nextTick();
+    await jest.advanceTimersByTimeAsync(8000);
+    expect(vm.saveData).toHaveBeenCalledTimes(1);
+    wrapper.destroy();
+    finishSave(true);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(notices.isOpen).toBe(false);
   });
 
   test('a poll that becomes eligible in the open host is counted at once', async () => {
