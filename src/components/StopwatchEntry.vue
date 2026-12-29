@@ -49,7 +49,6 @@ export default {
   components: {
     'event-editor': EventEditor,
   },
-  emits: ['delete', 'new', 'update'],
   props: {
     event: Object,
     bucket_id: String,
@@ -58,6 +57,7 @@ export default {
       default: moment(),
     },
   },
+  emits: ['delete', 'new', 'update'],
   data() {
     return {
       editorOpen: false,
