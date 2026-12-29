@@ -1,9 +1,15 @@
-import { canonicalEvents, fullDesktopQuery } from '~/queries';
+import {
+  browserSearchQuery,
+  canonicalEvents,
+  fullDesktopQuery,
+  serializeCategories,
+} from '~/queries';
 import {
   MERGE_SUBWATCHER_FIELDS_PROBE_QUERY,
   setSupportsMergeSubwatcherFields,
   supportsMergeSubwatcherFields,
 } from '~/util/serverCapabilities';
+import { buildWorkReportQuery } from '~/util/workReport';
 
 // CI runs this against both supported servers; local unit runs need no server.
 const server = process.env.AW_QUERY_TEST_SERVER_URL;
@@ -13,6 +19,13 @@ describeWithServer('browser regex matching through the server', () => {
   // Tracks unexpected probe failures so enrichment tests fail loudly instead of
   // silently skipping (e.g. a transient HTTP 500 looks like "unsupported" without this).
   let probeError: Error | null = null;
+
+  // aw-server v0.12.3b18 (the Python floor) can't parse a string that holds both
+  // an escaped quote and a semicolon, e.g. a rule like `\"Draft; v2\"`: it
+  // answers 400 even for the plain query below. That is a limit of the old
+  // server, not of the rule serialization, so the rule is only exercised where
+  // the server accepts it.
+  let supportsSemicolonInEscapedQuote = false;
 
   // Older servers (the supported floor) lack merge_subwatcher_fields; enabling
   // the capability only when the server resolves it keeps this suite green
@@ -50,6 +63,22 @@ describeWithServer('browser regex matching through the server', () => {
     } catch (e) {
       probeError = e instanceof Error ? e : new Error(String(e));
       setSupportsMergeSubwatcherFields(false);
+    }
+  });
+
+  beforeAll(async () => {
+    try {
+      const response = await fetch(`${server}/api/0/query/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          timeperiods: ['2000-01-01T00:00:00Z/2000-01-01T00:00:01Z'],
+          query: ['x = "a\\"; b";', 'RETURN = x;'],
+        }),
+      });
+      supportsSemicolonInEscapedQuote = response.ok;
+    } catch (e) {
+      probeError = e instanceof Error ? e : new Error(String(e));
     }
   });
 
@@ -174,6 +203,109 @@ describeWithServer('browser regex matching through the server', () => {
         query,
       });
       expect(result[0].browser.duration).toBe(expected);
+    } finally {
+      for (const id of created) {
+        await request(`/buckets/${id}`, 'DELETE');
+      }
+    }
+  });
+
+  test('regexes ending in a backslash match and leave other rules alone', async () => {
+    const suffix = `backslash-${process.pid}-${Date.now()}`;
+    const windowBucket = `aw-watcher-window_${suffix}`;
+    const afkBucket = `aw-watcher-afk_${suffix}`;
+    const activeBucket = `aw-watcher-afk_active_${suffix}`;
+    const browserBucket = `aw-watcher-web-firefox_${suffix}`;
+    const created: string[] = [];
+    const at = (second: number) => `2026-01-01T12:00:${second}Z`;
+    const titles = ['C:\\Users', 'D:\\Games', '"Draft; v2"', 'Other'];
+    const timeperiods = ['2026-01-01T12:00:00Z/2026-01-01T12:01:00Z'];
+    try {
+      for (const [id, type, events] of [
+        [
+          windowBucket,
+          'currentwindow',
+          titles.map((title, i) => ({
+            timestamp: at(10 + i * 10),
+            duration: 10,
+            data: { app: 'Explorer', title },
+          })),
+        ],
+        // The user is away the whole time, so only the always-active pattern counts.
+        [afkBucket, 'afkstatus', [{ timestamp: at(10), duration: 40, data: { status: 'afk' } }]],
+        [
+          activeBucket,
+          'afkstatus',
+          [{ timestamp: at(10), duration: 40, data: { status: 'not-afk' } }],
+        ],
+        [
+          browserBucket,
+          'web.tab.current',
+          titles.map((title, i) => ({
+            timestamp: at(10 + i * 10),
+            duration: 10,
+            data: { url: 'https://example.com/', title },
+          })),
+        ],
+      ] as const) {
+        await request(`/buckets/${id}`, 'POST', {
+          client: 'aw-webui-regression-test',
+          type,
+          hostname: suffix,
+        });
+        created.push(id);
+        await request(`/buckets/${id}/events`, 'POST', events);
+      }
+
+      const params = {
+        bid_window: windowBucket,
+        bid_afk: afkBucket,
+        bid_browsers: [],
+        filter_afk: false,
+        include_audible: false,
+        categories: [
+          [['C'], { type: 'regex', regex: 'C:\\\\' }],
+          [['D'], { type: 'regex', regex: 'D:\\\\' }],
+          ...(supportsSemicolonInEscapedQuote
+            ? [[['Draft'], { type: 'regex', regex: '(\\"Draft; v2\\")' }]]
+            : []),
+        ] as [string[], { type: string; regex: string }][],
+        filter_categories: [],
+      };
+      const [all] = await request('/query/', 'POST', {
+        timeperiods,
+        query: fullDesktopQuery(params),
+      });
+      const seconds = Object.fromEntries(
+        all.window.cat_events.map((e: any) => [e.data.$category.join(' > '), e.duration])
+      );
+      expect(seconds).toEqual(
+        supportsSemicolonInEscapedQuote
+          ? { C: 10, D: 10, Draft: 10, Uncategorized: 10 }
+          : { C: 10, D: 10, Uncategorized: 20 }
+      );
+
+      const [report] = await request('/query/', 'POST', {
+        timeperiods,
+        query: buildWorkReportQuery(
+          [{ host: suffix, window: windowBucket, afk: activeBucket }],
+          serializeCategories(params.categories),
+          supportsSemicolonInEscapedQuote ? [['C'], ['Draft']] : [['C']]
+        ).split('\n'),
+      });
+      expect(report.duration).toBe(supportsSemicolonInEscapedQuote ? 20 : 10);
+
+      const [active] = await request('/query/', 'POST', {
+        timeperiods,
+        query: fullDesktopQuery({ ...params, filter_afk: true, always_active_pattern: 'C:\\\\' }),
+      });
+      expect(active.window.duration).toBe(10);
+
+      const [found] = await request('/query/', 'POST', {
+        timeperiods,
+        query: browserSearchQuery([browserBucket], 'c:\\\\'),
+      });
+      expect(found.map((e: any) => e.data.title)).toEqual(['C:\\Users']);
     } finally {
       for (const id of created) {
         await request(`/buckets/${id}`, 'DELETE');

@@ -12,6 +12,7 @@ import {
   Category,
   CategorySet,
   Rule,
+  hasCompilableRegex,
   hasMatchableRegex,
 } from '~/util/classes';
 import { categoryPathLabel } from '~/util/categoryLabels';
@@ -272,10 +273,15 @@ export const useCategoryStore = defineStore('categories', {
         .filter(c => c.rule.type !== null)
         .map(c => {
           // Blank regexes never match (see hasMatchableRegex). Send them as
-          // 'none' so every server treats them the same way.
-          const rule: Rule =
-            c.rule.type === 'regex' && !hasMatchableRegex(c) ? { type: 'none' } : c.rule;
-          return [c.name, rule];
+          // 'none' so every server treats them the same way. A pattern that
+          // cannot compile is sent the same way: the server would otherwise
+          // reject the whole query (#1482). The rule stays editable in Settings.
+          if (c.rule.type === 'regex' && (!hasMatchableRegex(c) || !hasCompilableRegex(c)))
+            return [c.name, { type: 'none' }];
+          // An older aw-server-rust fails the whole query for a rule without
+          // `regex`; with an empty one it only matches nothing.
+          if (c.rule.fields) return [c.name, { ...c.rule, regex: c.rule.regex ?? '' }];
+          return [c.name, c.rule];
         });
     },
     all_categories(): string[][] {
@@ -540,11 +546,13 @@ export const useCategoryStore = defineStore('categories', {
       // Preserve local edits against the old sets, before replacing any contents.
       syncToPrimarySet(this);
       const primaryId = this.active_set_ids[0];
-      if (id === primaryId) {
-        do {
-          id += '-imported';
-        } while (this.category_sets.some(s => s.id === id));
-      }
+      // Overwrite only an active secondary set (a re-import, also under the name an
+      // earlier import got here); never the main set or an inactive one, or the
+      // user's own categories are lost.
+      const isProtected = (name: string) =>
+        name === primaryId ||
+        (this.category_sets.some(s => s.id === name) && !this.active_set_ids.includes(name));
+      while (isProtected(id)) id += '-imported';
       const existing = this.category_sets.find(s => s.id === id);
       if (existing) existing.categories = categories;
       else this.category_sets.push({ id, categories });
@@ -667,6 +675,8 @@ export const useCategoryStore = defineStore('categories', {
     },
     appendClassRule(this: State, classId: number, pattern: string) {
       const cat = this.classes.find((c: Category) => c.id === classId);
+      // "This or that word" can't be added to a rule whose fields all have to match.
+      if (cat.rule.fields) return;
       if (cat.rule.type === 'none' || cat.rule.type === null) {
         cat.rule.type = 'regex';
         cat.rule.regex = pattern;

@@ -1,11 +1,11 @@
 <template lang="pug">
 div
   div
-    b-alert(v-if="invalidDaterange", variant="warning", show)
+    b-alert(v-if="mode === 'range' && invalidDaterange", variant="warning", show)
       | {{ $t('ui.timeInterval.invalidRange') }}
-    b-alert(v-if="unresolvableTime", variant="warning", show)
+    b-alert(v-if="mode === 'range' && unresolvableTime", variant="warning", show)
       | {{ $t('ui.timeInterval.unresolvableTime') }}
-    b-alert(v-if="daterangeTooLong", variant="warning", show)
+    b-alert(v-if="mode === 'range' && daterangeTooLong", variant="warning", show)
       | {{ $t('ui.timeInterval.tooLong', { days: maxDuration/(24*60*60) }) }}
 
   div.input-time-interval.d-flex.flex-wrap.align-items-start.justify-content-between
@@ -39,21 +39,9 @@ div
             ).d-none
             label(:for="'duration-' + _uid + '-dur' + idx" v-html="dur.label").btn.btn-light.btn-sm
       div.d-flex.flex-wrap.align-items-center(v-else)
-        input-date.mr-1(
-          v-model="start", :max="end || undefined"
-          :aria-label="$t('ui.timeInterval.startDate')"
-        )
-        input.form-control.form-control-sm.mr-1(
-          v-if="allowTime", type="time", v-model="startTime", style="width: auto"
-          :aria-label="$t('ui.timeInterval.startTime')"
-        )
-        input-date.mr-1(
-          v-model="end", :min="start || undefined", :placeholder="$t('ui.timeInterval.optional')", reset-button
-          :aria-label="$t('ui.timeInterval.endDate')"
-        )
-        input.form-control.form-control-sm.mr-1(
-          v-if="allowTime", type="time", v-model="endTime", style="width: auto"
-          :aria-label="$t('ui.timeInterval.endTime')"
+        input-date-range(
+          :start.sync="start", :end.sync="end",
+          :start-time.sync="startTime", :end-time.sync="endTime", :allow-time="allowTime"
         )
         b-button(
           size="sm" variant="outline-dark"
@@ -136,12 +124,13 @@ div
 
 <script lang="ts">
 import moment from 'moment';
+import { reportHalfTimes } from '~/util/timeInput';
 import { wallTimeInstants } from '~/util/timeperiod';
 import 'vue-awesome/icons/sync';
-import InputDate from '~/components/InputDate.vue';
+import InputDateRange from '~/components/InputDateRange.vue';
 export default {
   name: 'input-timeinterval',
-  components: { InputDate },
+  components: { InputDateRange },
   props: {
     defaultDuration: {
       type: Number,
@@ -317,12 +306,14 @@ export default {
       }
     },
     refresh() {
+      if (reportHalfTimes(this.$el)) return;
       const tmpMode = this.mode;
       this.mode = '';
       this.mode = tmpMode;
       this.valueChanged();
     },
     applyRange() {
+      if (reportHalfTimes(this.$el)) return;
       this.mode = 'range';
       this.valueChanged();
     },
@@ -352,14 +343,20 @@ export default {
       this.valueChanged();
     },
     setToday() {
+      if (reportHalfTimes(this.$el)) return;
       const today = moment().format('YYYY-MM-DD');
       this.start = today;
       this.end = today;
+      // Times that crossed midnight (a whole day is 00:00 to 00:00) can't both be on one day.
+      // Compared as clock times too: today's DST change can leave 00:00 without an instant.
+      const crossedMidnight = !!this.endTime && this.endTime <= (this.startTime || '00:00');
+      if (crossedMidnight || this.invalidDaterange) this.startTime = this.endTime = null;
       this.mode = 'range';
       this.valueChanged();
     },
     shiftDays(days: number) {
       if (!this.start) return;
+      if (reportHalfTimes(this.$el)) return;
       const newStart = moment(this.start).add(days, 'days').format('YYYY-MM-DD');
       const newEnd = this.end ? moment(this.end).add(days, 'days').format('YYYY-MM-DD') : null;
       this.start = newStart;

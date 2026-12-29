@@ -1,4 +1,5 @@
 import Vue from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
 import ActivityComponent from '~/views/activity/Activity.vue';
 
 jest.mock('~/util/awclient', () => ({ getClient: () => ({ abort: jest.fn() }) }));
@@ -30,6 +31,8 @@ function vmFor() {
 }
 
 describe('Activity overlap priority controls', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
   test('reloads only when the host priority order actually changes', async () => {
     const vm = new Vue({
       data: vmFor,

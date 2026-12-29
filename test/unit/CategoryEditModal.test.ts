@@ -3,6 +3,7 @@ import { createLocalVue, mount } from '@vue/test-utils';
 import BootstrapVue, { BModal } from 'bootstrap-vue';
 import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
 import CategoryEditModalComponent from '~/components/CategoryEditModal.vue';
+import CategoryEditTree from '~/components/CategoryEditTree.vue';
 import { useCategoryStore } from '~/stores/categories';
 import { splitRegexPipe } from '~/util/validate';
 
@@ -155,7 +156,12 @@ describe('CategoryEditModal field-scoped rules', () => {
   });
 
   test('showModal is a no-op when the modal ref is gone', () => {
-    expect(() => CategoryEditModal.methods.showModal.call({ $refs: {} })).not.toThrow();
+    const vm = { categoryId: 1, categoryStore: { classes: [{ id: 1 }] }, $refs: {} as any };
+    expect(() => CategoryEditModal.methods.showModal.call(vm)).not.toThrow();
+    // The same vm does open the modal once the ref exists.
+    vm.$refs = { edit: { show: jest.fn() } };
+    CategoryEditModal.methods.showModal.call(vm);
+    expect(vm.$refs.edit.show).toHaveBeenCalledTimes(1);
   });
 
   test('blank field selection keeps the legacy unrestricted rule', () => {
@@ -357,6 +363,14 @@ describe('CategoryEditModal removeClass', () => {
     expect(store.classes.map(c => c.name)).toEqual([['Media']]);
   });
 
+  test('is fine when removing the category destroyed the editor', async () => {
+    const store = setup();
+    const vm = vmFor(store, store.get_category(['Media']).id);
+    vm.$refs = {} as any;
+    await CategoryEditModal.methods.removeAndClose.call(vm);
+    expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming']]);
+  });
+
   test('does not warn about subcategories while a same-named entry remains', async () => {
     const store = setup();
     const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
@@ -364,6 +378,17 @@ describe('CategoryEditModal removeClass', () => {
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
     expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
+  });
+
+  test('removing a draft leaves real categories under its name alone', async () => {
+    const store = setup();
+    // 'Work' itself is gone, so nothing but the draft carries its name (#1487).
+    store.removeClass(store.get_category(['Work']).id, false);
+    const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
+    const vm = { ...vmFor(store, draftId), isDraft: true };
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Work', 'Programming'], ['Media']]);
   });
 
   test('removes a leaf without a question', async () => {
@@ -945,6 +970,127 @@ describe('CategoryEditModal mounted regex rows', () => {
   });
 });
 
+// One pattern per field, all of which have to match (ActivityWatch/aw-webui 939).
+describe('CategoryEditModal a pattern for each field', () => {
+  async function openModal(rule: any) {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([{ name: ['Remote'], rule }]);
+    const wrapper = mount(CategoryEditModal, {
+      localVue,
+      pinia,
+      propsData: { categoryId: store.get_category(['Remote']).id },
+      stubs: {
+        'color-picker': true,
+        icon: true,
+        'b-modal': { extends: BModal, props: { static: { default: true } } },
+      },
+    });
+    await localVue.nextTick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const toggle = () =>
+      wrapper
+        .findAll('.custom-switch')
+        .filter(w => w.text() === en.ui.categoryEditor.byField)
+        .at(0)
+        .find('input');
+    const field = (name: string) => wrapper.find(`input[aria-label="Pattern ${name}"]`);
+    const canSubmit = () => (wrapper.vm as any).canSubmit;
+    const save = async () => {
+      wrapper.findComponent(BModal).vm.$emit('ok', { preventDefault: jest.fn() });
+      await localVue.nextTick();
+      return store.get_category(['Remote']).rule;
+    };
+    return { wrapper, toggle, field, canSubmit, save };
+  }
+
+  test('turns a pattern into one for each field, and leaves out blank fields', async () => {
+    const { wrapper, toggle, field, canSubmit, save } = await openModal({
+      type: 'regex',
+      regex: 'office',
+      select_keys: ['title'],
+      ignore_case: true,
+      priority: 7,
+    });
+    try {
+      expect(field('app').exists()).toBe(false);
+      await toggle().setChecked(true);
+      expect(field('1').exists()).toBe(false);
+      expect(canSubmit()).toBe(false); // nothing filled in yet
+      await field('app').setValue('(');
+      expect(canSubmit()).toBe(false);
+      await field('app').setValue('mstsc\\.exe');
+      expect(canSubmit()).toBe(true);
+      expect(await save()).toEqual({
+        type: 'regex',
+        regex: '', // for servers that don't know `fields`
+        fields: { app: 'mstsc\\.exe' },
+        ignore_case: true,
+        priority: 7,
+      });
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('switching there and back keeps the pattern that was typed', async () => {
+    const rule = { type: 'regex', regex: 'office|home', select_keys: ['title'] };
+    const { wrapper, toggle, save } = await openModal(rule);
+    try {
+      await toggle().setChecked(true);
+      await toggle().setChecked(false);
+      expect(await save()).toEqual(rule);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('a saved rule opens with its fields, also ones the editor does not offer', async () => {
+    const rule = { type: 'regex', regex: '', fields: { app: 'firefox', url: 'example' } };
+    const { wrapper, toggle, field, save } = await openModal(rule);
+    try {
+      expect((toggle().element as HTMLInputElement).checked).toBe(true);
+      expect((field('url').element as HTMLInputElement).value).toBe('example');
+      expect(await save()).toEqual(rule);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('switching a saved rule back to one pattern drops the fields', async () => {
+    const { wrapper, toggle, field, canSubmit, save } = await openModal({
+      type: 'regex',
+      fields: { app: 'mstsc', title: 'office' },
+    });
+    try {
+      await toggle().setChecked(false);
+      expect(canSubmit()).toBe(false);
+      await field('1').setValue('office');
+      expect(await save()).toEqual({ type: 'regex', regex: 'office' });
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('warns about a broad rule only when every field is broad', async () => {
+    const { wrapper, field } = await openModal({
+      type: 'regex',
+      fields: { app: '.*', title: 'office' },
+    });
+    try {
+      expect((wrapper.vm as any).broad_pattern).toBe(false);
+      await field('title').setValue('.*');
+      expect((wrapper.vm as any).broad_pattern).toBe(true);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+});
+
 describe('CategoryEditModal name uniqueness', () => {
   function setup(editingPath: string[], name: string, parent: string[] = []) {
     setActivePinia(createPinia());
@@ -1236,6 +1382,81 @@ describe('CategoryEditModal default priority placeholder', () => {
       (wrapper.vm as any).editing.parent = [];
       await localVue.nextTick();
       expect(priorityInput().placeholder).toBe('Default (10)');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+});
+
+describe('CategoryEditModal implicit / missing categoryId guard (#1486)', () => {
+  test.each([undefined, 999])(
+    'refuses to open when categoryId=%s is not a stored category',
+    async missingId => {
+      const localVue = createLocalVue();
+      localVue.use(BootstrapVue);
+      localVue.use(PiniaVuePlugin);
+      const pinia = createPinia();
+      setActivePinia(pinia);
+      const store = useCategoryStore();
+      store.load([]);
+      store.addClass({ name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'vim' } });
+
+      const showSpy = jest.fn();
+      const wrapper = mount(CategoryEditModal, {
+        localVue,
+        pinia,
+        propsData: { categoryId: missingId as any },
+        stubs: {
+          'color-picker': true,
+          icon: true,
+          'b-modal': {
+            template: '<div />',
+            methods: { show: showSpy, hide: jest.fn() },
+          },
+        },
+      });
+      try {
+        await localVue.nextTick();
+        expect(showSpy).not.toHaveBeenCalled();
+        (wrapper.vm as any).showModal();
+        expect(showSpy).not.toHaveBeenCalled();
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
+
+  test('CategoryEditTree disables Edit and does not open modal for an implicit parent node', async () => {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([]);
+    store.addClass({ name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'vim' } });
+
+    const implicitRoot = store.classes_hierarchy.find(c => c.name[0] === 'Work');
+    expect(implicitRoot).toBeDefined();
+    expect(implicitRoot.id).toBeUndefined();
+
+    const wrapper = mount(CategoryEditTree, {
+      localVue,
+      pinia,
+      propsData: { _class: implicitRoot, depth: 0 },
+      mocks: { $t: key => key },
+      stubs: {
+        icon: true,
+        CategoryEditModal: true,
+      },
+    });
+    try {
+      const editBtn = wrapper.findAll('button').at(0);
+      expect(editBtn.attributes('disabled')).toBeDefined();
+      (wrapper.vm as any).showEditModal();
+      await localVue.nextTick();
+      expect((wrapper.vm as any).editingId).toBeNull();
+      expect(wrapper.findComponent({ name: 'CategoryEditModal' }).exists()).toBe(false);
     } finally {
       wrapper.destroy();
     }

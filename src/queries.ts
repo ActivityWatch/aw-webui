@@ -19,17 +19,10 @@ export function replaceOutsideStrings(
 ): string {
   let out = '';
   let inString = false;
-  let inEscape = false;
   for (let i = 0; i < querystr.length; i++) {
     const char = querystr[i];
-    if (inEscape) {
-      out += char;
-      inEscape = false;
-    } else if (char === '\\' && inString) {
-      out += char;
-      inEscape = true;
-    } else if (char === '"') {
-      inString = !inString;
+    if (char === '"') {
+      if (!inString || querystr[i - 1] !== '\\') inString = !inString;
       out += char;
     } else if (!inString && querystr.startsWith(marker, i)) {
       out += replacement;
@@ -48,17 +41,12 @@ export function querystr_to_array(querystr: string): string[] {
   const statements: string[] = [];
   let current = '';
   let inString = false;
-  let inEscape = false;
 
   for (const char of querystr) {
-    if (inEscape) {
-      current += char;
-      inEscape = false;
-    } else if (char === '\\' && inString) {
-      current += char;
-      inEscape = true;
-    } else if (char === '"') {
-      inString = !inString;
+    if (char === '"') {
+      // Same rule as both servers: a quote right after a backslash never closes
+      // the string, even in `\\"`, which a rule like `\"a;b\"` is sent as.
+      if (!inString || !current.endsWith('\\')) inString = !inString;
       current += char;
     } else if (char === ';' && !inString) {
       const trimmed = current.trim();
@@ -79,6 +67,23 @@ function escape_doublequote(s: string) {
   return s.replace(/"/g, '\\"');
 }
 
+// Both servers read a backslash before a quote as an escaped quote, so a regex
+// ending in a backslash (`C:\\`) would never close its string literal and the
+// whole query would fail to parse. An empty group matches the same text.
+function querySafePattern(pattern: string) {
+  return pattern.endsWith('\\') ? `${pattern}(?:)` : pattern;
+}
+
+// Category rules as a query literal. JSON.stringify doubles backslashes, but the
+// servers don't un-double them, so undo that for regexes like '\w' to work.
+export function serializeCategories(categories: Category[]): string {
+  return JSON.stringify(categories, (key, value) => {
+    if (key === 'regex' && value) return querySafePattern(value);
+    if (key === 'fields' && value) return _.mapValues(value, querySafePattern);
+    return value;
+  }).replace(/\\\\/g, '\\');
+}
+
 // Hostname safe for using as a variable name
 export function safeHostname(hostname: string): string {
   return hostname.replace(/[^a-zA-Z0-9_]/g, '');
@@ -89,6 +94,7 @@ interface Rule {
   regex?: string;
   ignore_case?: boolean;
   select_keys?: string[];
+  fields?: Record<string, string>;
 }
 
 type Category = [string[], Rule];
@@ -195,7 +201,8 @@ function get_params(
       }
       const value = overrides[key];
       if (typeof value === 'string' && value.length > 0) {
-        target[key] = escape_doublequote(value);
+        // canonicalEvents escapes always_active_pattern itself.
+        target[key] = key === 'always_active_pattern' ? value : escape_doublequote(value);
       } else if (Array.isArray(value) && value.length > 0) {
         target[key] = value.map(item =>
           typeof item === 'string' ? escape_doublequote(item) : item
@@ -240,13 +247,12 @@ export function canonicalEvents(
   params: DesktopQueryParams | AndroidQueryParams,
   stopwatchExcludeCategories = params.exclude_categories
 ): string {
-  // Needs escaping for regex patterns like '\w' to work (JSON.stringify adds extra unnecessary escaping)
-  const categories_str = params.categories
-    ? JSON.stringify(params.categories).replace(/\\\\/g, '\\')
-    : '';
-  const always_active_pattern_str = isDesktopParams(params)
-    ? params.always_active_pattern
-    : undefined;
+  const categories_str = params.categories ? serializeCategories(params.categories) : '';
+  // Escaped here, so callers pass the pattern as the user wrote it.
+  const always_active_pattern_str =
+    isDesktopParams(params) && params.always_active_pattern
+      ? escape_doublequote(querySafePattern(params.always_active_pattern))
+      : undefined;
   const cat_filter_str = JSON.stringify(params.filter_categories);
   const hide_str =
     params.exclude_categories && params.exclude_categories.length > 0
@@ -359,7 +365,13 @@ export function canonicalEvents(
         // With hidden categories, the union moves below: a stopwatch session
         // is usually Uncategorized, and union_no_overlap would cut the
         // window time under it out before the hide step could keep it.
-        (stopwatch_hide_str ? '' : 'events = union_no_overlap(stopwatch_events, events);')
+        // Two timers can run at once, and union_no_overlap leaves overlap within
+        // a list alone. flood with no pulsetime cuts it: the later timer wins.
+        // aw-server v0.14.5 also drops the end of a long timer after a shorter one
+        // inside it (fixed on aw-server-rust and aw-core master); until then the
+        // window events fill that gap, so they set its category.
+        // stopwatch_events keeps the full time of each timer for its own list.
+        (stopwatch_hide_str ? '' : 'events = union_no_overlap(flood(stopwatch_events, 0), events);')
       : 'stopwatch_events = [];',
     // Categorize
     params.categories ? `events = categorize(events, ${categories_str});` : '',
@@ -395,7 +407,7 @@ export function canonicalEvents(
           ? `stopwatch_shown = categorize(stopwatch_events, ${categories_str});`
           : 'stopwatch_shown = stopwatch_events;') +
         `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${stopwatch_hide_str});` +
-        'events = union_no_overlap(stopwatch_shown, events);' +
+        'events = union_no_overlap(flood(stopwatch_shown, 0), events);' +
         'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
       : '',
     // Filter out selected categories. Only emit when the list is non-empty: an
@@ -854,7 +866,7 @@ export function browserSearchQuery(browserBuckets: string[], pattern: string): s
   // needs a single backslash, so patterns like '\d' must be un-escaped to match
   // (same treatment as `categories_str` in canonicalEvents).
   // Match window search's ignore_case rule for both URL and title matches.
-  const escapedPattern = JSON.stringify('(?i)' + pattern).replace(/\\\\/g, '\\');
+  const escapedPattern = JSON.stringify('(?i)' + querySafePattern(pattern)).replace(/\\\\/g, '\\');
   let code = 'browser_results = [];';
   // Use numeric indices as variable-name suffixes so every bucket is queried
   // regardless of whether its name matches a known browser — this also handles
@@ -878,6 +890,9 @@ export function browserSearchQuery(browserBuckets: string[], pattern: string): s
 // several chunks must over-fetch per chunk: the client merges the chunks and
 // re-limits, and an entry outside one chunk's top `limit` loses that chunk's time.
 export function fullDesktopQuery(params: DesktopQueryParams, limit = default_limit): string[] {
+  // app_events comes from events, not from title_events: a window event can lack
+  // "title" (the Research Edition leaves it out for everything but browsers), and
+  // merging on "title" drops those events.
   return querystr_to_array(
     `
     ${canonicalEvents({
@@ -888,7 +903,7 @@ export function fullDesktopQuery(params: DesktopQueryParams, limit = default_lim
       bid_browsers: _.map(params.bid_browsers, escape_doublequote),
     })}
     title_events = sort_by_duration(merge_events_by_keys(events, ["app", "title"]));
-    app_events   = sort_by_duration(merge_events_by_keys(title_events, ["app"]));
+    app_events   = sort_by_duration(merge_events_by_keys(events, ["app"]));
     cat_events   = sort_by_duration(merge_events_by_keys(events, ["$category"]));
     app_cat_events = sort_by_duration(merge_events_by_keys(events, ["app", "$category"]));
 
@@ -1086,9 +1101,7 @@ function editorNotAfk(source: EditorQuerySource, options: ActivityQueryOptions):
       bid_window: escape_doublequote(source.bid_window),
       bid_afk,
       bid_browsers: audible ? source.bid_browsers.map(escape_doublequote) : undefined,
-      always_active_pattern: options.always_active_pattern
-        ? escape_doublequote(options.always_active_pattern)
-        : undefined,
+      always_active_pattern: options.always_active_pattern,
       categories: null,
       filter_categories: null,
     });
@@ -1153,7 +1166,7 @@ export function activeDurationQuery(
 ): string[] {
   const filterAfk = options.filter_afk !== false;
   const alwaysActivePattern = options.always_active_pattern
-    ? escape_doublequote(options.always_active_pattern)
+    ? escape_doublequote(querySafePattern(options.always_active_pattern))
     : undefined;
   let code = 'history_events = [];';
   for (const source of sources) {

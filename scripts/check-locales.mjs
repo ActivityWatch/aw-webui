@@ -30,6 +30,7 @@ const ENGLISH_FALLBACK_KEYS = new Set([
   'settings.notifications.httpPortInvalid',
   'settings.notifications.restartHelp',
   'ui.alerts.categoryMissing',
+  'visualizations.unknownType',
   'apiToken.title',
   'apiToken.help',
   'apiToken.label',
@@ -65,6 +66,10 @@ const ENGLISH_FALLBACK_KEYS = new Set([
   'ui.categoryEditor.nameTaken',
   'ui.categoryEditor.descendantTaken',
   'ui.categoryEditor.removeWithSubcategories',
+  'ui.userPoll.askQuestion',
+  'ui.userPoll.workingWell',
+  'ui.userPoll.couldBeBetter',
+  'ui.userPoll.forum',
 ]);
 const SRC_DIR = path.join(__dirname, '../src');
 const INDEX_PATH = path.join(SRC_DIR, 'i18n/index.ts');

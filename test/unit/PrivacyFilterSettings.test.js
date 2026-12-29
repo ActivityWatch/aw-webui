@@ -77,6 +77,22 @@ describe('PrivacyFilterSettings save outcomes', () => {
     expect(wrapper.vm.editorText).not.toContain('new-secret');
   });
 
+  it('shows which rule the server refused, and why', async () => {
+    const reason =
+      "Privacy filter rule 1: invalid regex '(bank': missing ), unterminated subpattern";
+    post.mockRejectedValueOnce(
+      Object.assign(new Error('Request failed with status code 400'), {
+        response: { status: 400, data: { message: reason } },
+      })
+    );
+    await wrapper.vm.savePrivacyFilters();
+    await flush();
+
+    expect(wrapper.vm.saveError).toBe(reason);
+    expect(wrapper.vm.editorText).toContain('new-secret');
+    expect(store.privacy_filters).toEqual([rule('old-secret')]);
+  });
+
   it('keeps newly loaded server rules if both the write and recovery read fail', async () => {
     store.$patch({ _loaded: false, privacy_filters: [] });
     await flush();

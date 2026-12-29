@@ -26,6 +26,8 @@ export default {
     syncSettings: 'Paramètres de synchronisation',
     apiAuthentication: 'Authentification API',
     openInBrowser: 'Ouvrir dans le navigateur',
+    pauseLogging: 'Suspendre le suivi web et multimédia',
+    resumeLogging: 'Reprendre le suivi web et multimédia',
     app: 'Application',
   },
   footer: {
@@ -282,14 +284,18 @@ export default {
       saveFailed: 'Échec de l’enregistrement des paramètres : {error}',
       thresholdsInvalid:
         'Les seuils doivent être des minutes entières positives séparées par des virgules.',
+      livenessRunning: 'aw-notify est en cours d’exécution.',
+      livenessStopped:
+        'aw-notify ne s’est pas manifesté depuis 30 secondes. Il démarre avec ActivityWatch tant que les notifications sont activées ; s’il reste arrêté, redémarrez ActivityWatch.',
+      livenessNever:
+        'aw-notify ne s’est pas encore manifesté auprès de ce serveur. Redémarrez ActivityWatch ou activez Enable notifications dans son menu de la zone de notification.',
     },
     privacyFilters: {
       title: 'Filtres de confidentialité',
       discard: 'Abandonner',
       save: 'Enregistrer',
       help: 'Règles basées sur des regex qui suppriment ou masquent les données d’événements sensibles avant leur enregistrement.',
-      settingHelp: 'Les règles sont enregistrées dans le paramètre serveur',
-      serverHelp: 'et utilisées par aw-server-rust.',
+      settingHelp: 'Les règles sont enregistrées dans le paramètre serveur {setting}.',
       disabledHelp: 'Laissez l’éditeur vide ou enregistrez [] pour désactiver la fonctionnalité.',
       unsavedChanges: 'Vous avez des modifications non enregistrées.',
       ruleHelp: 'Chaque règle nécessite',
@@ -376,9 +382,9 @@ export default {
     importFailedGeneric:
       'Échec de l’importation, consultez les journaux d’aw-server pour plus d’informations',
     importHelpNew:
-      'Fournissez un fichier JSON exporté depuis un seul bucket ou depuis plusieurs buckets. L’importation échoue si un bucket avec le même ID existe déjà.',
+      'Fournissez un fichier JSON exporté depuis un seul bucket ou depuis plusieurs buckets.',
     exportHelp:
-      'Téléchargez tous les buckets de ce serveur dans un seul fichier JSON. Utile pour les sauvegardes.',
+      'Téléchargez tous les buckets de ce serveur dans un seul fichier JSON. Utile pour les sauvegardes. Les catégories et les paramètres ne sont pas inclus. Exportez vos catégories dans Paramètres > Catégorisation.',
     currentDevice: '(l’appareil actuel)',
     lastUpdated: 'Dernière mise à jour :',
     firstSeen: 'Première apparition :',
@@ -397,6 +403,14 @@ export default {
     exportBuckets: 'Exporter des buckets',
     exportAllJson: 'Exporter tous les buckets en JSON',
     exporting: 'Exportation…',
+    exportBucket: 'Exporter…',
+    exportAll: 'Exporter tous les buckets…',
+    exportBucketTitle: 'Exporter {bucket}',
+    exportAllTitle: 'Exporter tous les buckets',
+    exportFormat: 'Format de fichier',
+    exportRangeHelp:
+      'Les heures utilisent votre fuseau horaire local. Laissez un champ vide pour ne pas limiter cette borne ; laissez les deux vides pour tout exporter.',
+    exportTimeNeedsDate: 'Choisissez une date pour l’heure ou effacez l’heure.',
     tools: 'Outils',
     deleteFailed: 'Échec de la suppression. Certains buckets n’ont peut-être pas été supprimés.',
     exportFailed: 'Échec de l’exportation : {error}',
@@ -439,6 +453,12 @@ export default {
     includeStopwatch: 'Inclure les événements saisis manuellement (chronomètre)',
     newView: 'Nouvelle vue',
     loadDemo: 'Charger les données de démo',
+    colorPeriodCategories: 'Colorer les barres par catégorie',
+    periodCategoryHint:
+      "La hauteur des barres reste le temps actif de l'appareil. Le gris indique une part non classée ou indisponible. Les totaux de catégorie supérieurs au temps actif sont réduits pour s'y ajuster.",
+    periodCategoryNormalized: "Parts de catégorie ajustées au temps actif de l'appareil",
+    periodCategoryError:
+      "Impossible de charger les couleurs de catégorie. Désactivez puis réactivez l'option pour réessayer.",
     periodDay: 'jour',
     periodWeek: 'semaine',
     periodMonth: 'mois',
@@ -541,6 +561,11 @@ export default {
     unsupportedPeriod: 'Cette fonctionnalité ne prend pas en charge la période actuelle.',
     missingWatcher: 'Il manque à cette fonctionnalité des données d’un watcher requis.',
     docLink: 'documentation',
+    width: 'Largeur',
+    widthAuto: 'Automatique',
+    widthFull: 'Pleine largeur',
+    widthHalf: 'Demi-largeur',
+    widthThird: 'Un tiers',
     allCategories: 'Toutes',
     topApps: 'Applications principales',
     topTitles: 'Titres de fenêtre principaux',
@@ -990,6 +1015,9 @@ export default {
       addPattern: 'Ajouter un motif',
       removePattern: 'Supprimer le motif {number}',
       caseInsensitive: 'Insensible à la casse',
+      byField: 'Un motif par champ, tous doivent correspondre',
+      byFieldHelp:
+        'Par exemple app « mstsc » et title « office ». Un champ laissé vide n’est pas vérifié.',
       matchFields: 'Champs à comparer',
       matchFieldsHelp: 'Laissez vide pour comparer tous les champs de type chaîne (par défaut).',
       color: 'Couleur',
@@ -1076,14 +1104,10 @@ export default {
     },
     buckets: { id: 'ID' },
     userPoll: {
-      question:
-        'Bonjour ! Vous utilisez ActivityWatch depuis un moment. Quelle est la probabilité que vous le recommandiez à un ami ou collègue, sur une échelle de 1 à 10 ? (10 étant le plus probable)',
       dontShowAgain: 'Ne plus afficher',
-      submit: 'Envoyer',
       positiveIntro:
         'Nous sommes ravis que vous aimiez utiliser ActivityWatch, mais nous pouvons faire mieux !',
-      positiveHelp: 'Pour nous aider à mieux vous aider, voici quelques actions possibles :',
-      support: 'Soutenez-nous sur',
+      supportLink: 'Soutenir ActivityWatch',
       tellFriends: 'Parlez-en à vos amis et collègues !',
       social: 'Parlez-en sur les réseaux sociaux ; nous sommes sur',
       rate: 'Évaluez-nous sur',
@@ -1093,7 +1117,6 @@ export default {
         'Nous sommes désolés que vous n’ayez pas aimé ActivityWatch, mais nous voulons nous améliorer ! Nous vous serions très reconnaissants de nous aider en :',
       feedback: 'Remplissez le',
       vote: 'Votez pour les nouvelles fonctionnalités sur le',
-      feedbackPrefix: 'Remplissez le',
       feedbackForm: 'formulaire de commentaires',
     },
   },

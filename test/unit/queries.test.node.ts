@@ -67,10 +67,12 @@
  */
 
 import {
+  browserSearchQuery,
   analysisContextQuery,
   appQuery,
   browser_appname_regex,
   browser_appnames,
+  activeDurationQuery,
   activityQuery,
   androidBrowserQuery,
   browserOnlyQuery,
@@ -82,6 +84,7 @@ import {
   multideviceQuery,
   canonicalMultideviceEvents,
   querystr_to_array,
+  serializeCategories,
   replaceOutsideStrings,
 } from '~/queries';
 import type { DesktopQueryParams, MultiQueryParams } from '~/queries';
@@ -694,6 +697,19 @@ describe('querystr_to_array', () => {
     expect(result[1]).toBe('RETURN = x;');
   });
 
+  test('does not split a rule with an escaped quote and a semicolon', () => {
+    const rules = serializeCategories([[['Work'], { type: 'regex', regex: '\\"a;b\\"' }]]);
+    const query = 'events = categorize(events, __CATEGORIES__); RETURN = events;';
+    expect(querystr_to_array(replaceOutsideStrings(query, '__CATEGORIES__', rules))).toEqual([
+      `events = categorize(events, ${rules});`,
+      'RETURN = events;',
+    ]);
+    // The marker after such a rule is still outside a string.
+    expect(replaceOutsideStrings(`a = ${rules}; b = MARK;`, 'MARK', '1')).toBe(
+      `a = ${rules}; b = 1;`
+    );
+  });
+
   test('filters out empty statements from whitespace-only segments', () => {
     const query = '\n  events = query_bucket("bucket");\n  RETURN = events;\n';
     const result = querystr_to_array(query);
@@ -708,6 +724,66 @@ describe('querystr_to_array', () => {
 function stripStringLiterals(query: string): string {
   return query.replace(/"(?:[^"\\]|\\.)*"/g, '""');
 }
+
+describe('user patterns stay inside their string literals', () => {
+  const desktop: DesktopQueryParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    categories: [],
+    filter_categories: [],
+  };
+
+  test('a category regex ending in a backslash does not escape the closing quote', () => {
+    // The pattern is C:\\ (an escaped backslash), which is a valid regex.
+    const regex = String.raw`C:\\`;
+    const rule: Rule = { type: 'regex', regex };
+    const q = canonicalEvents({ ...desktop, categories: [[['Win'], rule]] });
+    expect(q).toContain(String.raw`"regex":"C:\\(?:)"`);
+    expect(rule.regex).toBe(regex);
+  });
+
+  test('a quote in a host override of the always-active pattern is escaped once', () => {
+    const q = multideviceQuery({
+      hosts: ['laptop'],
+      host_params: {
+        laptop: {
+          bid_window: 'aw-watcher-window_laptop',
+          bid_afk: 'aw-watcher-afk_laptop',
+          always_active_pattern: 'Meeting "Daily"',
+        },
+      },
+      filter_afk: true,
+      always_active_pattern: '',
+      categories: [],
+      filter_categories: [],
+    }).join('\n');
+    expect(q).toContain(String.raw`filter_keyvals_regex(events, "title", "Meeting \"Daily\"")`);
+  });
+
+  test('nor does one in a rule with a pattern for each field', () => {
+    const rule: Rule = { type: 'regex', regex: '', fields: { title: String.raw`C:\\` } };
+    const q = canonicalEvents({ ...desktop, categories: [[['Win'], rule]] });
+    expect(q).toContain(String.raw`"fields":{"title":"C:\\(?:)"}`);
+  });
+
+  test('the Editor and history queries escape the always-active pattern once', () => {
+    const options = { always_active_pattern: 'Meeting "Daily"' };
+    const source = {
+      bid_window: 'aw-watcher-window_testhost',
+      bid_afk: 'aw-watcher-afk_testhost',
+      bid_editors: ['aw-watcher-vim_testhost'],
+    };
+    const expected = String.raw`filter_keyvals_regex(events, "title", "Meeting \"Daily\"")`;
+    expect(editorActivityQuery([source], options).join(';')).toContain(expected);
+    expect(activeDurationQuery([source], options).join(';')).toContain(expected);
+  });
+
+  test('a quote in the always-active pattern is escaped', () => {
+    const q = canonicalEvents({ ...desktop, always_active_pattern: 'Meeting "Daily"' });
+    expect(q).toContain(String.raw`filter_keyvals_regex(events, "title", "Meeting \"Daily\"")`);
+  });
+});
 
 describe('generated AQL contains no JavaScript comments', () => {
   // A category regex with comment-like text, which must not be flagged
@@ -1164,6 +1240,9 @@ describe('desktop browser AFK filtering', () => {
   });
 });
 
+// Any union of the raw stopwatch list into events, flooded or not.
+const RAW_STOPWATCH_UNION = /events = union_no_overlap\((flood\()?stopwatch_events\b/;
+
 describe('exclude_categories', () => {
   const categories: any[] = [[['Work'], { type: 'regex', regex: 'vim' }]];
   const desktop: DesktopQueryParams = {
@@ -1236,10 +1315,10 @@ describe('exclude_categories', () => {
         'stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", [["Uncategorized"]]);'
       );
       expect(stopwatchHide).toBeGreaterThan(-1);
-      expect(q.indexOf('events = union_no_overlap(stopwatch_shown, events);')).toBeGreaterThan(
-        stopwatchHide
-      );
-      expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+      expect(
+        q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
+      ).toBeGreaterThan(stopwatchHide);
+      expect(q).not.toMatch(RAW_STOPWATCH_UNION);
       // Only stopwatch sessions are hidden per host; windows still reserve
       // their priority until the shared hide runs after the host union.
       expect(q.match(/events = exclude_keyvals\(events, "\$category"/g)).toHaveLength(1);
@@ -1405,7 +1484,9 @@ describe('exclude_categories', () => {
         'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
       );
       expect(clip).toBeGreaterThan(-1);
-      expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
+      expect(clip).toBeLessThan(
+        q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
+      );
     });
 
     test('clips desktop browser results to what is left when hiding', () => {
@@ -1431,7 +1512,9 @@ describe('exclude_categories', () => {
     });
     const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
     expect(clip).toBeGreaterThan(q.indexOf('events = exclude_keyvals('));
-    expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
+    expect(clip).toBeLessThan(
+      q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
+    );
   });
 
   test('hides stopwatch sessions on their own so they do not cut the window time under them', () => {
@@ -1445,14 +1528,14 @@ describe('exclude_categories', () => {
     const swHide = q.indexOf(
       `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${hide});`
     );
-    const union = q.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    const union = q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);');
     expect(windowHide).toBeGreaterThan(q.indexOf('events = categorize('));
     expect(q).toContain('stopwatch_shown = categorize(stopwatch_events,');
     expect(swHide).toBeGreaterThan(-1);
     // Union runs after both sides are hidden, never on the raw window events.
     expect(union).toBeGreaterThan(windowHide);
     expect(union).toBeGreaterThan(swHide);
-    expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(q).not.toMatch(RAW_STOPWATCH_UNION);
     expect(q).toContain(
       'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
     );
@@ -1479,7 +1562,7 @@ describe('exclude_categories', () => {
     });
     expect(q).not.toContain('filter_period_intersect(browser_events, events)');
     expect(q).not.toContain('stopwatch_shown');
-    expect(q).toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(q).toContain('events = union_no_overlap(flood(stopwatch_events, 0), events);');
   });
 
   test('appQuery passes the list to the Android path', () => {
@@ -1518,7 +1601,9 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
       bid_stopwatch: 'aw-stopwatch_testhost',
       categories: [[['Work'], { type: 'regex', regex: 'github' }]],
     });
-    const stopwatchIdx = query.indexOf('events = union_no_overlap(stopwatch_events, events);');
+    const stopwatchIdx = query.indexOf(
+      'events = union_no_overlap(flood(stopwatch_events, 0), events);'
+    );
     const mergeIdx = query.indexOf('events = merge_subwatcher_fields(');
     const categorizeIdx = query.indexOf('events = categorize(');
     const splitIdx = query.indexOf('events = split_url_events(events);');
@@ -1547,7 +1632,7 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
       'browser_events = filter_period_intersect(browser_events, events);'
     );
     const stopwatchHideIdx = query.indexOf('stopwatch_shown = exclude_keyvals(');
-    const unionIdx = query.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    const unionIdx = query.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);');
     expect(mergeIdx).toBeGreaterThan(-1);
     expect(splitIdx).toBeGreaterThan(mergeIdx);
     expect(categorizeIdx).toBeGreaterThan(splitIdx);
@@ -1555,7 +1640,7 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
     expect(clipIdx).toBeGreaterThan(hideIdx);
     expect(stopwatchHideIdx).toBeGreaterThan(clipIdx);
     expect(unionIdx).toBeGreaterThan(stopwatchHideIdx);
-    expect(query).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(query).not.toMatch(RAW_STOPWATCH_UNION);
   });
 
   test('omits browser enrichment when categorization is disabled', () => {
@@ -1620,5 +1705,43 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
   test('capability probe query returns a value', () => {
     expect(MERGE_SUBWATCHER_FIELDS_PROBE_QUERY).toMatch(/RETURN\s*=/);
     expect(MERGE_SUBWATCHER_FIELDS_PROBE_QUERY).toContain('merge_subwatcher_fields');
+  });
+});
+
+describe('regexes ending in a backslash', () => {
+  // Both servers read `\"` as an escaped quote, so a literal ending in `\\"` never closes.
+  const regex = 'C:\\\\';
+  const literal = '"C:\\\\(?:)"';
+  const params: DesktopQueryParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    filter_afk: true,
+    always_active_pattern: regex,
+    categories: [
+      [['Work'], { type: 'regex', regex }],
+      [['Code'], { type: 'regex', regex: '\\bvim\\b' }],
+      [['Empty'], { type: 'none' }],
+    ],
+    filter_categories: [],
+  };
+
+  test('category rules close their literal, and other rules are unchanged', () => {
+    expect(canonicalEvents(params)).toContain(
+      `[[["Work"],{"type":"regex","regex":${literal}}],` +
+        '[["Code"],{"type":"regex","regex":"\\bvim\\b"}],[["Empty"],{"type":"none"}]]'
+    );
+    expect(params.categories[0][1].regex).toBe(regex);
+  });
+
+  test('a rule with a pattern for each field closes each literal', () => {
+    const rules = serializeCategories([
+      [['Work'], { type: 'regex', fields: { title: regex, app: 'vim' } }],
+    ]);
+    expect(rules).toBe(`[[["Work"],{"type":"regex","fields":{"title":${literal},"app":"vim"}}]]`);
+  });
+
+  test('the always-active pattern and browser search close their literal', () => {
+    expect(canonicalEvents(params)).toContain(`filter_keyvals_regex(events, "app", ${literal})`);
+    expect(browserSearchQuery(['web'], regex).join('\n')).toContain('"(?i)C:\\\\(?:)"');
   });
 });
