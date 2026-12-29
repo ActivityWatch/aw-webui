@@ -94,6 +94,7 @@ div
 
   div(v-if="create.categoryId !== null")
     CategoryEditModal(:categoryId="create.categoryId",
+                      :isDraft="true",
                       @ok="createRuleOk()"
                       @hidden="createRuleCancel()")
 
