@@ -39,7 +39,7 @@ div.sunburst(ref="container", @mouseleave="hovered = null")
         :text-anchor="node.labelAnchor",
         :dx="node.labelAnchor === 'start' ? 5 : -5",
         dy=".35em",
-        :style="{ fontSize: node.labelPx + 'px', fill: node.labelFill }"
+        :style="{ fontSize: node.labelPx + 'px', fill: node.labelFill + ' !important' }"
       ) {{ node.label }}
 
   div.info
@@ -214,7 +214,7 @@ export default {
     measure() {
       const el = this.$refs.container;
       if (!el) return;
-      this.width = el.clientWidth - 2 * LABEL_OVERFLOW || FALLBACK_SIZE;
+      this.width = Math.max(0, el.clientWidth - 2 * LABEL_OVERFLOW) || FALLBACK_SIZE;
       this.height = el.clientHeight || FALLBACK_SIZE;
       this.fontFamily = getComputedStyle(el).fontFamily || this.fontFamily;
     },
@@ -324,7 +324,7 @@ export default {
 
 .sunburst-label {
   pointer-events: none;
-  // Beats the dark theme's generic `svg text` rule.
+  // Beats the dark theme's generic `svg text` rule, like the inline fill.
   text-shadow: none !important;
 }
 

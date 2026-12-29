@@ -97,7 +97,7 @@ mixin navTools(desktop)
 //- Flat entries in the drawer; one dropdown in the desktop navbar, where three
 //- more inline links would run into the absolutely centered brand.
 mixin navNativeDropdown
-  b-nav-item-dropdown(v-if="nativeMenuActions.length" end data-testid="navbar-native-menu")
+  b-nav-item-dropdown(v-if="nativeMenuActions.length" placement="bottom-end" data-testid="navbar-native-menu")
     template(#button-content)
       div.d-inline.px-2.px-lg-1
         icon(name="mobile")
@@ -346,20 +346,6 @@ export default {
   }
 }
 
-.aw-nav-drawer {
-  :deep(.nav-link),
-  :deep(.dropdown-item) {
-    display: flex;
-    align-items: center;
-    min-height: 48px;
-  }
-
-  :deep(.nav-item) {
-    margin-left: 0;
-    margin-right: 0;
-  }
-}
-
 .abs-center {
   position: absolute;
   left: 50%;
@@ -370,7 +356,35 @@ export default {
 <style lang="scss">
 .nav-item {
   .nav-link {
-    color: #555 !important;
+    color: var(--aw-nav-color, #555) !important;
+  }
+}
+
+// Not scoped: the drawer is drawn outside of this component.
+.aw-nav-drawer {
+  .offcanvas-header {
+    padding: 0.5rem 1rem;
+  }
+
+  .offcanvas-title {
+    font-size: 1.5rem;
+    font-weight: bold;
+  }
+
+  .offcanvas-body {
+    padding: 0;
+  }
+
+  .nav-link,
+  .dropdown-item {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+  }
+
+  .nav-item {
+    margin-left: 0;
+    margin-right: 0;
   }
 }
 </style>

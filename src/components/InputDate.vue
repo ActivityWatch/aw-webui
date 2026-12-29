@@ -19,7 +19,7 @@ b-dropdown.input-date(
 )
   template(#button-content)
     icon(name="regular/calendar")
-    span(:class="{ 'text-muted': !modelValue }") {{ modelValue ? formatDate(modelValue) : emptyText }}
+    span {{ modelValue ? formatDate(modelValue) : emptyText }}
   li.input-date-calendar(@keydown.esc.stop="close")
     div.input-date-nav(role="group" :aria-label="$t('datepicker.nav')")
       button.btn.btn-sm(
@@ -37,7 +37,7 @@ b-dropdown.input-date(
       :aria-label="$t('datepicker.calendar')"
       @keydown="onKeydown"
     )
-      div.input-date-week.text-muted(role="row")
+      div.input-date-week(role="row")
         span(v-for="day in weekdayNames" :key="day.long" role="columnheader" :aria-label="day.long") {{ day.short }}
       div.input-date-week(v-for="week in weeks" :key="week[0]" role="row")
         button.btn.btn-sm.input-date-day(
@@ -259,10 +259,18 @@ export default {
 .input-date-day {
   padding: 0.3rem 0;
   border-radius: 50%;
+
+  &:disabled {
+    border-color: transparent;
+  }
+
+  &.btn-primary {
+    background-color: #0062cc;
+  }
 }
 
 .input-date-other {
-  opacity: 0.5;
+  color: var(--bs-secondary-color) !important;
 }
 
 .input-date-today {

@@ -47,36 +47,6 @@ iframe {
   vertical-align: middle;
 }
 
-// Bootstrap gives form controls a fixed height in em. Android's text size
-// enlarges the text but not em lengths, so large text was cut in half. Keep the
-// usual height as the minimum and let larger text make the control higher.
-@media (any-pointer: coarse) {
-  .form-select,
-  .form-control {
-    height: auto;
-    min-height: calc(1.5em + 0.75rem + 2px);
-  }
-  .form-select-sm,
-  .form-control-sm,
-  .input-group-sm > .form-select,
-  .input-group-sm > .form-control:not(textarea) {
-    height: auto;
-    min-height: calc(1.5em + 0.5rem + 2px);
-  }
-  .form-select-lg,
-  .form-control-lg,
-  .input-group-lg > .form-select,
-  .input-group-lg > .form-control:not(textarea) {
-    height: auto;
-    min-height: calc(1.5em + 1rem + 2px);
-  }
-  // Chromium pads dates and times by a pixel, which would make them higher than the rest.
-  .form-control::-webkit-datetime-edit-fields-wrapper {
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-}
-
 .aw-container {
   background-color: #fff;
   border: 1px solid $lightBorderColor;
