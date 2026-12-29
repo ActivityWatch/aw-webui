@@ -173,6 +173,7 @@ export default {
   data() {
     return {
       enabled: false,
+      enabledBaseline: false,
       alerts: [] as AlertRow[],
       suggested: false,
       categoryStore: useCategoryStore(),
@@ -297,7 +298,12 @@ export default {
           );
           if (!config) throw new Error('The saved aw-notify setting has an unsupported format.');
           const enabled = config.enabled ?? false;
-          if (this.enabled === (this.config.enabled ?? false)) this.enabled = enabled;
+          // Only advance the editor baseline when it was clean. An external
+          // round trip must not make an unsaved toggle look like a saved edit.
+          if (this.enabled === this.enabledBaseline) {
+            this.enabled = enabled;
+            this.enabledBaseline = enabled;
+          }
           this.config = { ...this.config, enabled };
           if (!enabled) {
             this.liveness = null;
@@ -357,6 +363,7 @@ export default {
         this.notificationSwitches = this.withNotificationDefaults(config);
         this.httpPort = String(config.http_port ?? 0);
         this.enabled = config.enabled ?? false;
+        this.enabledBaseline = this.enabled;
         this.alerts = (config.alerts ?? []).map(dtoToRow);
         this.suggested = config.alerts === undefined;
         if (this.suggested) this.addAlert();
@@ -386,14 +393,12 @@ export default {
       this.notificationSwitches = this.withNotificationDefaults({});
       this.httpPort = '0';
       this.enabled = false;
+      this.enabledBaseline = false;
       this.alerts = [];
       this.addAlert();
       this.suggested = true;
     },
-    save(): Promise<void> {
-      return withNotifySetting(() => this.write());
-    },
-    async write() {
+    async save(): Promise<void> {
       if (this.loadFailed) {
         // Keep the load error visible; there is nothing safe to save.
         return;
@@ -420,7 +425,20 @@ export default {
         }
         payload.alerts = this.alerts.map(rowToDto);
       }
+      // Capture the click's edits now, but let renames ahead of this queued
+      // write move its categories before it reaches the server.
+      const stopFollowing = onNotifyCategoriesMoved(steps => {
+        if (payload.alerts) payload.alerts = moveCategories(payload.alerts, steps);
+      });
       this.saving = true;
+      try {
+        await withNotifySetting(() => this.write(payload));
+      } finally {
+        stopFollowing();
+        this.saving = false;
+      }
+    },
+    async write(payload: AwNotifyConfig) {
       try {
         const client = getClient();
         await client.req.post(`/0/settings/${SETTINGS_KEY}`, payload, {
@@ -432,14 +450,13 @@ export default {
         // Keep this.config in sync so a subsequent disabled save uses the
         // latest saved alerts, not the stale snapshot from page load.
         this.config = payload;
+        this.enabledBaseline = payload.enabled ?? false;
         if (payload.alerts !== undefined) this.suggested = false;
         this.success = true;
         this.syncLivenessPolling();
         void this.refreshLiveness({ preempt: true });
       } catch (e: any) {
         this.error = `Failed to save settings: ${e?.message ?? e}`;
-      } finally {
-        this.saving = false;
       }
     },
     thresholdError(value: string): string {

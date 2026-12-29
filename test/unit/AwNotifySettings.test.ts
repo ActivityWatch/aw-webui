@@ -746,6 +746,23 @@ describe('AwNotifySettings', () => {
       expect(wrapper.vm.config.enabled).toBe(true);
     });
 
+    test.each([false, true])(
+      'keeps an unsaved toggle across a tray round trip from %s',
+      async enabled => {
+        mockGet.mockResolvedValue({ data: { enabled, alerts: [] } });
+        const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+        await flushPromises();
+        wrapper.vm.enabled = !enabled;
+        for (const savedEnabled of [!enabled, enabled]) {
+          mockGet.mockResolvedValue({ data: { enabled: savedEnabled, alerts: [] } });
+          jest.advanceTimersByTime(15_000);
+          await flushPromises();
+          expect(wrapper.vm.config.enabled).toBe(savedEnabled);
+          expect(wrapper.vm.enabled).toBe(!enabled);
+        }
+      }
+    );
+
     test.each(['during', 'after'])(
       'an old settings response %s a save cannot undo the saved toggle',
       async timing => {
@@ -942,6 +959,27 @@ describe('AwNotifySettings', () => {
       const expected = [{ ...storedAlert('Job'), thresholds_minutes: [45] }];
       expect(server.stored.alerts).toEqual(expected);
       expect(wrapper.vm.config.alerts).toEqual(expected);
+    });
+
+    test('a save queued behind a rename captures edits at the click, with the new name', async () => {
+      const wrapper = await openForm(true);
+      let finishRename!: (value: any) => void;
+      mockPost.mockImplementationOnce(() => new Promise(resolve => (finishRename = resolve)));
+      const renaming = rename();
+      await flushPromises();
+      wrapper.vm.alerts[0].thresholdStr = '45';
+      const saving = wrapper.vm.save();
+      expect(wrapper.vm.saving).toBe(true);
+      wrapper.vm.alerts[0].thresholdStr = '90';
+      wrapper.vm.enabled = false;
+      await flushPromises();
+      finishRename({});
+      await Promise.all([renaming, saving]);
+      expect(savedAlerts()[0].category).toBe('Job > Code');
+      expect(savedAlerts()[0].thresholds_minutes).toEqual([45]);
+      expect(mockPost.mock.calls[1][1].enabled).toBe(true);
+      expect(wrapper.vm.enabled).toBe(false);
+      expect(wrapper.vm.alerts[0].thresholdStr).toBe('90');
     });
 
     test('a rename while the form loads shows the new name', async () => {
