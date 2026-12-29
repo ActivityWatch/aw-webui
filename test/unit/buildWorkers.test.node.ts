@@ -100,6 +100,25 @@ test('a namespaced cgroup mount maps membership relative to its mount root', () 
     })
   ).toContain('PARALLEL=1');
 });
+test('an unrelated mounted cgroup does not constrain the process', () => {
+  expect(
+    runConfig({
+      ...v2('max 100000'),
+      '/proc/self/mountinfo':
+        v2Mount + '32 23 0:28 /other /sys/fs/cgroup/unrelated rw - cgroup2 cgroup rw\n',
+      '/sys/fs/cgroup/unrelated/cpu.max': '100000 100000',
+    })
+  ).toContain('PARALLEL=23');
+});
+test('a cgroup name starting with two dots is still inside the mount', () => {
+  expect(
+    runConfig({
+      '/proc/self/cgroup': '0::/..build/slot\n',
+      '/proc/self/mountinfo': v2Mount,
+      '/sys/fs/cgroup/..build/slot/cpu.max': '200000 100000',
+    })
+  ).toContain('PARALLEL=1');
+});
 test('v1 CPU quota and period are respected', () => {
   expect(
     runConfig({

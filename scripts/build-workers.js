@@ -39,10 +39,12 @@ export default function buildWorkers() {
     const mountRoot = unescapePath(fields[3]);
     const mountPoint = unescapePath(fields[4]);
     const group = membership.slice(membership.indexOf(':', membership.indexOf(':') + 1) + 1);
-    // A cgroup namespace can expose membership relative to a mounted subtree.
-    // Always check the mount root too: its quota limits every descendant.
+    // Only mounts containing this process's cgroup can constrain it. A separate
+    // bind-mounted subtree may have a quota unrelated to this build.
     const relative = path.posix.relative(mountRoot, group);
-    let directory = relative.startsWith('..') ? mountPoint : path.posix.join(mountPoint, relative);
+    if (relative === '..' || relative.startsWith('../')) continue;
+    // Include the mount root: its quota limits every descendant.
+    let directory = path.posix.join(mountPoint, relative);
     while (directory) {
       if (type === 'cgroup2') {
         const [quota, period] = read(path.posix.join(directory, 'cpu.max')).split(/\s+/);
