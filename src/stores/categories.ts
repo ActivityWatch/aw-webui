@@ -149,12 +149,19 @@ function syncToPrimarySet(state: State) {
   // decided against what the reset keeps instead of the stale set contents.
   const primaryBaseline = restoredBaseline ?? primarySet.categories;
   const primaryNames = new Set(primaryBaseline.map(key));
-  const secondary = new Map<string, Category>();
+  // Every entry an inherited name brings, as mergeCategorySets does: all same-named
+  // entries of the first secondary set that has the name, not just the first one.
+  const secondary = new Map<string, Category[]>();
   for (const id of state.active_set_ids.slice(1)) {
     const set = state.category_sets.find(s => s.id === id);
+    const fromThisSet = new Map<string, Category[]>();
     for (const c of set ? set.categories : []) {
-      if (!secondary.has(key(c))) secondary.set(key(c), cleanCategory(c));
+      if (secondary.has(key(c))) continue;
+      const list = fromThisSet.get(key(c)) ?? [];
+      list.push(cleanCategory(c));
+      fromThisSet.set(key(c), list);
     }
+    for (const [k, list] of fromThisSet) secondary.set(k, list);
   }
   // Parents createMissingParents adds for the merged sets, as they look untouched.
   // Merge in active_set_ids priority order so the "inherited" view matches
@@ -179,18 +186,21 @@ function syncToPrimarySet(state: State) {
   for (const name of currentNames) tombstones.delete(name);
   if (tombstones.size > 0) primarySet.tombstones = [...tombstones];
   else delete primarySet.tombstones;
-  const synthesized = new Map<string, Category>();
+  const synthesized = new Map<string, Category[]>();
   for (const c of createMissingParents(_.cloneDeep(merged))) {
-    if (!mergedNames.has(key(c))) synthesized.set(key(c), cleanCategory(c));
+    if (mergedNames.has(key(c))) continue;
+    const list = synthesized.get(key(c)) ?? [];
+    list.push(cleanCategory(c));
+    synthesized.set(key(c), list);
   }
 
   primarySet.categories = current.filter(c => {
     const k = key(c);
     if (primaryNames.has(k)) return true;
-    const inherited = secondary.get(k) || synthesized.get(k);
-    return !(
-      inherited &&
-      _.isEqual(_.omit(comparableCategory(inherited), 'id'), _.omit(comparableCategory(c), 'id'))
+    // An unchanged copy matches any inherited entry with the same name, not just the first.
+    const inherited = [...(secondary.get(k) ?? []), ...(synthesized.get(k) ?? [])];
+    return !inherited.some(i =>
+      _.isEqual(_.omit(comparableCategory(i), 'id'), _.omit(comparableCategory(c), 'id'))
     );
   });
   // Masks can remove the last child of an untouched generated parent. Rebuild
