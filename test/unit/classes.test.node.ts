@@ -1,6 +1,6 @@
 import * as classes from '~/util/classes';
 import { IEvent } from '~/util/interfaces';
-import { Category } from '~/util/classes';
+import { Category, Rule } from '~/util/classes';
 
 describe('empty category parents', () => {
   test.each([
@@ -471,4 +471,67 @@ describe('category rules whose regex JS cannot compile (#1405)', () => {
     rule.rule.regex = 'abc';
     expect(classes.matchString('abc', [rule])?.name).toEqual(['Fixable']);
   });
+});
+
+// macOS stores file names decomposed ("ガ" as "カ" and a mark), a keyboard types "ガ".
+describe('a rule matches a title that looks the same, however its accents are stored', () => {
+  const words = ['データ', 'résumé', '보고서', 'báo cáo tiếng Việt'];
+  const forms = [
+    ['NFC', 'NFD'],
+    ['NFD', 'NFC'],
+    ['NFC', 'NFC'],
+    ['NFD', 'NFD'],
+  ];
+  const cases = words.flatMap(word => forms.map(([rule, title]) => [word, rule, title]));
+
+  test.each(cases)('%s, rule in %s, title in %s', (word, ruleForm, titleForm) => {
+    const pattern = word.normalize(ruleForm);
+    const title = `${word} 2026.xlsx`.normalize(titleForm);
+    const event = { timestamp: '2026-01-01', duration: 1, data: { app: 'Excel', title } };
+    const rules: Rule[] = [
+      { type: 'regex', regex: pattern },
+      { type: 'regex', regex: pattern, ignore_case: true },
+      { type: 'regex', regex: pattern, select_keys: ['title'] },
+      { type: 'regex', fields: { app: 'Excel', title: pattern } },
+    ];
+    for (const rule of rules) {
+      const cats: Category[] = [{ name: ['Work'], rule }];
+      expect(classes.matchString(title, cats, event)?.name).toEqual(['Work']);
+      const [classified] = classes.classifyEvents([{ ...event, data: { ...event.data } }], cats);
+      expect(classified.data.$category).toEqual(['Work']);
+      expect(classified.data.title).toBe(title);
+    }
+  });
+
+  // Without composing, `cafe` finds a decomposed "café"; with the marks dropped, `café` finds "cafe".
+  const different = [
+    ['テ', 'データ'],
+    ['cafe', 'café'],
+    ['データ', 'テータ'],
+    ['café', 'cafe'],
+  ];
+  const differentCases = different.flatMap(([pattern, title]) =>
+    forms.map(([rule, form]) => [pattern.normalize(rule), title.normalize(form)])
+  );
+
+  test.each(differentCases)('a letter with a mark is another letter: %s, %s', (regex, title) => {
+    const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex } }];
+    const event = { timestamp: '2026-01-01', duration: 1, data: { app: 'Excel', title } };
+    expect(classes.matchString(title, cats)).toBeNull();
+    expect(classes.classifyEvents([event], cats)[0].data.$category).toEqual(['Uncategorized']);
+  });
+});
+
+// Often part of a rule for "any kanji"; composed, its second range is no valid range.
+test('a rule that composing would break is used as written', () => {
+  const regex = '^[\u4e00-\u9fa0\uf900-\ufa6d]+$';
+  const cats: Category[] = [{ name: ['Work'], rule: { type: 'regex', regex } }];
+  expect(() => new RegExp(regex.normalize('NFC'))).toThrow();
+  const category = (title: string) =>
+    classes.classifyEvents([{ timestamp: '2026-01-01', duration: 1, data: { title } }], cats)[0]
+      .data.$category;
+  expect(classes.matchString('報告書', cats)?.name).toEqual(['Work']);
+  expect(category('報告書')).toEqual(['Work']);
+  expect(classes.matchString('report', cats)).toBeNull();
+  expect(category('report')).toEqual(['Uncategorized']);
 });
