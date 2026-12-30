@@ -31,7 +31,7 @@ div
 
     div.col-md-6
       b-form-group(:label="$t('ui.aiSummary.model')" label-class="font-weight-bold")
-        b-form-input(v-model="model" placeholder="e.g. gpt-4o-mini" @blur="persistConfig")
+        b-form-input(v-model="model" :placeholder="defaultModel" @blur="persistConfig")
 
   div.mb-3
     b-form-group(:label="$t('ui.aiSummary.privacyTitle')" label-class="font-weight-bold")
@@ -85,7 +85,13 @@ import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
 import { getClient } from '~/util/awclient';
 import { analysisContextQuery, type DesktopQueryParams } from '~/queries';
-import { loadLLMConfig, saveLLMConfig, callLLM, type LLMProvider } from '~/util/aiSummary';
+import {
+  DEFAULT_MODELS,
+  loadLLMConfig,
+  saveLLMConfig,
+  callLLM,
+  type LLMProvider,
+} from '~/util/aiSummary';
 import {
   buildActivityContext,
   formatActivityContext,
@@ -176,8 +182,7 @@ export default {
       return privateCategoriesFrom(this.categoryStore.classes || []);
     },
     defaultModel(): string {
-      if (this.provider === 'anthropic') return 'claude-haiku-4-5-20251001';
-      return 'gpt-4o-mini';
+      return DEFAULT_MODELS[this.provider];
     },
     invocationInputs(): SummaryInvocation {
       const host = this.selectedHost;
@@ -230,11 +235,7 @@ export default {
   },
   methods: {
     onProviderChange() {
-      if (
-        !this.model ||
-        this.model === 'gpt-4o-mini' ||
-        this.model === 'claude-haiku-4-5-20251001'
-      ) {
+      if (!this.model || Object.values(DEFAULT_MODELS).includes(this.model)) {
         this.model = this.defaultModel;
       }
       this.persistConfig();
@@ -284,9 +285,7 @@ export default {
         this.aggregatedText = summaryText;
 
         const fullPrompt = `${invocation.prompt}\n\n${summaryText}`;
-        const effectiveModel =
-          invocation.model.trim() ||
-          (invocation.provider === 'anthropic' ? 'claude-haiku-4-5-20251001' : 'gpt-4o-mini');
+        const effectiveModel = invocation.model.trim() || DEFAULT_MODELS[invocation.provider];
 
         const response = await callLLM(
           {

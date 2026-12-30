@@ -256,6 +256,8 @@ export default {
       alertsHelp:
         'アラートは aw-notify によって定期的にチェックされます。累積時間がしきい値を超えると、各アラートが通知を送信します。同じ設定が Android と aw-tauri で使用できます。',
       noAlerts: 'アラートが設定されていません。',
+      categoryMissing:
+        'カテゴリ「{category}」はカテゴリ分けルールに存在しません。既存のカテゴリを選ぶか、このアラートを削除してください。現在の設定では通知されません。',
       label: 'ラベル',
       labelPlaceholder: '例: 仕事',
       category: 'カテゴリ',
@@ -286,8 +288,7 @@ export default {
       discard: '破棄',
       save: '保存',
       help: '機密性の高いイベントデータを、保存前に削除または伏せ字にする正規表現ベースのルールです。',
-      settingHelp: 'ルールはサーバー設定',
-      serverHelp: 'に保存され、aw-server-rust で使用されます。',
+      settingHelp: 'ルールはサーバー設定 {setting} に保存されます。',
       disabledHelp: 'この機能を無効にするには、エディターを空にするか [] を保存してください。',
       unsavedChanges: '未保存の変更があります。',
       ruleHelp: '各ルールには次が必要です:',
@@ -414,7 +415,7 @@ export default {
     },
     title: 'アクティビティ',
     browserAllowlistMiss:
-      'この期間に該当するブラウザウィンドウがありません。Chromium や Firefox の派生ブラウザを使用していた場合、そのアプリ名がまだ認識されていない可能性があります。',
+      'この期間のブラウザウィンドウが見つかりません。あまり一般的でないブラウザをお使いですか？そのブラウザで ActivityWatch 拡張機能の設定を開き、「Browser」で「Other...」を選び、ブラウザ名を半角小文字で入力してください（例: waterfox）。それ以降のページが集計されます。',
     for: '対象',
     host: 'ホスト：',
     devices: 'デバイス：',

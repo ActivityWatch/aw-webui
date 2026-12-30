@@ -20,8 +20,15 @@ updates:
       # vue-i18n 9+ needs Vue 3: revisit with the Vue 3 move (#1012).
       - dependency-name: "vue-i18n"
         update-types: ["version-update:semver-major"]
+      # @vue/test-utils 2 needs Vue 3 too.
+      - dependency-name: "@vue/test-utils"
+        update-types: ["version-update:semver-major"]
       # Babel 8 needs @babel/core 8, which @vue/cli-plugin-babel 5 doesn't support.
       - dependency-name: "@babel/*"
+        update-types: ["version-update:semver-major"]
+      # vis-timeline 7 doesn't accept version 3, so npm refuses to install it.
+      # vis-timeline 8 does: update both together.
+      - dependency-name: "propagating-hammerjs"
         update-types: ["version-update:semver-major"]
 
   # Maintain submodule versions

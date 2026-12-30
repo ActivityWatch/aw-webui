@@ -3,6 +3,7 @@ import { createLocalVue, mount } from '@vue/test-utils';
 import BootstrapVue, { BModal } from 'bootstrap-vue';
 import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
 import CategoryEditModalComponent from '~/components/CategoryEditModal.vue';
+import CategoryEditTree from '~/components/CategoryEditTree.vue';
 import { useCategoryStore } from '~/stores/categories';
 import { splitRegexPipe } from '~/util/validate';
 
@@ -155,7 +156,12 @@ describe('CategoryEditModal field-scoped rules', () => {
   });
 
   test('showModal is a no-op when the modal ref is gone', () => {
-    expect(() => CategoryEditModal.methods.showModal.call({ $refs: {} })).not.toThrow();
+    const vm = { categoryId: 1, categoryStore: { classes: [{ id: 1 }] }, $refs: {} as any };
+    expect(() => CategoryEditModal.methods.showModal.call(vm)).not.toThrow();
+    // The same vm does open the modal once the ref exists.
+    vm.$refs = { edit: { show: jest.fn() } };
+    CategoryEditModal.methods.showModal.call(vm);
+    expect(vm.$refs.edit.show).toHaveBeenCalledTimes(1);
   });
 
   test('blank field selection keeps the legacy unrestricted rule', () => {
@@ -372,6 +378,17 @@ describe('CategoryEditModal removeClass', () => {
     expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
     expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
     expect(store.classes.map(c => c.name)).toEqual([['Work'], ['Work', 'Programming'], ['Media']]);
+  });
+
+  test('removing a draft leaves real categories under its name alone', async () => {
+    const store = setup();
+    // 'Work' itself is gone, so nothing but the draft carries its name (#1487).
+    store.removeClass(store.get_category(['Work']).id, false);
+    const draftId = store.addClass({ name: ['Work'], rule: { type: 'none' } });
+    const vm = { ...vmFor(store, draftId), isDraft: true };
+    expect(await CategoryEditModal.methods.removeClass.call(vm)).toBe(true);
+    expect(vm.$bvModal.msgBoxConfirm).not.toHaveBeenCalled();
+    expect(store.classes.map(c => c.name)).toEqual([['Work', 'Programming'], ['Media']]);
   });
 
   test('removes a leaf without a question', async () => {
@@ -1365,6 +1382,81 @@ describe('CategoryEditModal default priority placeholder', () => {
       (wrapper.vm as any).editing.parent = [];
       await localVue.nextTick();
       expect(priorityInput().placeholder).toBe('Default (10)');
+    } finally {
+      wrapper.destroy();
+    }
+  });
+});
+
+describe('CategoryEditModal implicit / missing categoryId guard (#1486)', () => {
+  test.each([undefined, 999])(
+    'refuses to open when categoryId=%s is not a stored category',
+    async missingId => {
+      const localVue = createLocalVue();
+      localVue.use(BootstrapVue);
+      localVue.use(PiniaVuePlugin);
+      const pinia = createPinia();
+      setActivePinia(pinia);
+      const store = useCategoryStore();
+      store.load([]);
+      store.addClass({ name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'vim' } });
+
+      const showSpy = jest.fn();
+      const wrapper = mount(CategoryEditModal, {
+        localVue,
+        pinia,
+        propsData: { categoryId: missingId as any },
+        stubs: {
+          'color-picker': true,
+          icon: true,
+          'b-modal': {
+            template: '<div />',
+            methods: { show: showSpy, hide: jest.fn() },
+          },
+        },
+      });
+      try {
+        await localVue.nextTick();
+        expect(showSpy).not.toHaveBeenCalled();
+        (wrapper.vm as any).showModal();
+        expect(showSpy).not.toHaveBeenCalled();
+      } finally {
+        wrapper.destroy();
+      }
+    }
+  );
+
+  test('CategoryEditTree disables Edit and does not open modal for an implicit parent node', async () => {
+    const localVue = createLocalVue();
+    localVue.use(BootstrapVue);
+    localVue.use(PiniaVuePlugin);
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useCategoryStore();
+    store.load([]);
+    store.addClass({ name: ['Work', 'Programming'], rule: { type: 'regex', regex: 'vim' } });
+
+    const implicitRoot = store.classes_hierarchy.find(c => c.name[0] === 'Work');
+    expect(implicitRoot).toBeDefined();
+    expect(implicitRoot.id).toBeUndefined();
+
+    const wrapper = mount(CategoryEditTree, {
+      localVue,
+      pinia,
+      propsData: { _class: implicitRoot, depth: 0 },
+      mocks: { $t: key => key },
+      stubs: {
+        icon: true,
+        CategoryEditModal: true,
+      },
+    });
+    try {
+      const editBtn = wrapper.findAll('button').at(0);
+      expect(editBtn.attributes('disabled')).toBeDefined();
+      (wrapper.vm as any).showEditModal();
+      await localVue.nextTick();
+      expect((wrapper.vm as any).editingId).toBeNull();
+      expect(wrapper.findComponent({ name: 'CategoryEditModal' }).exists()).toBe(false);
     } finally {
       wrapper.destroy();
     }

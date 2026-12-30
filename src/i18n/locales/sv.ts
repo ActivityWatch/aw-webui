@@ -288,8 +288,7 @@ export default {
       discard: 'Förkasta',
       save: 'Spara',
       help: 'Regexbaserade regler som tar bort eller maskerar känsliga händelsedata innan de sparas.',
-      settingHelp: 'Regler sparas i serverinställningen',
-      serverHelp: 'och används av aw-server-rust.',
+      settingHelp: 'Regler sparas i serverinställningen {setting}.',
       disabledHelp: 'Lämna redigeraren tom eller spara [] för att inaktivera funktionen.',
       unsavedChanges: 'Du har osparade ändringar.',
       ruleHelp: 'Varje regel kräver',
@@ -417,7 +416,7 @@ export default {
     },
     title: 'Aktivitet',
     browserAllowlistMiss:
-      'Inget matchande webbläsarfönster för den här perioden. Om du surfade i en Chromium-/Firefox-fork kanske dess appnamn inte känns igen ännu.',
+      'Inget webbläsarfönster hittades för den här perioden. Använder du en mindre vanlig webbläsare? Öppna inställningarna för dess ActivityWatch-tillägg, välj ”Other...” under ”Browser” och skriv webbläsarens namn med små bokstäver, till exempel waterfox. Sidorna räknas från och med då.',
     for: 'för',
     host: 'Värd:',
     devices: 'Enheter:',

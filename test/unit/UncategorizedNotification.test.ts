@@ -3,6 +3,8 @@ import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
 import moment from 'moment';
 import UncategorizedNotification from '~/components/UncategorizedNotification.vue';
 import { useActivityStore } from '~/stores/activity';
+import { useNoticesStore } from '~/stores/notices';
+import { useSettingsStore } from '~/stores/settings';
 
 const localVue = createLocalVue();
 localVue.use(PiniaVuePlugin);
@@ -131,6 +133,44 @@ describe('UncategorizedNotification during a refresh', () => {
     store.category.top = null;
     await vm.$nextTick();
     expect(vm.isVisible).toBe(false);
+    wrapper.destroy();
+  });
+});
+
+describe('UncategorizedNotification in the notice host', () => {
+  const timeperiod = { start: '2026-12-01T04:00:00+01:00', length: [1, 'day'] };
+  const categories = (uncategorized: number) =>
+    [
+      { duration: uncategorized, data: { $category: ['Uncategorized'] } },
+      { duration: 4000, data: { $category: ['Work'] } },
+    ] as any;
+
+  test('waits behind the bell, and leaves with the Activity view', async () => {
+    const wrapper = mount({ periodLength: 'day', timeperiod });
+    const notices = useNoticesStore();
+    expect(notices.ids).toEqual([]);
+
+    useActivityStore().category.top = categories(6000);
+    await wrapper.vm.$nextTick();
+    expect(notices.ids).toEqual(['uncategorized']);
+    expect(notices.hasUnseen).toBe(true);
+    expect(notices.isOpen).toBe(false);
+
+    wrapper.destroy();
+    expect(notices.ids).toEqual([]);
+    expect(notices.hasUnseen).toBe(false);
+  });
+
+  test('is withdrawn when the hint is turned off in the settings', async () => {
+    const wrapper = mount({ periodLength: 'day', timeperiod });
+    const notices = useNoticesStore();
+    useActivityStore().category.top = categories(6000);
+    await wrapper.vm.$nextTick();
+    expect(notices.ids).toEqual(['uncategorized']);
+
+    useSettingsStore().$patch({ uncategorizedNotificationData: { isEnabled: false } });
+    await wrapper.vm.$nextTick();
+    expect(notices.ids).toEqual([]);
     wrapper.destroy();
   });
 });

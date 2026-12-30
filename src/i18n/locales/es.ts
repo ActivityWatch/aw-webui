@@ -292,8 +292,7 @@ export default {
       discard: 'Descartar',
       save: 'Guardar',
       help: 'Reglas basadas en expresiones regulares que descartan u ocultan datos sensibles de los eventos antes de almacenarlos.',
-      settingHelp: 'Las reglas se guardan en la configuración del servidor',
-      serverHelp: 'y las usa aw-server-rust.',
+      settingHelp: 'Las reglas se guardan en la configuración del servidor {setting}.',
       disabledHelp: 'Deje el editor vacío o guarde [] para desactivar la función.',
       unsavedChanges: 'Hay cambios sin guardar.',
       ruleHelp: 'Cada regla necesita',
@@ -419,7 +418,7 @@ export default {
     },
     title: 'Actividad',
     browserAllowlistMiss:
-      'No hay ninguna ventana de navegador coincidente en este período. Si navegaba en una variante de Chromium/Firefox, es posible que su nombre de aplicación aún no se reconozca.',
+      'No se encontró ninguna ventana de navegador en este período. ¿Usa un navegador menos común? Abra en él la configuración de la extensión de ActivityWatch, elija «Other...» en «Browser» y escriba su nombre en minúsculas, por ejemplo waterfox. Las páginas se contarán a partir de entonces.',
     for: 'para',
     host: 'Host:',
     devices: 'Dispositivos:',

@@ -203,8 +203,7 @@ export default {
       discard: 'Verwerfen',
       save: 'Speichern',
       help: 'Regex-basierte Regeln, die sensible Ereignisdaten vor dem Speichern verwerfen oder schwärzen.',
-      settingHelp: 'Regeln werden in der Servereinstellung gespeichert',
-      serverHelp: 'und von aw-server-rust verwendet.',
+      settingHelp: 'Regeln werden in der Servereinstellung {setting} gespeichert.',
       disabledHelp:
         'Lassen Sie den Editor leer oder speichern Sie [], um die Funktion zu deaktivieren.',
       unsavedChanges: 'Sie haben ungespeicherte Änderungen.',
@@ -437,7 +436,7 @@ export default {
     },
     title: 'Aktivität',
     browserAllowlistMiss:
-      'Für diesen Zeitraum wurde kein passendes Browserfenster gefunden. Falls Sie in einem Chromium-/Firefox-Derivat gesurft haben, wird dessen App-Name möglicherweise noch nicht erkannt.',
+      'Für diesen Zeitraum wurde kein Browserfenster gefunden. Nutzen Sie einen weniger verbreiteten Browser? Öffnen Sie dort die Einstellungen der ActivityWatch-Erweiterung, wählen Sie unter „Browser“ den Eintrag „Other...“ und geben Sie den Namen in Kleinbuchstaben ein, zum Beispiel waterfox. Ab dann werden die Seiten gezählt.',
     for: 'für',
     host: 'Host:',
     devices: 'Geräte:',

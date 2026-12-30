@@ -60,13 +60,13 @@ div
                 option(:value='2 * 60 * 60') {{ $t('ui.timeline.hours', { count: 2 }) }}
           tr
             th.pt-2.pr-3
-              label {{ $t('activity.excludeAfk') }}：
+              label {{ $t('activity.excludeAfk') }}:
             td
               b-form-checkbox(v-model="filter_afk" size="sm" switch)
                 | {{ $t('timeline.filterAfk') }}
           tr
             th.pt-2.pr-3
-              label {{ $t('ui.timeline.merge') }}：
+              label {{ $t('ui.timeline.merge') }}
             td
               b-form-checkbox(v-model="filter_merge_similar" size="sm" switch)
                 | {{ $t('timeline.mergeByApp') }}
@@ -147,7 +147,8 @@ div
 
     aw-devonly(:reason="$t('ui.devOnly.timelineExperiment')")
       aw-calendar(:buckets="buckets", :categorizedEvents="categorizedEvents")
-  div(v-else-if="!loadError")
+  // No range yet means a link asked for one that can't be shown: the control above says why.
+  div(v-else-if="!loadError && daterange !== null")
     h1.aw-loading {{ $t('common.loading') }}
 </template>
 

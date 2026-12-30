@@ -64,4 +64,90 @@ describe('awclient auth bootstrap', () => {
     expect(window.location.search).toBe('');
     expect(client.req.interceptors.response.use).toHaveBeenCalledTimes(1);
   });
+
+  test('reads a one-time code from the URL fragment, not the query string', () => {
+    const { getOneTimeCodeFromLocation } = require('~/util/awclient');
+    expect(getOneTimeCodeFromLocation({ hash: '#code=abc123' })).toBe('abc123');
+    expect(getOneTimeCodeFromLocation({ hash: '#/activity' })).toBeNull();
+    expect(getOneTimeCodeFromLocation({ hash: '' })).toBeNull();
+  });
+
+  test('still finds the code after the router has put a slash in front of it', () => {
+    const Vue = require('vue').default || require('vue');
+    const VueRouter = require('vue-router').default || require('vue-router');
+    const { getOneTimeCodeFromLocation } = require('~/util/awclient');
+    Vue.use(VueRouter);
+    window.history.replaceState({}, '', '/#code=abc123');
+    // Hash mode, like src/route.ts, which main.ts imports before it reads the code.
+    new VueRouter({ routes: [] });
+
+    expect(window.location.hash).toBe('#/code=abc123');
+    expect(getOneTimeCodeFromLocation(window.location)).toBe('abc123');
+  });
+
+  test('redeems the code for the key, stores it for the tab and clears the address', async () => {
+    const { redeemOneTimeCode } = require('~/util/awclient');
+    window.history.replaceState({}, '', '/?foo=bar#code=abc123');
+    const client = createClient(true);
+    client.req.post = jest.fn().mockResolvedValue({ data: { token: 'secret' } });
+
+    await expect(redeemOneTimeCode(client)).resolves.toBe('secret');
+
+    expect(client.req.post).toHaveBeenCalledWith(
+      '/0/auth/exchange',
+      { code: 'abc123' },
+      expect.anything()
+    );
+    expect(client.req.defaults.headers.common.Authorization).toBe('Bearer secret');
+    expect(getStoredApiToken()).toBe('secret');
+    expect(window.location.search).toBe('?foo=bar');
+    expect(window.location.hash).toBe('');
+  });
+
+  test('an unreachable server leaves the client without a key and the address clean', async () => {
+    const { redeemOneTimeCode } = require('~/util/awclient');
+    window.history.replaceState({}, '', '/#code=abc123');
+    const client = createClient(true);
+    client.req.post = jest.fn().mockRejectedValue(new Error('Network Error'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await expect(redeemOneTimeCode(client)).resolves.toBeNull();
+
+    expect(client.req.defaults.headers.common.Authorization).toBeUndefined();
+    expect(getStoredApiToken()).toBeNull();
+    expect(window.location.hash).toBe('');
+    warn.mockRestore();
+  });
+
+  test('a used code does not wait for the key prompt, which mounts only afterwards', async () => {
+    const axios = require('axios').default || require('axios');
+    const { installUnauthorizedHandler, redeemOneTimeCode } = require('~/util/awclient');
+    window.history.replaceState({}, '', '/#/code=used');
+    const askForToken = jest.fn(() => new Promise<string | null>(() => undefined));
+    // A real axios instance with the real 401 handler, unlike the mocked client above.
+    const client = { req: axios.create() };
+    client.req.defaults.adapter = async (config: any) => {
+      const response = { status: 401, data: { message: 'used' }, headers: {}, config };
+      if (config.validateStatus(401)) return response;
+      throw Object.assign(new Error('401'), { config, response });
+    };
+    installUnauthorizedHandler(client, askForToken);
+
+    const outcome = await Promise.race([
+      redeemOneTimeCode(client),
+      new Promise(resolve => setTimeout(() => resolve('still waiting'), 500)),
+    ]);
+
+    expect(outcome).toBeNull();
+    expect(askForToken).not.toHaveBeenCalled();
+  });
+
+  test('does nothing when there is no code', async () => {
+    const { redeemOneTimeCode } = require('~/util/awclient');
+    const client = createClient(true);
+    client.req.post = jest.fn();
+
+    await expect(redeemOneTimeCode(client)).resolves.toBeNull();
+    expect(client.req.post).not.toHaveBeenCalled();
+  });
 });

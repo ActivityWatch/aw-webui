@@ -290,8 +290,7 @@ export default {
       discard: 'Tupa',
       save: 'Hifadhi',
       help: 'Sheria zinazotumia regex ambazo zinaondoa au kufuta data nyeti ya matukio kabla ya kuhifadhiwa.',
-      settingHelp: 'Sheria zimehifadhiwa kwenye mpangilio wa seva',
-      serverHelp: 'na kutumika na aw-server-rust.',
+      settingHelp: 'Sheria zimehifadhiwa kwenye mpangilio wa seva {setting}.',
       disabledHelp: 'Acha kihariri tupu au hifadhi [] kuzima kipengele.',
       unsavedChanges: 'Una mabadiliko ambayo hayajahifadhiwa.',
       ruleHelp: 'Kila sheria inahitaji',
@@ -418,7 +417,7 @@ export default {
     },
     title: 'Shughuli',
     browserAllowlistMiss:
-      'Hakuna dirisha la kivinjari linalolingana kwa kipindi hiki. Ikiwa ulikuwa unavinjari kwenye uma wa Chromium/Firefox, jina lake la programu linaweza bado kutambuliwa.',
+      'Hakuna dirisha la kivinjari lililopatikana kwa kipindi hiki. Je, unatumia kivinjari kisicho cha kawaida? Fungua mipangilio ya kiendelezi cha ActivityWatch ndani yake, chagua “Other...” chini ya “Browser” na uandike jina lake kwa herufi ndogo, kwa mfano waterfox. Kurasa zitahesabiwa kuanzia hapo.',
     for: 'kwa',
     host: 'Mwenyeji:',
     devices: 'Vifaa:',

@@ -308,8 +308,7 @@ export default {
       discard: '변경 취소',
       save: '저장',
       help: '민감한 이벤트 데이터를 저장하기 전에 제외하거나 가리는 정규식 기반 규칙입니다.',
-      settingHelp: '규칙이 저장되는 서버 설정:',
-      serverHelp: '(aw-server-rust에서 사용).',
+      settingHelp: '규칙은 서버 설정 {setting}에 저장됩니다.',
       disabledHelp: '사용하지 않으려면 편집기를 비우거나 []를 저장하세요.',
       unsavedChanges: '저장하지 않은 변경 사항이 있습니다.',
       ruleHelp: '각 규칙에는 다음이 필요합니다:',
@@ -442,7 +441,7 @@ export default {
     periodCategoryError:
       '카테고리 색상을 불러오지 못했습니다. 옵션을 껐다가 다시 켜면 다시 시도합니다.',
     browserAllowlistMiss:
-      '이 기간에 일치하는 브라우저 창이 없습니다. Chromium/Firefox 파생 브라우저를 사용했다면 해당 앱 이름을 아직 인식하지 못할 수 있습니다.',
+      '이 기간의 브라우저 창을 찾을 수 없습니다. 흔하지 않은 브라우저를 사용하시나요? 해당 브라우저에서 ActivityWatch 확장 프로그램 설정을 열고 “Browser”에서 “Other...”를 선택한 다음 브라우저 이름을 영문 소문자로 입력하세요(예: waterfox). 그때부터 페이지가 집계됩니다.',
     for: '·',
     host: '호스트:',
     devices: '기기:',

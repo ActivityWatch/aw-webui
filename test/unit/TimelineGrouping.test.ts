@@ -48,7 +48,7 @@ test('default-off keeps raw items and short-event suppression; grouping includes
   expect(makeVm(0, 0.5).items).toHaveLength(0);
   const grouped = makeVm(1, 0.5);
   expect(grouped.items).toHaveLength(3);
-  expect(grouped.items.every(item => item.className === 'timeline-composite')).toBe(true);
+  expect(grouped.items.every(item => item.className.startsWith('timeline-composite '))).toBe(true);
 });
 
 test('hover breakdown sums each activity and escapes untrusted app labels', () => {
@@ -98,7 +98,7 @@ test('tap expands original members without synthetic lookup; raw members still o
   expect(vm.items).toHaveLength(4);
   expect(vm.timeline.getWindow()).toEqual(currentWindow);
   expect(vm.timeline.setWindow).not.toHaveBeenCalled();
-  const member = vm.items.find(item => !item.className);
+  const member = vm.items.find(item => !item.className.includes('timeline-composite'));
   await vm.onSelect({ items: [member.id] });
   expect(vm.$aw.getEvent).toHaveBeenCalledWith('aw-watcher-window_test', 1);
   vm.collapseGroups();
@@ -138,4 +138,21 @@ test('changing grouping setting collapses groups and preserves the viewport', as
   expect(vm.expandedGroups).toEqual([]);
   expect(vm.items).toHaveLength(6);
   expect(vm.timeline.getWindow()).toEqual(currentWindow);
+});
+
+test('text of bars too narrow for it is switched off by zoom and by page width', () => {
+  const vm = makeVm(0, 2);
+  expect(vm.items.every(item => item.className === 'timeline-span-10')).toBe(true);
+  const el: any = { clientWidth: 1000, dataset: {} };
+  const zoomTo = (ms: number) => {
+    vm.timeline.getWindow = () => ({ start: new Date(0), end: new Date(ms) });
+    vm.hideTextOfNarrowBars(el);
+    return el.dataset.textless.split(' ');
+  };
+  expect(zoomTo(60 * 1000)).not.toContain('10');
+  expect(zoomTo(24 * 60 * 60 * 1000)).toContain('10');
+  // Four minutes over 1000 px: two seconds are 8.5 px wide, and 4 px on a narrow page.
+  expect(zoomTo(4 * 60 * 1000)).not.toContain('10');
+  el.clientWidth = 500;
+  expect(zoomTo(4 * 60 * 1000)).toContain('10');
 });

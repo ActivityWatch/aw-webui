@@ -2,7 +2,7 @@
 div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !settingsStore.hideUnsupportedVisualizations")
   h5
     icon.handle(name="bars" v-if="editable" style="opacity: 0.6; cursor: grab;")
-    | {{ visualizations[type].title }}
+    | {{ is_known_type ? visualizations[type].title : type }}
   div(v-if="editable").vis-style-dropdown-btn
     b-dropdown.mr-1(size="sm" variant="outline-secondary" right)
       template(v-slot:button-content="")
@@ -23,7 +23,11 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     b-alert.small.px-2.py-1(show variant="warning")
       | {{ $t('visualizations.unsupportedPeriod') }}
 
-  div(v-if="activityStore.buckets.loaded")
+  div(v-if="!is_known_type")
+    b-alert.small.px-2.py-1(show variant="warning")
+      | {{ $t('visualizations.unknownType') }}
+
+  div(v-else-if="activityStore.buckets.loaded")
     // Check data prerequisites
     div(v-if="!has_prerequisites")
       b-alert.small.px-2.py-1(show variant="warning")
@@ -47,7 +51,6 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
                  with_limit)
     b-alert.small.px-2.py-1(v-if="isBrowserVis && browserAllowlistMiss" show variant="info")
       | {{ $t('activity.browserAllowlistMiss') }}
-      |  (#[a(href="https://github.com/ActivityWatch/aw-webui/issues/927") #927])
     div(v-if="type == 'top_domains'")
       aw-summary(:fields="activityStore.browser.top_domains",
                  :namefunc="e => e.data.$domain",
@@ -84,7 +87,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
       aw-summary(:fields="activityStore.category.top",
                  :namefunc="e => categoryPathLabel(e.data['$category'])",
                  :colorfunc="e => e.data['$category']",
-                 :linkfunc="e => '#' + $route.path + '?category=' + encodeURIComponent(e.data['$category'].join('>'))",
+                 :linkfunc="e => categoryLink(e.data['$category'])",
                  with_limit)
     div(v-if="type == 'category_tree'")
       aw-categorytree(:events="activityStore.category.top")
@@ -304,8 +307,12 @@ export default {
         },
       };
     },
+    // A view saved by another version, or imported, can hold a type this one doesn't have.
+    is_known_type() {
+      return this.types.includes(this.type);
+    },
     has_prerequisites() {
-      return this.visualizations[this.type].available;
+      return this.is_known_type && this.visualizations[this.type].available;
     },
     isBrowserVis() {
       return ['top_domains', 'top_urls', 'top_browser_titles'].includes(this.type);
@@ -381,6 +388,9 @@ export default {
   },
   methods: {
     categoryPathLabel,
+    categoryLink(path: string[]) {
+      return this.$router.resolve({ path: this.$route.path, query: { categoryPath: path } }).href;
+    },
     onWatcherPropsChange(newProps) {
       if (!this.viewId || this.disabled) return;
       const mergedProps = { ...(this.props || {}), ...newProps };

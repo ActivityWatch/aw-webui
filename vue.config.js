@@ -54,9 +54,6 @@ export default {
         assets: path.resolve(__dirname, './src/assets'),
         components: path.resolve(__dirname, './src/components'),
       },
-      fallback: {
-        domain: import.meta.resolve('domain-browser'),
-      },
     },
     plugins: [
       new webpack.IgnorePlugin({ resourceRegExp: /^\.\/locale$/, contextRegExp: /moment$/ }),

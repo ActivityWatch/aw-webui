@@ -32,9 +32,9 @@ div#visualization {
   }
 
   .vis-tooltip {
-    // Position tooltip above the cursor instead of overlapping the timeline bars
-    transform: translateY(-100%);
-    margin-top: -15px;
+    // Placed by placeTooltip(). Its size must not depend on how close to the
+    // right edge vis-timeline puts it first.
+    width: max-content;
     // Ensure tooltip is readable. vis-timeline sets `white-space: nowrap`, so
     // long unbroken event data (JSON, URLs) would overflow the box and widen
     // the whole page on mobile; wrap it and cap the width to the viewport.
@@ -60,6 +60,20 @@ div#visualization {
 
     td {
       vertical-align: top;
+    }
+  }
+
+  // See util/timelineNarrowBars.ts. The bar keeps the height of a line of text
+  // (line and padding), as vis-timeline derives the row height from it.
+  @for $span from 10 through 25 {
+    &[data-textless~='#{$span}'] .timeline-span-#{$span} {
+      .vis-item-content {
+        display: none;
+      }
+
+      .vis-item-overflow {
+        min-height: calc(1.5em + 10px);
+      }
     }
   }
 
@@ -91,6 +105,8 @@ import _ from 'lodash';
 import { markRaw } from 'vue';
 import Color from 'color';
 import { buildTooltip } from '../util/tooltip';
+import { tooltipOffset } from '../util/tooltipPosition';
+import { barSpanClass, textlessSpans } from '../util/timelineNarrowBars';
 import { timelineAxisOptions } from '../util/timelineTimeFormat';
 import { seconds_to_duration } from '../util/time';
 import {
@@ -134,6 +150,8 @@ const PIXELS_PER_WHEEL_PAGE = 800;
 // Above this many new items in view, add them with the window moved off them.
 const MAX_ITEMS_ADDED_IN_VIEW = 100;
 
+const DEFAULT_ZOOM_MAX = 1000 * 60 * 60 * 24 * 31 * 3; // about three months in milliseconds
+
 export default {
   components: {
     EventEditor,
@@ -158,11 +176,12 @@ export default {
       hostNested: false,
       options: {
         zoomMin: 1000 * 60, // 10min in milliseconds
-        zoomMax: 1000 * 60 * 60 * 24 * 31 * 3, // about three months in milliseconds
+        zoomMax: DEFAULT_ZOOM_MAX,
         stack: false,
         tooltip: {
           followMouse: true,
-          overflowMethod: 'flip',
+          // Always from the mouse up and to the right; placeTooltip() moves it from there.
+          overflowMethod: 'none',
           delay: 0,
         },
         // Keep vertical wheel input as zoom-only. Without preferZoom, vis-timeline
@@ -283,10 +302,15 @@ export default {
         capture: true,
         passive: false,
       });
+      // vis-timeline fills and positions the popup in its own listeners further inside.
+      el.addEventListener('mouseover', this.placeTooltip);
+      el.addEventListener('mousemove', this.placeTooltip);
       this.options.tooltip.template = item => item.title || this.tooltipForItem(item.id);
       Object.assign(this.options, timelineAxisOptions(this.timeFormat));
       this.timeline = markRaw(new Timeline(el, this.itemData, this.groupData, this.options));
       this.timeline.on('rangechange', this.scheduleViewportUpdate);
+      // Fires after every redraw, so also when the page is resized.
+      this.timeline.on('changed', () => this.hideTextOfNarrowBars(el));
       this.timeline.on('select', properties => {
         // Sends both 'press' and 'tap' events, only one should trigger
         if (properties.event.type == 'tap') {
@@ -305,6 +329,8 @@ export default {
     const el = this.$el.querySelector('#visualization');
     if (el) {
       el.removeEventListener('wheel', this.onHorizontalWheel, { capture: true });
+      el.removeEventListener('mouseover', this.placeTooltip);
+      el.removeEventListener('mousemove', this.placeTooltip);
     }
     if (this.timeline) {
       this.timeline.destroy();
@@ -324,6 +350,29 @@ export default {
         this.viewportFrame = null;
         if (this.timeline) this.update(false);
       });
+    },
+    hideTextOfNarrowBars(el: HTMLElement) {
+      if (!this.timeline) return;
+      const { start, end } = this.timeline.getWindow();
+      const spans = textlessSpans(end.valueOf() - start.valueOf(), el.clientWidth);
+      if (el.dataset.textless !== spans) el.dataset.textless = spans;
+    },
+    placeTooltip(event: MouseEvent) {
+      const popup = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('.vis-tooltip');
+      if (!popup) return;
+      // The menu, if it stays in place while scrolling, covers the popup.
+      const menu = document.querySelector('.aw-navbar.fixed-top');
+      const { x, y } = tooltipOffset(
+        { x: event.clientX, y: event.clientY },
+        { width: popup.offsetWidth, height: popup.offsetHeight },
+        {
+          top: menu ? menu.getBoundingClientRect().bottom : 0,
+          // Without the scrollbar, which would cover the popup's last line.
+          bottom: document.documentElement.clientHeight,
+          width: document.documentElement.clientWidth,
+        }
+      );
+      popup.style.transform = `translate(${x}px, ${y}px)`;
     },
     tooltipForItem(id) {
       if (id === 'queried-interval' && this.queriedInterval) {
@@ -548,13 +597,14 @@ export default {
       ];
       const buffer = (end - start) / 2;
       const previous = this.renderedViewport;
-      // Reuse the loaded buffer for small pans, leaving 10% of a window as
-      // overscan before refilling it. Zooms still sync every frame: deferring
-      // them adds too many visible items at once and causes expensive reflows.
+      // Reuse the loaded buffer for small pans and zooms, leaving 10% of a window
+      // as overscan before refilling it. Every sync that adds or removes items
+      // makes vis-timeline redraw all of them again. Zooming in refills once the
+      // window is half as wide, to let go of the items outside.
       if (
         !resetWindow &&
         previous?.index === index &&
-        previous.width === end - start &&
+        previous.width <= 2 * (end - start) &&
         start >= previous.start &&
         end <= previous.end
       ) {
@@ -654,7 +704,9 @@ export default {
           start: item.start,
           end: item.end,
           style: styles.get(color),
-          className: item.members ? 'timeline-composite' : '',
+          className: `${item.members ? 'timeline-composite ' : ''}${barSpanClass(
+            item.end - item.start
+          )}`,
           // Only with swimlanes: vis-timeline re-measures a subgroup on every
           // item removed from it, which makes large removals quadratic.
           subgroup:
@@ -701,6 +753,9 @@ export default {
           style: 'background-color: #aaa; height: 10px',
         });
       }
+      // vis-timeline sorts rows by `order`. Without it they stay in the order they
+      // arrived, and the categories arrive before or after the buckets.
+      groups = groups.map((group, order) => ({ ...group, order }));
       syncTimelineData(this.groupData, groups);
       // vis-timeline lays out items one by one (forcing a reflow each) when they
       // are added inside the visible window, but in one batch when the window
@@ -731,6 +786,8 @@ export default {
       if (bounds) {
         this.options.min = bounds[0];
         this.options.max = bounds[1];
+        // vis-timeline cuts a window wider than zoomMax down to its middle part.
+        this.options.zoomMax = Math.max(DEFAULT_ZOOM_MAX, bounds[1] - bounds[0]);
       }
       if (bounds || (parkWindow && restoreMax !== undefined)) {
         this.timeline.setOptions(this.options);

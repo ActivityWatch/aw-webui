@@ -58,6 +58,16 @@ function loadGuard(store: { query_options: QueryOptions | null }): () => boolean
   return () => store.query_options === current && !signal.aborted;
 }
 
+// aw-client caches query results for ended periods for the lifetime of the page.
+// Clear it on explicit refresh so edited, deleted, or newly synced events appear
+// without a full page reload.
+function clearClientQueryCache(): void {
+  const client = getClient() as unknown as { queryCache?: Record<string, unknown> };
+  if (client && client.queryCache && typeof client.queryCache === 'object') {
+    client.queryCache = {};
+  }
+}
+
 // Runs the independent sections of a load in order. A failing section (e.g. a
 // Year-view chunk timing out) does not skip the later ones, which would leave
 // their panels on "Loading…"; the first error is rethrown once all have run,
@@ -500,7 +510,9 @@ export const useActivityStore = defineStore('activity', {
               ...unfiltered,
               categories: useCategoryStore().classes_for_query,
               bid_browsers: this.buckets.browser,
-              bid_stopwatch: options.include_stopwatch ? this.buckets.stopwatch[0] : undefined,
+              // The Android total (query_android) has no stopwatch time either.
+              bid_stopwatch:
+                options.include_stopwatch && !mobile ? this.buckets.stopwatch[0] : undefined,
               ...(mobile
                 ? { bid_android: mobile, isIos: mobile.startsWith('aw-import-screentime') }
                 : { bid_window: this.buckets.window[0], bid_afk: this.buckets.afk[0] }),
@@ -566,6 +578,9 @@ export const useActivityStore = defineStore('activity', {
       const bucketsStore = useBucketsStore();
       this.start_loading(query_options);
       const isCurrent = loadGuard(this);
+      if (query_options.force) {
+        clearClientQueryCache();
+      }
       if (!query_options.timeperiod) {
         query_options.timeperiod = dateToTimeperiod(query_options.date, settingsStore.startOfDay);
       }
@@ -1385,7 +1400,9 @@ export const useActivityStore = defineStore('activity', {
           id.startsWith('aw-import-screentime')
         );
         const iosOrAndroidBucket = iosBucketForCategory || this.buckets.android[0];
-        const isAndroid = iosOrAndroidBucket !== undefined;
+        // Desktop first, like the total (load) and ensure_period_category_history.
+        const hasDesktop = this.buckets.window.length > 0 && this.buckets.afk.length > 0;
+        const isAndroid = !hasDesktop && iosOrAndroidBucket !== undefined;
         // ScreenTime (iOS) buckets carry a "title" key; aw-watcher-android buckets do not.
         // Pass isIos so canonicalEvents uses the correct merge keys and titles are preserved.
         const isIosForCategory = !!iosBucketForCategory;
@@ -1396,8 +1413,9 @@ export const useActivityStore = defineStore('activity', {
           ? queries.categoryQuery(multideviceParams)
           : queries.categoryQuery({
               bid_browsers: this.buckets.browser,
+              // The Android total (query_android) has no stopwatch time either.
               bid_stopwatch:
-                include_stopwatch && this.buckets.stopwatch.length > 0
+                include_stopwatch && !isAndroid && this.buckets.stopwatch.length > 0
                   ? this.buckets.stopwatch[0]
                   : undefined,
               categories,

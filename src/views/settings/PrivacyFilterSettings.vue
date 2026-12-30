@@ -10,7 +10,10 @@ div
         | {{ $t('settings.privacyFilters.save') }}
   p.mt-2.mb-2
     | {{ $t('settings.privacyFilters.help') }}
-    | {{ $t('settings.privacyFilters.settingHelp') }} #[code privacy_filters] {{ $t('settings.privacyFilters.serverHelp') }}
+    = ' '
+    i18n(path="settings.privacyFilters.settingHelp" tag="span")
+      template(#setting)
+        code privacy_filters
   small.text-muted
     | {{ $t('settings.privacyFilters.disabledHelp') }}
 
@@ -174,7 +177,8 @@ export default {
             this.editorText = this.savedText;
           }
         } else {
-          this.saveError = error instanceof Error ? error.message : String(error);
+          // A refused save says which rule can't be used, and why.
+          this.saveError = error?.response?.data?.message || error?.message || String(error);
         }
       } finally {
         this.isSaving = false;

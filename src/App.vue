@@ -10,6 +10,7 @@ div#wrapper(v-if="loaded")
   notice-host
     user-satisfaction-poll
     new-release-notification(v-if="isNewReleaseCheckEnabled")
+    aw-uncategorized-notification(v-if="activityPeriod" v-bind="activityPeriod")
 
   aw-footer
 
@@ -24,6 +25,7 @@ div.container.my-5.text-center(v-else-if="authRequired")
 <script lang="ts">
 import { useSettingsStore } from '~/stores/settings';
 import { useServerStore } from '~/stores/server';
+import { useNoticesStore } from '~/stores/notices';
 import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
 // if vite is used, you can import css file as module
 //import darkCssUrl from '../static/dark.css?url';
@@ -65,6 +67,10 @@ export default {
   },
 
   computed: {
+    // Set while an Activity view is open: the uncategorized notice is about that view.
+    activityPeriod() {
+      return useNoticesStore().activityPeriod;
+    },
     fullContainer() {
       return this.$route.meta.fullContainer;
     },

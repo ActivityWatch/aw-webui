@@ -270,6 +270,8 @@ export default {
       alertsHelp:
         'aw-notify 會定期檢查提醒。每當累計時間超過門檻時，就會發送通知。同一份設定可同時用於 Android 與 aw-tauri。',
       noAlerts: '尚未設定任何提醒。',
+      categoryMissing:
+        '您的分類規則中沒有「{category}」分類。請選擇現有分類或移除此提醒；目前的設定無法觸發通知。',
       label: '標籤',
       labelPlaceholder: '例如：工作',
       category: '分類',
@@ -298,8 +300,7 @@ export default {
       discard: '捨棄',
       save: '儲存',
       help: '以正規表示式為基礎的規則，可在儲存前捨棄或遮蔽敏感事件資料。',
-      settingHelp: '規則會儲存至伺服器設定',
-      serverHelp: '並由 aw-server-rust 使用。',
+      settingHelp: '規則會儲存至伺服器設定 {setting}。',
       disabledHelp: '將編輯器留空或儲存 [] 即可停用此功能。',
       unsavedChanges: '您有尚未儲存的變更。',
       ruleHelp: '每條規則都需要',
@@ -427,7 +428,7 @@ export default {
     },
     title: '活動',
     browserAllowlistMiss:
-      '此期間內找不到相符的瀏覽器視窗。如果您使用的是 Chromium/Firefox 衍生版本，其應用程式名稱可能尚未被辨識。',
+      '此期間內找不到瀏覽器視窗。您使用的是較少見的瀏覽器嗎？請在該瀏覽器中開啟 ActivityWatch 擴充功能的設定，在「Browser」中選擇「Other...」，並以小寫字母輸入瀏覽器名稱，例如 waterfox。此後的網頁將會納入統計。',
     for: '──',
     host: '主機：',
     devices: '裝置：',
@@ -1071,7 +1072,7 @@ export default {
       seconds: '{count} 秒以上',
       minutes: '{count} 分鐘以上',
       hours: '{count} 小時以上',
-      merge: '合併',
+      merge: '合併：',
       categories: '分類：',
       afkFiltered: '已排除閒置時間',
       mergedByApp: '已依應用程式合併',

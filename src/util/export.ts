@@ -253,3 +253,18 @@ const ADDRESS_FIELDS = [
 export function withoutAddresses<T extends { data: Record<string, any> }>(events: T[]): T[] {
   return events.map(event => ({ ...event, data: _.omit(event.data, ADDRESS_FIELDS) }));
 }
+
+/**
+ * Why an export failed, in the server's words if it gave a reason. With
+ * `responseType: 'blob'` the JSON body of an error is a Blob too, so
+ * `response.data.message` is never set.
+ */
+export async function exportErrorMessage(e: any): Promise<string> {
+  try {
+    const { message } = JSON.parse(await e.response.data.text());
+    if (message) return String(message);
+  } catch {
+    // No response, or one that isn't JSON: the error itself has to do.
+  }
+  return e instanceof Error ? e.message : String(e);
+}

@@ -324,7 +324,6 @@ div
       | {{ $t('activity.periodCategoryError') }}
 
   aw-watcher-liveness-banner(v-if="host" :host="host")
-  aw-uncategorized-notification(:periodLength="periodLength", :timeperiod="timeperiod")
 
   div.row.mt-4.activity-view-navigation
     ul.nav.nav-tabs.activity-view-tabs
@@ -562,6 +561,7 @@ import {
   periodReadable,
 } from '~/util/timeperiod';
 import _ from 'lodash';
+import { readCategoryFilter } from '~/util/categoryFilter';
 
 import 'vue-awesome/icons/arrow-left';
 import 'vue-awesome/icons/arrow-right';
@@ -585,6 +585,7 @@ import { useCategoryStore } from '~/stores/categories';
 import { useActivityStore, QueryOptions } from '~/stores/activity';
 import { useViewsStore } from '~/stores/views';
 import { useBucketsStore } from '~/stores/buckets';
+import { useNoticesStore } from '~/stores/notices';
 import {
   ALL_DEVICES,
   HostSelection,
@@ -619,7 +620,6 @@ export default {
   name: 'Activity',
   components: {
     'input-date': InputDate,
-    'aw-uncategorized-notification': () => import('~/components/UncategorizedNotification.vue'),
     'aw-watcher-liveness-banner': () => import('~/components/WatcherLivenessBanner.vue'),
   },
   props: {
@@ -665,6 +665,8 @@ export default {
       settledDiagnostic: null as { key: string; value: ActivityDiagnostic | null } | null,
       // Force flag handed from a refresh() that deferred to the timeperiod watcher.
       deferredRolloverForce: false,
+      // Retained across the earliest-date lookup until the next Activity load.
+      deferredAllTimeForce: false,
       navigationTimer: null as ReturnType<typeof setInterval> | null,
       showOptions: false,
       periodCategoryError: false,
@@ -729,15 +731,11 @@ export default {
     // getter and setter for filter_category, getting and setting $route.query
     filter_category: {
       get() {
-        if (!this.$route.query.category) return null;
-        return this.$route.query.category.split('>');
+        return readCategoryFilter(this.$route.query);
       },
       set(value) {
-        if (value == null) {
-          this.$router.push({ query: _.omit(this.$route.query, 'category') });
-        } else {
-          this.$router.push({ query: { ...this.$route.query, category: value.join('>') } });
-        }
+        const query = _.omit(this.$route.query, ['category', 'categoryPath']);
+        this.$router.push({ query: value == null ? query : { ...query, categoryPath: value } });
       },
     },
 
@@ -1041,6 +1039,9 @@ export default {
       if (!this.timeperiod || this.periodLength === 'interval') return [];
       return this.activityStore.getActiveHistoryAroundTimeperiod(this.timeperiod);
     },
+    noticePeriod() {
+      return { periodLength: this.periodLength, timeperiod: this.timeperiod };
+    },
     timeperiod: function () {
       const settingsStore = useSettingsStore();
 
@@ -1142,6 +1143,13 @@ export default {
     },
   },
   watch: {
+    // The uncategorized notice lives in the app-wide notice host, outside this view.
+    noticePeriod: {
+      handler(value) {
+        useNoticesStore().activityPeriod = value;
+      },
+      immediate: true,
+    },
     currentActivityDiagnostic: 'settleActivityDiagnostic',
     activityQueryComplete: 'settleActivityDiagnostic',
     hostPriorityKey() {
@@ -1232,6 +1240,7 @@ export default {
     window.removeEventListener('focus', this.updateNavigationClock);
     document.removeEventListener('visibilitychange', this.updateNavigationClock);
     document.removeEventListener('focusin', this.updateNavigationClock);
+    useNoticesStore().activityPeriod = null;
     this.priorityDisposed = true;
     // Cancels pending requests and resets store
     await this.activityStore.reset();
@@ -1585,6 +1594,9 @@ export default {
         return;
       }
       if (force && this.periodLength === 'all') {
+        // Set before awaiting: the timeperiod watcher can run before this
+        // refresh resumes, and must force its load without repeating the lookup.
+        this.deferredAllTimeForce = true;
         // Cancel the running All time query now rather than after the lookup
         getClient().abort();
         if (await this.loadEarliestDate(true)) {
@@ -1603,6 +1615,10 @@ export default {
       if (!this.timeperiod) {
         // All time before the earliest date is known; the timeperiod watcher refreshes later
         return;
+      }
+      if (this.deferredAllTimeForce) {
+        force = true;
+        this.deferredAllTimeForce = false;
       }
       const queryOptions: QueryOptions = {
         timeperiod: this.timeperiod,
