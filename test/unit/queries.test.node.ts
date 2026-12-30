@@ -61,7 +61,7 @@
  *             (Flatpak app ID retained: 'ru.yandex.Browser')
  *
  *   Zen:      'Zen', 'Zen Browser', 'Zen-browser', 'zen', 'zen browser', 'zen-browser',
- *             'zen.exe', 'Zen.exe'
+ *             'zen.exe', 'Zen.exe', 'zen-beta', 'zen-twilight' (Nix)
  *             (Flatpak app ID retained: 'app.zen_browser.zen')
  *
  *   Floorp:   'Floorp', 'floorp.exe', 'Floorp.exe', 'floorp'
@@ -240,7 +240,7 @@ describe('browser_appname_regex', () => {
     expect(re.test('app.zen_browser.zen.helper')).toBe(false);
   });
 
-  test.each(['zenity', 'Zenmap', 'Citizen', 'Zen Browser Helper'])(
+  test.each(['zenity', 'Zenmap', 'Citizen', 'Zen Browser Helper', 'zen-betamax'])(
     'Firefox and Zen patterns do not match unrelated app %s',
     name => {
       expect(toRegex(browser_appname_regex.firefox).test(name)).toBe(false);
@@ -336,6 +336,9 @@ describe('browser_appname_regex', () => {
       'zen-browser',
       'zen.exe',
       'Zen.exe',
+      'zen-beta',
+      'zen-twilight',
+      'Zen Twilight',
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
@@ -369,7 +372,7 @@ describe('Firefox fork matching in generated query', () => {
     categories: [],
     filter_categories: [],
   };
-  const zenNames = ['Zen', 'Zen Browser', 'zen-browser', 'Zen.exe'];
+  const zenNames = ['Zen', 'Zen Browser', 'zen-browser', 'Zen.exe', 'zen-beta', 'zen-twilight'];
 
   test.each(['zenhost', 'firefox-zen-profile', 'arc-zen-desktop'])(
     'does not discover dedicated browser buckets from hostname %s',

@@ -718,7 +718,8 @@ export function chromeAppnameRegex(excludeForks: Iterable<string> = []): string 
   return `(?i)^(${alts.join('|')})`;
 }
 
-const ZEN_APPNAME_PATTERN = '^zen([- ]browser)?(\\.exe)?$';
+// The Nix package starts Zen as zen-beta or zen-twilight.
+const ZEN_APPNAME_PATTERN = '^zen([- ](browser|beta|twilight))?(\\.exe)?$';
 
 // Firefox forks that can have a bucket of their own. The extension stores the browser
 // name it first detected, and before 0.6.1 it detected these forks as firefox. So an
