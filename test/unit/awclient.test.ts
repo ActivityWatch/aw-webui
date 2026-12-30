@@ -119,6 +119,30 @@ describe('awclient auth bootstrap', () => {
     warn.mockRestore();
   });
 
+  test('an exchange failure logs only the message, not axios request data containing the code', async () => {
+    const axios = require('axios').default || require('axios');
+    const { redeemOneTimeCode } = require('~/util/awclient');
+    window.history.replaceState({}, '', '/#code=synthetic-private-code');
+    const client = { req: axios.create() };
+    client.req.defaults.adapter = async (config: any) => {
+      throw new axios.AxiosError('Network Error', 'ERR_NETWORK', config);
+    };
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    try {
+      await expect(redeemOneTimeCode(client)).resolves.toBeNull();
+      expect(warn).toHaveBeenCalledWith(
+        'Could not exchange the one-time code for an API key:',
+        'Network Error'
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('synthetic-private-code');
+      expect(window.location.hash).toBe('');
+      expect(getStoredApiToken()).toBeNull();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   test('a used code does not wait for the key prompt, which mounts only afterwards', async () => {
     const axios = require('axios').default || require('axios');
     const { installUnauthorizedHandler, redeemOneTimeCode } = require('~/util/awclient');

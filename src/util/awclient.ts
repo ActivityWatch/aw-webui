@@ -134,7 +134,10 @@ export async function redeemOneTimeCode(client: { req: AxiosInstance }): Promise
     }
     return token;
   } catch (error) {
-    console.warn('Could not exchange the one-time code for an API key:', error);
+    console.warn(
+      'Could not exchange the one-time code for an API key:',
+      error instanceof Error ? error.message : 'Unknown error'
+    );
     return null;
   }
 }
