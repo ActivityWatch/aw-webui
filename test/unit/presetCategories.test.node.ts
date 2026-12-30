@@ -288,6 +288,33 @@ describe('mergeCategorySets', () => {
     expect(mergeCategorySets(sets).map(c => c.name)).toEqual([['Work>Email']]);
   });
 
+  test('keeps two categories with the same name from one set', () => {
+    const merged = mergeCategorySets([
+      {
+        id: 'default',
+        categories: [
+          { name: ['Work'], rule: { type: 'regex', regex: 'aaa' } },
+          { name: ['Work'], rule: { type: 'regex', regex: 'bbb' } },
+        ],
+      },
+    ]);
+    expect(merged.map(c => c.rule.regex)).toEqual(['aaa', 'bbb']);
+  });
+
+  test('a same-named category in one set still loses to an earlier set', () => {
+    const merged = mergeCategorySets([
+      { id: 'a', categories: [{ name: ['Work'], rule: { type: 'regex', regex: 'from-a' } }] },
+      {
+        id: 'b',
+        categories: [
+          { name: ['Work'], rule: { type: 'regex', regex: 'b1' } },
+          { name: ['Work'], rule: { type: 'regex', regex: 'b2' } },
+        ],
+      },
+    ]);
+    expect(merged.map(c => c.rule.regex)).toEqual(['from-a']);
+  });
+
   test('empty input yields no categories', () => {
     expect(mergeCategorySets([])).toEqual([]);
   });
@@ -812,6 +839,53 @@ describe('categories store with presets', () => {
     categoryStore.restoreDefaultClasses();
     expect(categoryStore.get_category(['Work'])).toBeTruthy();
     expect(categoryStore.classes.length).toBeGreaterThan(defaultCategories.length - 1);
+  });
+
+  test('unchanged same-named inherited rules stay inherited across save and reload', async () => {
+    // Two `Work` rules come from a secondary set. An unrelated save must not
+    // copy the second one into the primary set, which would hide the first after reload.
+    const shared: CategorySet = {
+      id: 'shared',
+      categories: [
+        { name: ['Work'], rule: { type: 'regex', regex: 'aaa' } },
+        { name: ['Work'], rule: { type: 'regex', regex: 'bbb' } },
+      ],
+    };
+    const settingsStore = useSettingsStore();
+    settingsStore.$patch({
+      category_sets: [{ id: 'mine', categories: [] }, shared],
+      active_set_ids: ['mine', 'shared'],
+      _storedKeys: ['category_sets', 'active_set_ids'],
+    });
+    // Route the write into the settings store, so load() reads back what save() sent.
+    jest.spyOn(settingsStore, 'update').mockImplementation(async patch => {
+      settingsStore.$patch({
+        ...patch,
+        _storedKeys: ['category_sets', 'active_set_ids', 'classes'],
+      });
+    });
+    const categoryStore = useCategoryStore();
+    categoryStore.load();
+    categoryStore.addClass({ name: ['Unrelated'], rule: { type: 'regex', regex: 'x' } });
+    // saveCategories skips writes under NODE_ENV=test; lift that guard for this save only.
+    const env = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'development';
+    try {
+      await categoryStore.save();
+    } finally {
+      process.env.NODE_ENV = env;
+    }
+
+    categoryStore.load();
+    expect(categoryStore.active_set_ids).toEqual(['mine', 'shared']);
+    expect(
+      categoryStore.category_sets.find(s => s.id === 'mine').categories.map(c => c.name)
+    ).toEqual([['Unrelated']]);
+    expect(categoryStore.category_sets.find(s => s.id === 'shared').categories).toEqual(
+      shared.categories
+    );
+    const work = categoryStore.classes.filter(c => c.name.length === 1 && c.name[0] === 'Work');
+    expect(work.map(c => c.rule.regex)).toEqual(['aaa', 'bbb']);
   });
 });
 

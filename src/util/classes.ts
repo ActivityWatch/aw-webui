@@ -82,13 +82,18 @@ export function mergeCategorySets(sets: CategorySet[]): Category[] {
   const hidden = new Set(sets[0]?.tombstones ?? []);
   const merged: Category[] = [];
   for (const [index, set] of sets.entries()) {
+    // Clashes are settled between sets only: a name is added to `seen` after
+    // the whole set is read, so two categories with the same name in one set
+    // are both kept (e.g. saved by older versions, see #702).
+    const names = new Set<string>();
     for (const cat of set.categories) {
       const key = JSON.stringify(cat.name);
       if (!seen.has(key) && (index === 0 || !hidden.has(key))) {
-        seen.add(key);
         merged.push(cat);
       }
+      names.add(key);
     }
+    for (const key of names) seen.add(key);
   }
   return merged;
 }
