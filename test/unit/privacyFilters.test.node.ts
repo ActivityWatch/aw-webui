@@ -10,6 +10,18 @@ test('accepts the default privacy filters', () => {
   expect(result.rules).toEqual(DEFAULT_PRIVACY_FILTERS);
 });
 
+test.each([
+  'Bank - Mozilla Firefox Private Browsing',
+  'Bank - [InPrivate] - Microsoft Edge',
+  // Chrome's empty tab, and the name that macOS gives to its private windows.
+  'New Incognito Tab - Google Chrome',
+  'Bank - Google Chrome (Incognito)',
+])('drops the private window "%s" by default', title => {
+  const rule = DEFAULT_PRIVACY_FILTERS.find(({ action }) => action === 'drop');
+  // The server reads (?i); JavaScript has a flag for it.
+  expect(title).toMatch(new RegExp(rule.pattern.replace('(?i)', ''), 'i'));
+});
+
 test('rejects non-array JSON', () => {
   const result = validatePrivacyFiltersInput('{"enabled": true}');
   expect(result.rules).toBeNull();
