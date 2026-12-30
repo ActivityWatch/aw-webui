@@ -175,6 +175,31 @@ describe('categorized calendar (#200)', () => {
     }
   });
 
+  test('selects the first bucket by default in raw-bucket mode and switches on selection', async () => {
+    const secondBucket = {
+      id: 'window-2',
+      type: 'currentwindow',
+      events: [
+        { timestamp: '2026-09-10T11:00:00', duration: 300, data: { app: 'Second', title: 'y' } },
+      ],
+    };
+    const wrapper: any = mount(Calendar, {
+      props: { buckets: [windowBucket, secondBucket], categorizedEvents: [] },
+      global: { stubs: { ...stubs } },
+    });
+    try {
+      const bucketSelect = wrapper.findAll('select').at(1);
+      expect(bucketSelect.element.value).toBe('window');
+      expect(wrapper.vm.events.map(e => e.title)).toEqual(['Raw']);
+
+      await bucketSelect.setValue('window-2');
+      expect(bucketSelect.element.value).toBe('window-2');
+      expect(wrapper.vm.events.map(e => e.title)).toEqual(['Second']);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   test('falls back to raw buckets when no categorized interval is renderable', () => {
     const wrapper: any = mount(Calendar, {
       props: {

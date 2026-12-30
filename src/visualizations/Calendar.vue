@@ -2,14 +2,14 @@
 div.mx-3
   b-form
     b-form-group.form-group(:label="$t('ui.calendar.source')")
-      select(:value="activeSource", @change="source = $event.target.value")
+      select.form-select.form-select-sm.w-auto(:value="activeSource", @change="source = $event.target.value")
         option(value="category", :disabled="!hasCategories") {{ $t('ui.calendar.categories') }}
         option(value="bucket") {{ $t('ui.calendar.rawBucket') }}
     b-form-group.form-group(v-if="activeSource === 'bucket'", :label="$t('ui.calendar.bucket')")
-      select(v-model="selectedBucket")
+      select.form-select.form-select-sm.w-auto(:value="activeBucket", @change="selectedBucket = $event.target.value")
         option(v-for="bucket in buckets", :value="bucket.id") {{ bucket.id }}
     b-form-group.form-group(:label="$t('ui.calendar.show')")
-      select(v-model="view")
+      select.form-select.form-select-sm.w-auto(v-model="view")
         option(value="timeGridDay") {{ $t('ui.calendar.day') }}
         option(value="timeGridWeek") {{ $t('ui.calendar.week') }}
     b-form-group.form-group
@@ -54,6 +54,13 @@ export default {
       if (this.source) return this.source;
       return this.hasCategories ? 'category' : 'bucket';
     },
+    activeBucket: function () {
+      if (!Array.isArray(this.buckets) || this.buckets.length === 0) return null;
+      if (this.selectedBucket && this.buckets.some(b => b.id == this.selectedBucket)) {
+        return this.selectedBucket;
+      }
+      return this.buckets[0].id;
+    },
     calendarOptions: function () {
       const events: any[] = Array.isArray(this.events) ? this.events.filter(Boolean) : [];
       return {
@@ -78,7 +85,7 @@ export default {
       if (this.activeSource === 'category') return this.categoryEvents;
       if (this.buckets == null) return [];
 
-      const bucket = _.find(this.buckets, b => b.id == this.selectedBucket);
+      const bucket = _.find(this.buckets, b => b.id == this.activeBucket);
       if (bucket == null) {
         return [];
       }
