@@ -118,6 +118,10 @@ div
 
   .btn-group {
     flex-wrap: wrap;
+
+    > .btn {
+      flex: 0 0 auto;
+    }
   }
 }
 </style>
