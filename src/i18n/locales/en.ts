@@ -295,11 +295,16 @@ export default {
       httpPortInvalid: 'Enter a whole number from 0 to 65535.',
       restartHelp: 'Restart aw-notify after saving changes to these desktop options.',
       activityHelp: 'Configure aw-notify alerts for Android and desktop',
+      moduleConfig:
+        'Some options are not saved here yet, so aw-notify uses its own configuration for them. Saving replaces them with what you see below.',
       saving: 'Saving…',
       saved: 'Settings saved.',
       alertsHelp:
         'Alerts are checked periodically by aw-notify. Each alert fires a notification when the accumulated time crosses a threshold. The same config works in Android and aw-tauri.',
       noAlerts: 'No alerts configured.',
+      suggested: 'Suggested: one limit for one category. Change it to what suits you.',
+      categoryMissing:
+        'Category "{category}" is not in your categorization rules. Choose an existing category or remove this alert; it cannot fire as configured.',
       label: 'Label',
       labelPlaceholder: 'e.g. Work',
       category: 'Category',
@@ -467,7 +472,7 @@ export default {
     periodCategoryError:
       'Could not load category colors. Turn the option off and on again to retry.',
     browserAllowlistMiss:
-      'No matching browser window for this period. If you were browsing in a Chromium/Firefox fork, its app name may not be recognized yet.',
+      'No browser window found for this period. Is your browser a less common one? Open the settings of its ActivityWatch extension, choose “Other...” under “Browser” and type its name in lowercase letters, such as waterfox. Pages count from then on.',
     for: 'for',
     host: 'Host:',
     devices: 'Devices:',
@@ -593,6 +598,7 @@ export default {
     noData: '(no data)',
     unsupportedPeriod: "This feature doesn't support the current time period.",
     missingWatcher: 'This feature is missing data from a required tracking component (watcher).',
+    unknownType: 'This version of ActivityWatch does not know this visualization type.',
     docLink: 'documentation',
     width: 'Width',
     widthAuto: 'Automatic',

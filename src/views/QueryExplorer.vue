@@ -42,12 +42,11 @@ div
     div.form-inline
       div.form-group
         button.btn.btn-success(type="button", @click="query()") {{ $t('ui.query.run') }}
-      span(style="padding-left: 1em;")
-      | {{eventcount_str}}
+      span(v-if="!error", style="padding-left: 1em;") {{eventcount_str}}
 
   hr
 
-  aw-selectable-eventview(:events="events", :event_type="event_type")
+  aw-selectable-eventview(v-show="!error", :events="events", :event_type="event_type")
 
   b-modal(
     v-model="showSaveQueryModal"

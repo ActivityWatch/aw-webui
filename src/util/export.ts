@@ -232,3 +232,18 @@ export function androidExportFromUrl(url: string, filename: string): boolean {
   bridge.exportFromUrl(url, filename);
   return true;
 }
+
+/**
+ * Why an export failed, in the server's words if it gave a reason. With
+ * `responseType: 'blob'` the JSON body of an error is a Blob too, so
+ * `response.data.message` is never set.
+ */
+export async function exportErrorMessage(e: any): Promise<string> {
+  try {
+    const { message } = JSON.parse(await e.response.data.text());
+    if (message) return String(message);
+  } catch {
+    // No response, or one that isn't JSON: the error itself has to do.
+  }
+  return e instanceof Error ? e.message : String(e);
+}

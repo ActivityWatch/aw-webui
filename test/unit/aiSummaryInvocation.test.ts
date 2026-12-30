@@ -12,6 +12,7 @@ jest.mock('~/stores/buckets', () => ({ useBucketsStore: jest.fn() }));
 jest.mock('~/stores/categories', () => ({ useCategoryStore: jest.fn() }));
 jest.mock('~/util/awclient', () => ({ getClient: jest.fn() }));
 jest.mock('~/util/aiSummary', () => ({
+  DEFAULT_MODELS: jest.requireActual('~/util/aiSummary').DEFAULT_MODELS,
   loadLLMConfig: jest.fn(),
   saveLLMConfig: jest.fn(),
   callLLM: jest.fn(),
@@ -406,7 +407,7 @@ describe('AI Summary mounted invocation ownership', () => {
     await flush();
     expect(llm).toHaveBeenCalledTimes(1);
     const [config, sentPrompt] = llm.mock.calls[0];
-    expect(config).toEqual({ provider: 'openai', apiKey: 'test-key', model: 'gpt-4o-mini' });
+    expect(config).toEqual({ provider: 'openai', apiKey: 'test-key', model: 'gpt-6-luna' });
     expect(sentPrompt).toContain('Host(s): alpha');
     expect(sentPrompt).toContain('active after AFK filtering: 8m (40%)');
     expect(sentPrompt).toContain('Summarized below: 6m');
@@ -489,11 +490,11 @@ describe('AI Summary mounted invocation ownership', () => {
   });
 
   test.each([
-    ['openai', '', 'gpt-4o-mini'],
-    ['openai', '   ', 'gpt-4o-mini'],
+    ['openai', '', 'gpt-6-luna'],
+    ['openai', '   ', 'gpt-6-luna'],
     ['openai', ' custom-model ', 'custom-model'],
-    ['anthropic', '', 'claude-haiku-4-5-20251001'],
-    ['anthropic', '   ', 'claude-haiku-4-5-20251001'],
+    ['anthropic', '', 'claude-haiku-5-5'],
+    ['anthropic', '   ', 'claude-haiku-5-5'],
     ['anthropic', ' custom-model ', 'custom-model'],
   ])(
     '%s model %j launches with effective model %s and trimmed key',
@@ -516,10 +517,10 @@ describe('AI Summary mounted invocation ownership', () => {
     await mountView();
     await wrapper.findAll('select').at(2).setValue('anthropic');
     expect((wrapper.find('input[type="text"]').element as HTMLInputElement).value).toBe(
-      'claude-haiku-4-5-20251001'
+      'claude-haiku-5-5'
     );
     await wrapper.findAll('select').at(2).setValue('openai');
-    expect(vm().model).toBe('gpt-4o-mini');
+    expect(vm().model).toBe('gpt-6-luna');
     await wrapper.find('input[type="text"]').setValue('my-model');
     await wrapper.findAll('select').at(2).setValue('anthropic');
     expect(vm().model).toBe('my-model');

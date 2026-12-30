@@ -19,6 +19,9 @@ const LOCALES = fs
   .sort((a, b) => a.localeCompare(b, 'en'));
 // These new messages intentionally use English fallback until translated.
 const ENGLISH_FALLBACK_KEYS = new Set([
+  'settings.notifications.moduleConfig',
+  'settings.notifications.suggested',
+  'settings.notifications.categoryMissing',
   'settings.notifications.desktopOptions',
   'settings.notifications.desktopOptionsHelp',
   'settings.notifications.hourly_checkins',
@@ -30,6 +33,7 @@ const ENGLISH_FALLBACK_KEYS = new Set([
   'settings.notifications.httpPortInvalid',
   'settings.notifications.restartHelp',
   'ui.alerts.categoryMissing',
+  'visualizations.unknownType',
   'apiToken.title',
   'apiToken.help',
   'apiToken.label',

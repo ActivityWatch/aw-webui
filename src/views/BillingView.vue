@@ -134,6 +134,24 @@ RETURN = {"events": events, "duration": duration};`;
     .join('\n');
 }
 
+// First and last calendar day (YYYY-MM-DD) of the selected range. Kept as dates:
+// the times the period starts and ends at can fall on another day, since a day
+// ends where the next one starts and a clock change can move that start.
+function selectedDays(dateRange: string, startOfDay: string): [string, string] {
+  const last = get_today_with_offset(startOfDay);
+  let first = moment(last);
+  if (dateRange === 'thisMonth') {
+    first.startOf('month');
+  } else if (dateRange === 'last30d') {
+    first.subtract(29, 'days');
+  } else if (dateRange === 'thisWeek') {
+    first = moment(periodStartDate(last, 'week'));
+  } else {
+    first.subtract(6, 'days');
+  }
+  return [first.format('YYYY-MM-DD'), last];
+}
+
 export default {
   name: 'BillingView',
   data() {
@@ -151,7 +169,8 @@ export default {
       errorMessage: '',
       categoryRows: [] as CategoryRow[],
       totalDuration: 0,
-      queriedPeriod: '' as string,
+      // First and last day of the period the shown rows belong to.
+      queriedDays: null as [string, string] | null,
     };
   },
   computed: {
@@ -173,9 +192,10 @@ export default {
       return this.categoryRows.reduce((sum, row) => sum + this.getAmount(row), 0);
     },
     periodLabel() {
-      const tp = this.queriedPeriod || this.getTimeperiod();
-      const [start, end] = tp.split('/');
-      return `${moment(start).format('MMM D')} – ${moment(end).format('MMM D, YYYY')}`;
+      const [first, last] = (
+        this.queriedDays || selectedDays(this.dateRange, this.settingsStore.startOfDay)
+      ).map(day => moment(day));
+      return `${first.format('MMM D')} – ${last.format('MMM D, YYYY')}`;
     },
   },
   async mounted() {
@@ -186,23 +206,11 @@ export default {
     }
   },
   methods: {
-    getTimeperiod(): string {
+    getTimeperiod(days?: [string, string]): string {
       const offset = this.settingsStore.startOfDay;
-      let startDate: moment.Moment;
-      const today = moment(get_today_with_offset(offset));
-
-      if (this.dateRange === 'thisMonth') {
-        startDate = today.clone().startOf('month');
-      } else if (this.dateRange === 'last30d') {
-        startDate = today.clone().subtract(29, 'days');
-      } else if (this.dateRange === 'thisWeek') {
-        startDate = moment(periodStartDate(today.format('YYYY-MM-DD'), 'week'));
-      } else {
-        startDate = today.clone().subtract(6, 'days');
-      }
-
-      const start = get_day_start_with_offset(startDate, offset);
-      const end = get_day_end_with_offset(today, offset);
+      const [first, last] = days || selectedDays(this.dateRange, offset);
+      const start = get_day_start_with_offset(moment(first), offset);
+      const end = get_day_end_with_offset(moment(last), offset);
       return `${start}/${end}`;
     },
 
@@ -235,12 +243,13 @@ export default {
         const categories = this.categoryStore.classes_for_query;
         const categoriesStr = serializeCategories(categories);
         const query = buildBillingQuery(hostsToQuery, categoriesStr);
-        const tp = this.getTimeperiod();
+        const days = selectedDays(this.dateRange, this.settingsStore.startOfDay);
+        const tp = this.getTimeperiod(days);
 
         const [result] = await client.query([tp], [query]);
-        // Only update queriedPeriod after a successful query so that on
+        // Only update queriedDays after a successful query so that on
         // failure the existing rows continue to display with their correct period.
-        this.queriedPeriod = tp;
+        this.queriedDays = days;
         const events: any[] = result.events || [];
         this.totalDuration = result.duration || 0;
 
@@ -304,11 +313,11 @@ export default {
     },
 
     exportCSV() {
-      const tp = this.queriedPeriod || this.getTimeperiod();
-      const [start, end] = tp.split('/');
+      const [first, last] =
+        this.queriedDays || selectedDays(this.dateRange, this.settingsStore.startOfDay);
       const header = [
         `# Billable Hours Export`,
-        `# Period: ${moment(start).format('YYYY-MM-DD')} to ${moment(end).format('YYYY-MM-DD')}`,
+        `# Period: ${first} to ${last}`,
         `# Generated: ${moment().format('YYYY-MM-DD HH:mm')}`,
         '',
       ].join('\n');
@@ -334,7 +343,7 @@ export default {
       ].join(',');
 
       const csv = header + [cols.join(','), ...rows, '', totalsRow].join('\n');
-      this.downloadFile(csv, `billable-hours-${moment(start).format('YYYY-MM')}.csv`, 'text/csv');
+      this.downloadFile(csv, `billable-hours-${first.slice(0, 7)}.csv`, 'text/csv');
     },
 
     downloadFile(content: string, filename: string, mimeType: string) {
