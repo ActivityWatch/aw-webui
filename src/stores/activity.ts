@@ -68,20 +68,31 @@ function clearClientQueryCache(): void {
   }
 }
 
+// What a load queries independently, in the order load() and
+// ensure_loaded_multidevice() run it.
+const LOAD_SECTIONS = ['main', 'active_history', 'editor', 'category_history'] as const;
+type LoadSection = (typeof LOAD_SECTIONS)[number];
+
 // Runs the independent sections of a load in order. A failing section (e.g. a
 // Year-view chunk timing out) does not skip the later ones, which would leave
 // their panels on "Loading…"; the first error is rethrown once all have run,
 // and subsequent errors are logged so independent failures remain diagnosable.
 // Once the load is no longer current it starts no further section, whether
 // the previous one failed or completed.
-async function runLoadSections(isCurrent: () => boolean, sections: (() => Promise<unknown>)[]) {
+// `onFailed` gets each failed section of a load that is still current.
+async function runLoadSections(
+  isCurrent: () => boolean,
+  onFailed: (section: LoadSection) => void,
+  sections: (() => Promise<unknown>)[]
+) {
   const errors: unknown[] = [];
-  for (const section of sections) {
+  for (const [i, section] of sections.entries()) {
     if (!isCurrent()) return;
     try {
       await section();
     } catch (e) {
       if (!isCurrent()) throw e;
+      onFailed(LOAD_SECTIONS[i]);
       if (errors.length > 0) console.error('Activity load section failed', e);
       errors.push(e);
     }
@@ -292,6 +303,9 @@ export interface QueryOptions {
 
 interface State {
   loaded: boolean;
+  // Sections of the current load whose query failed. Their data stays null,
+  // which without this can't be told apart from still loading.
+  failed_sections: LoadSection[];
   periodCategoryHistory: Record<string, IEvent[]>;
   periodCategoryGeneration: number;
 
@@ -384,6 +398,7 @@ export const useActivityStore = defineStore('activity', {
   state: (): State => ({
     // set to true once loading has started
     loaded: false,
+    failed_sections: [],
 
     window: {
       available: false,
@@ -585,7 +600,13 @@ export const useActivityStore = defineStore('activity', {
         query_options.timeperiod = dateToTimeperiod(query_options.date, settingsStore.startOfDay);
       }
 
-      await bucketsStore.ensureLoaded();
+      try {
+        await bucketsStore.ensureLoaded();
+      } catch (e) {
+        // Nothing can be queried without the buckets.
+        if (isCurrent()) this.failed_sections = [...LOAD_SECTIONS];
+        throw e;
+      }
       // A newer load may have started while the buckets loaded: change no
       // shared state (hosts, availability, cached bars) for this one.
       if (!isCurrent()) return;
@@ -619,7 +640,7 @@ export const useActivityStore = defineStore('activity', {
         });
       }
 
-      await runLoadSections(isCurrent, [
+      await runLoadSections(isCurrent, this.section_failed, [
         async () => {
           if (this.window.available) {
             await this.query_desktop_full(query_options);
@@ -673,6 +694,15 @@ export const useActivityStore = defineStore('activity', {
           }
         },
       ]);
+    },
+
+    section_failed(section: LoadSection) {
+      const failed: LoadSection[] = [section];
+      // Without its own query, the category history comes from the main one.
+      if (section === 'main' && !this.queries_category_history(this.query_options)) {
+        failed.push('category_history');
+      }
+      this.failed_sections = _.union(this.failed_sections, failed);
     },
 
     // The period-usage cache key the history query of this load uses, or
@@ -742,9 +772,14 @@ export const useActivityStore = defineStore('activity', {
       if (historyRequest?.query_options === query_options) {
         return historyRequest.promise;
       }
+      this.failed_sections = _.without(this.failed_sections, 'category_history');
+      const isCurrent = loadGuard(this);
       const promise = (async () => {
         try {
           await this.query_category_time_by_period(query_options);
+        } catch (e) {
+          if (isCurrent()) this.section_failed('category_history');
+          throw e;
         } finally {
           // Not part of a load, so ensure_loaded won't clear the progress bar.
           if (this.query_options === query_options) {
@@ -821,7 +856,7 @@ export const useActivityStore = defineStore('activity', {
         });
       }
 
-      await runLoadSections(isCurrent, [
+      await runLoadSections(isCurrent, this.section_failed, [
         () => this.query_multidevice_full(query_options, hosts),
         async () => {
           if (!query_options.skip_active_history) {
@@ -1666,6 +1701,7 @@ export const useActivityStore = defineStore('activity', {
     start_loading(this: State, query_options: QueryOptions) {
       this.loaded = true;
       this.query_options = query_options;
+      this.failed_sections = [];
 
       // Resets the store state while waiting for new query to finish
       this.window.top_apps = null;

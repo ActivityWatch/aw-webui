@@ -80,7 +80,9 @@ div
                 | {{ h }} {{ $t('visualizations.noData') }}
       li.list-group-item.pl-0.pr-3.py-0.border-0(:title="$t('activity.timeActiveTooltip')")
         b.mr-1 {{ $t('activity.timeActive') }}
-        span {{ activityStore.active.duration | friendlyduration }}
+        //- Unknown, not zero, when the query for it failed
+        span(v-if="activeDurationFailed") –
+        span(v-else) {{ activityStore.active.duration | friendlyduration }}
       // One compact stacked bar whatever the device count; click it for a
       // per-device table, which grows vertically instead of wrapping.
       li.list-group-item.pl-0.pr-3.py-0.border-0(
@@ -859,6 +861,12 @@ export default {
       if (this.unknownUrlPeriod) return true;
       if (['range', 'interval', 'all'].includes(this.periodLength) || !this.date) return false;
       return !moment(this.date, 'YYYY-MM-DD', true).isValid();
+    },
+    activeDurationFailed: function (): boolean {
+      return (
+        this.activityStore.active.duration === null &&
+        this.activityStore.failed_sections.includes('main')
+      );
     },
     activityQueryComplete: function (): boolean {
       return this.activityStore.loaded && this.activityStore.window.top_apps !== null;

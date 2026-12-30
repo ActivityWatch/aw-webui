@@ -92,6 +92,61 @@ describe('activity load sections', () => {
     ]);
   });
 
+  test('each failed section is recorded, and cleared by the next load', async () => {
+    const store = useActivityStore();
+    stubDesktopLoad(store, 'aw-watcher-afk_a');
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const desktop = jest.spyOn(store, 'query_desktop_full').mockRejectedValue(new Error('500'));
+    jest.spyOn(store, 'query_active_history').mockResolvedValue();
+    const editor = jest.spyOn(store, 'query_editor').mockRejectedValue(new Error('500'));
+    jest.spyOn(store, 'query_category_time_by_period').mockResolvedValue();
+
+    await expect(store.load({ host: 'a', timeperiod: day } as any)).rejects.toThrow('500');
+    expect(store.failed_sections).toEqual(['main', 'editor']);
+
+    desktop.mockResolvedValue();
+    editor.mockResolvedValue();
+    await store.load({ host: 'a', timeperiod: day } as any);
+    expect(store.failed_sections).toEqual([]);
+  });
+
+  test('without a query of its own, category history fails with the main query', async () => {
+    const store = useActivityStore();
+    stubDesktopLoad(store, 'aw-watcher-afk_a');
+    jest.spyOn(store, 'queries_category_history').mockReturnValue(false);
+    jest.spyOn(store, 'query_desktop_full').mockRejectedValue(new Error('500'));
+    jest.spyOn(store, 'query_active_history').mockResolvedValue();
+    jest.spyOn(store, 'query_editor').mockResolvedValue();
+
+    await expect(store.load({ host: 'a', timeperiod: day } as any)).rejects.toThrow('500');
+    expect(store.failed_sections).toEqual(['main', 'category_history']);
+  });
+
+  test('failing to load the buckets fails every section', async () => {
+    const store = useActivityStore();
+    stubDesktopLoad(store, 'aw-watcher-afk_a');
+    jest.spyOn(useBucketsStore(), 'ensureLoaded').mockRejectedValue(new Error('offline'));
+
+    await expect(store.load({ host: 'a', timeperiod: day } as any)).rejects.toThrow('offline');
+    expect(store.failed_sections).toEqual(['main', 'active_history', 'editor', 'category_history']);
+  });
+
+  test('retrying the category history clears its failure until it fails again', async () => {
+    const store = useActivityStore();
+    stubDesktopLoad(store, 'aw-watcher-afk_a');
+    store.start_loading({ host: 'a', timeperiod: day } as any);
+    store.section_failed('category_history');
+    const during: string[][] = [];
+    jest.spyOn(store, 'query_category_time_by_period').mockImplementation(async () => {
+      during.push([...store.failed_sections]);
+      throw new Error('500');
+    });
+
+    await expect(store.ensure_category_history()).rejects.toThrow('500');
+    expect(during).toEqual([[]]);
+    expect(store.failed_sections).toEqual(['category_history']);
+  });
+
   test('a failure after a newer load took over stops the stale load', async () => {
     const store = useActivityStore();
     stubDesktopLoad(store, 'aw-watcher-afk_a');
@@ -104,6 +159,7 @@ describe('activity load sections', () => {
 
     await expect(store.load({ host: 'a', timeperiod: day } as any)).rejects.toThrow('aborted');
     expect(editor).not.toHaveBeenCalled();
+    expect(store.failed_sections).toEqual([]);
   });
 
   test('switching host drops the previous host bars before the desktop query', async () => {
