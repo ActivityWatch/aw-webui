@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'দান করুন',
   },
+  startError: {
+    title: 'ড্যাশবোর্ড লোড করা যায়নি',
+    help: 'ActivityWatch সার্ভার সাড়া দেয়নি বা ত্রুটি জানিয়েছে। ActivityWatch চালু আছে কিনা দেখে আবার চেষ্টা করুন।',
+  },
   common: {
     loading: 'লোড হচ্ছে...',
     save: 'সংরক্ষণ',

@@ -53,6 +53,10 @@ export default {
     cancelled: 'The dashboard cannot load without the API key.',
     enterKey: 'Enter API key',
   },
+  startError: {
+    title: 'The dashboard could not load',
+    help: 'The ActivityWatch server did not answer or returned an error. Check that ActivityWatch is running, then try again.',
+  },
   common: {
     retry: 'Retry',
     loading: 'Loading...',

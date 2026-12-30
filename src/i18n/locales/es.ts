@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Donar',
   },
+  startError: {
+    title: 'No se pudo cargar el panel',
+    help: 'El servidor de ActivityWatch no respondió o devolvió un error. Comprueba que ActivityWatch esté en ejecución y vuelve a intentarlo.',
+  },
   common: {
     loading: 'Cargando...',
     save: 'Guardar',

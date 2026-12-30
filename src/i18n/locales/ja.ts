@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: '寄付',
   },
+  startError: {
+    title: 'ダッシュボードを読み込めませんでした',
+    help: 'ActivityWatch サーバーが応答しないか、エラーを返しました。ActivityWatch が起動していることを確認して、もう一度お試しください。',
+  },
   common: {
     loading: '読み込み中...',
     save: '保存',
