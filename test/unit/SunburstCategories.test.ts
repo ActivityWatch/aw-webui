@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import SunburstCategoriesComponent from '~/visualizations/SunburstCategories.vue';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
-import { DARK_THEME_HREF } from '~/util/theme';
+import { darkThemeHref } from '~/util/theme';
 
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
 const SunburstCategories: any = SunburstCategoriesComponent;
@@ -65,13 +65,13 @@ describe('SunburstCategories', () => {
       return SunburstCategories.methods.colorfunc('All');
     };
     // Mimic how App.vue/Theme.vue apply the dark theme: by adding/removing
-    // the dark stylesheet <link> in the document head. Shares DARK_THEME_HREF
+    // the dark stylesheet <link> in the document head. Shares darkThemeHref()
     // with production so this tracks the real stylesheet path, not a copy.
     const setDarkApplied = dark => {
-      document.querySelector(`head link[href="${DARK_THEME_HREF}"]`)?.remove();
+      document.querySelector(`head link[href="${darkThemeHref()}"]`)?.remove();
       if (dark) {
         const link = document.createElement('link');
-        link.href = DARK_THEME_HREF;
+        link.href = darkThemeHref();
         link.rel = 'stylesheet';
         document.head.appendChild(link);
       }

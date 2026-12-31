@@ -25,6 +25,8 @@ const { values: cliArgs } = parseArgs({
 const onAndroid = cliArgs.os === 'android';
 
 export default {
+  // Relative, so that the page also loads behind a reverse proxy under a path (/awdash/).
+  publicPath: './',
   pages: {
     index: {
       entry: './src/main.ts',

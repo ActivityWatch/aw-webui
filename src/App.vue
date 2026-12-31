@@ -31,7 +31,7 @@ div.container.my-5.text-center(v-else-if="loadFailed" role="alert")
 import { useSettingsStore } from '~/stores/settings';
 import { useServerStore } from '~/stores/server';
 import { useNoticesStore } from '~/stores/notices';
-import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
+import { darkThemeHref, detectPreferredTheme } from '~/util/theme';
 // if vite is used, you can import css file as module
 //import darkCssUrl from '../static/dark.css?url';
 //import darkCssContent from '../static/dark.css?inline';
@@ -134,7 +134,9 @@ export default {
           // Method 1: Create <link> Element
           // Create Dark Theme Element
           const themeLink = document.createElement('link');
-          themeLink.href = DARK_THEME_HREF; // darkCssUrl
+          // Relative to the page's folder, so a reverse proxy under a path
+          // serves it too.
+          themeLink.href = darkThemeHref(); // darkCssUrl
           themeLink.rel = 'stylesheet';
           // Append Dark Theme Element
           document.querySelector('head').appendChild(themeLink);

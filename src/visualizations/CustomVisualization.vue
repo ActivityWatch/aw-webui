@@ -6,6 +6,7 @@ div
 <script lang="ts">
 import moment from 'moment';
 import { useActivityStore } from '~/stores/activity';
+import { getBasePath } from '~/util/basePath';
 
 export default {
   name: 'aw-custom-watcher',
@@ -27,7 +28,7 @@ export default {
         end,
         title: this.title,
       });
-      let _origin = document.location.origin;
+      let _origin = document.location.origin + getBasePath(document.location);
       if (document.location.port == '27180') {
         // NOTE: document.location.origin won't work when running aw-webui in dev mode
         _origin = 'http://localhost:5666';
