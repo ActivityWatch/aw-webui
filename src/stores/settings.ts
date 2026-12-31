@@ -53,7 +53,11 @@ const keyUpdates = new WeakMap<object, Record<string, Promise<void>>>();
 // must not replace pending local intent with an earlier server snapshot.
 const pendingValues = new WeakMap<object, Record<string, any>>();
 // A completed newer reload supersedes older responses, not independent writes.
-const settingsLoads = new WeakMap<object, { issued: number; applied: number }>();
+const settingsLoads = new WeakMap<
+  object,
+  { issued: number; applied: number; categoriesApplied: number }
+>();
+const CATEGORY_SETTING_KEYS = ['classes', 'category_sets', 'active_set_ids'] as const;
 
 // Backoffs for NewReleaseNotification
 export const SHORT_BACKOFF_PERIOD = 24 * 60 * 60;
@@ -266,7 +270,11 @@ export const useSettingsStore = defineStore('settings', {
       }
       const client = getClient();
 
-      const loads = settingsLoads.get(this.$state) || { issued: 0, applied: 0 };
+      const loads = settingsLoads.get(this.$state) || {
+        issued: 0,
+        applied: 0,
+        categoriesApplied: 0,
+      };
       settingsLoads.set(this.$state, loads);
       const request = ++loads.issued;
       // Fetch from server, fall back to localStorage
@@ -278,9 +286,11 @@ export const useSettingsStore = defineStore('settings', {
         return;
       }
       loads.applied = request;
-      this._serverCategorySettings = cloneDeep(
-        pick(server_settings, ['classes', 'category_sets', 'active_set_ids'])
-      );
+      const applyCategories = request >= loads.categoriesApplied;
+      if (applyCategories) {
+        loads.categoriesApplied = request;
+        this._serverCategorySettings = cloneDeep(pick(server_settings, CATEGORY_SETTING_KEYS));
+      }
 
       // Build a unified map: server value wins, localStorage is fallback.
       // Skip keys that are missing from BOTH sources — otherwise `null` from
@@ -374,6 +384,19 @@ export const useSettingsStore = defineStore('settings', {
         storage.always_active_pattern = JSON.stringify(pattern);
       }
 
+      let storedKeys = Object.keys(storage);
+      if (!applyCategories) {
+        // A category-only recovery supersedes these fields, not the rest of
+        // this full refresh (e.g. saved queries fetched before an edit).
+        for (const key of CATEGORY_SETTING_KEYS) delete storage[key];
+        storedKeys = [
+          ...Object.keys(storage),
+          ...this._storedKeys.filter(key =>
+            CATEGORY_SETTING_KEYS.some(category => category === key)
+          ),
+        ];
+      }
+
       // Missing supporter storage means the default, including when reconciling
       // an optimistic first-ever choice after a rejected POST.
       this.$patch({
@@ -381,7 +404,7 @@ export const useSettingsStore = defineStore('settings', {
         ...repairCategorySettings(storage),
         ...pendingValues.get(this),
         _loaded: true,
-        _storedKeys: Object.keys(storage),
+        _storedKeys: storedKeys,
       });
 
       // The router reads the start page before settings are loaded, so keep this
@@ -413,15 +436,19 @@ export const useSettingsStore = defineStore('settings', {
       }
     },
     async reloadCategorySettings() {
-      // Share load ordering with full settings reloads: an older response must
-      // not undo the newer category values recovered after a rejected save.
-      const loads = settingsLoads.get(this.$state) || { issued: 0, applied: 0 };
+      // Order category fields separately: recovery must not cancel unrelated
+      // fields in a full settings response that is still in flight.
+      const loads = settingsLoads.get(this.$state) || {
+        issued: 0,
+        applied: 0,
+        categoriesApplied: 0,
+      };
       settingsLoads.set(this.$state, loads);
       const request = ++loads.issued;
       const raw = await getServerSettings(getClient());
-      if (request < loads.applied) return;
-      loads.applied = request;
-      const keys = ['classes', 'category_sets', 'active_set_ids'] as const;
+      if (request < loads.categoriesApplied) return;
+      loads.categoriesApplied = request;
+      const keys = CATEGORY_SETTING_KEYS;
       this._serverCategorySettings = cloneDeep(pick(raw, keys));
       const server = repairCategorySettings(raw);
       for (const key of keys) {

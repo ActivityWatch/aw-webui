@@ -269,6 +269,7 @@ test('a failed reload after successful category writes allows retrying rename re
 test('an older full settings response cannot undo a category recovery read', async () => {
   const { settings } = await editor();
   const old = clone(mockServer);
+  old.saved_queries = [{ name: 'Remote query', query: 'RETURN [];' }];
   let release!: (value: any) => void;
   mockGetSettings.mockImplementationOnce(
     () =>
@@ -284,4 +285,5 @@ test('an older full settings response cannot undo a category recovery read', asy
   await staleLoad;
   expect(settings._serverCategorySettings).toEqual(mockServer);
   expect(settings.classes.map(c => c.name)).toContainEqual(['Remote']);
+  expect(settings.saved_queries).toEqual(old.saved_queries);
 });
