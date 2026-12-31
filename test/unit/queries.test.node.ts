@@ -87,8 +87,11 @@ import {
   canonicalMultideviceEvents,
   querystr_to_array,
   serializeCategories,
+  serializeCategoryPaths,
   replaceOutsideStrings,
 } from '~/queries';
+import { categoryTimelineQuery } from '~/util/timelineCategories';
+import { buildWorkReportQuery } from '~/util/workReport';
 import type { DesktopQueryParams, MultiQueryParams } from '~/queries';
 import type { Rule } from '~/util/classes';
 import {
@@ -1796,5 +1799,88 @@ describe('regexes ending in a backslash', () => {
   test('the always-active pattern and browser search close their literal', () => {
     expect(canonicalEvents(params)).toContain(`filter_keyvals_regex(events, "app", ${literal})`);
     expect(browserSearchQuery(['web'], regex).join('\n')).toContain('"(?i)C:\\\\(?:)"');
+  });
+});
+
+describe('category names containing a backslash', () => {
+  const path = ['A\\B'];
+  const quoted = ['A"B'];
+  const literal = '[["A\\B"]]';
+  const quotedLiteral = '[["A\\"B"]]';
+  const categories: [string[], Rule][] = [
+    [path, { type: 'regex', regex: 'foo' }],
+    [quoted, { type: 'regex', regex: 'bar' }],
+  ];
+  const desktopParams: DesktopQueryParams = {
+    bid_window: 'aw-watcher-window_testhost',
+    bid_afk: 'aw-watcher-afk_testhost',
+    bid_stopwatch: 'aw-stopwatch',
+    filter_afk: true,
+    categories,
+    filter_categories: [path],
+    exclude_categories: [path],
+  };
+
+  test('serializeCategoryPaths matches serializeCategories escaping for backslashes and quotes', () => {
+    expect(serializeCategoryPaths([path])).toBe(literal);
+    expect(serializeCategoryPaths([quoted])).toBe(quotedLiteral);
+    expect(serializeCategoryPaths([['Plain']])).toBe('[["Plain"]]');
+  });
+
+  test('canonicalEvents encodes Show, Hide, and stopwatch hide lists without doubling backslashes', () => {
+    const query = canonicalEvents(desktopParams);
+    expect(query).toContain(`filter_keyvals(events, "$category", ${literal})`);
+    expect(query).toContain(`exclude_keyvals(events, "$category", ${literal})`);
+    expect(query).toContain(`exclude_keyvals(stopwatch_shown, "$category", ${literal})`);
+    expect(query).not.toContain('A\\\\B');
+  });
+
+  test('canonicalMultideviceEvents encodes shared Show and Hide lists without doubling backslashes', () => {
+    const multi: MultiQueryParams = {
+      hosts: ['testhost'],
+      filter_afk: true,
+      always_active_pattern: '',
+      host_params: {
+        testhost: {
+          bid_window: 'aw-watcher-window_testhost',
+          bid_afk: 'aw-watcher-afk_testhost',
+          filter_afk: true,
+        },
+      },
+      categories,
+      filter_categories: [path],
+      exclude_categories: [path],
+    };
+    const query = canonicalMultideviceEvents(multi);
+    expect(query).toContain(`filter_keyvals(events, "$category", ${literal})`);
+    expect(query).toContain(`exclude_keyvals(events, "$category", ${literal})`);
+    expect(query).not.toContain('A\\\\B');
+  });
+
+  test('categoryTimelineQuery and buildWorkReportQuery encode category filters without doubling backslashes', () => {
+    const timeline = categoryTimelineQuery(
+      [{ id: 'aw-watcher-window_testhost', type: 'currentwindow', hostname: 'testhost' }],
+      [
+        { id: 'aw-watcher-window_testhost', type: 'currentwindow', hostname: 'testhost' },
+        { id: 'aw-watcher-afk_testhost', type: 'afkstatus', hostname: 'testhost' },
+      ],
+      { categories, filter_categories: [path] }
+    ).join('\n');
+    expect(timeline).toContain(`filter_keyvals(events, "$category", ${literal})`);
+    expect(timeline).not.toContain('A\\\\B');
+
+    const report = buildWorkReportQuery(
+      [
+        {
+          host: 'testhost',
+          window: 'aw-watcher-window_testhost',
+          afk: 'aw-watcher-afk_testhost',
+        },
+      ],
+      serializeCategories(categories),
+      [path]
+    );
+    expect(report).toContain(`filter_keyvals(events_0, "$category", ${literal})`);
+    expect(report).not.toContain('A\\\\B');
   });
 });
