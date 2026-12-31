@@ -65,6 +65,21 @@ describe('awclient auth bootstrap', () => {
     expect(client.req.interceptors.response.use).toHaveBeenCalledTimes(1);
   });
 
+  test.each([
+    ['/', ''],
+    ['/awdash/', '/awdash'],
+  ])('a released page opened at %s sends its requests below that path', (pathname, baseURL) => {
+    window.history.replaceState({}, '', pathname);
+    (globalThis as any).PRODUCTION = true;
+    try {
+      createClient(true);
+    } finally {
+      delete (globalThis as any).PRODUCTION;
+    }
+
+    expect(AWClient).toHaveBeenCalledWith('aw-webui', expect.objectContaining({ baseURL }));
+  });
+
   test('reads a one-time code from the URL fragment, not the query string', () => {
     const { getOneTimeCodeFromLocation } = require('~/util/awclient');
     expect(getOneTimeCodeFromLocation({ hash: '#code=abc123' })).toBe('abc123');

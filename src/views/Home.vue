@@ -106,6 +106,7 @@ import { mapState } from 'pinia';
 import { useServerStore } from '~/stores/server';
 import { useBucketsStore } from '~/stores/buckets';
 import { useSettingsStore } from '~/stores/settings';
+import { getBasePath } from '~/util/basePath';
 import { IBucket } from '~/util/interfaces';
 
 // "Support ActivityWatch" nudge — engagement-gated, dismissable, never modal.
@@ -173,8 +174,7 @@ export default {
       return this.$t('home.intro1', { android });
     },
     apiBrowserUrl(): string {
-      const base = window.location.pathname.replace(/[^/]*$/, '');
-      return base + 'api/';
+      return getBasePath(window.location) + '/api/';
     },
     supporterNudgeHref(): string {
       return `https://activitywatch.net/go/?src=${this.supporterNudgeSrc}`;
