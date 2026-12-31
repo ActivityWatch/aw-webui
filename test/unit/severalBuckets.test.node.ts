@@ -112,12 +112,15 @@ describe('several window or AFK buckets on one device', () => {
     await store.get_buckets(options);
     store.query_hosts = ['pc'];
     store.set_available();
+    store.query_options = options;
     // The empty answers make some of them fail afterwards; only the question counts.
     for (const ask of [
       store.query_desktop_full,
       store.query_active_history,
       store.query_editor,
       store.query_category_time_by_period,
+      // The bars above the page, coloured by category
+      () => store.ensure_period_category_history(options.timeperiod),
     ]) {
       query.mockClear();
       await ask(options).catch(() => undefined);
