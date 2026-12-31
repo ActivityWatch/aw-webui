@@ -13,7 +13,7 @@ import { AlertGoal, cleanAlertGoals } from '~/util/alerts';
 import { View, defaultViews } from '~/stores/views';
 import type { PrivacyFilterRule } from '~/util/privacyFilters';
 import type { TimelineTimeFormat } from '~/util/timelineTimeFormat';
-import { cloneDeep, isEqual } from 'lodash';
+import { cloneDeep, isEqual, pick } from 'lodash';
 import { AppLocale, i18n, isAppLocale, setAppLocale } from '~/i18n';
 
 function jsonEq(a: any, b: any) {
@@ -154,6 +154,9 @@ interface State {
 
   // Set to true if settings loaded
   _loaded: boolean;
+  // Raw server values, before repairs, defaults or localStorage migration. Category
+  // editors retain their own copy so unrelated preference reloads cannot rebase drafts.
+  _serverCategorySettings: Record<string, unknown> | null;
   // Keys that were actually present in storage (server or localStorage) on load.
   // Presence of `classes` alone is not enough to suppress a shipped preset:
   // first-run `save()` writes every key, including the install-default class
@@ -223,6 +226,7 @@ export const useSettingsStore = defineStore('settings', {
     supporter: false,
 
     _loaded: false,
+    _serverCategorySettings: null,
     _storedKeys: [],
   }),
 
@@ -274,6 +278,9 @@ export const useSettingsStore = defineStore('settings', {
         return;
       }
       loads.applied = request;
+      this._serverCategorySettings = cloneDeep(
+        pick(server_settings, ['classes', 'category_sets', 'active_set_ids'])
+      );
 
       // Build a unified map: server value wins, localStorage is fallback.
       // Skip keys that are missing from BOTH sources — otherwise `null` from
@@ -406,7 +413,11 @@ export const useSettingsStore = defineStore('settings', {
       }
     },
     // Omitted keys retain full-save/migration behavior; [] deliberately saves nothing.
-    async save(explicitKeys?: string[], explicitValues: Record<string, any> = {}) {
+    async save(
+      explicitKeys?: string[],
+      explicitValues: Record<string, any> = {},
+      expectedCategories?: Record<string, unknown>
+    ) {
       // Important check, to avoid saving settings before they are loaded (potentially overwriting them with defaults)
       if (!this.loaded) {
         console.error('Settings not loaded, not saving');
@@ -427,6 +438,22 @@ export const useSettingsStore = defineStore('settings', {
 
       // Fetch current settings from server
       const server_settings = await getServerSettings(client);
+
+      // Check immediately before the POST sequence, using the editor's original
+      // server snapshot, not the latest settings-store reload. The API has no CAS:
+      // another client can still write after this GET, and the keys are not atomic.
+      if (
+        expectedCategories !== undefined &&
+        !isEqual(
+          pick(server_settings, ['classes', 'category_sets', 'active_set_ids']),
+          expectedCategories
+        )
+      ) {
+        throw new Error(
+          'Categories changed in another window or tab. Your edits are still unsaved. ' +
+            'Export your edits before reloading or discarding them, then apply them to the latest categories.'
+        );
+      }
 
       // Save settings
       for (const key of Object.keys(settings)) {
@@ -487,7 +514,7 @@ export const useSettingsStore = defineStore('settings', {
       // After save, reload
       await this.load({ save: false });
     },
-    async update(new_state: Record<string, any>) {
+    async update(new_state: Record<string, any>, expectedCategories?: Record<string, unknown>) {
       console.log('Updating state', new_state);
       await this.ensureLoaded();
       const appearanceKeys = ['textSize', 'contentWidth'].filter(key => key in new_state);
@@ -541,7 +568,7 @@ export const useSettingsStore = defineStore('settings', {
       try {
         // Explicitly updated keys are saved even if never stored before. A
         // successful save reloads _storedKeys from the server.
-        await this.save(keys, intent);
+        await this.save(keys, intent, expectedCategories);
       } catch (error) {
         // Appearance edits are drafts until Save. Roll back their applied values
         // on rejection so a failed request cannot masquerade as a saved layout.

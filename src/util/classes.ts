@@ -1,6 +1,5 @@
 import _ from 'lodash';
 import { IEvent } from './interfaces';
-import { RenameStep, saveRenamedPaths } from '~/util/categoryRenames';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { getPresetCategorySets } from '~/util/presetCategories';
@@ -499,13 +498,17 @@ export function loadClasses(): Category[] {
 /**
  * Persist category sets and active set IDs to the settings store.
  * Also updates the legacy `classes` field for backwards compatibility with external readers,
- * and then the settings that refer to a category in `renames` by its old path.
+ * optionally checking the server snapshot the editor originally loaded.
  */
 export async function saveCategories(
   sets: CategorySet[],
   activeIds: string[],
-  renames: RenameStep[] = []
-) {
+  expectedCategories?: Record<string, unknown>
+): Promise<{
+  category_sets: CategorySet[];
+  active_set_ids: string[];
+  classes: Category[];
+} | void> {
   if (areWeTesting()) {
     console.log('Not saving categories in test mode');
     return;
@@ -527,12 +530,13 @@ export async function saveCategories(
       classes: settingsStore.classes,
     })
   );
+  const payload = {
+    category_sets: cleanSets,
+    active_set_ids: activeIds,
+    classes: effectiveClasses,
+  };
   try {
-    await settingsStore.update({
-      category_sets: cleanSets,
-      active_set_ids: activeIds,
-      classes: effectiveClasses,
-    });
+    await settingsStore.update(payload, expectedCategories);
   } catch (error) {
     // Put the confirmed copy back at once, so nothing reads the draft while the
     // server is asked. save() writes each key separately, so the rejection may
@@ -542,7 +546,11 @@ export async function saveCategories(
     const keys = ['category_sets', 'active_set_ids', 'classes'] as const;
     for (const key of keys) settingsStore[key] = confirmed[key];
     try {
-      const server = repairCategorySettings(await getClient().get_settings());
+      const raw = await getClient().get_settings();
+      settingsStore._serverCategorySettings = _.cloneDeep(
+        _.pick(raw as Record<string, unknown>, keys)
+      );
+      const server = repairCategorySettings(raw);
       for (const key of keys) {
         if (server[key] === undefined) continue;
         settingsStore[key] = server[key];
@@ -554,7 +562,7 @@ export async function saveCategories(
     }
     throw error;
   }
-  if (renames.length > 0) await saveRenamedPaths(renames);
+  return JSON.parse(JSON.stringify(payload)) as typeof payload;
 }
 
 /**

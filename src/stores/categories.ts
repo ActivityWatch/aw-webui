@@ -16,7 +16,8 @@ import {
   hasMatchableRegex,
 } from '~/util/classes';
 import { categoryPathLabel } from '~/util/categoryLabels';
-import { RenameStep } from '~/util/categoryRenames';
+import { RenameStep, saveRenamedPaths } from '~/util/categoryRenames';
+import { useSettingsStore } from '~/stores/settings';
 import { getColorFromCategory } from '~/util/color';
 import { defineStore } from 'pinia';
 
@@ -28,6 +29,10 @@ interface State {
   // while a draft is open.
   saved_snapshot: Record<string, unknown> | null;
   saves_pending: number;
+  // Raw server baseline, separate from the repaired/derived saved_snapshot.
+  // An unrelated settings reload must not rebase this editor's draft.
+  server_snapshot: Record<string, unknown> | null;
+  load_generation: number;
   // Category sets — named collections of category rules
   category_sets: CategorySet[];
   // Ordered list of active set IDs; first entry has highest priority when merging
@@ -248,6 +253,8 @@ export const useCategoryStore = defineStore('categories', {
     classes_unsaved_changes: false,
     saved_snapshot: null,
     saves_pending: 0,
+    server_snapshot: null,
+    load_generation: 0,
     category_sets: [],
     active_set_ids: ['default'],
   }),
@@ -397,10 +404,12 @@ export const useCategoryStore = defineStore('categories', {
      * Falls back to the legacy flat `classes` setting if no sets are defined yet.
      */
     load(this: State, classes?: Category[]) {
+      this.load_generation++;
       // A reload replaces the sets, so a previewed restore must not leak into it.
       pendingRestoredPrimary.delete(this);
       pendingRenames.delete(this);
       if (classes !== undefined) {
+        this.server_snapshot = null;
         // Explicit categories provided (test / programmatic path)
         classes = createMissingParents(classes);
         this.classes = assignIds(classes);
@@ -409,6 +418,8 @@ export const useCategoryStore = defineStore('categories', {
         return;
       }
 
+      const baseline = useSettingsStore()._serverCategorySettings;
+      this.server_snapshot = baseline == null ? null : _.cloneDeep(baseline);
       // Load sets from settings store
       const { sets, activeIds } = loadCategories();
       this.category_sets = sets;
@@ -424,6 +435,7 @@ export const useCategoryStore = defineStore('categories', {
       // Capture intent now, not when an earlier write eventually completes.
       syncToPrimarySet(this);
       const snapshot = saveSnapshot(this);
+      const generation = this.load_generation;
       // Stay pending until written, so a save queued behind a failed one has them too.
       const renames = pendingRenames.get(this) ?? [];
       const previous = pendingSaves.get(this);
@@ -431,13 +443,27 @@ export const useCategoryStore = defineStore('categories', {
       this.classes_unsaved_changes = true;
       const write = (async () => {
         if (previous) await previous.catch(() => undefined);
+        if (generation !== this.load_generation) {
+          throw new Error('Categories were reloaded. Save again from the current editor.');
+        }
         // saveCategories already writes legacy `classes`. A second saveClasses
         // call would race this update (ActivityWatch/aw-android#247).
-        await saveCategories(snapshot.category_sets, snapshot.active_set_ids, renames);
+        const persisted = await saveCategories(
+          snapshot.category_sets,
+          snapshot.active_set_ids,
+          this.server_snapshot ?? undefined
+        );
+        // A later reference-rename failure must not make retrying our own category
+        // write look like somebody else's edit. Do not adopt a reload's newer data.
+        if (persisted) {
+          if (generation === this.load_generation) this.server_snapshot = _.cloneDeep(persisted);
+          if (renames.length > 0) await saveRenamedPaths(renames);
+        }
       })();
       pendingSaves.set(this, write);
       try {
         await write;
+        if (generation !== this.load_generation) return;
         // Writes are serialized, so each success is now what the server holds,
         // even if a later queued write then fails before writing.
         this.saved_snapshot = snapshot;
@@ -449,7 +475,7 @@ export const useCategoryStore = defineStore('categories', {
             pendingRestoredPrimary.has(this) || !_.isEqual(snapshot, saveSnapshot(this));
         }
       } catch (error) {
-        this.classes_unsaved_changes = true;
+        if (generation === this.load_generation) this.classes_unsaved_changes = true;
         throw error;
       } finally {
         this.saves_pending--;
