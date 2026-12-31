@@ -1,4 +1,4 @@
-import { escapeBucketIds, floodedBuckets } from '~/queries';
+import { floodedBuckets } from '~/queries';
 import { BucketIds, toBucketIds } from '~/util/bucketIds';
 import { IBucket } from '~/util/interfaces';
 
@@ -83,6 +83,13 @@ export function getSupportedWorkReportHosts(selectedHosts: string[], buckets: IB
   return getWorkReportHostBuckets(selectedHosts, buckets).map(h => h.host);
 }
 
+// These ids come from the bucket list, so each one is read by its exact name. An id
+// can end in "_" (a watcher without a host name); looked up as a partial one, it
+// could find the bucket of another computer.
+function eventsOf(ids: BucketIds): string {
+  return floodedBuckets(ids, id => `query_bucket(${JSON.stringify(id)})`);
+}
+
 // Builds the aw-query string for the Work Time Report. Extracted from the
 // component so the generated query can be snapshot-tested — that's how we
 // catch arg-count regressions like flood(events, breakTime) which aw-query
@@ -96,8 +103,8 @@ export function buildWorkReportQuery(
   for (let hi = 0; hi < hosts.length; hi++) {
     const bucketIds = hosts[hi];
     query += `
-            events_${hi} = ${floodedBuckets(escapeBucketIds(bucketIds.window))};
-            not_afk_${hi} = ${floodedBuckets(escapeBucketIds(bucketIds.afk))};
+            events_${hi} = ${eventsOf(bucketIds.window)};
+            not_afk_${hi} = ${eventsOf(bucketIds.afk)};
             not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
             events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
             events_${hi} = categorize(events_${hi}, ${categoriesStr});
@@ -117,6 +124,31 @@ export function buildWorkReportQuery(
   // Strip per-line trailing whitespace so the snapshot test stays stable
   // under the trailing-whitespace pre-commit hook. aw-query is whitespace-
   // tolerant so this has no runtime effect.
+  return query
+    .split('\n')
+    .map(line => line.replace(/\s+$/, ''))
+    .join('\n');
+}
+
+// Builds the aw-query string for Billing: like the Work report, but with every category.
+export function buildBillingQuery(hosts: WorkReportHostBuckets[], categoriesStr: string): string {
+  let query = '';
+  for (let hi = 0; hi < hosts.length; hi++) {
+    const bucketIds = hosts[hi];
+    query += `
+events_${hi} = ${eventsOf(bucketIds.window)};
+not_afk_${hi} = ${eventsOf(bucketIds.afk)};
+not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
+events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
+events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
+  }
+  query += '\nevents = [];';
+  for (let hi = 0; hi < hosts.length; hi++) {
+    query += `\nevents = union_no_overlap(events, events_${hi});`;
+  }
+  query += `
+duration = sum_durations(events);
+RETURN = {"events": events, "duration": duration};`;
   return query
     .split('\n')
     .map(line => line.replace(/\s+$/, ''))

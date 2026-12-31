@@ -242,9 +242,10 @@ function queryBucket(bid: string): string {
 }
 
 // The events of one bucket, or of several as one timeline: where they overlap the
-// first one counts, the others fill its gaps. Expects escaped ids.
-export function floodedBuckets(ids: BucketIds): string {
-  return joinTimelines(_.castArray(ids).map(bid => `flood(${queryBucket(bid)})`));
+// first one counts, the others fill its gaps. Expects escaped ids, unless `read`
+// (how to read one bucket) escapes them itself.
+export function floodedBuckets(ids: BucketIds, read = queryBucket): string {
+  return joinTimelines(_.castArray(ids).map(bid => `flood(${read(bid)})`));
 }
 
 function joinTimelines(timelines: string[]): string {

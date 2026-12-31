@@ -12,7 +12,11 @@ import { createClient, getClient } from '~/util/awclient';
 import { toBucketIds } from '~/util/bucketIds';
 import { buildMultideviceHostParams } from '~/util/multidevice';
 import { categoryTimelineQuery } from '~/util/timelineCategories';
-import { buildWorkReportQuery, getWorkReportHostBuckets } from '~/util/workReport';
+import {
+  buildBillingQuery,
+  buildWorkReportQuery,
+  getWorkReportHostBuckets,
+} from '~/util/workReport';
 
 // Somebody used aw-watcher-window-hyprland, then the bundled watcher. The old
 // bucket comes first by name, and the page showed "No data" from that day on.
@@ -122,13 +126,37 @@ describe('several window or AFK buckets on one device', () => {
     query.mockRestore();
   });
 
-  test('Work report and Billing agree with Activity', () => {
-    const hosts = getWorkReportHostBuckets(
-      ['pc'],
-      [bucket(hypr, 'currentwindow'), bucket(bundled, 'currentwindow'), bucket(afk, 'afkstatus')]
-    );
-    expect(hosts).toEqual([{ host: 'pc', window: [hypr, bundled], afk }]);
-    expect(buildWorkReportQuery(hosts, '[]', [])).toContain(both.replace('events', 'events_0'));
+  describe.each([
+    ['Work report', (hosts: any[]) => buildWorkReportQuery(hosts, '[]', [])],
+    ['Billing', (hosts: any[]) => buildBillingQuery(hosts, '[]')],
+  ])('%s', (_name, build) => {
+    test('reads every window and AFK bucket, like Activity', () => {
+      const hosts = getWorkReportHostBuckets(
+        ['pc'],
+        [
+          bucket(hypr, 'currentwindow'),
+          bucket(bundled, 'currentwindow'),
+          bucket('a_1', 'afkstatus'),
+          bucket('a_2', 'afkstatus'),
+        ]
+      );
+      expect(hosts).toEqual([{ host: 'pc', window: [hypr, bundled], afk: ['a_1', 'a_2'] }]);
+      const code = build(hosts);
+      expect(code).toContain(both.replace('events', 'events_0'));
+      expect(code).toContain(
+        'not_afk_0 = union_no_overlap(flood(query_bucket("a_1")), flood(query_bucket("a_2")));'
+      );
+    });
+
+    test('reads a bucket without a host name by its exact id', () => {
+      const code = build([
+        { host: 'unknown', window: 'aw-watcher-window_', afk: ['aw-watcher-afk_', 'a"\\1'] },
+      ]);
+      expect(code).not.toContain('find_bucket');
+      expect(code).toContain('events_0 = flood(query_bucket("aw-watcher-window_"));');
+      expect(code).toContain('flood(query_bucket("aw-watcher-afk_"))');
+      expect(code).toContain('query_bucket("a\\"\\\\1")');
+    });
   });
 
   test('one bucket: the total of the AI summary is counted as before', () => {
