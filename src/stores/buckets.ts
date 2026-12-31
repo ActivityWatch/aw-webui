@@ -7,6 +7,7 @@ import { useServerStore } from '~/stores/server';
 import { BucketIds, toBucketIds } from '~/util/bucketIds';
 import { deviceHostnames } from '~/util/hostnames';
 import { supportsMergeSubwatcherFields } from '~/util/serverCapabilities';
+import { escape_doublequote, escapeBucketIds } from '~/queries';
 import { separateSameNameDevices } from '~/util/syncedDevices';
 
 function select_buckets(
@@ -136,15 +137,22 @@ export const useBucketsStore = defineStore('buckets', {
     // The same with the host's browser buckets, for every query that sorts time
     // into categories: rules can match the address of the page. None on servers that
     // can't use them, where fetching the browser events would only take time.
+    // Escaped for canonicalEvents: a browser bucket is named after the profile, and
+    // people may type a `"` there.
     desktopCategoryBucketIds(): (host: string) => {
       bid_window: BucketIds;
       bid_afk: BucketIds;
       bid_browsers: string[];
     } {
-      return host => ({
-        ...this.desktopBucketIds(host),
-        bid_browsers: supportsMergeSubwatcherFields() ? this.bucketsBrowser(host) : [],
-      });
+      return host => {
+        const { bid_window, bid_afk } = this.desktopBucketIds(host);
+        const browsers: string[] = supportsMergeSubwatcherFields() ? this.bucketsBrowser(host) : [];
+        return {
+          bid_window: escapeBucketIds(bid_window),
+          bid_afk: escapeBucketIds(bid_afk),
+          bid_browsers: browsers.map(escape_doublequote),
+        };
+      };
     },
     bucketsAndroid(): (host: string) => string[] {
       return host => {

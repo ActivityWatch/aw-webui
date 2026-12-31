@@ -64,7 +64,7 @@ export function querystr_to_array(querystr: string): string[] {
   return statements;
 }
 
-function escape_doublequote(s: string) {
+export function escape_doublequote(s: string) {
   return s.replace(/"/g, '\\"');
 }
 

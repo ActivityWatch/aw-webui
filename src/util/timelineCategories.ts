@@ -1,5 +1,11 @@
 import _ from 'lodash';
-import { canonicalEvents, querystr_to_array, BaseQueryParams } from '~/queries';
+import {
+  canonicalEvents,
+  escape_doublequote,
+  escapeBucketIds,
+  querystr_to_array,
+  BaseQueryParams,
+} from '~/queries';
 import { toBucketIds } from './bucketIds';
 import { IEvent } from './interfaces';
 import { supportsMergeSubwatcherFields } from './serverCapabilities';
@@ -38,7 +44,7 @@ export function categoryTimelineQuery(
     ) {
       return canonicalEvents({
         ...common,
-        bid_android: bucket.id,
+        bid_android: escape_doublequote(bucket.id),
         isIos: bucket.id.startsWith('aw-import-screentime'),
         keep_event_timestamps: true,
       });
@@ -53,8 +59,8 @@ export function categoryTimelineQuery(
     const own = browsers.filter(b => b.hostname === bucket.hostname);
     return canonicalEvents({
       ...common,
-      bid_window: bucket.id,
-      bid_afk: afk || '',
+      bid_window: escape_doublequote(bucket.id),
+      bid_afk: escapeBucketIds(afk || ''),
       filter_afk: !!afk,
       // Rules can match the address of the page. Old extensions didn't know the
       // hostname. As in Activity, their buckets are only used for a single device:
@@ -62,7 +68,7 @@ export function categoryTimelineQuery(
       bid_browsers: (own.length || desktops.length > 1
         ? own
         : browsers.filter(b => b.hostname === 'unknown')
-      ).map(b => b.id),
+      ).map(b => escape_doublequote(b.id)),
     });
   });
   queries.push('events = [];');

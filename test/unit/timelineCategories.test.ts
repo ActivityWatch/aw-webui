@@ -102,6 +102,7 @@ test('rules see web addresses, also when the browser row is hidden', async () =>
   mockGetBucketsWithEvents.mockResolvedValue([
     ...buckets(),
     web('aw-watcher-web-firefox_laptop', 'laptop'),
+    web('aw-watcher-web-chrome_laptop_My "work"', 'laptop'),
     web('aw-watcher-web-chrome', 'unknown'),
   ]);
   const vm = context();
@@ -111,7 +112,8 @@ test('rules see web addresses, also when the browser row is hidden', async () =>
   const code = mockQuery.mock.calls[0][1].join('\n');
   const [laptop, desktop] = code.split('query_bucket("window_desktop")');
   expect(laptop).toContain('query_bucket("aw-watcher-web-firefox_laptop")');
-  expect(laptop).not.toContain('aw-watcher-web-chrome');
+  expect(laptop).toContain('query_bucket("aw-watcher-web-chrome_laptop_My \\"work\\"")');
+  expect(laptop).not.toContain('query_bucket("aw-watcher-web-chrome")');
   // Nobody knows on which of the two devices the bucket without a hostname was recorded
   expect(desktop).not.toContain('aw-watcher-web-chrome');
   expect(code.match(/merge_subwatcher_fields/g)).toHaveLength(1);

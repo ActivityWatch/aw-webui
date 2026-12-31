@@ -198,3 +198,19 @@ test('desktopCategoryBucketIds adds the browser buckets of the host', () => {
   // Extensions from before the hostname was recorded
   expect(store.desktopCategoryBucketIds('desktop').bid_browsers).toEqual(['aw-watcher-web-chrome']);
 });
+
+test('desktopCategoryBucketIds escapes a quote in the name of a browser profile', () => {
+  setActivePinia(createPinia());
+  setSupportsMergeSubwatcherFields(true);
+  const store = useBucketsStore();
+  store.update_buckets([
+    bucket({
+      id: 'aw-watcher-web-chrome_laptop_My "work"',
+      hostname: 'laptop',
+      type: 'web.tab.current',
+    }),
+  ]);
+  expect(store.desktopCategoryBucketIds('laptop').bid_browsers).toEqual([
+    'aw-watcher-web-chrome_laptop_My \\"work\\"',
+  ]);
+});
