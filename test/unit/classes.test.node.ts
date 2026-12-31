@@ -543,6 +543,7 @@ describe('a rule matches a title with other spaces or invisible characters', () 
     ['Prix : 1\u202f000 €', '1 000 €'],
     ['Docs - Work - Microsoft\u200b Edge', 'Microsoft Edge'],
     ['\u200eWhatsApp', '^WhatsApp$'],
+    ['cafe\u200b\u0301', '^café$'],
     // Rules that name such a character keep matching
     ['105\u00a0x', '105\\xa0x'],
     ['Microsoft\u200b Edge', 'Microsoft. Edge'],

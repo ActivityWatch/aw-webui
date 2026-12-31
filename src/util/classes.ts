@@ -957,7 +957,7 @@ const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u20
 // The first stays, so that a rule that names such a character keeps matching.
 function valueForms(value: string): string[] {
   const text = value.normalize('NFC');
-  const typed = text.replace(OTHER_SPACES, ' ').replace(INVISIBLE, '');
+  const typed = text.replace(OTHER_SPACES, ' ').replace(INVISIBLE, '').normalize('NFC');
   return typed === text ? [text] : [text, typed];
 }
 
