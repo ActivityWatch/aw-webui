@@ -494,7 +494,7 @@ export const useSettingsStore = defineStore('settings', {
             // A failed response/reload may follow successful POSTs. Retry only
             // when each server field still equals our baseline or intended value.
             isEqual(pick(server_settings, [key]), pick(expectedCategories, [key])) ||
-            isEqual(pick(server_settings, [key]), pick(settings, [key]))
+            jsonEq(pick(server_settings, [key]), pick(settings, [key]))
         )
       ) {
         throw new Error(

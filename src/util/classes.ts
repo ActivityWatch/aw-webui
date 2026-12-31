@@ -502,7 +502,8 @@ export function loadClasses(): Category[] {
 export async function saveCategories(
   sets: CategorySet[],
   activeIds: string[],
-  expectedCategories?: Record<string, unknown>
+  expectedCategories?: Record<string, unknown>,
+  onConfirmedPartial?: (snapshot: Record<string, unknown>) => void
 ): Promise<{
   category_sets: CategorySet[];
   active_set_ids: string[];
@@ -546,6 +547,20 @@ export async function saveCategories(
     for (const key of keys) settingsStore[key] = confirmed[key];
     try {
       await settingsStore.reloadCategorySettings();
+      const recovered = settingsStore._serverCategorySettings;
+      const intended = JSON.parse(JSON.stringify(payload));
+      // Only adopt a partial result made entirely of the original values and
+      // this attempt's values. Never authorize a draft over somebody else's edit.
+      if (
+        expectedCategories !== undefined &&
+        recovered != null &&
+        keys.every(
+          key =>
+            _.isEqual(_.pick(recovered, [key]), _.pick(expectedCategories, [key])) ||
+            _.isEqual(_.pick(recovered, [key]), _.pick(intended, [key]))
+        )
+      )
+        onConfirmedPartial?.(_.cloneDeep(recovered));
     } catch (reloadError) {
       console.warn('Could not reload settings after a rejected category save', reloadError);
     }

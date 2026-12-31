@@ -447,7 +447,10 @@ export const useCategoryStore = defineStore('categories', {
         const persisted = await saveCategories(
           snapshot.category_sets,
           snapshot.active_set_ids,
-          this.server_snapshot ?? undefined
+          this.server_snapshot ?? undefined,
+          confirmed => {
+            this.server_snapshot = confirmed;
+          }
         );
         // A later reference-rename failure must not make retrying our own category
         // write look like somebody else's edit. Do not adopt a reload's newer data.

@@ -287,3 +287,34 @@ test('an older full settings response cannot undo a category recovery read', asy
   expect(settings.classes.map(c => c.name)).toContainEqual(['Remote']);
   expect(settings.saved_queries).toEqual(old.saved_queries);
 });
+
+test('partial retries compare JSON values when modal metadata contains undefined', async () => {
+  const { categories } = await editor();
+  categories.updateClass({
+    ...categories.get_category(['Work']),
+    data: { color: undefined, score: undefined },
+  });
+  mockPost
+    .mockImplementationOnce(async (path, value) => {
+      mockServer[path.split('/').pop()] = clone(value);
+    })
+    .mockRejectedValueOnce(new Error('offline'));
+  await expect(categories.save()).rejects.toThrow('offline');
+  await categories.save();
+  expect(categories.hasUnsavedChanges).toBe(false);
+});
+
+test('editing again after an own partial write preserves and saves the newer draft', async () => {
+  const { categories } = await editor();
+  categories.addClass(category('Draft'));
+  mockPost
+    .mockImplementationOnce(async (path, value) => {
+      mockServer[path.split('/').pop()] = clone(value);
+    })
+    .mockRejectedValueOnce(new Error('offline'));
+  await expect(categories.save()).rejects.toThrow('offline');
+  categories.addClass(category('Draft2'));
+  await categories.save();
+  expect(mockServer.classes.map(c => c.name)).toEqual([['Work'], ['Draft'], ['Draft2']]);
+  expect(categories.hasUnsavedChanges).toBe(false);
+});
