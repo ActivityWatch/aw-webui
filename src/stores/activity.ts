@@ -24,6 +24,7 @@ import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
 
 import { getClient } from '~/util/awclient';
+import { toBucketIds } from '~/util/bucketIds';
 import {
   buildMultideviceHostParams,
   eligibleMultideviceHosts,
@@ -105,11 +106,14 @@ function timeperiodStrsAroundTimeperiod(timeperiod: TimePeriod): string[] {
 }
 
 function activeHistorySources(state: State): ActivityQuerySource[] {
-  return state.buckets.afk.slice(0, 1).map(bid_afk => ({
-    bid_afk,
-    bid_window: state.buckets.window[0],
-    bid_browsers: state.buckets.browser,
-  }));
+  if (state.buckets.afk.length === 0) return [];
+  return [
+    {
+      bid_afk: toBucketIds(state.buckets.afk),
+      bid_window: toBucketIds(state.buckets.window),
+      bid_browsers: state.buckets.browser,
+    },
+  ];
 }
 
 function colorCategories(events: IEvent[]): IEvent[] {
@@ -530,7 +534,10 @@ export const useActivityStore = defineStore('activity', {
                 options.include_stopwatch && !mobile ? this.buckets.stopwatch[0] : undefined,
               ...(mobile
                 ? { bid_android: mobile, isIos: mobile.startsWith('aw-import-screentime') }
-                : { bid_window: this.buckets.window[0], bid_afk: this.buckets.afk[0] }),
+                : {
+                    bid_window: toBucketIds(this.buckets.window),
+                    bid_afk: toBucketIds(this.buckets.afk),
+                  }),
             };
       const query = queries.categoryQuery(params);
       const periods = timeperiodsAroundTimeperiod(timeperiod);
@@ -1159,8 +1166,8 @@ export const useActivityStore = defineStore('activity', {
 
       const q = queries.fullDesktopQuery(
         {
-          bid_window: this.buckets.window[0],
-          bid_afk: this.buckets.afk[0],
+          bid_window: toBucketIds(this.buckets.window),
+          bid_afk: toBucketIds(this.buckets.afk),
           bid_browsers: this.buckets.browser,
           bid_stopwatch:
             include_stopwatch && this.buckets.stopwatch.length > 0
@@ -1211,8 +1218,8 @@ export const useActivityStore = defineStore('activity', {
       }
       return [
         {
-          bid_window: this.buckets.window[0],
-          bid_afk: this.buckets.afk[0],
+          bid_window: toBucketIds(this.buckets.window),
+          bid_afk: toBucketIds(this.buckets.afk),
           bid_browsers: this.buckets.browser,
           bid_editors: this.buckets.editor,
         },
@@ -1466,8 +1473,8 @@ export const useActivityStore = defineStore('activity', {
                     isIos: isIosForCategory,
                   }
                 : {
-                    bid_afk: this.buckets.afk[0],
-                    bid_window: this.buckets.window[0],
+                    bid_afk: toBucketIds(this.buckets.afk),
+                    bid_window: toBucketIds(this.buckets.window),
                   }),
             });
         const result = await getClient().query([period], query, {

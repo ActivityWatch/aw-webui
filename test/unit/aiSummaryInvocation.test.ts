@@ -69,6 +69,11 @@ const useTestBuckets = defineStore('ai-summary-test-buckets', {
         id => !id.startsWith('aw-watcher-android')
       );
     },
+    bucketsAFK(host: string): string[] {
+      return this.bucketsByType(host, 'afkstatus').filter(
+        id => !id.startsWith('aw-watcher-android')
+      );
+    },
     bucketsBrowser(host: string): string[] {
       return this.bucketsByType(host, 'web.tab.current', true);
     },

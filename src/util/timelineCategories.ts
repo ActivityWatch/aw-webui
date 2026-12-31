@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import { canonicalEvents, querystr_to_array, BaseQueryParams } from '~/queries';
+import { toBucketIds } from './bucketIds';
 import { IEvent } from './interfaces';
 
 interface TimelineBucket {
@@ -36,11 +37,13 @@ export function categoryTimelineQuery(
         keep_event_timestamps: true,
       });
     }
-    const afk = all.find(b => b.type === 'afkstatus' && b.hostname === bucket.hostname);
+    const afk = toBucketIds(
+      all.filter(b => b.type === 'afkstatus' && b.hostname === bucket.hostname).map(b => b.id)
+    );
     return canonicalEvents({
       ...common,
       bid_window: bucket.id,
-      bid_afk: afk?.id || '',
+      bid_afk: afk || '',
       filter_afk: !!afk,
     });
   });
