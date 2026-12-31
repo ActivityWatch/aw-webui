@@ -82,6 +82,7 @@ div
 import moment from 'moment';
 import { serializeCategories } from '~/queries';
 import { getClient } from '~/util/awclient';
+import { escapeBucketIds, floodedBuckets } from '~/queries';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
 import { useBucketsStore } from '~/stores/buckets';
@@ -115,8 +116,8 @@ function buildBillingQuery(hosts: WorkReportHostBuckets[], categoriesStr: string
   for (let hi = 0; hi < hosts.length; hi++) {
     const bucketIds = hosts[hi];
     query += `
-events_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.window)}));
-not_afk_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.afk)}));
+events_${hi} = ${floodedBuckets(escapeBucketIds(bucketIds.window))};
+not_afk_${hi} = ${floodedBuckets(escapeBucketIds(bucketIds.afk))};
 not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
 events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
 events_${hi} = categorize(events_${hi}, ${categoriesStr});`;

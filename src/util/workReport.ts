@@ -1,3 +1,5 @@
+import { escapeBucketIds, floodedBuckets } from '~/queries';
+import { BucketIds, toBucketIds } from '~/util/bucketIds';
 import { IBucket } from '~/util/interfaces';
 
 export interface WorkReportHostOption {
@@ -22,18 +24,18 @@ function isDesktopWindowBucket(bucket: IBucket): boolean {
 
 export interface WorkReportHostBuckets {
   host: string;
-  window: string;
-  afk: string;
+  window: BucketIds;
+  afk: BucketIds;
 }
 
-function getHostBuckets(buckets: IBucket[]): Map<string, { window?: string; afk?: string }> {
-  const byHost = new Map<string, { window?: string; afk?: string }>();
+function getHostBuckets(buckets: IBucket[]): Map<string, { window: string[]; afk: string[] }> {
+  const byHost = new Map<string, { window: string[]; afk: string[] }>();
   for (const bucket of buckets) {
     if (bucket.type !== 'currentwindow' && bucket.type !== 'afkstatus') continue;
     const host = bucketHost(bucket);
-    const entry = byHost.get(host) || {};
-    if (isDesktopWindowBucket(bucket) && !entry.window) entry.window = bucket.id;
-    if (bucket.type === 'afkstatus' && !entry.afk) entry.afk = bucket.id;
+    const entry = byHost.get(host) || { window: [], afk: [] };
+    if (isDesktopWindowBucket(bucket)) entry.window.push(bucket.id);
+    if (bucket.type === 'afkstatus') entry.afk.push(bucket.id);
     byHost.set(host, entry);
   }
   return byHost;
@@ -43,8 +45,8 @@ export function getWorkReportHostOptions(buckets: IBucket[]): WorkReportHostOpti
   const windowHosts = [...new Set(buckets.filter(b => b.type === 'currentwindow').map(bucketHost))];
   const byHost = getHostBuckets(buckets);
   return windowHosts.map(host => {
-    const entry = byHost.get(host) || {};
-    const supported = !!(entry.window && entry.afk);
+    const entry = byHost.get(host);
+    const supported = !!(entry?.window.length && entry.afk.length);
     return {
       value: host,
       text: supported ? host : `${host} (requires aw-watcher-afk)`,
@@ -62,8 +64,8 @@ export function getWorkReportHostBuckets(
   const result: WorkReportHostBuckets[] = [];
   for (const host of selectedHosts) {
     const entry = byHost.get(host);
-    if (entry && entry.window && entry.afk) {
-      result.push({ host, window: entry.window, afk: entry.afk });
+    if (entry && entry.window.length && entry.afk.length) {
+      result.push({ host, window: toBucketIds(entry.window), afk: toBucketIds(entry.afk) });
     }
   }
   return result;
@@ -94,8 +96,8 @@ export function buildWorkReportQuery(
   for (let hi = 0; hi < hosts.length; hi++) {
     const bucketIds = hosts[hi];
     query += `
-            events_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.window)}));
-            not_afk_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.afk)}));
+            events_${hi} = ${floodedBuckets(escapeBucketIds(bucketIds.window))};
+            not_afk_${hi} = ${floodedBuckets(escapeBucketIds(bucketIds.afk))};
             not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
             events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
             events_${hi} = categorize(events_${hi}, ${categoriesStr});

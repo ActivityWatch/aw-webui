@@ -244,9 +244,11 @@ function queryBucket(bid: string): string {
 // The events of one bucket, or of several as one timeline: where they overlap the
 // first one counts, the others fill its gaps. Expects escaped ids.
 export function floodedBuckets(ids: BucketIds): string {
-  return _.castArray(ids)
-    .map(bid => `flood(${queryBucket(bid)})`)
-    .reduce((first, next) => `union_no_overlap(${first}, ${next})`);
+  return joinTimelines(_.castArray(ids).map(bid => `flood(${queryBucket(bid)})`));
+}
+
+function joinTimelines(timelines: string[]): string {
+  return timelines.reduce((first, next) => `union_no_overlap(${first}, ${next})`);
 }
 
 // Constructs a query that returns a fully-detailed list of events from the merging of several sources (window, afk, web).
@@ -1308,7 +1310,9 @@ export function analysisContextQuery(params: DesktopQueryParams): string[] {
     events = sort_by_timestamp(events);
     browser_events = split_url_events(browser_events);
     browser_domains = sort_by_duration(merge_events_by_keys(browser_events, ["$domain"]));
-    tracked_events = ${floodedBuckets(escapeBucketIds(params.bid_window))};
+    tracked_events = ${joinTimelines(
+      _.castArray(escapeBucketIds(params.bid_window)).map(queryBucket)
+    )};
     RETURN = {
         "events": events,
         "browser_domains": browser_domains,

@@ -6,10 +6,13 @@ import {
   editorActivityQuery,
   fullDesktopQuery,
 } from '~/queries';
+import { useActivityStore } from '~/stores/activity';
 import { useBucketsStore } from '~/stores/buckets';
+import { createClient, getClient } from '~/util/awclient';
 import { toBucketIds } from '~/util/bucketIds';
 import { buildMultideviceHostParams } from '~/util/multidevice';
 import { categoryTimelineQuery } from '~/util/timelineCategories';
+import { buildWorkReportQuery, getWorkReportHostBuckets } from '~/util/workReport';
 
 // Somebody used aw-watcher-window-hyprland, then the bundled watcher. The old
 // bucket comes first by name, and the page showed "No data" from that day on.
@@ -29,6 +32,8 @@ const bucket = (id: string, type: string) =>
   ({ id, type, hostname: 'pc', client: 'c', created: '2026-01-01', data: {} } as any);
 
 describe('several window or AFK buckets on one device', () => {
+  beforeAll(() => createClient());
+
   test('toBucketIds keeps a single id as it was', () => {
     expect(toBucketIds([])).toBeUndefined();
     expect(toBucketIds(['a'])).toBe('a');
@@ -58,8 +63,77 @@ describe('several window or AFK buckets on one device', () => {
     expect(activeDurationQuery([{ bid_afk: ['a_1', 'a_2'] }]).join('\n')).toContain('"a_2"');
     expect(editorActivityQuery([source], options).join('\n')).toContain(both);
     expect(analysisContextQuery(params).join('\n')).toContain(
-      both.replace('events', 'tracked_events')
+      `tracked_events = union_no_overlap(query_bucket("${hypr}"), query_bucket("${bundled}"));`
     );
+  });
+
+  test('an old AFK bucket does not hide the one in use', () => {
+    const union = 'union_no_overlap(flood(query_bucket("a_1")), flood(query_bucket("a_2")))';
+    const source = { bid_window: bundled, bid_afk: ['a_1', 'a_2'], bid_editors: ['e'] };
+    expect(activeDurationQuery([source]).join('\n')).toContain(union);
+    expect(editorActivityQuery([source]).join('\n')).toContain(union);
+    expect(fullDesktopQuery({ ...params, ...source }).join('\n')).toContain(union);
+    const { host_params } = buildMultideviceHostParams(
+      ['pc'],
+      () => [bundled],
+      () => ['a_1', 'a_2']
+    );
+    expect(host_params.pc).toEqual({ bid_window: bundled, bid_afk: ['a_1', 'a_2'] });
+    setActivePinia(createPinia());
+    const store = useBucketsStore();
+    store.update_buckets(['a_1', 'a_2'].map(id => bucket(id, 'afkstatus')));
+    expect(store.desktopBucketIds('pc').bid_afk).toEqual(['a_1', 'a_2']);
+  });
+
+  test('every query of the Activity page asks for every bucket', async () => {
+    setActivePinia(createPinia());
+    const buckets = useBucketsStore();
+    buckets.update_buckets([
+      bucket(hypr, 'currentwindow'),
+      bucket(bundled, 'currentwindow'),
+      bucket('a_1', 'afkstatus'),
+      bucket('a_2', 'afkstatus'),
+      bucket('e', 'app.editor.activity'),
+    ]);
+    const store = useActivityStore();
+    const query = jest.spyOn(getClient(), 'query').mockImplementation(async () => []);
+    const options: any = {
+      host: 'pc',
+      timeperiod: { start: '2026-01-01T04:00:00Z', length: [1, 'day'] },
+      always_active_pattern: 'Zoom',
+      filter_afk: true,
+    };
+    await store.get_buckets(options);
+    store.query_hosts = ['pc'];
+    store.set_available();
+    // The empty answers make some of them fail afterwards; only the question counts.
+    for (const ask of [
+      store.query_desktop_full,
+      store.query_active_history,
+      store.query_editor,
+      store.query_category_time_by_period,
+    ]) {
+      query.mockClear();
+      await ask(options).catch(() => undefined);
+      expect(query).toHaveBeenCalled();
+      const code = (query.mock.calls[0][1] as string[]).join('\n');
+      for (const id of [hypr, bundled, 'a_1', 'a_2']) expect(code).toContain(`"${id}"`);
+    }
+    query.mockRestore();
+  });
+
+  test('Work report and Billing agree with Activity', () => {
+    const hosts = getWorkReportHostBuckets(
+      ['pc'],
+      [bucket(hypr, 'currentwindow'), bucket(bundled, 'currentwindow'), bucket(afk, 'afkstatus')]
+    );
+    expect(hosts).toEqual([{ host: 'pc', window: [hypr, bundled], afk }]);
+    expect(buildWorkReportQuery(hosts, '[]', [])).toContain(both.replace('events', 'events_0'));
+  });
+
+  test('one bucket: the total of the AI summary is counted as before', () => {
+    const code = analysisContextQuery({ ...params, bid_window: bundled }).join('\n');
+    expect(code).toContain(`tracked_events = query_bucket("${bundled}");`);
   });
 
   test('several devices: each one with all its buckets', () => {
