@@ -266,8 +266,8 @@ export const useSettingsStore = defineStore('settings', {
       }
       const client = getClient();
 
-      const loads = settingsLoads.get(this) || { issued: 0, applied: 0 };
-      settingsLoads.set(this, loads);
+      const loads = settingsLoads.get(this.$state) || { issued: 0, applied: 0 };
+      settingsLoads.set(this.$state, loads);
       const request = ++loads.issued;
       // Fetch from server, fall back to localStorage
       const server_settings = await getServerSettings(client);
@@ -412,6 +412,24 @@ export const useSettingsStore = defineStore('settings', {
         await this.save();
       }
     },
+    async reloadCategorySettings() {
+      // Share load ordering with full settings reloads: an older response must
+      // not undo the newer category values recovered after a rejected save.
+      const loads = settingsLoads.get(this.$state) || { issued: 0, applied: 0 };
+      settingsLoads.set(this.$state, loads);
+      const request = ++loads.issued;
+      const raw = await getServerSettings(getClient());
+      if (request < loads.applied) return;
+      loads.applied = request;
+      const keys = ['classes', 'category_sets', 'active_set_ids'] as const;
+      this._serverCategorySettings = cloneDeep(pick(raw, keys));
+      const server = repairCategorySettings(raw);
+      for (const key of keys) {
+        if (server[key] === undefined) continue;
+        this[key] = server[key];
+        if (!this._storedKeys.includes(key)) this._storedKeys.push(key);
+      }
+    },
     // Omitted keys retain full-save/migration behavior; [] deliberately saves nothing.
     async save(
       explicitKeys?: string[],
@@ -444,9 +462,12 @@ export const useSettingsStore = defineStore('settings', {
       // another client can still write after this GET, and the keys are not atomic.
       if (
         expectedCategories !== undefined &&
-        !isEqual(
-          pick(server_settings, ['classes', 'category_sets', 'active_set_ids']),
-          expectedCategories
+        !['classes', 'category_sets', 'active_set_ids'].every(
+          key =>
+            // A failed response/reload may follow successful POSTs. Retry only
+            // when each server field still equals our baseline or intended value.
+            isEqual(pick(server_settings, [key]), pick(expectedCategories, [key])) ||
+            isEqual(pick(server_settings, [key]), pick(settings, [key]))
         )
       ) {
         throw new Error(

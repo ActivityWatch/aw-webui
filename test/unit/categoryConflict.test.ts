@@ -5,12 +5,13 @@ import type { Category } from '~/util/classes';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 let mockServer: Record<string, any>;
+const mockGetSettings = jest.fn(async () => clone(mockServer));
 const mockPost = jest.fn(async (path, value) => {
   mockServer[path.split('/').pop()] = clone(value);
 });
 jest.mock('~/util/awclient', () => ({
   getClient: () => ({
-    get_settings: async () => clone(mockServer),
+    get_settings: mockGetSettings,
     req: { post: mockPost, defaults: {} },
   }),
 }));
@@ -23,6 +24,7 @@ beforeEach(() => {
   process.env.NODE_ENV = 'development';
   localStorage.clear();
   mockPost.mockClear();
+  mockGetSettings.mockReset().mockImplementation(async () => clone(mockServer));
   mockServer = {
     category_sets: [{ id: 'default', categories: [category('Work')] }],
     active_set_ids: ['default'],
@@ -150,7 +152,7 @@ test('a rejected write retains its draft and permits a retry when nothing was wr
   expect(categories.hasUnsavedChanges).toBe(false);
 });
 
-test('a partial write does not authorize an automatic retry over the changed server', async () => {
+test('a partial write can finish when every server key matches the baseline or intent', async () => {
   const { categories } = await editor();
   categories.addClass(category('Draft'));
   mockPost
@@ -159,12 +161,10 @@ test('a partial write does not authorize an automatic retry over the changed ser
     })
     .mockRejectedValueOnce(new Error('offline'));
   await expect(categories.save()).rejects.toThrow('offline');
-  const partial = clone(mockServer);
-  mockPost.mockClear();
-  await expect(categories.save()).rejects.toThrow(/changed/);
-  expect(mockPost).not.toHaveBeenCalled();
-  expect(mockServer).toEqual(partial);
-  expect(categories.hasUnsavedChanges).toBe(true);
+  await categories.save();
+  expect(mockServer.classes.map(c => c.name)).toEqual([['Work'], ['Draft']]);
+  expect(mockServer.category_sets[0].categories.map(c => c.name)).toEqual([['Work'], ['Draft']]);
+  expect(categories.hasUnsavedChanges).toBe(false);
 });
 
 test('discard after a conflict adopts the newer categories and their matching baseline', async () => {
@@ -196,7 +196,7 @@ test('a reference-rename failure can retry its already saved category payload', 
   expect(categories.hasUnsavedChanges).toBe(false);
 });
 
-test('a queued draft cannot adopt a baseline replaced by Discard during a pending save', async () => {
+test('a queued draft cannot rebase through a reload during a pending save', async () => {
   const { categories, settings } = await editor();
   let reject!: (error: Error) => void;
   const waiting = new Promise<void>((_resolve, rej) => {
@@ -217,12 +217,71 @@ test('a queued draft cannot adopt a baseline replaced by Discard during a pendin
   const adopted = clone(categories.server_snapshot);
   reject(new Error('offline'));
   expect(await first).toEqual(new Error('offline'));
-  expect(await second).toEqual(
-    new Error('Categories were reloaded. Save again from the current editor.')
-  );
+  expect((await second).message).toMatch(/changed/);
   expect(mockPost).toHaveBeenCalledTimes(1);
   expect(categories.server_snapshot).toEqual(adopted);
-  expect(categories.classes_unsaved_changes).toBe(false);
-  expect(categories.hasUnsavedChanges).toBe(false);
+  expect(categories.classes_unsaved_changes).toBe(true);
+  expect(categories.hasUnsavedChanges).toBe(true);
   expect(mockServer.classes.map(c => c.name)).toEqual([['Work'], ['Remote']]);
+});
+
+test('Discard cannot combine an optimistic category draft with a newer server baseline', async () => {
+  const { categories, settings } = await editor();
+  let release!: (value: any) => void;
+  mockGetSettings.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        release = resolve;
+      })
+  );
+  categories.addClass(category('Draft'));
+  const saving = categories.save().catch(error => error);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  mockServer.classes.push(category('Remote'));
+  mockServer.category_sets[0].categories.push(category('Remote'));
+  const newer = clone(mockServer);
+  await settings.load(); // pendingValues retains Draft in the settings store.
+  categories.load(); // A discard/remount while the save is pending.
+  release(clone(mockServer));
+  expect(await saving).toBeInstanceOf(Error);
+  categories.addClass(category('SecondDraft'));
+  mockPost.mockClear();
+  await expect(categories.save()).rejects.toThrow(/changed/);
+  expect(mockPost).not.toHaveBeenCalled();
+  expect(mockServer).toEqual(newer);
+});
+
+test('a failed reload after successful category writes allows retrying rename references', async () => {
+  mockServer.alerts = [{ name: 'goal', category: ['Work'], goal: 60 }];
+  const { categories } = await editor();
+  categories.updateClass({ ...categories.get_category(['Work']), name: ['Job'] });
+  mockGetSettings
+    .mockResolvedValueOnce(clone(mockServer))
+    .mockRejectedValueOnce(new Error('reload offline'));
+  await expect(categories.save()).rejects.toThrow('reload offline');
+  expect(mockServer.classes[0].name).toEqual(['Job']);
+  expect(mockServer.alerts[0].category).toEqual(['Work']);
+  await categories.save();
+  expect(mockServer.alerts[0].category).toEqual(['Job']);
+  expect(categories.hasUnsavedChanges).toBe(false);
+});
+
+test('an older full settings response cannot undo a category recovery read', async () => {
+  const { settings } = await editor();
+  const old = clone(mockServer);
+  let release!: (value: any) => void;
+  mockGetSettings.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        release = resolve;
+      })
+  );
+  const staleLoad = settings.load();
+  mockServer.classes.push(category('Remote'));
+  mockServer.category_sets[0].categories.push(category('Remote'));
+  await settings.reloadCategorySettings();
+  release(old);
+  await staleLoad;
+  expect(settings._serverCategorySettings).toEqual(mockServer);
+  expect(settings.classes.map(c => c.name)).toContainEqual(['Remote']);
 });

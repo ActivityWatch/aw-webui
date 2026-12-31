@@ -137,6 +137,17 @@ describe('CategorizationSettings save completion', () => {
     expectDirtyUi();
   });
 
+  test('Discard stays disabled until the category save settles', async () => {
+    await addCategory();
+    const request = await clickSave();
+    const discard = buttonsNamed('settings.categorization.discard')[0];
+    expect((discard.element as HTMLButtonElement).disabled).toBe(true);
+    request.resolve();
+    await flushUi();
+    expect(store.saves_pending).toBe(0);
+    expectSavedUi();
+  });
+
   test('ordinary save stays dirty until persistence finishes, then disables Save', async () => {
     await addCategory();
     const request = await clickSave();

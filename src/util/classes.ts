@@ -1,7 +1,6 @@
 import _ from 'lodash';
 import { IEvent } from './interfaces';
 import { useSettingsStore } from '~/stores/settings';
-import { getClient } from '~/util/awclient';
 import { getPresetCategorySets } from '~/util/presetCategories';
 
 const level_sep = '>';
@@ -546,17 +545,7 @@ export async function saveCategories(
     const keys = ['category_sets', 'active_set_ids', 'classes'] as const;
     for (const key of keys) settingsStore[key] = confirmed[key];
     try {
-      const raw = await getClient().get_settings();
-      settingsStore._serverCategorySettings = _.cloneDeep(
-        _.pick(raw as Record<string, unknown>, keys)
-      );
-      const server = repairCategorySettings(raw);
-      for (const key of keys) {
-        if (server[key] === undefined) continue;
-        settingsStore[key] = server[key];
-        // As load() would: a stored value is not the shipped preset any more.
-        if (!settingsStore._storedKeys.includes(key)) settingsStore._storedKeys.push(key);
-      }
+      await settingsStore.reloadCategorySettings();
     } catch (reloadError) {
       console.warn('Could not reload settings after a rejected category save', reloadError);
     }
