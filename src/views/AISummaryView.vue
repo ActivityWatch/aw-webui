@@ -84,6 +84,7 @@ div
 import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
 import { getClient } from '~/util/awclient';
+import { type BucketIds, toBucketIds } from '~/util/bucketIds';
 import { analysisContextQuery, type DesktopQueryParams } from '~/queries';
 import {
   DEFAULT_MODELS,
@@ -115,8 +116,8 @@ interface SummaryInvocation {
   privateCategories: CategoryName[];
   excludePrivateCategories: boolean;
   categories: DesktopQueryParams['categories'];
-  windowBucketId: string;
-  afkBucketId: string;
+  windowBucketId: BucketIds;
+  afkBucketId: BucketIds;
   browserBuckets: string[];
   browserFallbackUsed: boolean;
 }
@@ -186,9 +187,6 @@ export default {
     },
     invocationInputs(): SummaryInvocation {
       const host = this.selectedHost;
-      const afkBucket = (this.bucketsStore.buckets || []).find(
-        b => b.type === 'afkstatus' && b.hostname === host
-      );
       const browserBuckets = this.bucketsStore.bucketsBrowser(host);
       return {
         host,
@@ -201,8 +199,8 @@ export default {
         privateCategories: this.privateCategories,
         excludePrivateCategories: this.excludePrivateCategories,
         categories: this.categoryStore.classes_for_query,
-        windowBucketId: this.bucketsStore.bucketsWindow(host)[0] || '',
-        afkBucketId: afkBucket ? afkBucket.id : '',
+        windowBucketId: toBucketIds(this.bucketsStore.bucketsWindow(host)) || '',
+        afkBucketId: toBucketIds(this.bucketsStore.bucketsAFK(host)) || '',
         browserBuckets,
         browserFallbackUsed:
           browserBuckets.length > this.bucketsStore.bucketsByType(host, 'web.tab.current').length,

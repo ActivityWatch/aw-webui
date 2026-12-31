@@ -161,7 +161,8 @@ import { mapState } from 'pinia';
 import { useSettingsStore } from '~/stores/settings';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
-import { canonicalEvents, querystr_to_array } from '~/queries';
+import { toBucketIds } from '~/util/bucketIds';
+import { canonicalEvents, escapeBucketIds, floodedBuckets, querystr_to_array } from '~/queries';
 import { useCategoryStore } from '~/stores/categories';
 import { matchString } from '~/util/classes';
 import { getCategorizationStringFromEvent } from '~/util/color';
@@ -531,13 +532,13 @@ export default {
     _applyAfkFilter: async function (buckets) {
       const bucketsStore = useBucketsStore();
       const result = [];
-      // A host's window bucket carries the always-active rule into not_afk,
-      // so every row on that host is cut by the same active periods. Look it
+      // A host's window buckets carry the always-active rule into not_afk,
+      // so every row on that host is cut by the same active periods. Look them
       // up before display filters: a browser-only view hides the window row.
       const windowByHost = {};
       for (const bucket of this.all_buckets) {
         if (bucket.type === 'currentwindow' && bucket.hostname) {
-          windowByHost[bucket.hostname] = windowByHost[bucket.hostname] || bucket.id;
+          (windowByHost[bucket.hostname] ||= []).push(bucket.id);
         }
       }
 
@@ -551,16 +552,16 @@ export default {
         // (browser, editor, ...) are cut to not-afk time. Stopwatch rows are
         // deliberate user entries, so they stay as recorded.
         if (bucket.hostname && bucket.type !== 'general.stopwatch') {
-          const afkBucketIds = bucketsStore.bucketsAFK(bucket.hostname);
-          if (afkBucketIds.length > 0) {
+          const afkBucketIds = toBucketIds(bucketsStore.bucketsAFK(bucket.hostname));
+          if (afkBucketIds) {
             try {
               const filteredEvents =
                 bucket.type === 'currentwindow'
-                  ? await this._queryAfkFilteredEvents(bucket.id, afkBucketIds[0])
+                  ? await this._queryAfkFilteredEvents(bucket.id, afkBucketIds)
                   : await this._queryAfkFilteredBucket(
                       bucket.id,
-                      afkBucketIds[0],
-                      windowByHost[bucket.hostname]
+                      afkBucketIds,
+                      toBucketIds(windowByHost[bucket.hostname] || [])
                     );
               // Intersected bars may be clipped or split copies of stored events.
               // Strip ids so the editor cannot save a fragment over the original.
@@ -598,9 +599,9 @@ export default {
             categories: [],
             filter_categories: null,
           })
-        : `not_afk = filter_keyvals(flood(query_bucket(${JSON.stringify(
-            afkBucketId
-          )})), "status", ["not-afk"]);`;
+        : `not_afk = filter_keyvals(${floodedBuckets(
+            escapeBucketIds(afkBucketId)
+          )}, "status", ["not-afk"]);`;
       const queryCode =
         notAfk +
         `\nRETURN = filter_period_intersect(query_bucket(${JSON.stringify(bucketId)}), not_afk);`;

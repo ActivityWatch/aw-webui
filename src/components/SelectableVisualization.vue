@@ -101,7 +101,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     div(v-if="type == 'timeline_barchart'")
       aw-timeline-barchart(:datasets="datasets", :timeperiod_start="activityStore.query_options.timeperiod.start", :timeperiod_length="activityStore.query_options.timeperiod.length", :timeperiod_offset="activityStore.query_options.timeperiod.offset", :clamp_hourly="true", style="height: 100")
     div(v-if="type == 'sunburst_clock' && isSingleDay")
-      aw-sunburst-clock(:date="activityStore.query_options.timeperiod.start", :afkBucketId="activityStore.buckets.afk[0]", :windowBucketId="activityStore.buckets.window[0]")
+      aw-sunburst-clock(:date="activityStore.query_options.timeperiod.start", :afkBucketId="clock_buckets.afk", :windowBucketId="clock_buckets.window")
     div(v-if="type == 'custom_vis'")
       aw-custom-vis(:visname="props.visname" :title="props.title")
     div(v-if="type == 'vis_timeline' && isSingleDay")
@@ -148,6 +148,7 @@ import { buildBarchartDataset } from '~/util/datasets';
 import { build_category_hierarchy } from '~/util/classes';
 
 import { useActivityStore } from '~/stores/activity';
+import { toBucketIds } from '~/util/bucketIds';
 import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 import { useViewsStore } from '~/stores/views';
@@ -213,6 +214,12 @@ export default {
     };
   },
   computed: {
+    // With several devices selected, the clock shows the first one.
+    clock_buckets: function () {
+      const { query_hosts, buckets } = this.activityStore;
+      const pick = ids => toBucketIds(query_hosts.length > 1 ? ids.slice(0, 1) : ids);
+      return { afk: pick(buckets.afk), window: pick(buckets.window) };
+    },
     // Only 1|2|3 are selectable; any other stored value renders as the type
     // default, so the menu must highlight Automatic for it too.
     activeWidth() {

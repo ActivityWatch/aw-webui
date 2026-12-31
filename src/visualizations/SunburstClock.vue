@@ -104,13 +104,14 @@ div.sunburst
 import sunburst from './sunburst-clock';
 import moment from 'moment';
 import _ from 'lodash';
+import { floodedBuckets } from '~/queries';
 
 export default {
   name: 'aw-sunburst-clock',
   props: {
     date: { type: String },
-    afkBucketId: { type: String },
-    windowBucketId: { type: String },
+    afkBucketId: { type: [String, Array] },
+    windowBucketId: { type: [String, Array] },
   },
 
   data: () => {
@@ -138,7 +139,7 @@ export default {
 
   methods: {
     todaysEvents: async function (bucket_id) {
-      const querystr = [`RETURN = flood(query_bucket("${bucket_id}"));`];
+      const querystr = [`RETURN = ${floodedBuckets(bucket_id)};`];
       const data = await this.$aw.query(
         [`${this.starttime.format()}/${this.endtime.format()}`],
         querystr
