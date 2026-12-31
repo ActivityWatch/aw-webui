@@ -10,7 +10,7 @@ import {
   supportsMergeSubwatcherFields,
 } from '~/util/serverCapabilities';
 import { categoryTimelineQuery } from '~/util/timelineCategories';
-import { buildWorkReportQuery } from '~/util/workReport';
+import { buildBillingQuery, buildWorkReportQuery } from '~/util/workReport';
 
 // CI runs this against both supported servers; local unit runs need no server.
 const server = process.env.AW_QUERY_TEST_SERVER_URL;
@@ -289,6 +289,22 @@ describeWithServer('browser regex matching through the server', () => {
         ).split('\n')
       );
       expect(report.duration).toBe(10);
+      // With a second window bucket: the AFK one, whose time the first covers completely.
+      const billing = await run(
+        buildBillingQuery(
+          [
+            {
+              host,
+              window: [ids.window, ids.afk],
+              afk: ids.afk,
+              browsers: [ids.browser],
+            },
+          ],
+          serializeCategories(categories)
+        ).split('\n')
+      );
+      expect(tickets(billing.events)).toBe(10);
+      expect(billing.duration).toBe(30);
     } finally {
       for (const id of created) await request(`/buckets/${id}`, 'DELETE');
     }

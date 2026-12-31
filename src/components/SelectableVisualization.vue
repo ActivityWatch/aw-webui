@@ -27,6 +27,11 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     b-alert.small.px-2.py-1(show variant="warning")
       | {{ $t('visualizations.unknownType') }}
 
+  //- Missing data would otherwise read as still loading, or as nothing recorded.
+  div(v-else-if="load_failed")
+    b-alert.small.px-2.py-1(show variant="warning" data-testid="vis-load-failed")
+      | {{ $t('common.requestFailed') }}
+
   div(v-else-if="activityStore.buckets.loaded")
     // Check data prerequisites
     div(v-if="!has_prerequisites")
@@ -96,7 +101,7 @@ div(v-if="editable || !activityStore.buckets.loaded || has_prerequisites || !set
     div(v-if="type == 'timeline_barchart'")
       aw-timeline-barchart(:datasets="datasets", :timeperiod_start="activityStore.query_options.timeperiod.start", :timeperiod_length="activityStore.query_options.timeperiod.length", :timeperiod_offset="activityStore.query_options.timeperiod.offset", :clamp_hourly="true", style="height: 100")
     div(v-if="type == 'sunburst_clock' && isSingleDay")
-      aw-sunburst-clock(:date="activityStore.query_options.timeperiod.start", :afkBucketId="activityStore.buckets.afk[0]", :windowBucketId="activityStore.buckets.window[0]")
+      aw-sunburst-clock(:date="activityStore.query_options.timeperiod.start", :afkBucketId="clock_buckets.afk", :windowBucketId="clock_buckets.window")
     div(v-if="type == 'custom_vis'")
       aw-custom-vis(:visname="props.visname" :title="props.title")
     div(v-if="type == 'vis_timeline' && isSingleDay")
@@ -143,6 +148,7 @@ import { buildBarchartDataset } from '~/util/datasets';
 import { build_category_hierarchy } from '~/util/classes';
 
 import { useActivityStore } from '~/stores/activity';
+import { toBucketIds } from '~/util/bucketIds';
 import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 import { useViewsStore } from '~/stores/views';
@@ -208,6 +214,12 @@ export default {
     };
   },
   computed: {
+    // With several devices selected, the clock shows the first one.
+    clock_buckets: function () {
+      const { query_hosts, buckets } = this.activityStore;
+      const pick = ids => toBucketIds(query_hosts.length > 1 ? ids.slice(0, 1) : ids);
+      return { afk: pick(buckets.afk), window: pick(buckets.window) };
+    },
     // Only 1|2|3 are selectable; any other stored value renders as the type
     // default, so the menu must highlight Automatic for it too.
     activeWidth() {
@@ -313,6 +325,39 @@ export default {
     },
     has_prerequisites() {
       return this.is_known_type && this.visualizations[this.type].available;
+    },
+    // Whether the query behind this card failed, leaving it without data.
+    load_failed() {
+      const store = this.activityStore;
+      // Which watchers there are isn't known before the buckets are loaded.
+      if (store.buckets.loaded && !this.has_prerequisites) return false;
+      // Only the desktop query asks for stopwatches, and only if told to. Their
+      // bucket counts as available on every host.
+      const stopwatches_queried =
+        !store.buckets.loaded || (store.window.available && store.query_options?.include_stopwatch);
+      const [section, data] =
+        {
+          top_apps: ['main', store.window.top_apps],
+          top_titles: ['main', store.window.top_titles],
+          top_bundle_ids: ['main', store.window.top_titles],
+          top_domains: ['main', store.browser.top_domains],
+          top_urls: ['main', store.browser.top_urls],
+          top_browser_titles: ['main', store.browser.top_titles],
+          top_categories: ['main', store.category.top],
+          category_tree: ['main', store.category.top],
+          category_sunburst: ['main', store.category.top],
+          score: ['main', store.category.top],
+          // Empty rather than null until the query answers
+          top_stopwatches: [
+            'main',
+            stopwatches_queried && !store.stopwatch.top_stopwatches?.length ? null : true,
+          ],
+          top_editor_files: ['editor', store.editor.top_files],
+          top_editor_languages: ['editor', store.editor.top_languages],
+          top_editor_projects: ['editor', store.editor.top_projects],
+          timeline_barchart: ['category_history', store.category.by_period],
+        }[this.type] || [];
+      return data === null && store.failed_sections.includes(section);
     },
     isBrowserVis() {
       return ['top_domains', 'top_urls', 'top_browser_titles'].includes(this.type);

@@ -359,6 +359,14 @@ export const useSettingsStore = defineStore('settings', {
           console.error('failed to parse', key, raw, e);
         }
       }
+      // Older versions stored a pattern such as `2048` or `true` as that JSON value
+      // instead of as text, and the queries need text.
+      const pattern = storage.always_active_pattern;
+      if (pattern === null) delete storage.always_active_pattern;
+      else if (pattern !== undefined && typeof pattern !== 'string') {
+        storage.always_active_pattern = JSON.stringify(pattern);
+      }
+
       // Missing supporter storage means the default, including when reconciling
       // an optimistic first-ever choice after a rejected POST.
       this.$patch({
@@ -368,6 +376,12 @@ export const useSettingsStore = defineStore('settings', {
         _loaded: true,
         _storedKeys: Object.keys(storage),
       });
+
+      // The router reads the start page before settings are loaded, so keep this
+      // browser's copy equal to the server's, wherever the page was chosen.
+      if ('landingpage' in server_settings && this.landingpage) {
+        localStorage.setItem('landingpage', this.landingpage);
+      }
 
       const localeFromServer = 'locale' in server_settings;
       const localeFromLocalStorage = localStorage.getItem('locale') != null;
@@ -457,10 +471,15 @@ export const useSettingsStore = defineStore('settings', {
           console.log('Saving', { [key]: value });
           //console.log('Was:', server_settings[key]);
           //console.log('Now:', value);
+          const body = JSON.stringify(value);
           await client.req.post('/0/settings/' + key, value, {
             headers: {
               'Content-Type': 'application/json',
             },
+            // By default axios sends a string that is itself valid JSON unquoted,
+            // which stores the text "2048" as a number. Ignore the argument: a retry
+            // after a 401 passes the body that was already serialized.
+            transformRequest: [() => body],
           });
         }
       }

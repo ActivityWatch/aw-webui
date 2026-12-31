@@ -338,8 +338,9 @@ export default {
       delete_host_reconcile_ids: [] as string[],
       export_inflight: 0,
       export_error: null as string | null,
-      // The export dialog: which bucket (null: all buckets), and the last range
-      // used, offered again while the page stays open (local dates, and times for CSV).
+      // The export dialog: which bucket (null: all buckets), and the last range used
+      // (local dates, and times for CSV). It is offered again for the next bucket while
+      // the page stays open, but not for all buckets: a backup starts with everything.
       export_dialog_open: false,
       export_bucket: null as string | null,
       export_range: { from: '', to: '', fromTime: '', toTime: '' } as ExportRange,
@@ -547,6 +548,7 @@ export default {
 
     open_export(bucketId: string | null) {
       this.export_bucket = bucketId;
+      if (bucketId === null) this.export_range = { from: '', to: '', fromTime: '', toTime: '' };
       this.export_dialog_open = true;
     },
 

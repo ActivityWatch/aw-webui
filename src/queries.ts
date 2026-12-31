@@ -1,5 +1,6 @@
 import _ from 'lodash';
 
+import { BucketIds } from '~/util/bucketIds';
 import { supportsMergeSubwatcherFields } from '~/util/serverCapabilities';
 
 // TODO: Sanitize string input of buckets
@@ -67,6 +68,10 @@ function escape_doublequote(s: string) {
   return s.replace(/"/g, '\\"');
 }
 
+export function escapeBucketIds(ids: BucketIds): BucketIds {
+  return Array.isArray(ids) ? ids.map(escape_doublequote) : escape_doublequote(ids);
+}
+
 // Both servers read a backslash before a quote as an escaped quote, so a regex
 // ending in a backslash (`C:\\`) would never close its string literal and the
 // whole query would fail to parse. An empty group matches the same text.
@@ -112,8 +117,8 @@ export interface BaseQueryParams {
 }
 
 export interface DesktopQueryParams extends BaseQueryParams {
-  bid_window: string;
-  bid_afk: string;
+  bid_window: BucketIds;
+  bid_afk: BucketIds;
   filter_afk: boolean;
   always_active_pattern?: string;
 }
@@ -240,6 +245,24 @@ function queryBucket(bid: string): string {
 const MERGE_BROWSER_URLS = `events = merge_subwatcher_fields(events, exclude_keyvals(browser_events, "incognito", [true]), ["url"], "base_wins");
          events = split_url_events(events);`;
 
+// The events of one bucket, or of several as one timeline: where they overlap the
+// first one counts, the others fill its gaps. Expects escaped ids, unless `read`
+// (how to read one bucket) escapes them itself.
+export function floodedBuckets(ids: BucketIds, read = queryBucket): string {
+  return joinTimelines(_.castArray(ids).map(bid => `flood(${read(bid)})`));
+}
+
+// The same for ids that come from the bucket list: each one is read by its exact name.
+// Such an id can end in "_" (a watcher without a host name); looked up as a partial
+// one, it could find the bucket of another computer. Expects ids as they are.
+export function floodedExactBuckets(ids: BucketIds): string {
+  return floodedBuckets(ids, id => `query_bucket(${JSON.stringify(id)})`);
+}
+
+function joinTimelines(timelines: string[]): string {
+  return timelines.reduce((first, next) => `union_no_overlap(${first}, ${next})`);
+}
+
 // Constructs a query that returns a fully-detailed list of events from the merging of several sources (window, afk, web).
 // Performs:
 //  - AFK filtering (if filter_afk is true)
@@ -279,7 +302,7 @@ export function canonicalEvents(
 
   return [
     // Fetch window/app events
-    `events = flood(${queryBucket(bid_window)});`,
+    `events = ${floodedBuckets(bid_window)};`,
     // On Android, merge events to avoid overload of events.
     // aw-watcher-android events carry "app"/"package"/"classname" but NOT "title";
     // merge_events_by_keys drops events missing any requested key, so including
@@ -310,7 +333,7 @@ export function canonicalEvents(
     // the multidevice active timeline despite having counted duration.
     isDesktopParams(params)
       ? params.bid_afk
-        ? `not_afk = flood(${queryBucket(params.bid_afk)});
+        ? `not_afk = ${floodedBuckets(params.bid_afk)};
            not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);` +
           (always_active_pattern_str
             ? `not_treat_as_afk = filter_keyvals_regex(events, "app", "${always_active_pattern_str}");
@@ -733,7 +756,8 @@ export function chromeAppnameRegex(excludeForks: Iterable<string> = []): string 
   return `(?i)^(${alts.join('|')})`;
 }
 
-const ZEN_APPNAME_PATTERN = '^zen([- ]browser)?(\\.exe)?$';
+// The Nix package starts Zen as zen-beta or zen-twilight.
+const ZEN_APPNAME_PATTERN = '^zen([- ](browser|beta|twilight))?(\\.exe)?$';
 
 // Firefox forks that can have a bucket of their own. The extension stores the browser
 // name it first detected, and before 0.6.1 it detected these forks as firefox. So an
@@ -926,8 +950,8 @@ export function fullDesktopQuery(params: DesktopQueryParams, limit = default_lim
     ${canonicalEvents({
       ...params,
       // Escape `"`
-      bid_window: escape_doublequote(params.bid_window),
-      bid_afk: escape_doublequote(params.bid_afk),
+      bid_window: escapeBucketIds(params.bid_window),
+      bid_afk: escapeBucketIds(params.bid_afk),
       bid_browsers: _.map(params.bid_browsers, escape_doublequote),
     })}
     title_events = sort_by_duration(merge_events_by_keys(events, ["app", "title"]));
@@ -1074,9 +1098,9 @@ export function activityQuery(afkbuckets: string[]): string[] {
 }
 
 export interface ActivityQuerySource {
-  bid_afk?: string;
+  bid_afk?: BucketIds;
   bid_android?: string;
-  bid_window?: string;
+  bid_window?: BucketIds;
   bid_browsers?: string[];
 }
 
@@ -1109,13 +1133,13 @@ export function editorQueryReadsWindows(
 // Sets `not_afk` to when the user was at this device, by the same rules as the
 // window query.
 function editorNotAfk(source: EditorQuerySource, options: ActivityQueryOptions): string {
-  const bid_afk = escape_doublequote(source.bid_afk);
+  const bid_afk = escapeBucketIds(source.bid_afk);
   const audible = options.include_audible && source.bid_browsers?.length > 0;
   if (editorQueryReadsWindows(source, options)) {
     return canonicalEvents({
       filter_afk: true,
       include_audible: audible,
-      bid_window: escape_doublequote(source.bid_window),
+      bid_window: escapeBucketIds(source.bid_window),
       bid_afk,
       bid_browsers: audible ? source.bid_browsers.map(escape_doublequote) : undefined,
       always_active_pattern: options.always_active_pattern,
@@ -1123,7 +1147,7 @@ function editorNotAfk(source: EditorQuerySource, options: ActivityQueryOptions):
       filter_categories: null,
     });
   }
-  return `not_afk = flood(${queryBucket(bid_afk)});
+  return `not_afk = ${floodedBuckets(bid_afk)};
     not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);`;
 }
 
@@ -1193,24 +1217,24 @@ export function activeDurationQuery(
         escape_doublequote(source.bid_android)
       )}));`;
     } else if (source.bid_window) {
-      const bid_window = escape_doublequote(source.bid_window);
+      const bid_window = escapeBucketIds(source.bid_window);
       if (!filterAfk) {
         // Window coverage mode: only the flooded window bucket is needed.
-        code += `events = flood(${queryBucket(bid_window)});`;
+        code += `events = ${floodedBuckets(bid_window)};`;
         code += 'history_events = union_no_overlap(history_events, events);';
       } else {
-        const bid_afk = source.bid_afk ? escape_doublequote(source.bid_afk) : '';
+        const bid_afk = source.bid_afk ? escapeBucketIds(source.bid_afk) : '';
         const bid_browsers = (source.bid_browsers || []).map(escape_doublequote);
         const includeAudible =
           Boolean(options.include_audible) && browsersWithBuckets(bid_browsers).length > 0;
         const needsWindowEvents = Boolean((bid_afk && alwaysActivePattern) || includeAudible);
 
         if (needsWindowEvents) {
-          code += `events = flood(${queryBucket(bid_window)});`;
+          code += `events = ${floodedBuckets(bid_window)};`;
         }
         if (bid_afk) {
           code += `
-            not_afk = flood(${queryBucket(bid_afk)});
+            not_afk = ${floodedBuckets(bid_afk)};
             not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);
           `;
           if (alwaysActivePattern) {
@@ -1244,9 +1268,9 @@ export function activeDurationQuery(
       // duration. That is no longer an interval, so unioning it against
       // another source's real periods trims time that was never concurrent,
       // and multidevice with an AFK-only host under-counted.
-      const bid_afk = escape_doublequote(source.bid_afk);
+      const bid_afk = escapeBucketIds(source.bid_afk);
       code += `
-        not_afk = flood(${queryBucket(bid_afk)});
+        not_afk = ${floodedBuckets(bid_afk)};
         not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);
       `;
       code += 'history_events = union_no_overlap(history_events, not_afk);';
@@ -1302,14 +1326,16 @@ export function analysisContextQuery(params: DesktopQueryParams): string[] {
     `
     ${canonicalEvents({
       ...params,
-      bid_window: escape_doublequote(params.bid_window),
-      bid_afk: escape_doublequote(params.bid_afk),
+      bid_window: escapeBucketIds(params.bid_window),
+      bid_afk: escapeBucketIds(params.bid_afk),
       bid_browsers: _.map(params.bid_browsers, escape_doublequote),
     })}
     events = sort_by_timestamp(events);
     browser_events = split_url_events(browser_events);
     browser_domains = sort_by_duration(merge_events_by_keys(browser_events, ["$domain"]));
-    tracked_events = ${queryBucket(escape_doublequote(params.bid_window))};
+    tracked_events = ${joinTimelines(
+      _.castArray(escapeBucketIds(params.bid_window)).map(queryBucket)
+    )};
     RETURN = {
         "events": events,
         "browser_domains": browser_domains,

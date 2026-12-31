@@ -53,6 +53,10 @@ export default {
     cancelled: '没有 API 密钥将无法加载仪表板。',
     enterKey: '输入 API 密钥',
   },
+  startError: {
+    title: '无法加载仪表板',
+    help: 'ActivityWatch 服务器没有响应或返回了错误。请确认 ActivityWatch 正在运行，然后重试。',
+  },
   common: {
     loading: '加载中...',
     save: '保存',

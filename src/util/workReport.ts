@@ -1,4 +1,5 @@
-import { browserUrlsQuery } from '~/queries';
+import { browserUrlsQuery, floodedExactBuckets } from '~/queries';
+import { BucketIds, toBucketIds } from '~/util/bucketIds';
 import { IBucket } from '~/util/interfaces';
 
 export interface WorkReportHostOption {
@@ -23,19 +24,19 @@ function isDesktopWindowBucket(bucket: IBucket): boolean {
 
 export interface WorkReportHostBuckets {
   host: string;
-  window: string;
-  afk: string;
+  window: BucketIds;
+  afk: BucketIds;
   browsers?: string[];
 }
 
-function getHostBuckets(buckets: IBucket[]): Map<string, { window?: string; afk?: string }> {
-  const byHost = new Map<string, { window?: string; afk?: string }>();
+function getHostBuckets(buckets: IBucket[]): Map<string, { window: string[]; afk: string[] }> {
+  const byHost = new Map<string, { window: string[]; afk: string[] }>();
   for (const bucket of buckets) {
     if (bucket.type !== 'currentwindow' && bucket.type !== 'afkstatus') continue;
     const host = bucketHost(bucket);
-    const entry = byHost.get(host) || {};
-    if (isDesktopWindowBucket(bucket) && !entry.window) entry.window = bucket.id;
-    if (bucket.type === 'afkstatus' && !entry.afk) entry.afk = bucket.id;
+    const entry = byHost.get(host) || { window: [], afk: [] };
+    if (isDesktopWindowBucket(bucket)) entry.window.push(bucket.id);
+    if (bucket.type === 'afkstatus') entry.afk.push(bucket.id);
     byHost.set(host, entry);
   }
   return byHost;
@@ -45,8 +46,8 @@ export function getWorkReportHostOptions(buckets: IBucket[]): WorkReportHostOpti
   const windowHosts = [...new Set(buckets.filter(b => b.type === 'currentwindow').map(bucketHost))];
   const byHost = getHostBuckets(buckets);
   return windowHosts.map(host => {
-    const entry = byHost.get(host) || {};
-    const supported = !!(entry.window && entry.afk);
+    const entry = byHost.get(host);
+    const supported = !!(entry?.window.length && entry.afk.length);
     return {
       value: host,
       text: supported ? host : `${host} (requires aw-watcher-afk)`,
@@ -66,11 +67,11 @@ export function getWorkReportHostBuckets(
   const result: WorkReportHostBuckets[] = [];
   for (const host of selectedHosts) {
     const entry = byHost.get(host);
-    if (entry && entry.window && entry.afk) {
+    if (entry && entry.window.length && entry.afk.length) {
       result.push({
         host,
-        window: entry.window,
-        afk: entry.afk,
+        window: toBucketIds(entry.window),
+        afk: toBucketIds(entry.afk),
         browsers: browserIds(host),
       });
     }
@@ -108,8 +109,8 @@ export function buildWorkReportQuery(
   for (let hi = 0; hi < hosts.length; hi++) {
     const bucketIds = hosts[hi];
     query += `
-            events_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.window)}));
-            not_afk_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.afk)}));
+            events_${hi} = ${floodedExactBuckets(bucketIds.window)};
+            not_afk_${hi} = ${floodedExactBuckets(bucketIds.afk)};
             not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
             events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});${browserUrlsQuery(
       `events_${hi}`,
@@ -132,6 +133,34 @@ export function buildWorkReportQuery(
   // Strip per-line trailing whitespace so the snapshot test stays stable
   // under the trailing-whitespace pre-commit hook. aw-query is whitespace-
   // tolerant so this has no runtime effect.
+  return query
+    .split('\n')
+    .map(line => line.replace(/\s+$/, ''))
+    .join('\n');
+}
+
+// Builds the aw-query string for Billing: like the Work report, but with every category.
+export function buildBillingQuery(hosts: WorkReportHostBuckets[], categoriesStr: string): string {
+  let query = '';
+  for (let hi = 0; hi < hosts.length; hi++) {
+    const bucketIds = hosts[hi];
+    query += `
+events_${hi} = ${floodedExactBuckets(bucketIds.window)};
+not_afk_${hi} = ${floodedExactBuckets(bucketIds.afk)};
+not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
+events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});${browserUrlsQuery(
+      `events_${hi}`,
+      bucketIds.browsers
+    )}
+events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
+  }
+  query += '\nevents = [];';
+  for (let hi = 0; hi < hosts.length; hi++) {
+    query += `\nevents = union_no_overlap(events, events_${hi});`;
+  }
+  query += `
+duration = sum_durations(events);
+RETURN = {"events": events, "duration": duration};`;
   return query
     .split('\n')
     .map(line => line.replace(/\s+$/, ''))

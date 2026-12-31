@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'عطیہ دیں',
   },
+  startError: {
+    title: 'ڈیش بورڈ لوڈ نہیں ہو سکا',
+    help: 'ActivityWatch سرور نے جواب نہیں دیا یا خرابی لوٹائی۔ دیکھیں کہ ActivityWatch چل رہا ہے، پھر دوبارہ کوشش کریں۔',
+  },
   common: {
     loading: 'لوڈ ہو رہا ہے...',
     save: 'محفوظ کریں',

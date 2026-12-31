@@ -16,7 +16,7 @@ import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
-import { DARK_THEME_HREF } from '~/util/theme';
+import { darkThemeHref } from '~/util/theme';
 import { setAppLocale } from '~/i18n';
 import { DataSet } from 'vis-data';
 import { FilterXSS } from 'xss';
@@ -645,7 +645,7 @@ describe('derived category row (#700)', () => {
     ['dark', 'rgba(255, 255, 255, 0.1)', '#fff'],
   ])('in the %s theme, text on see-through %s is %s', (theme, background, expected) => {
     const link = document.createElement('link');
-    link.setAttribute('href', DARK_THEME_HREF);
+    link.setAttribute('href', darkThemeHref());
     if (theme === 'dark') document.head.appendChild(link);
     try {
       useCategoryStore().classes = [

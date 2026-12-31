@@ -38,8 +38,13 @@ const flush = async () => {
 // What the 401 interceptor rethrows after the API key prompt is cancelled.
 const unauthorized = () => Object.assign(new Error('401'), { response: { status: 401 } });
 
-function mountApp() {
-  return shallowMount(App as any, { localVue, i18n, mocks: { $route: { meta: {} } }, stubs });
+function mountApp(mocks = {}) {
+  return shallowMount(App as any, {
+    localVue,
+    i18n,
+    mocks: { $route: { meta: {} }, $router: { onReady: ready => ready() }, ...mocks },
+    stubs,
+  });
 }
 
 beforeEach(() => {
@@ -100,31 +105,90 @@ describe('cancelled API key prompt', () => {
     wrapper.destroy();
   });
 
-  test.each([false, true])('reports non-auth errors to Vue (retry: %s)', async retry => {
-    const failure = new Error('network down');
-    if (retry) mockGetSettings.mockRejectedValueOnce(unauthorized());
-    mockGetSettings.mockRejectedValue(failure);
-    jest.spyOn(console, 'error').mockImplementation(jest.fn());
-    const errors: unknown[] = [];
-    const previousGlobal = Vue.config.errorHandler;
-    const previousLocal = localVue.config.errorHandler;
-    Vue.config.errorHandler = localVue.config.errorHandler = err => {
-      errors.push(err);
-    };
-    try {
-      const wrapper = mountApp();
-      await flush();
-      if (retry) {
-        expect(errors).toEqual([]);
+  test.each([false, true])(
+    'reports non-auth errors to Vue and on the page (retry: %s)',
+    async retry => {
+      const failure = new Error('network down');
+      if (retry) mockGetSettings.mockRejectedValueOnce(unauthorized());
+      mockGetSettings.mockRejectedValue(failure);
+      jest.spyOn(console, 'error').mockImplementation(jest.fn());
+      const errors: unknown[] = [];
+      const previousGlobal = Vue.config.errorHandler;
+      const previousLocal = localVue.config.errorHandler;
+      Vue.config.errorHandler = localVue.config.errorHandler = err => {
+        errors.push(err);
+      };
+      try {
+        const wrapper = mountApp();
+        await flush();
+        if (retry) {
+          expect(errors).toEqual([]);
+          wrapper.find('b-button-stub').vm.$emit('click');
+          await flush();
+        }
+        expect(errors).toEqual([failure]);
+        expect(wrapper.text()).not.toContain(i18n.t('apiToken.cancelled'));
+
+        // Not a blank page: say what is wrong and offer another try.
+        expect(wrapper.text()).toContain(i18n.t('startError.title'));
+        mockGetSettings.mockResolvedValue({});
         wrapper.find('b-button-stub').vm.$emit('click');
         await flush();
+        expect(wrapper.find('#wrapper').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain(i18n.t('startError.title'));
+        wrapper.destroy();
+      } finally {
+        Vue.config.errorHandler = previousGlobal;
+        localVue.config.errorHandler = previousLocal;
       }
-      expect(errors).toEqual([failure]);
-      expect(wrapper.text()).not.toContain(i18n.t('apiToken.cancelled'));
-      wrapper.destroy();
-    } finally {
-      Vue.config.errorHandler = previousGlobal;
-      localVue.config.errorHandler = previousLocal;
     }
+  );
+});
+
+describe('start page chosen in another browser', () => {
+  test.each([
+    ['/', '/home', ['/timeline']],
+    ['/', '/timeline', []],
+    // A link or bookmark to a page wins over the start page.
+    [undefined, '/home', []],
+  ])('redirected from %s to %s: replaces with %j', async (redirectedFrom, fullPath, expected) => {
+    mockGetSettings.mockResolvedValue({ landingpage: '/timeline' });
+    const replace = jest.fn().mockResolvedValue(undefined);
+    const wrapper = mountApp({
+      $route: { meta: {}, redirectedFrom, fullPath },
+      $router: { replace, onReady: ready => ready() },
+    });
+    await flush();
+
+    expect(replace.mock.calls.map(([to]) => to)).toEqual(expected);
+    expect(wrapper.find('#wrapper').exists()).toBe(true);
+    wrapper.destroy();
+  });
+
+  test('waits for the first page when the server answers before it is loaded', async () => {
+    mockGetSettings.mockResolvedValue({ landingpage: '/timeline' });
+    const replace = jest.fn().mockResolvedValue(undefined);
+    let ready: () => void;
+    // vue-router's start route: no redirectedFrom yet.
+    const $route: any = { meta: {}, fullPath: '/' };
+    const wrapper = mountApp({ $route, $router: { replace, onReady: cb => (ready = cb) } });
+    await flush();
+    expect(replace).not.toHaveBeenCalled();
+
+    Object.assign($route, { redirectedFrom: '/', fullPath: '/home' });
+    ready();
+    await flush();
+    expect(replace).toHaveBeenCalledWith('/timeline');
+    wrapper.destroy();
+  });
+
+  test('a first page that fails to load does not leave the app blank', async () => {
+    mockGetSettings.mockResolvedValue({ landingpage: '/timeline' });
+    const wrapper = mountApp({
+      $router: { replace: jest.fn(), onReady: (_ready, failed) => failed(new Error('chunk')) },
+    });
+    await flush();
+    expect(wrapper.find('#wrapper').exists()).toBe(true);
+    wrapper.destroy();
   });
 });

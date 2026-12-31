@@ -3,6 +3,7 @@ import type { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
 
 import { useSettingsStore } from '~/stores/settings';
 import { requestApiToken } from '~/util/apiTokenPrompt';
+import { getBasePath } from '~/util/basePath';
 
 const API_TOKEN_QUERY_PARAM = 'token';
 const API_TOKEN_STORAGE_KEY = 'aw-api-token';
@@ -134,7 +135,10 @@ export async function redeemOneTimeCode(client: { req: AxiosInstance }): Promise
     }
     return token;
   } catch (error) {
-    console.warn('Could not exchange the one-time code for an API key:', error);
+    console.warn(
+      'Could not exchange the one-time code for an API key:',
+      error instanceof Error ? error.message : 'Unknown error'
+    );
     return null;
   }
 }
@@ -205,7 +209,7 @@ export function installUnauthorizedHandler(
 }
 
 export function createClient(force?: boolean): AWClient {
-  let baseURL = '';
+  let baseURL = typeof window === 'undefined' ? '' : getBasePath(window.location);
 
   const production = typeof PRODUCTION !== 'undefined' && PRODUCTION;
 

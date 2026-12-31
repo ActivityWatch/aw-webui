@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import { canonicalEvents, querystr_to_array, BaseQueryParams } from '~/queries';
+import { toBucketIds } from './bucketIds';
 import { IEvent } from './interfaces';
 import { supportsMergeSubwatcherFields } from './serverCapabilities';
 
@@ -42,7 +43,9 @@ export function categoryTimelineQuery(
         keep_event_timestamps: true,
       });
     }
-    const afk = all.find(b => b.type === 'afkstatus' && b.hostname === bucket.hostname);
+    const afk = toBucketIds(
+      all.filter(b => b.type === 'afkstatus' && b.hostname === bucket.hostname).map(b => b.id)
+    );
     // Fetched only where the server can use them, as in bucketsStore.desktopCategoryBucketIds.
     const browsers = supportsMergeSubwatcherFields()
       ? all.filter(b => b.type === 'web.tab.current')
@@ -51,7 +54,7 @@ export function categoryTimelineQuery(
     return canonicalEvents({
       ...common,
       bid_window: bucket.id,
-      bid_afk: afk?.id || '',
+      bid_afk: afk || '',
       filter_afk: !!afk,
       // Rules can match the address of the page. Old extensions didn't know the
       // hostname. As in Activity, their buckets are only used for a single device:

@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Donera',
   },
+  startError: {
+    title: 'Översikten kunde inte läsas in',
+    help: 'ActivityWatch-servern svarade inte eller returnerade ett fel. Kontrollera att ActivityWatch körs och försök igen.',
+  },
   common: {
     loading: 'Läser in...',
     save: 'Spara',

@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Faire un don',
   },
+  startError: {
+    title: 'Impossible de charger le tableau de bord',
+    help: 'Le serveur ActivityWatch n’a pas répondu ou a renvoyé une erreur. Vérifiez qu’ActivityWatch est en cours d’exécution, puis réessayez.',
+  },
   common: {
     loading: 'Chargement…',
     save: 'Enregistrer',

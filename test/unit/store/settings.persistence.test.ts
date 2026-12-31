@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { createPinia } from 'pinia';
 import { useSettingsStore } from '~/stores/settings';
 import { i18n } from '~/i18n';
@@ -345,5 +346,72 @@ describe('settings persistence scope', () => {
     await store.load();
     await store.save(['_loaded', '_storedKeys']);
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  test('a landing page chosen in another browser reaches this one on load', async () => {
+    localStorage.setItem('landingpage', '/buckets');
+    server.landingpage = '/timeline';
+    await newSession().load();
+    expect(localStorage.getItem('landingpage')).toBe('/timeline');
+  });
+
+  test('a server without a landing page leaves the local copy alone', async () => {
+    localStorage.setItem('landingpage', '/buckets');
+    await newSession().load();
+    expect(localStorage.getItem('landingpage')).toBe('/buckets');
+  });
+
+  test.each(['Zoom', '2048', 'true', 'null', '"Meet"', '[1]'])(
+    'the pattern %s is stored and read back as typed',
+    async pattern => {
+      // Real axios, so its own serialization is part of the test.
+      const http = axios.create({
+        adapter: async config => {
+          server[config.url.replace('/0/settings/', '')] = JSON.parse(config.data);
+          return { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+        },
+      });
+      mockPost.mockImplementation((url, value, config) => http.post(url, value, config));
+      await newSession().update({ always_active_pattern: pattern });
+      expect(server.always_active_pattern).toBe(pattern);
+
+      const reloaded = newSession();
+      await reloaded.load();
+      expect(reloaded.always_active_pattern).toBe(pattern);
+    }
+  );
+
+  test('a save repeated after a new API key stores the same value', async () => {
+    const { installUnauthorizedHandler } = jest.requireActual('~/util/awclient');
+    let rejected = 0;
+    const http = axios.create({
+      adapter: async config => {
+        const response = { data: {}, status: 200, statusText: 'OK', headers: {}, config };
+        if (!rejected++) {
+          throw Object.assign(new Error('401'), { config, response: { ...response, status: 401 } });
+        }
+        server[config.url.replace('/0/settings/', '')] = JSON.parse(config.data);
+        return response;
+      },
+    });
+    installUnauthorizedHandler({ req: http }, async () => 'new-key');
+    mockPost.mockImplementation((url, value, config) => http.post(url, value, config));
+
+    const views = [{ id: 'summary', name: 'Summary', elements: [] }];
+    await newSession().update({ views });
+    expect(rejected).toBe(2);
+    expect(server.views).toEqual(views);
+  });
+
+  test.each([
+    [2048, '2048'],
+    [true, 'true'],
+    [[1], '[1]'],
+    [null, ''],
+  ])('an already stored pattern %j is read as the text %j', async (stored, text) => {
+    server.always_active_pattern = stored;
+    const store = newSession();
+    await store.load();
+    expect(store.always_active_pattern).toBe(text);
   });
 });

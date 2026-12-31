@@ -80,7 +80,7 @@ div
 
 <script lang="ts">
 import moment from 'moment';
-import { browserUrlsQuery, serializeCategories } from '~/queries';
+import { serializeCategories } from '~/queries';
 import { getClient } from '~/util/awclient';
 import { useCategoryStore } from '~/stores/categories';
 import { useSettingsStore } from '~/stores/settings';
@@ -93,10 +93,10 @@ import {
 import { periodStartDate } from '~/util/timeperiod';
 import { neutralizeCsvFormula } from '~/util/export';
 import {
+  buildBillingQuery,
   getWorkReportHostBuckets,
   getWorkReportHostOptions,
   getUnsupportedWorkReportHosts,
-  WorkReportHostBuckets,
 } from '~/util/workReport';
 
 import 'vue-awesome/icons/sync';
@@ -108,33 +108,6 @@ interface CategoryRow {
   label: string;
   depth: number;
   duration: number;
-}
-
-function buildBillingQuery(hosts: WorkReportHostBuckets[], categoriesStr: string): string {
-  let query = '';
-  for (let hi = 0; hi < hosts.length; hi++) {
-    const bucketIds = hosts[hi];
-    query += `
-events_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.window)}));
-not_afk_${hi} = flood(query_bucket(${JSON.stringify(bucketIds.afk)}));
-not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
-events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});${browserUrlsQuery(
-      `events_${hi}`,
-      bucketIds.browsers
-    )}
-events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
-  }
-  query += '\nevents = [];';
-  for (let hi = 0; hi < hosts.length; hi++) {
-    query += `\nevents = union_no_overlap(events, events_${hi});`;
-  }
-  query += `
-duration = sum_durations(events);
-RETURN = {"events": events, "duration": duration};`;
-  return query
-    .split('\n')
-    .map(line => line.replace(/\s+$/, ''))
-    .join('\n');
 }
 
 // First and last calendar day (YYYY-MM-DD) of the selected range. Kept as dates:

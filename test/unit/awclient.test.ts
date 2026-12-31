@@ -65,6 +65,21 @@ describe('awclient auth bootstrap', () => {
     expect(client.req.interceptors.response.use).toHaveBeenCalledTimes(1);
   });
 
+  test.each([
+    ['/', ''],
+    ['/awdash/', '/awdash'],
+  ])('a released page opened at %s sends its requests below that path', (pathname, baseURL) => {
+    window.history.replaceState({}, '', pathname);
+    (globalThis as any).PRODUCTION = true;
+    try {
+      createClient(true);
+    } finally {
+      delete (globalThis as any).PRODUCTION;
+    }
+
+    expect(AWClient).toHaveBeenCalledWith('aw-webui', expect.objectContaining({ baseURL }));
+  });
+
   test('reads a one-time code from the URL fragment, not the query string', () => {
     const { getOneTimeCodeFromLocation } = require('~/util/awclient');
     expect(getOneTimeCodeFromLocation({ hash: '#code=abc123' })).toBe('abc123');
@@ -117,6 +132,30 @@ describe('awclient auth bootstrap', () => {
     expect(getStoredApiToken()).toBeNull();
     expect(window.location.hash).toBe('');
     warn.mockRestore();
+  });
+
+  test('an exchange failure logs only the message, not axios request data containing the code', async () => {
+    const axios = require('axios').default || require('axios');
+    const { redeemOneTimeCode } = require('~/util/awclient');
+    window.history.replaceState({}, '', '/#code=synthetic-private-code');
+    const client = { req: axios.create() };
+    client.req.defaults.adapter = async (config: any) => {
+      throw new axios.AxiosError('Network Error', 'ERR_NETWORK', config);
+    };
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    try {
+      await expect(redeemOneTimeCode(client)).resolves.toBeNull();
+      expect(warn).toHaveBeenCalledWith(
+        'Could not exchange the one-time code for an API key:',
+        'Network Error'
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('synthetic-private-code');
+      expect(window.location.hash).toBe('');
+      expect(getStoredApiToken()).toBeNull();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test('a used code does not wait for the key prompt, which mounts only afterwards', async () => {

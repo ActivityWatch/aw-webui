@@ -23,3 +23,17 @@ describe('Activity per-device breakdown bar', () => {
     expect(Activity.methods.deviceShare.call(vm, vm.hostDurations[0])).toBe(0);
   });
 });
+
+describe('Activity header active time', () => {
+  const failed = (duration: number | null, failed_sections: string[]) =>
+    Activity.computed.activeDurationFailed.call({
+      activityStore: { active: { duration }, failed_sections },
+    });
+
+  test('is unknown only when the main query failed without an answer', () => {
+    expect(failed(null, ['main'])).toBe(true);
+    expect(failed(null, [])).toBe(false);
+    expect(failed(null, ['editor'])).toBe(false);
+    expect(failed(0, ['main'])).toBe(false);
+  });
+});
