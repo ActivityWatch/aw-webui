@@ -162,7 +162,7 @@ import { useSettingsStore } from '~/stores/settings';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
 import { toBucketIds } from '~/util/bucketIds';
-import { canonicalEvents, escapeBucketIds, floodedBuckets, querystr_to_array } from '~/queries';
+import { canonicalEvents, floodedExactBuckets, querystr_to_array } from '~/queries';
 import { useCategoryStore } from '~/stores/categories';
 import { matchString } from '~/util/classes';
 import { getCategorizationStringFromEvent } from '~/util/color';
@@ -599,9 +599,7 @@ export default {
             categories: [],
             filter_categories: null,
           })
-        : `not_afk = filter_keyvals(${floodedBuckets(
-            escapeBucketIds(afkBucketId)
-          )}, "status", ["not-afk"]);`;
+        : `not_afk = filter_keyvals(${floodedExactBuckets(afkBucketId)}, "status", ["not-afk"]);`;
       const queryCode =
         notAfk +
         `\nRETURN = filter_period_intersect(query_bucket(${JSON.stringify(bucketId)}), not_afk);`;

@@ -17,6 +17,8 @@ import {
   buildWorkReportQuery,
   getWorkReportHostBuckets,
 } from '~/util/workReport';
+import Timeline from '~/views/Timeline.vue';
+import SunburstClock from '~/visualizations/SunburstClock.vue';
 
 // Somebody used aw-watcher-window-hyprland, then the bundled watcher. The old
 // bucket comes first by name, and the page showed "No data" from that day on.
@@ -157,6 +159,31 @@ describe('several window or AFK buckets on one device', () => {
       expect(code).toContain('flood(query_bucket("aw-watcher-afk_"))');
       expect(code).toContain('query_bucket("a\\"\\\\1")');
     });
+  });
+
+  test('the clock reads a bucket without a host name by its exact id', async () => {
+    const query = jest.fn(async () => [[]]);
+    const time = { format: () => 't' };
+    const ask = (SunburstClock as any).methods.todaysEvents;
+    const clock = { $aw: { query }, starttime: time, endtime: time };
+    await ask.call(clock, ['aw-watcher-window_', bundled]);
+    expect(query).toHaveBeenCalledWith(
+      ['t/t'],
+      [
+        `RETURN = union_no_overlap(flood(query_bucket("aw-watcher-window_")), flood(query_bucket("${bundled}")));`,
+      ]
+    );
+  });
+
+  test('Exclude AFK in the Timeline reads an AFK bucket by its exact id', async () => {
+    const query = jest.spyOn(getClient(), 'query').mockImplementation(async () => [[]]);
+    const time = { format: () => 't' };
+    const cut = (Timeline as any).methods._queryAfkFilteredBucket;
+    await cut.call({ daterange: [time, time] }, 'web', 'aw-watcher-afk_pc_', undefined);
+    const code = (query.mock.calls[0][1] as string[]).join('\n');
+    query.mockRestore();
+    expect(code).toContain('flood(query_bucket("aw-watcher-afk_pc_"))');
+    expect(code).not.toContain('find_bucket');
   });
 
   test('one bucket: the total of the AI summary is counted as before', () => {

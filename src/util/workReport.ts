@@ -1,4 +1,4 @@
-import { floodedBuckets } from '~/queries';
+import { floodedExactBuckets } from '~/queries';
 import { BucketIds, toBucketIds } from '~/util/bucketIds';
 import { IBucket } from '~/util/interfaces';
 
@@ -83,13 +83,6 @@ export function getSupportedWorkReportHosts(selectedHosts: string[], buckets: IB
   return getWorkReportHostBuckets(selectedHosts, buckets).map(h => h.host);
 }
 
-// These ids come from the bucket list, so each one is read by its exact name. An id
-// can end in "_" (a watcher without a host name); looked up as a partial one, it
-// could find the bucket of another computer.
-function eventsOf(ids: BucketIds): string {
-  return floodedBuckets(ids, id => `query_bucket(${JSON.stringify(id)})`);
-}
-
 // Builds the aw-query string for the Work Time Report. Extracted from the
 // component so the generated query can be snapshot-tested — that's how we
 // catch arg-count regressions like flood(events, breakTime) which aw-query
@@ -103,8 +96,8 @@ export function buildWorkReportQuery(
   for (let hi = 0; hi < hosts.length; hi++) {
     const bucketIds = hosts[hi];
     query += `
-            events_${hi} = ${eventsOf(bucketIds.window)};
-            not_afk_${hi} = ${eventsOf(bucketIds.afk)};
+            events_${hi} = ${floodedExactBuckets(bucketIds.window)};
+            not_afk_${hi} = ${floodedExactBuckets(bucketIds.afk)};
             not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
             events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
             events_${hi} = categorize(events_${hi}, ${categoriesStr});
@@ -136,8 +129,8 @@ export function buildBillingQuery(hosts: WorkReportHostBuckets[], categoriesStr:
   for (let hi = 0; hi < hosts.length; hi++) {
     const bucketIds = hosts[hi];
     query += `
-events_${hi} = ${eventsOf(bucketIds.window)};
-not_afk_${hi} = ${eventsOf(bucketIds.afk)};
+events_${hi} = ${floodedExactBuckets(bucketIds.window)};
+not_afk_${hi} = ${floodedExactBuckets(bucketIds.afk)};
 not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
 events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
 events_${hi} = categorize(events_${hi}, ${categoriesStr});`;

@@ -248,6 +248,13 @@ export function floodedBuckets(ids: BucketIds, read = queryBucket): string {
   return joinTimelines(_.castArray(ids).map(bid => `flood(${read(bid)})`));
 }
 
+// The same for ids that come from the bucket list: each one is read by its exact name.
+// Such an id can end in "_" (a watcher without a host name); looked up as a partial
+// one, it could find the bucket of another computer. Expects ids as they are.
+export function floodedExactBuckets(ids: BucketIds): string {
+  return floodedBuckets(ids, id => `query_bucket(${JSON.stringify(id)})`);
+}
+
 function joinTimelines(timelines: string[]): string {
   return timelines.reduce((first, next) => `union_no_overlap(${first}, ${next})`);
 }
