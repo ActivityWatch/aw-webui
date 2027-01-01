@@ -209,6 +209,8 @@ describe('CategoryBuilder loading', () => {
     const phone = { ...androidBucket, hostname: 'phone', last_updated: '2099-01-01' };
     const stopwatch = { ...androidBucket, id: 'aw-stopwatch', type: 'general.stopwatch' };
     buckets.buckets = [stopwatch, phone, win, afk];
+    const titled = [{ data: { app: 'Firefox', title: 'Firefox News' }, duration: 120 }];
+    query.mockResolvedValue([{ titled, events: titled }]);
     mountBuilder();
     await flush();
     expect(wrapper.vm.queryOptions.hostname).toBe('laptop');
