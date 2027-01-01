@@ -194,6 +194,36 @@ describe('CategoryBuilder loading', () => {
     expect(wrapper.text()).toContain('Firefox');
   });
 
+  test.each([
+    ['a phone used today over an old desktop', {}, 'phone'],
+    ['only the devices that a link names', { host: 'old,tablet' }, 'tablet'],
+  ])('prefers %s', async (_name, routeQuery, shown) => {
+    // This computer only has a browser bucket.
+    useServerStore().info = { hostname: 'mac.local' } as any;
+    const desktop = { ...androidBucket, hostname: 'old', last_updated: '2025-01-01' };
+    buckets.buckets = [
+      { ...androidBucket, id: 'web', type: 'web.tab.current', hostname: 'mac.local' },
+      { ...desktop, id: 'aw-watcher-window_old' },
+      { ...desktop, id: 'aw-watcher-afk_old', type: 'afkstatus' },
+      {
+        ...androidBucket,
+        id: 'aw-watcher-android-t',
+        hostname: 'tablet',
+        last_updated: '2026-06-01',
+      },
+      {
+        ...androidBucket,
+        id: 'aw-watcher-android-p',
+        hostname: 'phone',
+        last_updated: '2027-01-01',
+      },
+    ];
+    mountBuilder(false, routeQuery);
+    await flush();
+    expect(wrapper.vm.queryOptions.hostname).toBe(shown);
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
   test('does not query nonexistent desktop buckets for an unsupported host', async () => {
     buckets.buckets = [{ ...androidBucket, id: 'browser-only', type: 'web.tab.current' }];
     mountBuilder();
