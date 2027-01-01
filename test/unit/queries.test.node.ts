@@ -142,6 +142,8 @@ const BROWSER_APPS = [
   ...['LibreWolf-Portable.exe', 'librewolf-default', 'Waterfox.exe', 'Zen Browser', 'zen-twilight'],
   ...['Opera', 'opera.exe', 'Opera GX', 'Opera Internet Browser', 'com.operasoftware.OperaGX'],
   ...['Brave Browser', 'brave.exe', 'Brave Browser Nightly', 'com.brave.Browser.beta'],
+  // Brave Origin, Brave's second browser; only 'Brave-origin' (Linux) has been seen
+  ...['Brave-origin', 'Brave Origin', 'brave-origin.exe'],
   ...['msedge.exe', 'Microsoft Edge Beta', 'Microsoft-Edge-Stable', 'microsoft-edge-dev'],
   ...['Vivaldi-snapshot', 'com.vivaldi.Vivaldi.snapshot', 'Yandex Browser', 'com.yandex.browser'],
   ...['Floorp', 'floorp.exe', 'Safari', 'Safari浏览器', 'Safari Technology Preview'],
@@ -160,6 +162,8 @@ const OTHER_APPS = [
   ],
   ...['Yandex Music', 'com.yandex.music', 'Orion Simulator', 'Helium Backup', 'Bravely Default'],
   ...['ChatGPT', 'Atlas', 'Comet Backup'],
+  // the EA launcher, not Brave Origin
+  ...['Origin', 'origin.exe'],
   ...['Thorium Reader', 'Zenmap', 'Zen Browser Helper', 'Floorplanner', 'archive', 'Dialog'],
 ];
 
