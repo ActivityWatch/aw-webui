@@ -436,7 +436,7 @@ describeWithServer('browser regex matching through the server', () => {
           [
             event(0, 50, { status: 'not-afk' }),
             event(50, 10, { status: 'afk' }),
-            event(60, 30, { status: 'not-afk' }),
+            event(60, 50, { status: 'not-afk' }),
           ],
         ],
         [
@@ -450,6 +450,7 @@ describeWithServer('browser regex matching through the server', () => {
             event(40, 10, site('legacy')),
             event(50, 10, site('away', true)),
             event(60, 30, site('changing-window-title', true)),
+            event(90, 20, site('no-window-event', true)),
           ],
         ],
         [
@@ -486,7 +487,7 @@ describeWithServer('browser regex matching through the server', () => {
         filter_categories: [],
       });
       const result = await request('/query/', 'POST', {
-        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:01:30Z'],
+        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:01:50Z'],
         query,
       });
       expect(result[0].browser.duration).toBe(75);

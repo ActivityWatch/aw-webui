@@ -842,7 +842,7 @@ function readBrowserBucket(variable: string, bucketId: string): string {
 }
 
 // Returns a list of active browser events from all browser buckets. Events with `focused: true`
-// always count. The others count while the window watcher reports their browser as active.
+// count while the window watcher reports any app, the others while it reports their browser.
 function browserEvents(
   params: Pick<DesktopQueryParams, 'bid_browsers'>,
   includeUrlSplit = true
@@ -965,6 +965,7 @@ function browserEvents(
       focused_events = split_url_events(focused_events);`;
   }
   code += `
+    focused_events = filter_period_intersect(focused_events, events);
     browser_events = union_no_overlap(focused_events, browser_events);`;
 
   return code;
