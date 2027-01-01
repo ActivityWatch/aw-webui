@@ -60,6 +60,7 @@ beforeEach(() => {
     bid_window: 'window-requested',
     bid_afk: 'afk-requested',
   });
+  jest.spyOn(useBucketsStore(), 'bucketsWindow').mockReturnValue([]);
   useCategoryStore().classes = [
     { name: ['Work'], rule: { type: 'none' }, data: { color: '#123456' } },
     { name: ['Leisure'], rule: { type: 'none' }, data: { color: '#654321' } },
@@ -109,6 +110,24 @@ test.each([false, true])(
     wrapper.destroy();
   }
 );
+
+test('maps report events to the actual window bucket', async () => {
+  jest.spyOn(useBucketsStore(), 'bucketsWindow').mockReturnValue(['window-old', 'window-current']);
+  jest.spyOn(useBucketsStore(), 'desktopBucketIds').mockReturnValue({
+    bid_window: ['window-old', 'window-current'] as any,
+    bid_afk: 'afk-requested',
+  });
+  query.mockImplementation((_periods, commands) =>
+    Promise.resolve(commands.join('').includes('window-current') ? [[{ ...event(), id: 7 }]] : [[]])
+  );
+  const { wrapper, vm } = mountReport();
+
+  await vm.generate();
+
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(vm.result.events[0]._bucket_id).toBe('window-current');
+  wrapper.destroy();
+});
 
 test('existing categories compete with unselected rules, a custom regex does not', async () => {
   const work = [['Work'], { type: 'regex', regex: 'Acme' }];

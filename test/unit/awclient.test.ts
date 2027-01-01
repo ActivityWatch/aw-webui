@@ -76,10 +76,15 @@ describe('awclient auth bootstrap', () => {
 
   test('checks the API response before treating a delete as successful', async () => {
     const request = jest.fn().mockResolvedValue({ data: { success: 1 } });
-    const client: any = { req: { delete: request }, controller: { signal: undefined } };
+    const client: any = {
+      req: { delete: request },
+      controller: { signal: undefined },
+      queryCache: { old: 'answer' },
+    };
 
     await expect(deleteEvent(client, 'bucket', 42)).resolves.toBeUndefined();
     expect(request).toHaveBeenCalledWith('/0/buckets/bucket/events/42', { signal: undefined });
+    expect(client.queryCache).toEqual({});
 
     request.mockResolvedValueOnce({ data: { success: 0 } });
     await expect(deleteEvent(client, 'bucket', 42)).rejects.toThrow('Some deletions failed.');

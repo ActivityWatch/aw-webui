@@ -99,6 +99,7 @@ import { formatQueryResult, isEventArray } from '~/util/queryResult';
 import 'vue-awesome/icons/trash';
 import 'vue-awesome/icons/download';
 import 'vue-awesome/icons/spinner';
+import { downloadFile } from '~/util/export';
 
 const eventRowKeys = new WeakMap<object, string>();
 let nextEventRowKey = 0;
@@ -219,7 +220,9 @@ export default {
       }
     },
     eventKey: function (event) {
-      if (event.id != null) return `${event._bucket_id || ''}:${event.id}`;
+      if (event.id != null && typeof event._bucket_id === 'string' && event._bucket_id.length > 0) {
+        return `${event._bucket_id}:${event.id}`;
+      }
       return this.rowKey(event);
     },
     rowKey: function (event) {
@@ -271,13 +274,11 @@ export default {
       return e.data[this.summaryKey];
     },
     exportJson: function (events = this.events) {
-      const blob = new Blob([JSON.stringify(events, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'activitywatch-search-results.json';
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadFile(
+        'activitywatch-search-results.json',
+        JSON.stringify(events, null, 2),
+        'application/json'
+      );
     },
   },
 };

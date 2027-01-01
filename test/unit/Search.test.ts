@@ -11,6 +11,7 @@ const mockBuckets = {
   ensureLoaded: jest.fn(),
   desktopBucketIds: jest.fn(),
   bucketsBrowser: jest.fn(),
+  bucketsWindow: jest.fn(),
 };
 
 jest.mock('~/stores/buckets', () => ({
@@ -69,6 +70,7 @@ describe('Search query failure isolation and request ownership', () => {
       bid_afk: 'aw-watcher-afk_browser-only',
     });
     mockBuckets.bucketsBrowser.mockReturnValue(['aw-watcher-web-firefox_browser-only']);
+    mockBuckets.bucketsWindow.mockReturnValue([]);
     jest.spyOn(console, 'error').mockReturnValue(undefined);
   });
 
@@ -336,6 +338,22 @@ describe('Search query failure isolation and request ownership', () => {
 
     expect(vm.browserEvents).toHaveLength(1);
     expect(vm.browserEvents[0]._bucket_id).toBe('current-device');
+  });
+
+  test('maps window hits to the actual window bucket', async () => {
+    mockBuckets.bucketsWindow.mockReturnValue(['window-old', 'window-current']);
+    mockBuckets.bucketsBrowser.mockReturnValue([]);
+    const query = jest.fn((_periods, commands) =>
+      Promise.resolve(
+        commands.join('').includes('window-current') ? [[{ ...windowEvent, id: 7 }]] : [[]]
+      )
+    );
+    const vm = searchVm(query);
+
+    await Search.methods.search.call(vm);
+
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(vm.events[0]._bucket_id).toBe('window-current');
   });
 
   test('keeps every browser result that cannot be matched to a bucket event', async () => {

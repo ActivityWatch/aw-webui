@@ -164,21 +164,32 @@ export default {
           start: start.format(),
           length: [end.diff(start), 'milliseconds'],
         };
-        let query = canonicalEvents({
-          ...this.bucketsStore.desktopBucketIds(options.hostname),
-          filter_afk: options.filter_afk,
-          categories,
-          filter_categories: selected.map(c => c[0]),
-        });
-        query += '; RETURN = events;';
-        const data = await getClient().query(
-          [start.format() + '/' + end.format()],
-          querystr_to_array(query)
+        const desktopBuckets = this.bucketsStore.desktopBucketIds(options.hostname);
+        const loadedBucketIds = this.bucketsStore.bucketsWindow?.(options.hostname) ?? [];
+        const bucketIds = loadedBucketIds.length
+          ? loadedBucketIds
+          : Array.isArray(desktopBuckets.bid_window)
+          ? desktopBuckets.bid_window
+          : [desktopBuckets.bid_window];
+        const timeperiods = [start.format() + '/' + end.format()];
+        const bucketResults = await Promise.all(
+          bucketIds.map(bucketId => {
+            const query =
+              canonicalEvents({
+                ...desktopBuckets,
+                bid_window: bucketId,
+                filter_afk: options.filter_afk,
+                categories,
+                filter_categories: selected.map(c => c[0]),
+              }) + '; RETURN = events;';
+            return getClient().query(timeperiods, querystr_to_array(query));
+          })
         );
         if (generation !== this.generation) return;
-        const bucketId = this.bucketsStore.desktopBucketIds(options.hostname).bid_window;
         const events = _.orderBy(
-          data[0].map(event => ({ ...event, _bucket_id: bucketId })),
+          bucketResults.flatMap((result, index) =>
+            (result[0] ?? []).map(event => ({ ...event, _bucket_id: bucketIds[index] }))
+          ),
           ['timestamp'],
           ['desc']
         );

@@ -95,7 +95,6 @@ export default {
       status: null,
       error: '',
       searchSequence: 0,
-      windowBucketId: null,
       browserBucketIds: [],
       deletingEventsFor: null as 'window' | 'browser' | null,
       deleteRemaining: 0,
@@ -123,23 +122,16 @@ export default {
       try {
         const timeperiods = [moment(start).format() + '/' + moment(stop).format()];
 
-        // Window search query
-        let windowQuery = canonicalEvents({
-          ...useBucketsStore().desktopBucketIds(hostname),
-          filter_afk,
-          categories: [[['searched'], { type: 'regex', regex: pattern, ignore_case: true }]],
-          filter_categories: [['searched']],
-        });
-        windowQuery += '; RETURN = events;';
-        const windowQueryArray = querystr_to_array(windowQuery);
         const bucketsStore = useBucketsStore();
-        this.windowBucketId = bucketsStore.desktopBucketIds(hostname).bid_window;
+        const desktopBuckets = bucketsStore.desktopBucketIds(hostname);
+        let windowBucketIds = bucketsStore.bucketsWindow(hostname);
 
         // Look up browser buckets for this host. A failure here (e.g. the bucket
         // list cannot be loaded) must not block the window-only search.
         let browserQueryArray: string[] = [];
         try {
           await bucketsStore.ensureLoaded();
+          windowBucketIds = bucketsStore.bucketsWindow(hostname);
           const browserBuckets = bucketsStore.bucketsBrowser(hostname);
           this.browserBucketIds = browserBuckets;
           browserQueryArray = browserSearchQuery(browserBuckets, pattern);
@@ -148,9 +140,25 @@ export default {
         }
 
         if (sequence !== this.searchSequence) return;
+        if (windowBucketIds.length === 0) {
+          windowBucketIds = Array.isArray(desktopBuckets.bid_window)
+            ? desktopBuckets.bid_window
+            : [desktopBuckets.bid_window];
+        }
+        const windowQueryArrays = windowBucketIds.map(bucketId =>
+          querystr_to_array(
+            canonicalEvents({
+              ...desktopBuckets,
+              bid_window: bucketId,
+              filter_afk,
+              categories: [[['searched'], { type: 'regex', regex: pattern, ignore_case: true }]],
+              filter_categories: [['searched']],
+            }) + '; RETURN = events;'
+          )
+        );
         if (forceRefresh) {
           invalidateQueryCache(this.$aw, timeperiods, [
-            windowQueryArray,
+            ...windowQueryArrays,
             ...(browserQueryArray.length ? [browserQueryArray] : []),
           ]);
         }
@@ -160,11 +168,15 @@ export default {
         // window/AFK buckets). Keep successful matches and report partial failures.
         const errors: string[] = [];
         const results = await Promise.all([
-          this.$aw.query(timeperiods, windowQueryArray, queryOptions).catch(e => {
-            console.error('Window search failed', e);
-            errors.push(`Window search: ${e.response?.data?.message ?? String(e)}`);
-            return null;
-          }),
+          Promise.all(
+            windowQueryArrays.map(query =>
+              this.$aw.query(timeperiods, query, queryOptions).catch(e => {
+                console.error('Window search failed', e);
+                errors.push(`Window search: ${e.response?.data?.message ?? String(e)}`);
+                return null;
+              })
+            )
+          ),
           browserQueryArray.length > 0
             ? this.$aw.query(timeperiods, browserQueryArray, queryOptions).catch(e => {
                 console.error('Browser search failed', e);
@@ -178,11 +190,13 @@ export default {
 
         // Every window hit carries the synthetic `searched` category the query
         // uses for filtering; it is not a real category, so drop it from results.
-        const windowResults = results[0]?.[0] ?? [];
+        const windowResults = results[0].flatMap(
+          (result, index) =>
+            result?.[0]?.map(event => ({ ...event, _bucket_id: windowBucketIds[index] })) ?? []
+        );
         const windowEvents = windowResults.map(e => ({
           ...e,
           data: _.omit(e.data, '$category'),
-          _bucket_id: this.windowBucketId,
         }));
         this.events = _.orderBy(windowEvents, ['timestamp'], ['desc']);
         const browserResults = results[1]?.[0] ?? [];

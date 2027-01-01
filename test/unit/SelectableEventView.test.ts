@@ -1,6 +1,9 @@
 import { createLocalVue, mount } from '@vue/test-utils';
 import BootstrapVue from 'bootstrap-vue';
 import SelectableEventView from '~/components/SelectableEventView.vue';
+import { downloadFile } from '~/util/export';
+
+jest.mock('~/util/export', () => ({ downloadFile: jest.fn().mockResolvedValue(undefined) }));
 
 const localVue = createLocalVue();
 localVue.use(BootstrapVue);
@@ -160,6 +163,34 @@ describe('SelectableEventView result admission', () => {
       const survivorRow = wrapper.findAll('.search-result-card').at(1).element;
       await wrapper.setProps({ events: [survivor] });
       expect(wrapper.find('.search-result-card').element).toBe(survivorRow);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('uses row identity when events have no source bucket', async () => {
+    const first = { ...event, id: 1 };
+    const second = { ...event, id: 1 };
+    const wrapper = mountView([first, second], 'list');
+    try {
+      await wrapper.vm.$nextTick();
+      await wrapper.findAll('.search-result-card').at(0).trigger('click');
+      expect(wrapper.vm.selectedEvents).toEqual([first]);
+    } finally {
+      wrapper.destroy();
+    }
+  });
+
+  test('exports JSON with the shared download helper', async () => {
+    const wrapper = mountView([event], 'raw');
+    try {
+      await wrapper.vm.$nextTick();
+      await wrapper.find('.raw-actions .btn-outline-secondary').trigger('click');
+      expect(downloadFile).toHaveBeenCalledWith(
+        'activitywatch-search-results.json',
+        JSON.stringify([event], null, 2),
+        'application/json'
+      );
     } finally {
       wrapper.destroy();
     }
