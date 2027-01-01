@@ -101,8 +101,10 @@ import {
   getSupportedWorkReportHosts,
   getWorkReportHostBuckets,
   getWorkReportHostOptions,
+  getWorkReportStopwatches,
   getUnsupportedWorkReportHosts,
   buildWorkReportQuery,
+  finalizeReportResult,
   summarizeWorkSessions,
 } from '~/util/workReport';
 
@@ -290,7 +292,16 @@ export default {
         const categories = this.categoryStore.classes_for_query;
         const categoriesStr = serializeCategories(categories);
 
-        const query = buildWorkReportQuery(hostsToQuery, categoriesStr, categoriesFilter);
+        const stopwatches = getWorkReportStopwatches(
+          this.selectedHosts,
+          this.bucketsStore.buckets || []
+        );
+        const query = buildWorkReportQuery(
+          hostsToQuery,
+          categoriesStr,
+          categoriesFilter,
+          stopwatches
+        );
         const parameters: CalculationParameters = {
           categories: [...this.selectedCategories],
           breakTime: this.breakTime,
@@ -301,9 +312,12 @@ export default {
         };
 
         const results = await client.query(timeperiods, [query]);
+        const finalized = results.map(result =>
+          finalizeReportResult(result, stopwatches.length ? categoriesFilter : null)
+        );
 
         const dailyData = timeperiods.map((tp, i) => {
-          const result = results[i];
+          const result = finalized[i];
           const events = result.events || [];
           const baseDuration = result.duration || 0;
           // Bridge sub-breakTime gaps between adjacent events so a quick
@@ -326,7 +340,7 @@ export default {
         // Publish only after every day was computed successfully. Failed retries
         // retain the previous result and the inputs that actually produced it.
         this.dailyData = dailyData;
-        this.rawData = results;
+        this.rawData = finalized;
         this.calculationParameters = parameters;
       } catch (error) {
         console.error('Error loading work time data:', error);

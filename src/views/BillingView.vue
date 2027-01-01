@@ -94,7 +94,9 @@ import { periodStartDate } from '~/util/timeperiod';
 import { neutralizeCsvFormula } from '~/util/export';
 import {
   buildBillingQuery,
+  finalizeReportResult,
   getWorkReportHostBuckets,
+  getWorkReportStopwatches,
   getWorkReportHostOptions,
   getUnsupportedWorkReportHosts,
 } from '~/util/workReport';
@@ -218,16 +220,21 @@ export default {
 
         const categories = this.categoryStore.classes_for_query;
         const categoriesStr = serializeCategories(categories);
-        const query = buildBillingQuery(hostsToQuery, categoriesStr);
+        const stopwatches = getWorkReportStopwatches(
+          this.selectedHosts,
+          this.bucketsStore.buckets || []
+        );
+        const query = buildBillingQuery(hostsToQuery, categoriesStr, stopwatches);
         const days = selectedDays(this.dateRange, this.settingsStore.startOfDay);
         const tp = this.getTimeperiod(days);
 
         const [result] = await client.query([tp], [query]);
+        const finalized = finalizeReportResult(result, null);
         // Only update queriedDays after a successful query so that on
         // failure the existing rows continue to display with their correct period.
         this.queriedDays = days;
-        const events: any[] = result.events || [];
-        this.totalDuration = result.duration || 0;
+        const events: any[] = finalized.events || [];
+        this.totalDuration = finalized.duration || 0;
 
         // Aggregate duration by category path.
         // Key: JSON.stringify(parts) — unambiguous even if a segment contains ' > '.
