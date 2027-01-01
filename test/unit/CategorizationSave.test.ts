@@ -111,6 +111,32 @@ describe('CategorizationSettings save completion', () => {
     return requests[requests.length - 1];
   }
 
+  test('cancelling "Add category" leaves nothing behind and keeps other unsaved edits', async () => {
+    const names = () => store.classes.map(category => category.name);
+    const closeEditor = async (accept: boolean) => {
+      const editor: any = wrapper.findComponent(CategoryEditModal).vm;
+      if (accept) editor.handleOk(new Event('ok'));
+      editor.hidden(); // BootstrapVue reports this for OK and Cancel alike
+      await flushUi();
+    };
+
+    await addCategory();
+    await closeEditor(false);
+    expect(names()).toEqual([['Work']]);
+    expectSavedUi();
+
+    // The "+" of a category, with an earlier edit that is still unsaved
+    await addCategory();
+    await closeEditor(true);
+    expect(names()).toEqual([['Work'], ['New class']]);
+    await wrapper.findComponent(CategoryEditTree).find('.btn-outline-success').trigger('click');
+    await flushUi();
+    expect(names()).toHaveLength(3);
+    await closeEditor(false);
+    expect(names()).toEqual([['Work'], ['New class']]);
+    expectDirtyUi();
+  });
+
   test('ordinary save stays dirty until persistence finishes, then disables Save', async () => {
     await addCategory();
     const request = await clickSave();

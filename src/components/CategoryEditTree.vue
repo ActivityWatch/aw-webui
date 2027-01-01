@@ -35,7 +35,7 @@ div
       CategoryEditTree(:_class="child", :depth="depth+1")
 
   div(v-if="editingId !== null")
-    CategoryEditModal(:categoryId='editingId', @hidden="hideEditModal()")
+    CategoryEditModal(:categoryId='editingId', @ok="draft = null", @hidden="hideEditModal()")
 </template>
 
 <script lang="ts">
@@ -70,6 +70,8 @@ export default {
 
       expanded: this.depth < 1,
       editingId: null,
+      // The subcategory "+" just created, until its editor is accepted
+      draft: null,
     };
   },
   computed: {
@@ -98,6 +100,7 @@ export default {
       });
 
       this.editingId = lastId;
+      this.draft = this.categoryStore.classes.find(c => c.id === lastId);
     },
     showEditModal: function () {
       if (this._class.id === undefined || this._class.id === null) {
@@ -106,6 +109,8 @@ export default {
       this.editingId = this._class.id;
     },
     hideEditModal: function () {
+      if (this.draft) this.categoryStore.discardDraft(this.draft);
+      this.draft = null;
       this.editingId = null;
     },
   },

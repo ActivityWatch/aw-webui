@@ -791,6 +791,22 @@ function customAppnameRegex(browserName: string): string {
   return `(?i)(^|[^a-z])${browserName}(browser)?([^a-z]|$)`;
 }
 
+// Bundle IDs and labels that phones report (iOS Screen Time, Android), which the
+// desktop patterns above miss.
+const MOBILE_BROWSER_APPNAME =
+  /^(com\.apple\.mobilesafari|com\.google\.chrome\.ios|com\.microsoft\.msedge|com\.duckduckgo\.mobile\.ios|edge|duckduckgo|samsung internet)$/i;
+
+/** Whether an app name, as the watchers and phone imports report it, is a web browser's. */
+export function isBrowserAppname(app: string): boolean {
+  return (
+    MOBILE_BROWSER_APPNAME.test(app) ||
+    Object.values(browser_appnames).some(names => names.includes(app)) ||
+    Object.values(browser_appname_regex).some(re =>
+      new RegExp(re.replace('(?i)', ''), 'i').test(app)
+    )
+  );
+}
+
 // Returns a list of active browser events (where the browser was the active window) from all browser buckets
 function browserEvents(
   params: Pick<DesktopQueryParams, 'bid_browsers'>,
