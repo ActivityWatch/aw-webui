@@ -525,7 +525,7 @@ describe('Firefox fork matching in generated query', () => {
       );
     } else {
       expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
-      expect(query).not.toContain('union_no_overlap');
+      expect(query).not.toContain('union_no_overlap(events_');
     }
   });
 
@@ -595,14 +595,15 @@ describe('several buckets for one browser in generated query', () => {
     expect(q).toContain('events_chrome = flood(query_bucket("aw-watcher-web-chrome_testhost"));');
     for (const profile of ['Work', 'Client A']) {
       expect(q).toContain(
-        `events_chrome = union_no_overlap(events_chrome, flood(query_bucket("aw-watcher-web-chrome_testhost_${profile}")));`
+        `profile_events = flood(query_bucket("aw-watcher-web-chrome_testhost_${profile}"));`
       );
+      expect(q).toContain('events_chrome = union_no_overlap(events_chrome, profile_events);');
     }
     expect(q.match(/browser_events = concat\(browser_events, events_chrome\);/g)).toHaveLength(1);
   });
 
   test('a single bucket needs no union', () => {
-    expect(query('aw-watcher-web-chrome_testhost')).not.toContain('union_no_overlap');
+    expect(query('aw-watcher-web-chrome_testhost')).not.toContain('union_no_overlap(events_');
   });
 });
 
@@ -653,7 +654,7 @@ describe('chrome fork matching in generated query', () => {
     // Streams concat plainly; no overlap-masking that would drop real activity.
     expect(query).toContain('browser_events = concat(browser_events, events_chrome);');
     expect(query).toContain('browser_events = concat(browser_events, events_helium);');
-    expect(query).not.toContain('union_no_overlap');
+    expect(query).not.toContain('union_no_overlap(events_');
   });
 
   test('mixed chrome and Arc buckets: Arc bucket owns Arc events, chrome stream excludes Arc', () => {
@@ -675,7 +676,7 @@ describe('chrome fork matching in generated query', () => {
     // Streams concat plainly; no overlap-masking that would drop real activity.
     expect(query).toContain('browser_events = concat(browser_events, events_chrome);');
     expect(query).toContain('browser_events = concat(browser_events, events_arc);');
-    expect(query).not.toContain('union_no_overlap');
+    expect(query).not.toContain('union_no_overlap(events_');
   });
 
   test('unrelated browser buckets concat instead of dropping overlaps', () => {
@@ -701,7 +702,7 @@ describe('chrome fork matching in generated query', () => {
     }).join('\n');
     expect(query).toContain('browser_events = concat(browser_events, events_chrome);');
     expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
-    expect(query).not.toContain('union_no_overlap');
+    expect(query).not.toContain('union_no_overlap(events_');
   });
 });
 
@@ -796,15 +797,17 @@ describe('browser names typed into the extension settings', () => {
       'events_waterfox = flood(query_bucket("aw-watcher-web-waterfox_testhost"));'
     );
     expect(q).toContain(
-      'events_waterfox = union_no_overlap(events_waterfox, flood(query_bucket("aw-watcher-web-waterfox_testhost~Work")));'
+      'profile_events = flood(query_bucket("aw-watcher-web-waterfox_testhost~Work"));'
     );
+    expect(q).toContain('events_waterfox = union_no_overlap(events_waterfox, profile_events);');
     expect(q.match(/window_waterfox = /g)).toHaveLength(1);
   });
 
   test('known and unidentified browsers are not treated as custom names', () => {
     const q = query('aw-watcher-web-chrome_testhost', 'aw-watcher-web-unknown_testhost');
-    expect(q).not.toContain('union_no_overlap');
-    expect(q).not.toContain('aw-watcher-web-unknown_testhost');
+    expect(q).not.toContain('union_no_overlap(events_');
+    expect(q).not.toContain('events_unknown');
+    expect(q).not.toContain('window_unknown');
   });
 });
 
@@ -1371,6 +1374,19 @@ describe('desktop browser AFK filtering', () => {
       expect(statements).not.toContain(browserFilter);
     }
   );
+
+  test('adds focused events of every browser bucket before the AFK clip', () => {
+    const query = fullDesktopQuery({
+      ...params,
+      bid_browsers: ['aw-watcher-web-firefox_host', 'aw-watcher-web-unknown_host'],
+    });
+    expect(query).toContain('profile_events = flood(query_bucket("aw-watcher-web-unknown_host"));');
+    const union = query.indexOf(
+      'browser_events = union_no_overlap(focused_events, browser_events);'
+    );
+    expect(union).toBeGreaterThan(-1);
+    expect(union).toBeLessThan(query.indexOf(browserFilter));
+  });
 
   test('does not reference browser events when browser buckets are omitted', () => {
     const query = canonicalEvents({ ...params, bid_browsers: undefined });

@@ -831,11 +831,27 @@ export function isBrowserAppname(app: string): boolean {
   );
 }
 
-// Returns a list of active browser events (where the browser was the active window) from all browser buckets
+// Reads a browser bucket into `variable` and collects the events the extension marked as
+// focused. That is done per bucket, before profiles are merged: where two overlap the first
+// one wins, also when it is the second one that has focus.
+function readBrowserBucket(variable: string, bucketId: string): string {
+  return `
+    ${variable} = flood(query_bucket("${bucketId}"));
+    focused_events = union_no_overlap(focused_events, filter_keyvals(${variable}, "focused", [true]));`;
+}
+
+// Returns a list of active browser events from all browser buckets. Events with `focused: true`
+// always count. The others count while the window watcher reports their browser as active.
 function browserEvents(
   params: Pick<DesktopQueryParams, 'bid_browsers'>,
   includeUrlSplit = true
 ): string {
+  if (!params.bid_browsers.length) {
+    return `
+    browser_events = [];
+  `;
+  }
+
   const browsers = browsersWithBuckets(params.bid_browsers);
   const browserNames = browsers.map(([browserName]) => browserName);
   const dedicatedFirefoxForks = browserNames.includes('firefox')
@@ -852,16 +868,18 @@ function browserEvents(
 
   let code = `
     browser_events = [];
+    focused_events = [];
   `;
 
   _.each(browsers, ([browserName, [bucketId, ...otherBucketIds]]) => {
     const browser_appnames_str = JSON.stringify(browser_appnames[browserName]);
-    code += `events_${browserName} = flood(query_bucket("${bucketId}"));`;
+    code += readBrowserBucket(`events_${browserName}`, bucketId);
     // Each open profile records its active tab even when another profile's window has
     // focus, so the buckets can overlap. Count that time once; the first bucket wins.
     otherBucketIds.forEach(otherBucketId => {
+      code += readBrowserBucket('profile_events', otherBucketId);
       code += `
-       events_${browserName} = union_no_overlap(events_${browserName}, flood(query_bucket("${otherBucketId}")));`;
+       events_${browserName} = union_no_overlap(events_${browserName}, profile_events);`;
     });
     code += `
        window_${browserName} = filter_keyvals(events, "app", ${browser_appnames_str});`;
@@ -913,13 +931,14 @@ function browserEvents(
   // The firefox and chrome patterns also match some of these apps (e.g. Waterfox), so
   // the same time can be covered by both buckets. Prefer the browser's own bucket.
   // With several buckets, one per named profile, the first one wins where they overlap.
-  customBrowsersWithBuckets(params.bid_browsers).forEach(([browserName, bucketIds]) => {
+  const customBrowsers = customBrowsersWithBuckets(params.bid_browsers);
+  customBrowsers.forEach(([browserName, bucketIds]) => {
     const [bucketId, ...otherBucketIds] = bucketIds;
-    code += `
-      events_${browserName} = flood(query_bucket("${bucketId}"));`;
+    code += readBrowserBucket(`events_${browserName}`, bucketId);
     otherBucketIds.forEach(otherBucketId => {
+      code += readBrowserBucket('profile_events', otherBucketId);
       code += `
-      events_${browserName} = union_no_overlap(events_${browserName}, flood(query_bucket("${otherBucketId}")));`;
+      events_${browserName} = union_no_overlap(events_${browserName}, profile_events);`;
     });
     code += `
       window_${browserName} = filter_keyvals_regex(events, "app", "${customAppnameRegex(
@@ -930,6 +949,22 @@ function browserEvents(
       browser_events = union_no_overlap(events_${browserName}, browser_events);
       browser_events = sort_by_timestamp(browser_events);`;
   });
+
+  // Buckets with no browser name to match windows by (e.g. "unknown") can only count
+  // their focused events.
+  const namedBuckets = _.flatMap([...browsers, ...customBrowsers], ([, bucketIds]) => bucketIds);
+  _.difference(params.bid_browsers, namedBuckets).forEach(bucketId => {
+    code += readBrowserBucket('profile_events', bucketId);
+  });
+
+  // Last, so that focused time is counted once where it overlaps what the windows matched,
+  // also in another browser's bucket.
+  if (includeUrlSplit) {
+    code += `
+      focused_events = split_url_events(focused_events);`;
+  }
+  code += `
+    browser_events = union_no_overlap(focused_events, browser_events);`;
 
   return code;
 }
