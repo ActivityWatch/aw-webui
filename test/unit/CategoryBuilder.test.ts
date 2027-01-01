@@ -1,3 +1,5 @@
+import { execFileSync } from 'child_process';
+import path from 'path';
 import { createLocalVue, mount, shallowMount } from '@vue/test-utils';
 import BootstrapVue, { BModal } from 'bootstrap-vue';
 import { Rule, matchString } from '~/util/classes';
@@ -133,6 +135,37 @@ describe('CategoryBuilder loading', () => {
     expect(wrapper.vm.loading).toBe(false);
   });
 
+  // Local and UTC midnight are the same on a UTC runner, and Node reads TZ once
+  // at startup, so replay the next test in a fresh process with another zone.
+  if (process.env.TZ !== 'Europe/Stockholm') {
+    test('queries the linked days correctly in Europe/Stockholm', () => {
+      const report = execFileSync(
+        process.execPath,
+        [
+          require.resolve('jest/bin/jest'),
+          '--selectProjects',
+          'jsdom',
+          '--runInBand',
+          '--coverage=false',
+          '--json',
+          '--testNamePattern',
+          'from local midnight',
+          '--runTestsByPath',
+          __filename,
+        ],
+        {
+          cwd: path.resolve(__dirname, '../..'),
+          env: { ...process.env, TZ: 'Europe/Stockholm' },
+          stdio: 'pipe',
+          timeout: 90000,
+          encoding: 'utf8',
+        }
+      );
+      // Jest also exits with 0 when the name matches no test.
+      expect(JSON.parse(report).numPassedTests).toBe(1);
+    }, 95000);
+  }
+
   test('queries the linked days from local midnight, not UTC midnight', async () => {
     mountBuilder(false, { start: '2026-12-07', stop: '2026-12-08' });
     await flush();
@@ -245,6 +278,18 @@ describe('CategoryBuilder loading', () => {
     expect(code).toContain('custom-afk');
     expect(code).toContain('filter_period_intersect');
     expect(wrapper.text()).toContain('Firefox');
+  });
+
+  test('suggests an app of several words that is over a minute only with a tab about it (#1623)', async () => {
+    const event = (app, title, duration) => ({ duration, data: { app, title } });
+    query.mockResolvedValue([
+      [event('Visual Studio Code', 'notes', 30), event('Google Chrome', 'Visual Studio Code', 90)],
+    ]);
+    mountBuilder();
+    await flush();
+    expect(wrapper.vm.words_by_duration).toContainEqual(
+      expect.objectContaining({ word: 'Visual Studio Code', duration: 120 })
+    );
   });
 
   test('prefers ScreenTime and preserves its title merge key', async () => {

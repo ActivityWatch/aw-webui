@@ -23,6 +23,8 @@
  *             'Roar', 'Roar.exe'
  *             Thorium, which looks like Chromium to the extension:
  *             'thorium.exe', 'Thorium-browser', 'thorium-browser', 'Thorium'
+ *             AI browsers that look like Chrome to the extension:
+ *             'Comet', 'comet.exe', 'ChatGPT Atlas'
  *             Ungoogled Chromium, which also runs the Chrome Web Store extension
  *             build but whose process name does not start with 'chromium':
  *             'ungoogled-chromium', 'ungoogled_chromium', 'Ungoogled Chromium',
@@ -73,6 +75,7 @@ import {
   analysisContextQuery,
   appQuery,
   browser_appname_regex,
+  isBrowserAppname,
   browser_appnames,
   activeDurationQuery,
   activityQuery,
@@ -102,6 +105,73 @@ function toRegex(pattern: string): RegExp {
   const stripped = pattern.replace(/^\(\?i\)/, '');
   return new RegExp(stripped, 'i');
 }
+
+// Names of the browsers that the patterns below were written for, and of their other builds.
+const BROWSER_APPS = [
+  // Snap packages: the package name, then the app's.
+  ...['firefox_firefox', 'chromium_chromium', 'brave_brave', 'opera_opera', 'vivaldi_vivaldi'],
+  ...[
+    'Google Chrome',
+    'Google_Chrome',
+    'chrome.exe',
+    'google-chrome-unstable',
+    'GoogleChromePortable.exe',
+  ],
+  ...[
+    'Google Chrome for Testing',
+    'Chromium',
+    'Chromium-browser-chromium',
+    'org.chromium.Chromium',
+  ],
+  ...['ungoogled-chromium', 'ungoogled_chromium', 'Ungoogled Chromium', 'ungoogled-chromium-bin'],
+  ...['Arc', 'Arc.exe', 'Dia.exe', 'Helium', 'Roar.exe', 'Thorium-browser', 'Orion', 'Yandex'],
+  ...[
+    'Firefox',
+    'Mozilla Firefox',
+    'Firefox Developer Edition',
+    'firefoxdeveloperedition',
+    'Firefox Beta',
+  ],
+  ...['firefox-esr-esr140', 'firefox-aurora', 'firefox-trunk-dev', '.firefox-wrapped', 'Nightly'],
+  ...[
+    'Firefox Nightly',
+    'org.mozilla.nightly',
+    'org.mozilla.firefoxdeveloperedition',
+    'Firefox Focus',
+  ],
+  ...['LibreWolf-Portable.exe', 'librewolf-default', 'Waterfox.exe', 'Zen Browser', 'zen-twilight'],
+  ...['Opera', 'opera.exe', 'Opera GX', 'Opera Internet Browser', 'com.operasoftware.OperaGX'],
+  ...['Brave Browser', 'brave.exe', 'Brave Browser Nightly', 'com.brave.Browser.beta'],
+  ...['msedge.exe', 'Microsoft Edge Beta', 'Microsoft-Edge-Stable', 'microsoft-edge-dev'],
+  ...['Vivaldi-snapshot', 'com.vivaldi.Vivaldi.snapshot', 'Yandex Browser', 'com.yandex.browser'],
+  ...['Floorp', 'floorp.exe', 'Safari', 'Safari浏览器', 'Safari Technology Preview'],
+  ...['com.apple.mobilesafari', 'Samsung Internet', 'DuckDuckGo'],
+  ...['Orion RC', 'chromium-freeworld', 'Opera Neon'],
+];
+
+const OTHER_APPS = [
+  ...['Thunderbird Nightly', 'Krita Nightly', 'Godot Nightly', 'Chrome Remote Desktop'],
+  ...[
+    'Operations',
+    'Operations Center',
+    'Opera Mail',
+    'org.mozilla.thunderbird',
+    'msedgewebview2.exe',
+  ],
+  ...['Yandex Music', 'com.yandex.music', 'Orion Simulator', 'Helium Backup', 'Bravely Default'],
+  ...['ChatGPT', 'Atlas', 'Comet Backup'],
+  ...['Thorium Reader', 'Zenmap', 'Zen Browser Helper', 'Floorplanner', 'archive', 'Dialog'],
+];
+
+describe('isBrowserAppname', () => {
+  test.each(BROWSER_APPS)('%s is a browser', name => {
+    expect(isBrowserAppname(name)).toBe(true);
+  });
+
+  test.each(OTHER_APPS)('%s is not a browser (#1521)', name => {
+    expect(isBrowserAppname(name)).toBe(false);
+  });
+});
 
 describe('browser_appname_regex', () => {
   test('chrome pattern matches all known Chrome/Chromium app names', () => {
@@ -139,6 +209,10 @@ describe('browser_appname_regex', () => {
       'Thorium-browser',
       'thorium-browser',
       'Thorium',
+      // Comet (macOS, Windows) and ChatGPT Atlas (macOS)
+      'Comet',
+      'comet.exe',
+      'ChatGPT Atlas',
       // Ungoogled Chromium via the Chrome Web Store extension build; its process
       // name does not start with 'chromium' so the base alternatives miss it.
       'ungoogled-chromium',
@@ -148,6 +222,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -165,6 +240,9 @@ describe('browser_appname_regex', () => {
     expect(re.test('Heliumburger')).toBe(false);
     expect(re.test('Roaring')).toBe(false);
     expect(re.test('Thorium Reader')).toBe(false);
+    expect(re.test('Comet Backup')).toBe(false);
+    expect(re.test('ChatGPT')).toBe(false);
+    expect(re.test('Atlas')).toBe(false);
   });
 
   test('chrome exact list includes the Dia macOS bundle id', () => {
@@ -228,6 +306,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -253,6 +332,7 @@ describe('browser_appname_regex', () => {
     const knownNames = ['opera.exe', 'Opera.exe', 'Opera'];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -267,6 +347,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -284,6 +365,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -310,6 +392,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -342,6 +425,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -350,6 +434,7 @@ describe('browser_appname_regex', () => {
     const knownNames = ['Floorp', 'floorp.exe', 'Floorp.exe', 'floorp'];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 

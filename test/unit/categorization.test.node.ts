@@ -44,6 +44,45 @@ describe('findCommonPhrases', () => {
     for (const { data } of [figmaTab, ...others]) expect(result.has(data.app)).toBe(false);
   });
 
+  test('suggests apps whose name only resembles a browser (#1521)', () => {
+    const apps = ['Krita Nightly', 'Operations Center', 'Chrome Remote Desktop'];
+    const events = apps.map(app => ({ ...makeEvent('untitled', 10), data: { app, title: 'x' } }));
+    expect([...findCommonPhrases(events, []).keys()]).toEqual(expect.arrayContaining(apps));
+  });
+
+  test('counts titles that name an app of several words (#1623)', () => {
+    const event = (app: string, title: string, duration: number): IEvent => ({
+      ...makeEvent(title, duration),
+      data: { app, title },
+    });
+    const notes = event('Visual Studio Code', 'notes', 30);
+    const own = event('Visual Studio Code', 'a.ts - Visual Studio Code', 5);
+    const tab = event('Google Chrome', 'Visual Studio Code', 90);
+    // A rule for the name matches neither of these.
+    const others = [event('Google Chrome', 'Visual Studio', 7), event('Code', 'Studio', 7)];
+    const result = findCommonPhrases([notes, own, tab, ...others], []);
+
+    expect(result.get('Visual Studio Code')).toEqual({
+      word: 'Visual Studio Code',
+      duration: 125,
+      events: [notes, own, tab],
+    });
+  });
+
+  test('counts titles that name an app of two words, also when they are no phrase', () => {
+    const event = (app: string, title: string, duration: number): IEvent => ({
+      ...makeEvent(title, duration),
+      data: { app, title },
+    });
+    // "Microsoft" is mostly in other titles, so "Microsoft Teams" is not promoted.
+    const teams = event('Microsoft Teams', 'Standup', 30);
+    const tab = event('Google Chrome', 'Microsoft Teams', 40);
+    const other = event('Google Chrome', 'Microsoft Learn', 100);
+    const result = findCommonPhrases([teams, tab, other], []);
+
+    expect(result.get('Microsoft Teams')?.duration).toBe(70);
+  });
+
   test('does not suggest an ignored app', () => {
     const event = { ...makeEvent('notes', 100), data: { app: 'Obsidian', title: 'notes' } };
     expect([...findCommonPhrases([event], ['Obsidian']).keys()]).toEqual(['notes']);

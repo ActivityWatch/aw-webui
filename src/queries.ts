@@ -710,6 +710,9 @@ function browsersWithBuckets(browserbuckets: string[]): [string, string[]][] {
 // Thorium says "Chromium" to the extension, also in its client hints, so its events land
 // in the chrome bucket. It is "thorium.exe" on Windows and "Thorium-browser" on Linux.
 //
+// Comet (Perplexity) and ChatGPT Atlas say "Chrome" to the extension. Atlas has to be
+// matched with its full name: "ChatGPT" alone is the chat app, not a browser.
+//
 // Ungoogled Chromium runs the Chrome Web Store extension build the same way as the
 // other forks, so its events land in the chrome bucket too. Its process name
 // ("ungoogled-chromium", "ungoogled_chromium", "Ungoogled Chromium") does not start
@@ -724,6 +727,8 @@ function browsersWithBuckets(browserbuckets: string[]): [string, string[]][] {
 const CHROME_BASE_ALTS = ['google[-_ ]?chrome', 'chrome', 'chromium', 'ungoogled[-_ ]?chromium'];
 const CHROME_FORK_ALTS: Record<string, string> = {
   arc: 'arc(\\.exe)?$',
+  atlas: 'chatgpt[-_ ]?atlas(\\.exe)?$',
+  comet: 'comet(\\.exe)?$',
   dia: 'dia(\\.exe)?$',
   helium: 'helium(\\.exe)?$',
   roar: 'roar(\\.exe)?$',
@@ -791,6 +796,27 @@ function customAppnameRegex(browserName: string): string {
   return `(?i)(^|[^a-z])${browserName}(browser)?([^a-z]|$)`;
 }
 
+// Whole app names, for telling browsers from other apps. The patterns above can't do that:
+// they pick a browser's windows for its web bucket, so some match anywhere in the name
+// ("Krita Nightly", "Operations") or only at its start ("Chrome Remote Desktop") (#1521).
+// Here a browser's name may be followed only by words for its edition or packaging, or by
+// a browser's name again, as in "firefox_firefox" (snap packages).
+// Names that are also ordinary words (arc, orion, zen) aren't looked for in app IDs.
+const BROWSER_APPNAME = new RegExp(
+  '^\\.?(' +
+    '([a-z][\\w-]*\\.)*((google|ungoogled)[-_ ]?)?(chrome|chromium)|' +
+    '([a-z][\\w-]*\\.)*(mozilla )?(firefox|librewolf|waterfox|opera|operasoftware|brave|vivaldi|yandex|floorp)|' +
+    '(org\\.mozilla\\.)?nightly|microsoft[-_ ]?edge|msedge|' +
+    'arc|chatgpt[-_ ]?atlas|comet|dia|helium|orion|roar|safari|thorium|zen' +
+    ')([-_ .]{0,3}(' +
+    'browser|web|internet|stable|alpha|beta|rc|dev|developer|edition|canary|unstable|nightly|snapshot|' +
+    'aurora|trunk|twilight|technology|preview|testing|for|private|browsing|focus|klar|gx|neon|mini|freeworld|' +
+    'lite|native|one|air|default|portable|bin|wrapped|浏览器|esr\\d*(?!\\d)|\\d+(?!\\d)|' +
+    'chrome|chromium|firefox|librewolf|waterfox|opera|brave|vivaldi|floorp|edge|thorium|helium|zen' +
+    '))*(\\.exe)?$',
+  'i'
+);
+
 // Bundle IDs and labels that phones report (iOS Screen Time, Android), which the
 // desktop patterns above miss.
 const MOBILE_BROWSER_APPNAME =
@@ -800,10 +826,8 @@ const MOBILE_BROWSER_APPNAME =
 export function isBrowserAppname(app: string): boolean {
   return (
     MOBILE_BROWSER_APPNAME.test(app) ||
-    Object.values(browser_appnames).some(names => names.includes(app)) ||
-    Object.values(browser_appname_regex).some(re =>
-      new RegExp(re.replace('(?i)', ''), 'i').test(app)
-    )
+    BROWSER_APPNAME.test(app) ||
+    Object.values(browser_appnames).some(names => names.includes(app))
   );
 }
 
