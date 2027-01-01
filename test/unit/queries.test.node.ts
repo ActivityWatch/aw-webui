@@ -23,6 +23,8 @@
  *             'Roar', 'Roar.exe'
  *             Thorium, which looks like Chromium to the extension:
  *             'thorium.exe', 'Thorium-browser', 'thorium-browser', 'Thorium'
+ *             AI browsers that look like Chrome to the extension:
+ *             'Comet', 'comet.exe', 'ChatGPT Atlas'
  *             Ungoogled Chromium, which also runs the Chrome Web Store extension
  *             build but whose process name does not start with 'chromium':
  *             'ungoogled-chromium', 'ungoogled_chromium', 'Ungoogled Chromium',
@@ -157,6 +159,7 @@ const OTHER_APPS = [
     'msedgewebview2.exe',
   ],
   ...['Yandex Music', 'com.yandex.music', 'Orion Simulator', 'Helium Backup', 'Bravely Default'],
+  ...['ChatGPT', 'Atlas', 'Comet Backup'],
   ...['Thorium Reader', 'Zenmap', 'Zen Browser Helper', 'Floorplanner', 'archive', 'Dialog'],
 ];
 
@@ -206,6 +209,10 @@ describe('browser_appname_regex', () => {
       'Thorium-browser',
       'thorium-browser',
       'Thorium',
+      // Comet (macOS, Windows) and ChatGPT Atlas (macOS)
+      'Comet',
+      'comet.exe',
+      'ChatGPT Atlas',
       // Ungoogled Chromium via the Chrome Web Store extension build; its process
       // name does not start with 'chromium' so the base alternatives miss it.
       'ungoogled-chromium',
@@ -233,6 +240,9 @@ describe('browser_appname_regex', () => {
     expect(re.test('Heliumburger')).toBe(false);
     expect(re.test('Roaring')).toBe(false);
     expect(re.test('Thorium Reader')).toBe(false);
+    expect(re.test('Comet Backup')).toBe(false);
+    expect(re.test('ChatGPT')).toBe(false);
+    expect(re.test('Atlas')).toBe(false);
   });
 
   test('chrome exact list includes the Dia macOS bundle id', () => {

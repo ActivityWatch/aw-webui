@@ -710,6 +710,9 @@ function browsersWithBuckets(browserbuckets: string[]): [string, string[]][] {
 // Thorium says "Chromium" to the extension, also in its client hints, so its events land
 // in the chrome bucket. It is "thorium.exe" on Windows and "Thorium-browser" on Linux.
 //
+// Comet (Perplexity) and ChatGPT Atlas say "Chrome" to the extension. Atlas has to be
+// matched with its full name: "ChatGPT" alone is the chat app, not a browser.
+//
 // Ungoogled Chromium runs the Chrome Web Store extension build the same way as the
 // other forks, so its events land in the chrome bucket too. Its process name
 // ("ungoogled-chromium", "ungoogled_chromium", "Ungoogled Chromium") does not start
@@ -724,6 +727,8 @@ function browsersWithBuckets(browserbuckets: string[]): [string, string[]][] {
 const CHROME_BASE_ALTS = ['google[-_ ]?chrome', 'chrome', 'chromium', 'ungoogled[-_ ]?chromium'];
 const CHROME_FORK_ALTS: Record<string, string> = {
   arc: 'arc(\\.exe)?$',
+  atlas: 'chatgpt[-_ ]?atlas(\\.exe)?$',
+  comet: 'comet(\\.exe)?$',
   dia: 'dia(\\.exe)?$',
   helium: 'helium(\\.exe)?$',
   roar: 'roar(\\.exe)?$',
@@ -802,7 +807,7 @@ const BROWSER_APPNAME = new RegExp(
     '([a-z][\\w-]*\\.)*((google|ungoogled)[-_ ]?)?(chrome|chromium)|' +
     '([a-z][\\w-]*\\.)*(mozilla )?(firefox|librewolf|waterfox|opera|operasoftware|brave|vivaldi|yandex|floorp)|' +
     '(org\\.mozilla\\.)?nightly|microsoft[-_ ]?edge|msedge|' +
-    'arc|dia|helium|orion|roar|safari|thorium|zen' +
+    'arc|chatgpt[-_ ]?atlas|comet|dia|helium|orion|roar|safari|thorium|zen' +
     ')([-_ .]{0,3}(' +
     'browser|web|internet|stable|alpha|beta|rc|dev|developer|edition|canary|unstable|nightly|snapshot|' +
     'aurora|trunk|twilight|technology|preview|testing|for|private|browsing|focus|klar|gx|neon|mini|freeworld|' +
