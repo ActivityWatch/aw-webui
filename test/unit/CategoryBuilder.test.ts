@@ -137,9 +137,8 @@ describe('CategoryBuilder loading', () => {
   // Local and UTC midnight are the same on a UTC runner, and Node reads TZ once
   // at startup, so replay the next test in a fresh process with another zone.
   if (process.env.TZ !== 'Europe/Stockholm') {
-    // eslint-disable-next-line jest/expect-expect
     test('queries the linked days correctly in Europe/Stockholm', () => {
-      execFileSync(
+      const report = execFileSync(
         process.execPath,
         [
           require.resolve('jest/bin/jest'),
@@ -147,6 +146,7 @@ describe('CategoryBuilder loading', () => {
           'jsdom',
           '--runInBand',
           '--coverage=false',
+          '--json',
           '--testNamePattern',
           'from local midnight',
           '--runTestsByPath',
@@ -157,8 +157,11 @@ describe('CategoryBuilder loading', () => {
           env: { ...process.env, TZ: 'Europe/Stockholm' },
           stdio: 'pipe',
           timeout: 90000,
+          encoding: 'utf8',
         }
       );
+      // Jest also exits with 0 when the name matches no test.
+      expect(JSON.parse(report).numPassedTests).toBe(1);
     }, 95000);
   }
 

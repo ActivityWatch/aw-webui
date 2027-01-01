@@ -794,7 +794,8 @@ function customAppnameRegex(browserName: string): string {
 // Whole app names, for telling browsers from other apps. The patterns above can't do that:
 // they pick a browser's windows for its web bucket, so some match anywhere in the name
 // ("Krita Nightly", "Operations") or only at its start ("Chrome Remote Desktop") (#1521).
-// Here a browser's name may be followed only by words for its edition or packaging.
+// Here a browser's name may be followed only by words for its edition or packaging, or by
+// a browser's name again, as in "firefox_firefox" (snap packages).
 // Names that are also ordinary words (arc, orion, zen) aren't looked for in app IDs.
 const BROWSER_APPNAME = new RegExp(
   '^\\.?(' +
@@ -805,7 +806,8 @@ const BROWSER_APPNAME = new RegExp(
     ')([-_ .]{0,3}(' +
     'browser|web|internet|stable|alpha|beta|rc|dev|developer|edition|canary|unstable|nightly|snapshot|' +
     'aurora|trunk|twilight|technology|preview|testing|for|private|browsing|focus|klar|gx|neon|mini|freeworld|' +
-    'lite|native|one|air|default|portable|bin|wrapped|chromium|opera|浏览器|esr\\d*(?!\\d)|\\d+(?!\\d)' +
+    'lite|native|one|air|default|portable|bin|wrapped|浏览器|esr\\d*(?!\\d)|\\d+(?!\\d)|' +
+    'chrome|chromium|firefox|librewolf|waterfox|opera|brave|vivaldi|floorp|edge|thorium|helium|zen' +
     '))*(\\.exe)?$',
   'i'
 );

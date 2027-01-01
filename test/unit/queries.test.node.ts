@@ -106,6 +106,8 @@ function toRegex(pattern: string): RegExp {
 
 // Names of the browsers that the patterns below were written for, and of their other builds.
 const BROWSER_APPS = [
+  // Snap packages: the package name, then the app's.
+  ...['firefox_firefox', 'chromium_chromium', 'brave_brave', 'opera_opera', 'vivaldi_vivaldi'],
   ...[
     'Google Chrome',
     'Google_Chrome',
