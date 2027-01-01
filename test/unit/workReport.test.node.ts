@@ -246,6 +246,11 @@ describe('stopwatch timers in the reports', () => {
   });
 });
 
+test('a missing query result is an error, not a report of zero hours', () => {
+  expect(() => finalizeReportResult(null)).toThrow('no result');
+  expect(finalizeReportResult({ events: [], duration: 0 })).toEqual({ events: [], duration: 0 });
+});
+
 describe('stopwatch time is merged in the browser', () => {
   const at = (minute: number, minutes: number, category: string[]) => ({
     timestamp: new Date(Date.UTC(2026, 0, 5, 9, minute)).toISOString(),

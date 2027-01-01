@@ -289,6 +289,10 @@ function unionFirstWins(groups: ReportEvent[][]): Interval[] {
   return kept;
 }
 
+// Timers count even while nobody is at the computer: that is what they are for (a
+// meeting, a phone call). A timer that matches a category decides what its time was,
+// as in the Activity view. One that matches none only fills time in which nothing else
+// was recorded; otherwise a timer "Focus" would take away the work done under it.
 function mergeStopwatchPieces(
   windows: ReportEvent[][],
   namedTimers: ReportEvent[][],
@@ -331,10 +335,12 @@ export function finalizeReportResult(
   } | null,
   categoriesFilter: string[][] | null = null
 ): { events: ReportEvent[]; duration: number } {
-  if (!result || !result.windows) {
-    const events = (result && result.events) || [];
+  // Not an empty report: the pages must say that it failed, not show zero hours.
+  if (!result) throw new Error('The report query returned no result');
+  if (!result.windows) {
+    const events = result.events || [];
     const duration =
-      result && typeof result.duration === 'number'
+      typeof result.duration === 'number'
         ? result.duration
         : events.reduce((sum, event) => sum + event.duration, 0);
     return { events, duration };
@@ -348,40 +354,13 @@ export function finalizeReportResult(
   return { events, duration: events.reduce((sum, event) => sum + event.duration, 0) };
 }
 
-// Joins the hosts' timelines (`events_0`, `events_1`, ...) and the timers of the Stopwatch
-// page into `events`. Timers count even while nobody is at the computer: that is what they
-// are for (a meeting, a phone call).
-// A timer that matches a category decides what its time was, as in the Activity view. One
-// that matches none says nothing about the category, so it only fills time in which nothing
-// else was recorded; otherwise a timer "Focus" would take away the work done under it.
-function joinHostsAndTimers(
-  hostCount: number,
-  stopwatches: string[],
-  categoriesStr: string,
-  categoryNames: string[][]
-): string {
-  const named = categoryNames.filter(name => JSON.stringify(name) !== '["Uncategorized"]');
-  // One step per statement: aw-server (Python) v0.13.2 can't parse a call inside categorize().
-  // The timers with a category are picked before flood(), which cuts overlapping events:
-  // the later "Focus" would end the meeting it was started in.
-  const timers = stopwatches.map(
-    (id, i) => `
-timers_${i} = query_bucket(${JSON.stringify(id)});
-timers_${i} = categorize(timers_${i}, ${categoriesStr});
-named_timers_${i} = filter_keyvals(timers_${i}, "$category", ${JSON.stringify(named)});
-named_timers_${i} = flood(named_timers_${i});
-timers_${i} = flood(timers_${i});`
-  );
-  const timelines = [
-    ...stopwatches.map((_, i) => `named_timers_${i}`),
-    ...Array.from({ length: hostCount }, (_, hi) => `events_${hi}`),
-    ...stopwatches.map((_, i) => `timers_${i}`),
-  ];
-  return [
-    ...timers,
-    '\nevents = [];',
-    ...timelines.map(timeline => `\nevents = union_no_overlap(events, ${timeline});`),
-  ].join('');
+// Joins the hosts' timelines (`events_0`, `events_1`, ...) into `events`.
+function joinHosts(hostCount: number): string {
+  let query = '\nevents = [];';
+  for (let hi = 0; hi < hostCount; hi++) {
+    query += `\nevents = union_no_overlap(events, events_${hi});`;
+  }
+  return query;
 }
 
 // Builds the aw-query string for the Work Time Report. Extracted from the
@@ -417,7 +396,7 @@ export function buildWorkReportQuery(
           `;
   }
   if (stopwatches.length === 0) {
-    query += joinHostsAndTimers(hosts.length, stopwatches, categoriesStr, categoryNames);
+    query += joinHosts(hosts.length);
     query += `
           duration = sum_durations(events);
           RETURN = {"events": events, "duration": duration};
@@ -454,7 +433,7 @@ events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
 events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
   }
   if (stopwatches.length === 0) {
-    query += joinHostsAndTimers(hosts.length, stopwatches, categoriesStr, categoryNames);
+    query += joinHosts(hosts.length);
     query += `
 duration = sum_durations(events);
 RETURN = {"events": events, "duration": duration};`;
