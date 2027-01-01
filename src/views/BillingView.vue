@@ -95,6 +95,7 @@ import { neutralizeCsvFormula } from '~/util/export';
 import {
   buildBillingQuery,
   getWorkReportHostBuckets,
+  getWorkReportStopwatches,
   getWorkReportHostOptions,
   getUnsupportedWorkReportHosts,
 } from '~/util/workReport';
@@ -218,7 +219,12 @@ export default {
 
         const categories = this.categoryStore.classes_for_query;
         const categoriesStr = serializeCategories(categories);
-        const query = buildBillingQuery(hostsToQuery, categoriesStr);
+        const query = buildBillingQuery(
+          hostsToQuery,
+          categoriesStr,
+          getWorkReportStopwatches(this.selectedHosts, this.bucketsStore.buckets || []),
+          this.categoryStore.all_categories || []
+        );
         const days = selectedDays(this.dateRange, this.settingsStore.startOfDay);
         const tp = this.getTimeperiod(days);
 

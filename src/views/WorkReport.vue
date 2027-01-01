@@ -101,6 +101,7 @@ import {
   getSupportedWorkReportHosts,
   getWorkReportHostBuckets,
   getWorkReportHostOptions,
+  getWorkReportStopwatches,
   getUnsupportedWorkReportHosts,
   buildWorkReportQuery,
   summarizeWorkSessions,
@@ -290,7 +291,13 @@ export default {
         const categories = this.categoryStore.classes_for_query;
         const categoriesStr = serializeCategories(categories);
 
-        const query = buildWorkReportQuery(hostsToQuery, categoriesStr, categoriesFilter);
+        const query = buildWorkReportQuery(
+          hostsToQuery,
+          categoriesStr,
+          categoriesFilter,
+          getWorkReportStopwatches(this.selectedHosts, this.bucketsStore.buckets || []),
+          allCategories
+        );
         const parameters: CalculationParameters = {
           categories: [...this.selectedCategories],
           breakTime: this.breakTime,

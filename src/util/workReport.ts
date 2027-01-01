@@ -71,6 +71,21 @@ export function getWorkReportHostBuckets(
   return result;
 }
 
+/**
+ * The stopwatch buckets that belong to the selected hosts. The Stopwatch page saves
+ * its timers under the host "unknown", so that bucket counts for a host without one
+ * of its own, as in the Activity view.
+ */
+export function getWorkReportStopwatches(selectedHosts: string[], buckets: IBucket[]): string[] {
+  const stopwatches = buckets.filter(b => b.type === 'general.stopwatch');
+  const ofHost = (host: string) => stopwatches.filter(b => bucketHost(b) === host);
+  const ids = selectedHosts.flatMap(host => {
+    const own = ofHost(host);
+    return (own.length > 0 ? own : ofHost('unknown')).map(b => b.id);
+  });
+  return [...new Set(ids)];
+}
+
 export function getUnsupportedWorkReportHosts(
   selectedHosts: string[],
   buckets: IBucket[]
@@ -83,6 +98,42 @@ export function getSupportedWorkReportHosts(selectedHosts: string[], buckets: IB
   return getWorkReportHostBuckets(selectedHosts, buckets).map(h => h.host);
 }
 
+// Joins the hosts' timelines (`events_0`, `events_1`, ...) and the timers of the Stopwatch
+// page into `events`. Timers count even while nobody is at the computer: that is what they
+// are for (a meeting, a phone call).
+// A timer that matches a category decides what its time was, as in the Activity view. One
+// that matches none says nothing about the category, so it only fills time in which nothing
+// else was recorded; otherwise a timer "Focus" would take away the work done under it.
+function joinHostsAndTimers(
+  hostCount: number,
+  stopwatches: string[],
+  categoriesStr: string,
+  categoryNames: string[][]
+): string {
+  const named = categoryNames.filter(name => JSON.stringify(name) !== '["Uncategorized"]');
+  // One step per statement: aw-server (Python) v0.13.2 can't parse a call inside categorize().
+  // The timers with a category are picked before flood(), which cuts overlapping events:
+  // the later "Focus" would end the meeting it was started in.
+  const timers = stopwatches.map(
+    (id, i) => `
+timers_${i} = query_bucket(${JSON.stringify(id)});
+timers_${i} = categorize(timers_${i}, ${categoriesStr});
+named_timers_${i} = filter_keyvals(timers_${i}, "$category", ${JSON.stringify(named)});
+named_timers_${i} = flood(named_timers_${i});
+timers_${i} = flood(timers_${i});`
+  );
+  const timelines = [
+    ...stopwatches.map((_, i) => `named_timers_${i}`),
+    ...Array.from({ length: hostCount }, (_, hi) => `events_${hi}`),
+    ...stopwatches.map((_, i) => `timers_${i}`),
+  ];
+  return [
+    ...timers,
+    '\nevents = [];',
+    ...timelines.map(timeline => `\nevents = union_no_overlap(events, ${timeline});`),
+  ].join('');
+}
+
 // Builds the aw-query string for the Work Time Report. Extracted from the
 // component so the generated query can be snapshot-tested — that's how we
 // catch arg-count regressions like flood(events, breakTime) which aw-query
@@ -90,7 +141,9 @@ export function getSupportedWorkReportHosts(selectedHosts: string[], buckets: IB
 export function buildWorkReportQuery(
   hosts: WorkReportHostBuckets[],
   categoriesStr: string,
-  categoriesFilter: any[]
+  categoriesFilter: any[],
+  stopwatches: string[] = [],
+  categoryNames: string[][] = []
 ): string {
   let query = '';
   for (let hi = 0; hi < hosts.length; hi++) {
@@ -106,9 +159,9 @@ export function buildWorkReportQuery(
     )});
           `;
   }
-  query += '\nevents = [];';
-  for (let hi = 0; hi < hosts.length; hi++) {
-    query += `\nevents = union_no_overlap(events, events_${hi});`;
+  query += joinHostsAndTimers(hosts.length, stopwatches, categoriesStr, categoryNames);
+  if (stopwatches.length > 0) {
+    query += `\nevents = filter_keyvals(events, "$category", ${JSON.stringify(categoriesFilter)});`;
   }
   query += `
           duration = sum_durations(events);
@@ -124,7 +177,12 @@ export function buildWorkReportQuery(
 }
 
 // Builds the aw-query string for Billing: like the Work report, but with every category.
-export function buildBillingQuery(hosts: WorkReportHostBuckets[], categoriesStr: string): string {
+export function buildBillingQuery(
+  hosts: WorkReportHostBuckets[],
+  categoriesStr: string,
+  stopwatches: string[] = [],
+  categoryNames: string[][] = []
+): string {
   let query = '';
   for (let hi = 0; hi < hosts.length; hi++) {
     const bucketIds = hosts[hi];
@@ -135,10 +193,7 @@ not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
 events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
 events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
   }
-  query += '\nevents = [];';
-  for (let hi = 0; hi < hosts.length; hi++) {
-    query += `\nevents = union_no_overlap(events, events_${hi});`;
-  }
+  query += joinHostsAndTimers(hosts.length, stopwatches, categoriesStr, categoryNames);
   query += `
 duration = sum_durations(events);
 RETURN = {"events": events, "duration": duration};`;

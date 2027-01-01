@@ -1,9 +1,11 @@
 import {
+  buildBillingQuery,
   buildWorkReportQuery,
   getSupportedWorkReportHosts,
   getUnsupportedWorkReportHosts,
   getWorkReportHostBuckets,
   getWorkReportHostOptions,
+  getWorkReportStopwatches,
   summarizeWorkSessions,
 } from '~/util/workReport';
 
@@ -200,5 +202,43 @@ describe('summarizeWorkSessions', () => {
   it('treats every gap as a break when the break time is zero', () => {
     const events = [ev('09:00', 60), ev('09:02', 60)];
     expect(summarizeWorkSessions(events, 0)).toEqual({ bridgedSeconds: 0, sessions: 2 });
+  });
+});
+
+describe('stopwatch timers in the reports', () => {
+  const stopwatch = (id: string, hostname: string) =>
+    ({ id, hostname, type: 'general.stopwatch', data: {} } as any);
+  const hosts = [{ host: 'laptop', window: 'w', afk: 'a' }];
+
+  test('the Stopwatch page saves without a host, so its bucket counts for every host', () => {
+    const all = [...buckets, stopwatch('aw-stopwatch', 'unknown')] as any;
+    expect(getWorkReportStopwatches(['laptop', 'phone'], all)).toEqual(['aw-stopwatch']);
+    expect(getWorkReportStopwatches(['laptop'], buckets as any)).toEqual([]);
+  });
+
+  test("a host's own stopwatch bucket is taken before the one without a host", () => {
+    const all = [stopwatch('aw-stopwatch', 'unknown'), stopwatch('mine', 'laptop')];
+    expect(getWorkReportStopwatches(['laptop'], all)).toEqual(['mine']);
+    expect(getWorkReportStopwatches(['laptop', 'phone'], all)).toEqual(['mine', 'aw-stopwatch']);
+  });
+
+  test('without a stopwatch the queries stay as they were', () => {
+    for (const query of [
+      buildWorkReportQuery(hosts, '[]', [['Work']], [], [['Work']]),
+      buildBillingQuery(hosts, '[]', [], [['Work']]),
+    ]) {
+      expect(query).not.toContain('timers');
+    }
+  });
+
+  test('older servers can read it: flood() with one argument, no call inside categorize()', () => {
+    for (const query of [
+      buildWorkReportQuery(hosts, '[]', [['Work']], ['aw-stopwatch'], [['Work']]),
+      buildBillingQuery(hosts, '[]', ['aw-stopwatch'], [['Work']]),
+    ]) {
+      expect(query).toContain('timers_0 = query_bucket("aw-stopwatch");');
+      expect(query).not.toMatch(/flood\([^)]+,[^)]+\)/);
+      expect(query).not.toMatch(/categorize\(\w+\(/);
+    }
   });
 });
