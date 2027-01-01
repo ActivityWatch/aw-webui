@@ -224,12 +224,7 @@ export default {
           this.selectedHosts,
           this.bucketsStore.buckets || []
         );
-        const query = buildBillingQuery(
-          hostsToQuery,
-          categoriesStr,
-          stopwatches,
-          this.categoryStore.all_categories || []
-        );
+        const query = buildBillingQuery(hostsToQuery, categoriesStr, stopwatches);
         const days = selectedDays(this.dateRange, this.settingsStore.startOfDay);
         const tp = this.getTimeperiod(days);
 

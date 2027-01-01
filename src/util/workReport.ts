@@ -102,29 +102,21 @@ export function getSupportedWorkReportHosts(selectedHosts: string[], buckets: IB
 // through v0.13.2 keeps a timer that sits inside another event when both were in the
 // list passed to union_no_overlap, and filtering only after that union also lets an
 // empty stopwatch bucket change which host's time survives.
-function stopwatchPieces(
-  hostCount: number,
-  stopwatches: string[],
-  categoriesStr: string,
-  categoryNames: string[][]
-): string {
-  const named = categoryNames.filter(name => JSON.stringify(name) !== '["Uncategorized"]');
+function stopwatchPieces(hostCount: number, stopwatches: string[], categoriesStr: string): string {
   const timers = stopwatches
     .map(
       (id, i) => `
 timers_${i} = query_bucket(${JSON.stringify(id)});
-timers_${i} = categorize(timers_${i}, ${categoriesStr});
-named_timers_${i} = filter_keyvals(timers_${i}, "$category", ${JSON.stringify(named)});
-other_timers_${i} = filter_keyvals(timers_${i}, "$category", [["Uncategorized"]]);`
+timers_${i} = categorize(timers_${i}, ${categoriesStr});`
     )
     .join('');
   const list = (prefix: string, count: number) =>
     Array.from({ length: count }, (_, i) => `${prefix}${i}`).join(', ');
   return `${timers}
-RETURN = {"windows": [${list('events_', hostCount)}], "named_timers": [${list(
-    'named_timers_',
+RETURN = {"windows": [${list('events_', hostCount)}], "timers": [${list(
+    'timers_',
     stopwatches.length
-  )}], "other_timers": [${list('other_timers_', stopwatches.length)}]};`;
+  )}]};`;
 }
 
 interface ReportEvent {
@@ -295,11 +287,14 @@ function unionFirstWins(groups: ReportEvent[][]): Interval[] {
 // was recorded; otherwise a timer "Focus" would take away the work done under it.
 function mergeStopwatchPieces(
   windows: ReportEvent[][],
-  namedTimers: ReportEvent[][],
-  otherTimers: ReportEvent[][],
+  timers: ReportEvent[][],
   categoriesFilter: string[][] | null
 ): ReportEvent[] {
-  const named = unionFirstWins(namedTimers);
+  // Split here and not in the query: a list of category names there has to match what
+  // categorize() assigns to the letter, or the timer is in neither part and gets lost.
+  const isOther = (event: ReportEvent) => sameCategory(categoryOf(event), ['Uncategorized']);
+  const named = unionFirstWins(timers.map(group => group.filter(event => !isOther(event))));
+  const otherTimers = timers.map(group => group.filter(isOther));
   const hasOther = otherTimers.some(group => group.some(event => event.duration > 0));
   // The full timeline is only needed to stop an unmatched timer from covering
   // recorded time. An empty stopwatch skips it.
@@ -330,8 +325,7 @@ export function finalizeReportResult(
     events?: ReportEvent[];
     duration?: number;
     windows?: ReportEvent[][];
-    named_timers?: ReportEvent[][];
-    other_timers?: ReportEvent[][];
+    timers?: ReportEvent[][];
   } | null,
   categoriesFilter: string[][] | null = null
 ): { events: ReportEvent[]; duration: number } {
@@ -345,12 +339,7 @@ export function finalizeReportResult(
         : events.reduce((sum, event) => sum + event.duration, 0);
     return { events, duration };
   }
-  const events = mergeStopwatchPieces(
-    result.windows,
-    result.named_timers || [],
-    result.other_timers || [],
-    categoriesFilter
-  );
+  const events = mergeStopwatchPieces(result.windows, result.timers || [], categoriesFilter);
   return { events, duration: events.reduce((sum, event) => sum + event.duration, 0) };
 }
 
@@ -371,8 +360,7 @@ export function buildWorkReportQuery(
   hosts: WorkReportHostBuckets[],
   categoriesStr: string,
   categoriesFilter: any[],
-  stopwatches: string[] = [],
-  categoryNames: string[][] = []
+  stopwatches: string[] = []
 ): string {
   let query = '';
   for (let hi = 0; hi < hosts.length; hi++) {
@@ -404,7 +392,7 @@ export function buildWorkReportQuery(
   } else {
     // Merge in the browser. union_no_overlap on the server either drops the second
     // host's selected time or, through v0.13.2, counts a nested timer twice.
-    query += stopwatchPieces(hosts.length, stopwatches, categoriesStr, categoryNames);
+    query += stopwatchPieces(hosts.length, stopwatches, categoriesStr);
   }
   // Strip per-line trailing whitespace so the snapshot test stays stable
   // under the trailing-whitespace pre-commit hook. aw-query is whitespace-
@@ -419,8 +407,7 @@ export function buildWorkReportQuery(
 export function buildBillingQuery(
   hosts: WorkReportHostBuckets[],
   categoriesStr: string,
-  stopwatches: string[] = [],
-  categoryNames: string[][] = []
+  stopwatches: string[] = []
 ): string {
   let query = '';
   for (let hi = 0; hi < hosts.length; hi++) {
@@ -438,7 +425,7 @@ events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
 duration = sum_durations(events);
 RETURN = {"events": events, "duration": duration};`;
   } else {
-    query += stopwatchPieces(hosts.length, stopwatches, categoriesStr, categoryNames);
+    query += stopwatchPieces(hosts.length, stopwatches, categoriesStr);
   }
   return query
     .split('\n')

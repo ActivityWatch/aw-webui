@@ -62,7 +62,6 @@ describeWithServer('reports count stopwatch timers', () => {
     [['Work', 'ACME'], { type: 'regex', regex: 'ACME' }],
     [['Private'], { type: 'regex', regex: 'Dentist' }],
   ] as any;
-  const names = classes.map((c: any) => c[0]);
   const stopwatches = [id('timers'), id('timers_2')];
   const hosts = [1, 2].map(n => ({ host: `${n}`, window: id(`w_${n}`), afk: id(`a_${n}`) }));
   const ask = async (query: string) =>
@@ -99,8 +98,7 @@ describeWithServer('reports count stopwatch timers', () => {
         hosts,
         serializeCategories(classes),
         [['Work'], ['Work', 'ACME']],
-        stopwatches,
-        names
+        stopwatches
       ),
       [['Work'], ['Work', 'ACME']]
     );
@@ -141,13 +139,9 @@ describeWithServer('reports count stopwatch timers', () => {
       async ({ selected, expected }) => {
         // Work 0-30, Private 30-60, Focus 0-90: only 60-90 is a real gap.
         const report = await reportOf(
-          buildWorkReportQuery(
-            filterHosts,
-            serializeCategories(classes),
-            selected,
-            [id('timers_filter')],
-            names
-          ),
+          buildWorkReportQuery(filterHosts, serializeCategories(classes), selected, [
+            id('timers_filter'),
+          ]),
           selected
         );
         expect(minutes(report.events)).toEqual(expected);
@@ -169,7 +163,7 @@ describeWithServer('reports count stopwatch timers', () => {
 
     test('Billing keeps excluded window time and only adds the real gap', async () => {
       const billing = await reportOf(
-        buildBillingQuery(filterHosts, serializeCategories(classes), [id('timers_filter')], names),
+        buildBillingQuery(filterHosts, serializeCategories(classes), [id('timers_filter')]),
         null
       );
       expect(minutes(billing.events)).toEqual({ Work: 30, Private: 30, Uncategorized: 30 });
@@ -188,8 +182,7 @@ describeWithServer('reports count stopwatch timers', () => {
         filterHosts,
         serializeCategories(classes),
         [['Work']],
-        [id('timers_empty')],
-        names
+        [id('timers_empty')]
       ),
       [['Work']]
     );
@@ -197,16 +190,25 @@ describeWithServer('reports count stopwatch timers', () => {
     expect(report.duration).toBe(60 * 60);
 
     const billing = await reportOf(
-      buildBillingQuery(filterHosts, serializeCategories(classes), [id('timers_empty')], names),
+      buildBillingQuery(filterHosts, serializeCategories(classes), [id('timers_empty')]),
       null
     );
     expect(minutes(billing.events)).toEqual({ Work: 30, Private: 30 });
     expect(billing.duration).toBe(60 * 60);
   });
 
+  test('Billing: a timer counts when its category has a backslash in the name', async () => {
+    const rules = [[['Clients\\ACME'], { type: 'regex', regex: 'ACME' }]] as any;
+    const billing = await reportOf(
+      buildBillingQuery(hosts, serializeCategories(rules), [id('timers_2')]),
+      null
+    );
+    expect(billing.duration).toBe((60 + 30 + 20) * 60);
+  });
+
   test('Billing: every timer shows up once, under its category', async () => {
     const billing = await reportOf(
-      buildBillingQuery(hosts, serializeCategories(classes), stopwatches, names),
+      buildBillingQuery(hosts, serializeCategories(classes), stopwatches),
       null
     );
     expect(minutes(billing.events)).toEqual({

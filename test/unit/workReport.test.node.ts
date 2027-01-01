@@ -225,8 +225,8 @@ describe('stopwatch timers in the reports', () => {
 
   test('without a stopwatch the queries stay as they were', () => {
     for (const query of [
-      buildWorkReportQuery(hosts, '[]', [['Work']], [], [['Work']]),
-      buildBillingQuery(hosts, '[]', [], [['Work']]),
+      buildWorkReportQuery(hosts, '[]', [['Work']], []),
+      buildBillingQuery(hosts, '[]', []),
     ]) {
       expect(query).not.toContain('timers');
     }
@@ -234,8 +234,8 @@ describe('stopwatch timers in the reports', () => {
 
   test('older servers can read it: flood() with one argument, no call inside categorize()', () => {
     for (const query of [
-      buildWorkReportQuery(hosts, '[]', [['Work']], ['aw-stopwatch'], [['Work']]),
-      buildBillingQuery(hosts, '[]', ['aw-stopwatch'], [['Work']]),
+      buildWorkReportQuery(hosts, '[]', [['Work']], ['aw-stopwatch']),
+      buildBillingQuery(hosts, '[]', ['aw-stopwatch']),
     ]) {
       expect(query).toContain('timers_0 = query_bucket("aw-stopwatch");');
       expect(query).toContain('"windows": [events_0]');
@@ -276,10 +276,7 @@ describe('stopwatch time is merged in the browser', () => {
   test('an empty stopwatch bucket does not drop the second host', () => {
     // Work 0-30 / Private 30-60 on the first host, and the reverse on the second.
     // Selecting Work counted 60 minutes before any stopwatch bucket existed.
-    const result = finalizeReportResult(
-      { windows: hosts, named_timers: [[]], other_timers: [[]] },
-      [work]
-    );
+    const result = finalizeReportResult({ windows: hosts, timers: [[]] }, [work]);
     expect(sums(result.events)).toEqual({ Work: 60 });
     expect(result.duration).toBe(60 * 60);
   });
@@ -288,27 +285,15 @@ describe('stopwatch time is merged in the browser', () => {
     const unmatched = [at(0, 90, uncat)];
     expect(
       sums(
-        finalizeReportResult(
-          { windows: hosts.slice(0, 1), named_timers: [[]], other_timers: [unmatched] },
-          [work, uncat]
-        ).events
+        finalizeReportResult({ windows: hosts.slice(0, 1), timers: [unmatched] }, [work, uncat])
+          .events
       )
     ).toEqual({ Work: 30, Uncategorized: 30 });
     expect(
-      sums(
-        finalizeReportResult({ windows: hosts, named_timers: [[]], other_timers: [unmatched] }, [
-          work,
-          uncat,
-        ]).events
-      )
+      sums(finalizeReportResult({ windows: hosts, timers: [unmatched] }, [work, uncat]).events)
     ).toEqual({ Work: 60, Uncategorized: 30 });
     expect(
-      sums(
-        finalizeReportResult(
-          { windows: hosts, named_timers: [[]], other_timers: [unmatched] },
-          null
-        ).events
-      )
+      sums(finalizeReportResult({ windows: hosts, timers: [unmatched] }, null).events)
     ).toEqual({ Work: 30, Private: 30, Uncategorized: 30 });
   });
 
@@ -316,8 +301,7 @@ describe('stopwatch time is merged in the browser', () => {
     const result = finalizeReportResult(
       {
         windows: [[]],
-        named_timers: [[at(0, 60, ['Work', 'ACME']), at(20, 10, ['Work', 'Call'])]],
-        other_timers: [[]],
+        timers: [[at(0, 60, ['Work', 'ACME']), at(20, 10, ['Work', 'Call'])]],
       },
       null
     );
@@ -329,8 +313,7 @@ describe('stopwatch time is merged in the browser', () => {
     const result = finalizeReportResult(
       {
         windows: [[]],
-        named_timers: [[at(300, 60, ['Work', 'ACME'])]],
-        other_timers: [[at(320, 10, uncat), at(340, 10, uncat)]],
+        timers: [[at(300, 60, ['Work', 'ACME']), at(320, 10, uncat), at(340, 10, uncat)]],
       },
       null
     );
@@ -342,8 +325,7 @@ describe('stopwatch time is merged in the browser', () => {
     const result = finalizeReportResult(
       {
         windows: [[at(0, 60, work)]],
-        named_timers: [[]],
-        other_timers: [[at(50, 20, uncat), at(55, 25, uncat)]],
+        timers: [[at(50, 20, uncat), at(55, 25, uncat)]],
       },
       [work, uncat]
     );
@@ -357,8 +339,7 @@ describe('stopwatch time is merged in the browser', () => {
     const result = finalizeReportResult(
       {
         windows: [events],
-        named_timers: [[]],
-        other_timers: [[at(30000, 10, uncat)]],
+        timers: [[at(30000, 10, uncat)]],
       },
       [work, uncat]
     );

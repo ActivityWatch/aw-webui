@@ -300,8 +300,7 @@ export default {
           hostsToQuery,
           categoriesStr,
           categoriesFilter,
-          stopwatches,
-          allCategories
+          stopwatches
         );
         const parameters: CalculationParameters = {
           categories: [...this.selectedCategories],
