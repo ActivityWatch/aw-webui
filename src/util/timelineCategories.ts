@@ -6,7 +6,7 @@ import {
   querystr_to_array,
   BaseQueryParams,
 } from '~/queries';
-import { toBucketIds } from './bucketIds';
+import { browserBucketIds, toBucketIds } from './bucketIds';
 import { IEvent } from './interfaces';
 import { supportsMergeSubwatcherFields } from './serverCapabilities';
 
@@ -31,11 +31,6 @@ export function categoryTimelineQuery(
     b => b.type === 'currentwindow' || (b.type === 'app' && b.id.startsWith('aw-import-screentime'))
   );
   if (!sources.length) return null;
-  const desktops = _.uniq(
-    sources
-      .filter(b => b.type === 'currentwindow' && !b.id.startsWith('aw-watcher-android'))
-      .map(b => b.hostname)
-  );
   const queries = sources.map((bucket, i) => {
     const common = { ...params, filter_categories: [], return_variable_suffix: `timeline_${i}` };
     if (
@@ -53,22 +48,14 @@ export function categoryTimelineQuery(
       all.filter(b => b.type === 'afkstatus' && b.hostname === bucket.hostname).map(b => b.id)
     );
     // Fetched only where the server can use them, as in bucketsStore.desktopCategoryBucketIds.
-    const browsers = supportsMergeSubwatcherFields()
-      ? all.filter(b => b.type === 'web.tab.current')
-      : [];
-    const own = browsers.filter(b => b.hostname === bucket.hostname);
+    const browsers = supportsMergeSubwatcherFields() ? browserBucketIds(bucket.hostname, all) : [];
     return canonicalEvents({
       ...common,
       bid_window: escape_doublequote(bucket.id),
       bid_afk: escapeBucketIds(afk || ''),
       filter_afk: !!afk,
-      // Rules can match the address of the page. Old extensions didn't know the
-      // hostname. As in Activity, their buckets are only used for a single device:
-      // with several, nobody knows whose pages they hold.
-      bid_browsers: (own.length || desktops.length > 1
-        ? own
-        : browsers.filter(b => b.hostname === 'unknown')
-      ).map(b => escape_doublequote(b.id)),
+      // Rules can match the address of the page.
+      bid_browsers: browsers.map(escape_doublequote),
     });
   });
   queries.push('events = [];');

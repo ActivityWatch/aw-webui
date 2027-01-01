@@ -195,8 +195,27 @@ test('desktopCategoryBucketIds adds the browser buckets of the host', () => {
     bid_afk: 'aw-watcher-afk_laptop',
     bid_browsers: ['aw-watcher-web-firefox_laptop'],
   });
-  // Extensions from before the hostname was recorded
-  expect(store.desktopCategoryBucketIds('desktop').bid_browsers).toEqual(['aw-watcher-web-chrome']);
+});
+
+test('desktopCategoryBucketIds uses a browser bucket without a hostname only for a single desktop', () => {
+  setActivePinia(createPinia());
+  setSupportsMergeSubwatcherFields(true);
+  const store = useBucketsStore();
+  const single = [
+    bucket({ id: 'aw-watcher-window_laptop', hostname: 'laptop' }),
+    bucket({ id: 'aw-watcher-android-synced-from-phone', hostname: 'phone' }),
+    bucket({ id: 'aw-watcher-web-chrome', hostname: 'unknown', type: 'web.tab.current' }),
+  ];
+  store.update_buckets(single);
+  expect(store.desktopCategoryBucketIds('laptop').bid_browsers).toEqual(['aw-watcher-web-chrome']);
+
+  // With a second desktop, nobody knows whose pages they are
+  store.update_buckets([
+    ...single,
+    bucket({ id: 'aw-watcher-window_desktop', hostname: 'desktop' }),
+  ]);
+  expect(store.desktopCategoryBucketIds('laptop').bid_browsers).toEqual([]);
+  expect(store.desktopCategoryBucketIds('desktop').bid_browsers).toEqual([]);
 });
 
 test('desktopCategoryBucketIds escapes a quote in the name of a browser profile', () => {

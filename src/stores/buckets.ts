@@ -4,7 +4,7 @@ import { IBucket } from '~/util/interfaces';
 import { defineStore } from 'pinia';
 import { getClient } from '~/util/awclient';
 import { useServerStore } from '~/stores/server';
-import { BucketIds, toBucketIds } from '~/util/bucketIds';
+import { browserBucketIds, BucketIds, toBucketIds } from '~/util/bucketIds';
 import { deviceHostnames } from '~/util/hostnames';
 import { supportsMergeSubwatcherFields } from '~/util/serverCapabilities';
 import { escape_doublequote, escapeBucketIds } from '~/queries';
@@ -146,7 +146,9 @@ export const useBucketsStore = defineStore('buckets', {
     } {
       return host => {
         const { bid_window, bid_afk } = this.desktopBucketIds(host);
-        const browsers: string[] = supportsMergeSubwatcherFields() ? this.bucketsBrowser(host) : [];
+        const browsers: string[] = supportsMergeSubwatcherFields()
+          ? browserBucketIds(host, this.buckets)
+          : [];
         return {
           bid_window: escapeBucketIds(bid_window),
           bid_afk: escapeBucketIds(bid_afk),

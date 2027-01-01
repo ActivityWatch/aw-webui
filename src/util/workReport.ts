@@ -1,5 +1,5 @@
 import { browserUrlsQuery, floodedExactBuckets } from '~/queries';
-import { BucketIds, toBucketIds } from '~/util/bucketIds';
+import { browserBucketIds, BucketIds, toBucketIds } from '~/util/bucketIds';
 import { IBucket } from '~/util/interfaces';
 
 export interface WorkReportHostOption {
@@ -62,8 +62,6 @@ export function getWorkReportHostBuckets(
   buckets: IBucket[]
 ): WorkReportHostBuckets[] {
   const byHost = getHostBuckets(buckets);
-  const browserIds = (host: string) =>
-    buckets.filter(b => b.type === 'web.tab.current' && bucketHost(b) === host).map(b => b.id);
   const result: WorkReportHostBuckets[] = [];
   for (const host of selectedHosts) {
     const entry = byHost.get(host);
@@ -72,14 +70,9 @@ export function getWorkReportHostBuckets(
         host,
         window: toBucketIds(entry.window),
         afk: toBucketIds(entry.afk),
-        browsers: browserIds(host),
+        browsers: browserBucketIds(host, buckets),
       });
     }
-  }
-  // Old extensions didn't know the hostname. As in Activity, their buckets are only
-  // used for a single device: with several, nobody knows whose pages they hold.
-  if (result.length === 1 && result[0].browsers.length === 0) {
-    result[0].browsers = browserIds('unknown');
   }
   return result;
 }

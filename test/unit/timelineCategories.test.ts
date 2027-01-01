@@ -131,14 +131,19 @@ test('a browser bucket without a hostname belongs to the only desktop', () => {
   const laptop = bucket('window_laptop', 'currentwindow', 'laptop');
   const desktop = bucket('window_desktop', 'currentwindow', 'desktop');
   const web = bucket('aw-watcher-web-chrome', 'web.tab.current', 'unknown');
-  const query = visible =>
-    categoryTimelineQuery(visible, [phone, laptop, desktop, web], {
+  const query = (visible, all) =>
+    categoryTimelineQuery(visible, all, {
       categories: [],
       filter_categories: [],
     } as any).join('\n');
-  const [alone, both] = [query([laptop, phone]), query([laptop, desktop])];
+  const single = query([laptop, phone], [phone, laptop, web]);
+  const everything = [phone, laptop, desktop, web];
+  const filtered = query([laptop], everything);
+  const both = query([laptop, desktop], everything);
   setSupportsMergeSubwatcherFields(false);
-  expect(alone).toContain('query_bucket("aw-watcher-web-chrome")');
+  expect(single).toContain('query_bucket("aw-watcher-web-chrome")');
+  // Showing one of two desktops doesn't tell whose pages they are
+  expect(filtered).not.toContain('aw-watcher-web-chrome');
   expect(both).not.toContain('aw-watcher-web-chrome');
 });
 

@@ -186,22 +186,19 @@ describe('addresses of web pages in the work report', () => {
     expect(merge).toBeLessThan(query.indexOf('categorize('));
   });
 
-  test('come from the bucket without a hostname when the host has none of its own', () => {
-    expect(hosts(browser('aw-watcher-web-chrome', 'unknown'))[0].browsers).toEqual([
-      'aw-watcher-web-chrome',
-    ]);
-  });
-
-  test('do not come from a bucket without a hostname when several devices are selected', () => {
-    const desktop = [
-      { id: 'aw-watcher-window_desktop', hostname: 'desktop', type: 'currentwindow' },
-      { id: 'aw-watcher-afk_desktop', hostname: 'desktop', type: 'afkstatus' },
+  test('come from a bucket without a hostname only if there is a single desktop', () => {
+    const device = (host: string) => [
+      { id: `aw-watcher-window_${host}`, hostname: host, type: 'currentwindow' },
+      { id: `aw-watcher-afk_${host}`, hostname: host, type: 'afkstatus' },
     ];
-    const all = [...buckets, ...desktop, browser('aw-watcher-web-chrome', 'unknown')] as any;
-    const browsers = (...selected: string[]) =>
+    const old = browser('aw-watcher-web-chrome', 'unknown');
+    const browsers = (selected: string[], all: any[]) =>
       getWorkReportHostBuckets(selected, all).map(h => h.browsers);
-    expect(browsers('laptop', 'desktop')).toEqual([[], []]);
-    expect(browsers('desktop')).toEqual([['aw-watcher-web-chrome']]);
+    expect(browsers(['laptop'], [...device('laptop'), old])).toEqual([['aw-watcher-web-chrome']]);
+    // With two, selecting one of them doesn't tell whose pages they are
+    const two = [...device('laptop'), ...device('desktop'), old];
+    expect(browsers(['laptop', 'desktop'], two)).toEqual([[], []]);
+    expect(browsers(['desktop'], two)).toEqual([[]]);
   });
 
   test('leave the query alone on a server that cannot merge them', () => {
