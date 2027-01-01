@@ -423,7 +423,9 @@ describeWithServer('browser regex matching through the server', () => {
           windowBucket,
           'currentwindow',
           [
-            event(0, 30, { app: 'Mystery', title: 'x' }),
+            event(0, 10, { app: 'Mystery', title: 'x' }),
+            event(10, 20, { app: 'Mystery', title: 'y' }),
+            event(20, 30, { app: 'Mystery', title: 'z' }),
             event(30, 30, { app: 'Google-chrome', title: 'x' }),
           ],
         ],
@@ -436,11 +438,10 @@ describeWithServer('browser regex matching through the server', () => {
           chromeBucket,
           'web.tab.current',
           [
-            event(0, 10, site('focused', true)),
-            event(10, 10, site('unfocused', false)),
-            event(20, 10, site('unknown-app')),
-            event(30, 10, site('unfocused-window', false)),
-            event(40, 10, site('legacy')),
+            event(0, 25, site('focused', true)),
+            event(25, 5, site('unfocused', false)),
+            event(30, 5, site('unfocused-window', false)),
+            event(45, 5, site('legacy')),
             event(50, 10, site('away', true)),
           ],
         ],
@@ -454,8 +455,8 @@ describeWithServer('browser regex matching through the server', () => {
           'web.tab.current',
           [
             event(0, 10, site('other', true)),
-            event(20, 5, site('other', true)),
             event(35, 5, site('other', true)),
+            event(40, 10, site('noise', false)),
           ],
         ],
       ] as const) {
@@ -483,10 +484,10 @@ describeWithServer('browser regex matching through the server', () => {
       expect(result[0].browser.duration).toBe(45);
       const seconds = result[0].browser.urls.map(e => [e.data.url, e.duration]);
       expect(Object.fromEntries(seconds)).toEqual({
-        'https://focused.example/': 10,
-        'https://profile.example/': 15,
-        'https://other.example/': 10,
+        'https://focused.example/': 25,
+        'https://other.example/': 5,
         'https://unfocused-window.example/': 5,
+        'https://profile.example/': 5,
         'https://legacy.example/': 5,
       });
     } finally {

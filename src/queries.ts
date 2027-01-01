@@ -837,7 +837,8 @@ export function isBrowserAppname(app: string): boolean {
 function readBrowserBucket(variable: string, bucketId: string): string {
   return `
     ${variable} = flood(query_bucket("${bucketId}"));
-    focused_events = union_no_overlap(focused_events, filter_keyvals(${variable}, "focused", [true]));`;
+    focused_events = union_no_overlap(focused_events, filter_keyvals(${variable}, "focused", [true]));
+    ${variable} = exclude_keyvals(${variable}, "focused", [true]);`;
 }
 
 // Returns a list of active browser events from all browser buckets. Events with `focused: true`
@@ -1285,8 +1286,7 @@ export function activeDurationQuery(
       } else {
         const bid_afk = source.bid_afk ? escapeBucketIds(source.bid_afk) : '';
         const bid_browsers = (source.bid_browsers || []).map(escape_doublequote);
-        const includeAudible =
-          Boolean(options.include_audible) && browsersWithBuckets(bid_browsers).length > 0;
+        const includeAudible = Boolean(options.include_audible) && bid_browsers.length > 0;
         const needsWindowEvents = Boolean((bid_afk && alwaysActivePattern) || includeAudible);
 
         if (needsWindowEvents) {

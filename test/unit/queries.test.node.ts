@@ -920,6 +920,21 @@ describe('user patterns stay inside their string literals', () => {
     expect(activeDurationQuery([source], options).join(';')).toContain(expected);
   });
 
+  test('activeDurationQuery includes audible browser time for unknown browser buckets', () => {
+    const q = activeDurationQuery(
+      [
+        {
+          bid_window: 'aw-watcher-window_testhost',
+          bid_afk: 'aw-watcher-afk_testhost',
+          bid_browsers: ['aw-watcher-web-unknown_testhost'],
+        },
+      ],
+      { include_audible: true }
+    ).join(';');
+    expect(q).toContain('audible_events = filter_keyvals(browser_events, "audible", [true]);');
+    expect(q).toContain('not_afk = period_union(not_afk, audible_events);');
+  });
+
   test('a quote in the always-active pattern is escaped', () => {
     const q = canonicalEvents({ ...desktop, always_active_pattern: 'Meeting "Daily"' });
     expect(q).toContain(String.raw`filter_keyvals_regex(events, "title", "Meeting \"Daily\"")`);
