@@ -44,6 +44,12 @@ describe('findCommonPhrases', () => {
     for (const { data } of [figmaTab, ...others]) expect(result.has(data.app)).toBe(false);
   });
 
+  test('suggests apps whose name only resembles a browser (#1521)', () => {
+    const apps = ['Krita Nightly', 'Operations Center', 'Chrome Remote Desktop'];
+    const events = apps.map(app => ({ ...makeEvent('untitled', 10), data: { app, title: 'x' } }));
+    expect([...findCommonPhrases(events, []).keys()]).toEqual(expect.arrayContaining(apps));
+  });
+
   test('does not suggest an ignored app', () => {
     const event = { ...makeEvent('notes', 100), data: { app: 'Obsidian', title: 'notes' } };
     expect([...findCommonPhrases([event], ['Obsidian']).keys()]).toEqual(['notes']);
