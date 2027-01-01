@@ -169,66 +169,124 @@ function keepCategories(events: ReportEvent[], categories: string[][]): ReportEv
   return events.filter(event => categories.some(name => sameCategory(categoryOf(event), name)));
 }
 
-// The event that starts later keeps the overlap. An earlier event keeps the time
-// after that overlap, which flood() on current servers drops.
-function flattenLaterWins(events: ReportEvent[]): ReportEvent[] {
-  const sorted = [...events].sort(
-    (a, b) => eventStart(a) - eventStart(b) || eventEnd(a) - eventEnd(b)
-  );
-  const out: ReportEvent[] = [];
-  for (const event of sorted) {
-    const start = eventStart(event);
-    const end = eventEnd(event);
-    const next: ReportEvent[] = [];
-    for (const prev of out) {
-      const prevStart = eventStart(prev);
-      const prevEnd = eventEnd(prev);
-      if (prevEnd <= start || prevStart >= end) {
-        next.push(prev);
-        continue;
-      }
-      const head = prevStart < start ? piece(prev, prevStart, start) : null;
-      const tail = prevEnd > end ? piece(prev, end, prevEnd) : null;
-      if (head) next.push(head);
-      if (tail) next.push(tail);
-    }
-    const kept = piece(event, start, end);
-    if (kept) next.push(kept);
-    out.splice(0, out.length, ...next);
-  }
-  return out.sort((a, b) => eventStart(a) - eventStart(b));
+// One parsed span. `clipped` is false when `event` already covers start..end, so
+// the result can reuse that object instead of building a new timestamp.
+interface Interval {
+  start: number;
+  end: number;
+  event: ReportEvent;
+  clipped: boolean;
 }
 
-function subtract(events: ReportEvent[], blockers: ReportEvent[]): ReportEvent[] {
-  let pieces = flattenLaterWins(events);
-  for (const blocker of flattenLaterWins(blockers)) {
-    const start = eventStart(blocker);
-    const end = eventEnd(blocker);
-    const next: ReportEvent[] = [];
-    for (const event of pieces) {
-      const eventStartMs = eventStart(event);
-      const eventEndMs = eventEnd(event);
-      if (eventEndMs <= start || eventStartMs >= end) {
-        next.push(event);
-        continue;
-      }
-      const head = eventStartMs < start ? piece(event, eventStartMs, start) : null;
-      const tail = eventEndMs > end ? piece(event, end, eventEndMs) : null;
-      if (head) next.push(head);
-      if (tail) next.push(tail);
-    }
-    pieces = next;
+// The event that starts later keeps the overlap. An earlier event keeps the time
+// after that overlap, which flood() on current servers drops. Output stays sorted
+// and non-overlapping, so each event looks up its place instead of rescanning
+// every span already kept: a month of disjoint windows must not freeze the page.
+function normalize(events: ReportEvent[]): Interval[] {
+  const parsed: Interval[] = [];
+  for (const event of events) {
+    const start = eventStart(event);
+    const end = eventEnd(event);
+    if (end > start) parsed.push({ start, end, event, clipped: false });
   }
-  return pieces;
+  parsed.sort((a, b) => a.start - b.start || a.end - b.end);
+  const out: Interval[] = [];
+  for (const event of parsed) placeLaterWins(out, event);
+  return out;
+}
+
+function placeLaterWins(out: Interval[], event: Interval): void {
+  let lo = 0;
+  let hi = out.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (out[mid].end <= event.start) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo === out.length) {
+    out.push(event);
+    return;
+  }
+  let i = lo;
+  let head: Interval | null = null;
+  let tail: Interval | null = null;
+  while (i < out.length && out[i].start < event.end) {
+    const prev = out[i];
+    if (prev.start < event.start) {
+      head = { start: prev.start, end: event.start, event: prev.event, clipped: true };
+    }
+    if (prev.end > event.end) {
+      tail = { start: event.end, end: prev.end, event: prev.event, clipped: true };
+    }
+    i++;
+  }
+  const replacement: Interval[] = [];
+  if (head) replacement.push(head);
+  replacement.push(event);
+  if (tail) replacement.push(tail);
+  out.splice(lo, i - lo, ...replacement);
+}
+
+function subtractIntervals(events: Interval[], blockers: Interval[]): Interval[] {
+  const out: Interval[] = [];
+  let j = 0;
+  for (const event of events) {
+    while (j < blockers.length && blockers[j].end <= event.start) j++;
+    let cursor = event.start;
+    let k = j;
+    while (k < blockers.length && blockers[k].start < event.end) {
+      const blocker = blockers[k];
+      if (blocker.start > cursor) {
+        out.push({
+          start: cursor,
+          end: Math.min(blocker.start, event.end),
+          event: event.event,
+          clipped: true,
+        });
+      }
+      cursor = Math.max(cursor, blocker.end);
+      k++;
+    }
+    if (cursor < event.end) {
+      out.push({
+        start: cursor,
+        end: event.end,
+        event: event.event,
+        // A span produced by an earlier split does not match event's own duration.
+        clipped: event.clipped || cursor !== event.start,
+      });
+    }
+  }
+  return out;
+}
+
+function mergeSorted(left: Interval[], right: Interval[]): Interval[] {
+  const out: Interval[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < left.length && j < right.length) {
+    if (left[i].start <= right[j].start) out.push(left[i++]);
+    else out.push(right[j++]);
+  }
+  while (i < left.length) out.push(left[i++]);
+  while (j < right.length) out.push(right[j++]);
+  return out;
+}
+
+function toEvent(interval: Interval): ReportEvent {
+  if (!interval.clipped) return interval.event;
+  return piece(interval.event, interval.start, interval.end) as ReportEvent;
 }
 
 // Earlier groups win. Within one group the later event wins, and its predecessor
 // keeps the tail after it.
-function unionFirstWins(groups: ReportEvent[][]): ReportEvent[] {
-  return groups.reduce((kept, group) => {
-    const primary = flattenLaterWins(kept);
-    return [...primary, ...subtract(group, primary)].sort((a, b) => eventStart(a) - eventStart(b));
-  }, [] as ReportEvent[]);
+function unionFirstWins(groups: ReportEvent[][]): Interval[] {
+  let kept: Interval[] = [];
+  for (const group of groups) {
+    const incoming = normalize(group);
+    kept = mergeSorted(kept, subtractIntervals(incoming, kept));
+  }
+  return kept;
 }
 
 function mergeStopwatchPieces(
@@ -238,17 +296,26 @@ function mergeStopwatchPieces(
   categoriesFilter: string[][] | null
 ): ReportEvent[] {
   const named = unionFirstWins(namedTimers);
-  const fullWindows = unionFirstWins(windows);
+  const hasOther = otherTimers.some(group => group.some(event => event.duration > 0));
+  // The full timeline is only needed to stop an unmatched timer from covering
+  // recorded time. An empty stopwatch skips it.
+  const fullWindows = hasOther ? unionFirstWins(windows) : [];
   // Selected categories keep the old per-host filter, then the host union. Billing
   // keeps every category, so the first host still wins overlapping time.
   const selected =
     categoriesFilter === null
-      ? fullWindows
+      ? hasOther
+        ? fullWindows
+        : unionFirstWins(windows)
       : unionFirstWins(windows.map(events => keepCategories(events, categoriesFilter)));
-  const counted = [...flattenLaterWins(named), ...subtract(selected, named)];
-  const covered = [...flattenLaterWins(named), ...subtract(fullWindows, named)];
-  const gaps = subtract(unionFirstWins(otherTimers), covered);
-  const merged = [...counted, ...gaps].sort((a, b) => eventStart(a) - eventStart(b));
+  const counted = mergeSorted(named, subtractIntervals(selected, named));
+  const gaps = hasOther
+    ? subtractIntervals(
+        unionFirstWins(otherTimers),
+        mergeSorted(named, subtractIntervals(fullWindows, named))
+      )
+    : [];
+  const merged = mergeSorted(counted, gaps).map(toEvent);
   return categoriesFilter === null ? merged : keepCategories(merged, categoriesFilter);
 }
 
