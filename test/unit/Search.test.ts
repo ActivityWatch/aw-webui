@@ -309,7 +309,7 @@ describe('Search query failure isolation and request ownership', () => {
 
     await Search.methods.search.call(vm);
 
-    expect(vm.browserEvents).toEqual([browserEvent]);
+    expect(vm.browserEvents).toEqual([browserEvent, browserEvent]);
     expect(vm.events).toEqual([]);
     expect(vm.error).toContain('Window bucket not found');
     expect(vm.status).toBeNull();
@@ -336,6 +336,21 @@ describe('Search query failure isolation and request ownership', () => {
 
     expect(vm.browserEvents).toHaveLength(1);
     expect(vm.browserEvents[0]._bucket_id).toBe('current-device');
+  });
+
+  test('keeps every browser result that cannot be matched to a bucket event', async () => {
+    const unmatched = [
+      { ...browserEvent, id: 1, data: { ...browserEvent.data, title: 'First' } },
+      { ...browserEvent, id: 2, data: { ...browserEvent.data, title: 'Second' } },
+      { ...browserEvent, id: 3, data: { ...browserEvent.data, title: 'Third' } },
+    ];
+    mockBuckets.bucketsBrowser.mockReturnValue(['browser']);
+    const vm = searchVm(jest.fn().mockResolvedValueOnce([[]]).mockResolvedValueOnce([unmatched]));
+    vm.$aw.getEvents = jest.fn().mockResolvedValue([]);
+
+    await Search.methods.search.call(vm);
+
+    expect(vm.browserEvents).toEqual(unmatched);
   });
 
   test('keeps window matches and strips the synthetic category when the browser query fails', async () => {
@@ -502,6 +517,42 @@ describe('Search query failure isolation and request ownership', () => {
     expect(vm.browserEvents).toHaveLength(0);
     expect(vm.search).toHaveBeenCalledWith(true);
     expect(vm.deleteRemaining).toBe(0);
+  });
+
+  test('prevents window and browser bulk deletions from running together', async () => {
+    const windowItem = { ...windowEvent, id: 1, _bucket_id: 'window' };
+    const browserItem = { ...browserEvent, id: 2, _bucket_id: 'browser' };
+    let resolveDelete;
+    const vm = searchVm(jest.fn());
+    vm.events = [windowItem];
+    vm.browserEvents = [browserItem];
+    vm.search = jest.fn().mockResolvedValue(undefined);
+    vm.$aw.controller = { signal: undefined };
+    vm.$aw.req = {
+      delete: jest.fn(
+        () =>
+          new Promise(resolve => {
+            resolveDelete = resolve;
+          })
+      ),
+    };
+    const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    try {
+      const firstDeletion = Search.methods.deleteSelectedEvents.call(vm, [windowItem], 'window');
+      await Search.methods.deleteSelectedEvents.call(vm, [browserItem], 'browser');
+
+      expect(vm.deletingEventsFor).toBe('window');
+      expect(vm.deleteRemaining).toBe(1);
+      expect(vm.$aw.req.delete).toHaveBeenCalledTimes(1);
+      expect(confirmDialog).toHaveBeenCalledTimes(1);
+
+      resolveDelete({ data: { success: 1 } });
+      await firstDeletion;
+      expect(vm.deletingEventsFor).toBeNull();
+    } finally {
+      confirmDialog.mockRestore();
+    }
   });
 
   test('continues later delete batches after a failure', async () => {

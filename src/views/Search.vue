@@ -35,7 +35,7 @@ div
       aw-selectable-eventview(
         :events="events",
         deletable,
-        :deleting="deletingEventsFor === 'window'",
+        :deleting="!!deletingEventsFor",
         :delete-remaining="deletingEventsFor === 'window' ? deleteRemaining : 0",
         @delete="deleteEvent($event, 'window')",
         @delete-selected="deleteSelectedEvents($event, 'window')"
@@ -46,7 +46,7 @@ div
       aw-selectable-eventview(
         :events="browserEvents",
         deletable,
-        :deleting="deletingEventsFor === 'browser'",
+        :deleting="!!deletingEventsFor",
         :delete-remaining="deletingEventsFor === 'browser' ? deleteRemaining : 0",
         @delete="deleteEvent($event, 'browser')",
         @delete-selected="deleteSelectedEvents($event, 'browser')"
@@ -233,10 +233,10 @@ export default {
           };
         });
         // Keep unmatched results separate; matched IDs are only unique within a bucket.
+        const mappedEvents = browserEventsWithBuckets.filter(e => e._bucket_id && e.id != null);
+        const unmatchedEvents = browserEventsWithBuckets.filter(e => !e._bucket_id || e.id == null);
         this.browserEvents = _.orderBy(
-          _.uniqBy(browserEventsWithBuckets, (e: any, index: number) =>
-            e._bucket_id && e.id != null ? `${e._bucket_id}:${e.id}` : `unmapped:${index}`
-          ),
+          [..._.uniqBy(mappedEvents, (e: any) => `${e._bucket_id}:${e.id}`), ...unmatchedEvents],
           ['timestamp'],
           ['desc']
         );
@@ -274,6 +274,7 @@ export default {
       }
     },
     async deleteSelectedEvents(events, type) {
+      if (this.deletingEventsFor) return;
       const message = this.$t('ui.eventView.confirmDeleteSelected', { count: events.length });
       if (!window.confirm(message)) return;
       this.deletingEventsFor = type;
