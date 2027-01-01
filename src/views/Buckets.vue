@@ -56,7 +56,7 @@ div
     //- takes only the width it needs, and per-bucket actions live in the kebab.
     ul.list-unstyled.mb-0.bucket-list
       li.bucket-row(v-for="bucket in sortedBuckets(device)", :key="bucket.id")
-        router-link.bucket-link(:to="'/buckets/' + bucket.id", :title="$t('buckets.openBucket') + ': ' + bucket.id")
+        router-link.bucket-link(:to="'/buckets/' + encodeURIComponent(bucket.id)", :title="$t('buckets.openBucket') + ': ' + bucket.id")
           small.text-monospace.bucket-id {{ bucket.id }}
           time.small.bucket-updated(v-if="bucketHasEvents(bucket)",
                                    :class="{'text-success': isRecent(bucket.last_updated)}",
@@ -534,7 +534,7 @@ export default {
 
     async export_bucket_json(bucketId: string) {
       await this.export_json(
-        `/0/buckets/${bucketId}/export${this.export_query}`,
+        `/0/buckets/${encodeURIComponent(bucketId)}/export${this.export_query}`,
         `aw-bucket-export-${bucketId}${this.export_suffix}.json`
       );
     },

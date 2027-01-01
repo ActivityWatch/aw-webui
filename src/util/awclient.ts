@@ -208,6 +208,34 @@ export function installUnauthorizedHandler(
   });
 }
 
+// The methods of AWClient that put a bucket ID into an address. The others, such as
+// insertEvent and heartbeat, call one of these.
+const BUCKET_ADDRESS_METHODS = [
+  'ensureBucket',
+  'createBucket',
+  'deleteBucket',
+  'getBucketInfo',
+  'getEvent',
+  'getEvents',
+  'countEvents',
+  'insertEvents',
+  'replaceEvents',
+  'deleteEvent',
+  'send_heartbeat',
+];
+
+// A bucket's ID ends in the computer's name, and a "#" or "?" in it would cut the address
+// short: "..._Mac#2" then reads, or deletes, the bucket "..._Mac". aw-client escapes IDs
+// itself since ActivityWatch/aw-client-js#65, which is in no release yet (0.4.1 is the
+// latest). Remove this with the update to one that has it, or IDs are escaped twice.
+function escapeBucketIds(client: AWClient): void {
+  const methods = client as unknown as Record<string, (id: string, ...args: unknown[]) => unknown>;
+  for (const name of BUCKET_ADDRESS_METHODS) {
+    const method = methods[name];
+    methods[name] = (id, ...args) => method.call(client, encodeURIComponent(id), ...args);
+  }
+}
+
 export function createClient(force?: boolean): AWClient {
   let baseURL = typeof window === 'undefined' ? '' : getBasePath(window.location);
 
@@ -225,6 +253,7 @@ export function createClient(force?: boolean): AWClient {
       testing: !production,
       baseURL,
     });
+    escapeBucketIds(_client);
     applyApiToken(_client, loadApiTokenFromBrowser());
     installUnauthorizedHandler(_client);
   } else {

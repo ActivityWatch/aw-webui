@@ -1,5 +1,6 @@
 import { createLocalVue, shallowMount } from '@vue/test-utils';
 import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
+import VueRouter from 'vue-router';
 import Buckets from '~/views/Buckets.vue';
 import asyncErrorCapturedMixin from '~/mixins/asyncErrorCaptured';
 import { exportRangeQuery } from '~/util/export';
@@ -200,4 +201,30 @@ describe('Raw Data exports, through one dialog', () => {
     await wrapper.vm.run_export({ format: 'json', from: '', to: '' });
     expect(wrapper.vm.export_error).toBe('buckets.exportFailed: Network Error');
   });
+
+  // A bucket's name ends in the computer's name, which may be anything.
+  test.each(['Mac #2', 'What? Mac', '50%25', 'a/b'])(
+    'on a computer called "%s", a bucket opens and exports as JSON',
+    async computer => {
+      const id = `aw-watcher-window_${computer}`;
+      await wrapper.vm.bucketsStore.$patch({
+        buckets: [{ id, hostname: computer, type: 'currentwindow', data: {} }],
+      });
+      const link = wrapper.find('router-link-stub.bucket-link').attributes('to');
+      const router = new VueRouter({ routes: [{ path: '/buckets/:id' }] });
+      expect(router.resolve(link).route.params.id).toBe(id);
+
+      wrapper.vm.open_export(id);
+      await wrapper.vm.run_export({ format: 'json', from: '', to: '' });
+      const { pathname } = new URL(`http://127.0.0.1:5600/api${paths()[0]}`);
+      expect(pathname.split('/').map(decodeURIComponent)).toEqual([
+        '',
+        'api',
+        '0',
+        'buckets',
+        id,
+        'export',
+      ]);
+    }
+  );
 });
