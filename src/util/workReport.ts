@@ -153,10 +153,16 @@ export function buildWorkReportQuery(
             not_afk_${hi} = ${floodedExactBuckets(bucketIds.afk)};
             not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
             events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
-            events_${hi} = categorize(events_${hi}, ${categoriesStr});
+            events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
+    // With timers, excluded window activity must still block unmatched timers
+    // from filling its time. Keep the existing per-host selection otherwise.
+    if (stopwatches.length === 0) {
+      query += `
             events_${hi} = filter_keyvals(events_${hi}, "$category", ${JSON.stringify(
-      categoriesFilter
-    )});
+        categoriesFilter
+      )});`;
+    }
+    query += `
           `;
   }
   query += joinHostsAndTimers(hosts.length, stopwatches, categoriesStr, categoryNames);
