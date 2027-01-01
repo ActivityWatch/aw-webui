@@ -546,11 +546,13 @@ export const useCategoryStore = defineStore('categories', {
       // Preserve local edits against the old sets, before replacing any contents.
       syncToPrimarySet(this);
       const primaryId = this.active_set_ids[0];
-      if (id === primaryId) {
-        do {
-          id += '-imported';
-        } while (this.category_sets.some(s => s.id === id));
-      }
+      // Overwrite only an active secondary set (a re-import, also under the name an
+      // earlier import got here); never the main set or an inactive one, or the
+      // user's own categories are lost.
+      const isProtected = (name: string) =>
+        name === primaryId ||
+        (this.category_sets.some(s => s.id === name) && !this.active_set_ids.includes(name));
+      while (isProtected(id)) id += '-imported';
       const existing = this.category_sets.find(s => s.id === id);
       if (existing) existing.categories = categories;
       else this.category_sets.push({ id, categories });
@@ -670,6 +672,14 @@ export const useCategoryStore = defineStore('categories', {
       dropped.add(classId);
       this.classes = this.classes.filter((c: Category) => !dropped.has(c.id));
       this.classes_unsaved_changes = true;
+    },
+    /**
+     * Take back a placeholder from addClass() whose editor was cancelled, and
+     * nothing else: other unsaved edits stay, and stay marked as unsaved.
+     */
+    discardDraft(draft: Category) {
+      this.classes = this.classes.filter((c: Category) => c !== draft);
+      this.classes_unsaved_changes = pendingRestoredPrimary.has(this) || this.hasUnsavedChanges;
     },
     appendClassRule(this: State, classId: number, pattern: string) {
       const cat = this.classes.find((c: Category) => c.id === classId);

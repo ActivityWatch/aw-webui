@@ -28,7 +28,7 @@ import 'vue-awesome/icons/moon';
 import { mapState } from 'pinia';
 import settingsSave from '~/mixins/settingsSave';
 import { useSettingsStore } from '~/stores/settings';
-import { DARK_THEME_HREF, detectPreferredTheme } from '~/util/theme';
+import { darkThemeHref, detectPreferredTheme } from '~/util/theme';
 
 export default {
   name: 'Theme',
@@ -59,7 +59,7 @@ export default {
         // Apply newly set theme
         // Create Dark Theme Element
         const themeLink = document.createElement('link');
-        themeLink.href = DARK_THEME_HREF;
+        themeLink.href = darkThemeHref();
         themeLink.rel = 'stylesheet';
 
         // Remove existing theme link if present

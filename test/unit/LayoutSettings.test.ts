@@ -619,7 +619,7 @@ describe('applied layout', () => {
       const store = await persistentStore();
       document.documentElement.style.setProperty('font-size', '17px', 'important');
       const wrapper = shallowMount(App as any, {
-        mocks: { $route: { meta: { fullContainer } } },
+        mocks: { $route: { meta: { fullContainer } }, $router: { onReady: ready => ready() } },
         stubs: [
           'aw-header',
           'aw-footer',

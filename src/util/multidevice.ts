@@ -2,8 +2,10 @@
 // multidevice query.  Kept free of store imports so they can be unit-tested
 // in isolation.
 
+import { BucketIds, toBucketIds } from '~/util/bucketIds';
+
 type HostParamOverride =
-  | { bid_window: string; bid_afk: string; bid_browsers?: string[] }
+  | { bid_window: BucketIds; bid_afk: BucketIds; bid_browsers?: string[] }
   | { bid_android: string; isIos?: boolean; bid_browsers?: string[] };
 
 export interface MultideviceHostSelection {
@@ -40,8 +42,8 @@ export function buildMultideviceHostParams(
   hosts.forEach(host => {
     const bid_browsers = bucketsBrowser ? bucketsBrowser(host) : [];
     const browserOverride = bid_browsers.length > 0 ? { bid_browsers } : {};
-    const bid_window = bucketsWindow(host)[0];
-    const bid_afk = bucketsAFK(host)[0];
+    const bid_window = toBucketIds(bucketsWindow(host));
+    const bid_afk = toBucketIds(bucketsAFK(host));
     if (bid_window && bid_afk) {
       host_params[host] = { bid_window, bid_afk, ...browserOverride };
       hosts_with_buckets.push(host);

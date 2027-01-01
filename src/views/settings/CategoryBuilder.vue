@@ -50,10 +50,10 @@ div
     div(v-else-if="words_by_duration.length > 0")
       div.row.category-builder-word(v-for="word in words_visible" :key="word.word")
         div.col.hover-highlight
-          div.d-flex.flex-row.py-2
-            div.flex-grow-1
+          div.d-flex.flex-row.flex-wrap.py-2
+            div.category-builder-word-text
               | {{ word.word }} ({{ Math.round(word.duration) }}s)
-            div.flex-grow-0
+            div.category-builder-word-actions
               b-button.mr-1(size="sm" @click="createRule(word.word)" variant="success")
                 | {{ $t('ui.categoryBuilder.newRule') }}
               b-button.mr-1(size="sm" @click="appendRule(word.word)" variant="warning")
@@ -69,7 +69,7 @@ div
                 th {{ $t('ui.categoryBuilder.titleColumn') }}
                 th.text-right {{ $t('ui.categoryBuilder.duration') }}
               tr(v-for="event in showing_events[1]")
-                td {{ event.data.title || event.data.app }}
+                td.category-builder-text {{ event.data.title || event.data.app }}
                 td.text-right {{ Math.round(event.duration) }}s
             hr
       div.d-flex.align-items-center.mt-3(v-if="hasMoreWords")
@@ -89,11 +89,12 @@ div
       b-button(size="sm" variant="link" @click="resetIgnoredWords()") {{ $t('extraViews.categoryBuilder.reset') }}
       div(v-if="show_ignored")
         div.d-flex.flex-row.align-items-center.py-1(v-for="word in ignored_words" :key="word")
-          span.flex-grow-1 {{ word }}
+          span.category-builder-text.flex-grow-1 {{ word }}
           b-button(size="sm" variant="outline-dark" @click="unignoreWord(word)") {{ $t('extraViews.categoryBuilder.unignore') }}
 
   div(v-if="create.categoryId !== null")
     CategoryEditModal(:categoryId="create.categoryId",
+                      :isDraft="true",
                       @ok="createRuleOk()"
                       @hidden="createRuleCancel()")
 
@@ -118,6 +119,19 @@ div
 .hover-highlight:hover {
   background-color: #eee;
 }
+
+/* A word can be a whole web address or file name: break it instead of pushing
+   the buttons (and, on phones, the menu) off the screen. The buttons move below
+   the word when there is no room for both. */
+.category-builder-word-text {
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.category-builder-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 </style>
 
 <script lang="ts">
@@ -135,6 +149,15 @@ import CategoryEditModal from '~/components/CategoryEditModal.vue';
 import { isRegexBroad, validateRegex } from '~/util/validate';
 import { findCommonPhrases } from '~/util/categorization';
 import { categoryBuilderHostnameEmptyKind, selectSoleKnownHostname } from '~/util/hostnames';
+
+/** The device and days a link asks for, such as the one in the "High uncategorized time" notice. */
+function linkedQueryOptions(query: Record<string, unknown> = {}) {
+  const isDate = (v: unknown) => moment(v as string, 'YYYY-MM-DD', true).isValid();
+  return {
+    ...(typeof query.host === 'string' ? { hostname: query.host } : {}),
+    ...(isDate(query.start) && isDate(query.stop) ? { start: query.start, stop: query.stop } : {}),
+  };
+}
 
 export default {
   name: 'CategoryBuilder',
@@ -193,6 +216,7 @@ export default {
         filter_afk: true,
         start: moment().subtract(1, 'day').format('YYYY-MM-DD'),
         stop: moment().add(1, 'day').format('YYYY-MM-DD'),
+        ...linkedQueryOptions(this.$route?.query),
       },
 
       // TODO: Support inspecting a different category than Uncategorized (e.g. to make some category more precise)
@@ -345,8 +369,14 @@ export default {
         if (requestId !== this.requestId) return;
         this.bucketsReady = true;
 
+        const hosts = bucketsStore.hosts.filter(Boolean);
+        // A link can name a device that isn't there, or several at once.
+        if (options.hostname && hosts.length > 0 && !hosts.includes(options.hostname)) {
+          this.queryOptions.hostname = '';
+          // The watcher starts a new request.
+          return;
+        }
         if (!options.hostname) {
-          const hosts = bucketsStore.hosts.filter(Boolean);
           // Keep the explicit choice for multiple known hosts, but allow legacy
           // Android installations whose only hostname is "unknown".
           const sole = selectSoleKnownHostname(hosts) || (hosts.length === 1 && hosts[0]);
@@ -395,7 +425,8 @@ export default {
             filter_categories: [this.category],
           }) + 'RETURN = limit_events(sort_by_duration(events), 1000);';
         const data = await getClient().query(
-          [{ start: new Date(options.start), end: new Date(options.stop) }],
+          // Days are the user's own, as in Report and Search: 'YYYY-MM-DD' alone reads as UTC.
+          [{ start: moment(options.start).toDate(), end: moment(options.stop).toDate() }],
           query.split('\n')
         );
         if (requestId !== this.requestId) return;

@@ -16,7 +16,7 @@ import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
-import { DARK_THEME_HREF } from '~/util/theme';
+import { darkThemeHref } from '~/util/theme';
 import { setAppLocale } from '~/i18n';
 import { DataSet } from 'vis-data';
 import { FilterXSS } from 'xss';
@@ -480,6 +480,22 @@ describe('VisTimeline scroll bounds (#996)', () => {
     return vm;
   }
 
+  test('a queried interval of more than three months can be shown whole', () => {
+    const vm = makeVm();
+    vm.update();
+    const defaultZoomMax = vm.options.zoomMax;
+    expect(defaultZoomMax).toBeGreaterThan(dayEnd.valueOf() - dayStart.valueOf());
+
+    const yearEarlier = dayEnd.clone().subtract(1, 'year');
+    vm.queriedInterval = [yearEarlier, dayEnd];
+    vm.update();
+    expect(vm.options.zoomMax).toBe(dayEnd.valueOf() - yearEarlier.valueOf());
+
+    vm.queriedInterval = [dayStart, dayEnd];
+    vm.update();
+    expect(vm.options.zoomMax).toBe(defaultZoomMax);
+  });
+
   test('bounds scrolling to the queried interval without updateTimelineWindow', () => {
     const vm = makeVm();
 
@@ -629,7 +645,7 @@ describe('derived category row (#700)', () => {
     ['dark', 'rgba(255, 255, 255, 0.1)', '#fff'],
   ])('in the %s theme, text on see-through %s is %s', (theme, background, expected) => {
     const link = document.createElement('link');
-    link.setAttribute('href', DARK_THEME_HREF);
+    link.setAttribute('href', darkThemeHref());
     if (theme === 'dark') document.head.appendChild(link);
     try {
       useCategoryStore().classes = [

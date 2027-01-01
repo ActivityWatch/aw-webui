@@ -3,6 +3,8 @@ import { createPinia, PiniaVuePlugin, setActivePinia } from 'pinia';
 import moment from 'moment';
 import UncategorizedNotification from '~/components/UncategorizedNotification.vue';
 import { useActivityStore } from '~/stores/activity';
+import { useNoticesStore } from '~/stores/notices';
+import { useSettingsStore } from '~/stores/settings';
 
 const localVue = createLocalVue();
 localVue.use(PiniaVuePlugin);
@@ -14,7 +16,7 @@ function mount(propsData) {
     localVue,
     pinia,
     propsData,
-    mocks: { $t: (key: string) => key, $route: { query: {} } },
+    mocks: { $t: (key: string) => key, $route: { query: {}, params: { host: 'laptop' } } },
     stubs: { 'router-link': true },
   } as any);
 }
@@ -37,6 +39,74 @@ describe('UncategorizedNotification period wording', () => {
 
     jest.advanceTimersByTime(2 * 60 * 1000);
     expect(vm.periodText).toBe('uncategorized.periodSelectedDay');
+    wrapper.destroy();
+  });
+
+  test('links to the builder with the device and days it is about', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-12-24T12:00:00').toDate());
+    const link = (start, periodLength) => {
+      const wrapper = mount({
+        periodLength: 'week',
+        timeperiod: { start: moment(start).format(), length: periodLength },
+      });
+      const query = (wrapper.vm as any).builderQuery;
+      wrapper.destroy();
+      return query;
+    };
+    const base = { builder: 'open', host: 'laptop' };
+    // A past week (with 04:00 startOfDay, touching Dec 14 morning), a past week
+    // ending at midnight, a week that isn't over, and a year (cut to its last month)
+    expect(link('2026-12-07T04:00:00', [1, 'week'])).toEqual({
+      ...base,
+      start: '2026-12-07',
+      stop: '2026-12-15',
+    });
+    expect(link('2026-12-07T00:00:00', [1, 'week'])).toEqual({
+      ...base,
+      start: '2026-12-07',
+      stop: '2026-12-14',
+    });
+    expect(link('2026-12-21T04:00:00', [1, 'week'])).toEqual({
+      ...base,
+      start: '2026-12-21',
+      stop: '2026-12-25',
+    });
+    expect(link('2026-01-01T04:00:00', [1, 'year'])).toEqual({
+      ...base,
+      start: '2026-11-24',
+      stop: '2026-12-25',
+    });
+  });
+
+  test.each([
+    ['10:00', '2026-12-07T12:00:00', '2026-12-08'],
+    ['10:00', '2026-12-09T12:00:00', '2026-12-10'],
+    ['10:00', '2026-12-08T00:00:00', '2026-12-08'],
+  ])('includes the last day of an exact interval (%s to %s)', (from, to, stop) => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-12-24T12:00:00').toDate());
+    const start = moment(`2026-12-07T${from}:00`);
+    const wrapper = mount({
+      periodLength: 'interval',
+      timeperiod: { start: start.format(), length: [moment(to).diff(start), 'milliseconds'] },
+    });
+    expect((wrapper.vm as any).builderQuery).toMatchObject({ start: '2026-12-07', stop });
+    wrapper.destroy();
+  });
+
+  test('moves the builder link on at midnight while the week is still open', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(moment('2026-12-22T23:59:00').toDate());
+    const wrapper = mount({
+      periodLength: 'week',
+      timeperiod: { start: moment('2026-12-21T00:00:00').format(), length: [1, 'week'] },
+    });
+    const vm: any = wrapper.vm;
+    expect(vm.builderQuery.stop).toBe('2026-12-23');
+
+    jest.advanceTimersByTime(2 * 60 * 1000);
+    expect(vm.builderQuery.stop).toBe('2026-12-24');
     wrapper.destroy();
   });
 
@@ -131,6 +201,44 @@ describe('UncategorizedNotification during a refresh', () => {
     store.category.top = null;
     await vm.$nextTick();
     expect(vm.isVisible).toBe(false);
+    wrapper.destroy();
+  });
+});
+
+describe('UncategorizedNotification in the notice host', () => {
+  const timeperiod = { start: '2026-12-01T04:00:00+01:00', length: [1, 'day'] };
+  const categories = (uncategorized: number) =>
+    [
+      { duration: uncategorized, data: { $category: ['Uncategorized'] } },
+      { duration: 4000, data: { $category: ['Work'] } },
+    ] as any;
+
+  test('waits behind the bell, and leaves with the Activity view', async () => {
+    const wrapper = mount({ periodLength: 'day', timeperiod });
+    const notices = useNoticesStore();
+    expect(notices.ids).toEqual([]);
+
+    useActivityStore().category.top = categories(6000);
+    await wrapper.vm.$nextTick();
+    expect(notices.ids).toEqual(['uncategorized']);
+    expect(notices.hasUnseen).toBe(true);
+    expect(notices.isOpen).toBe(false);
+
+    wrapper.destroy();
+    expect(notices.ids).toEqual([]);
+    expect(notices.hasUnseen).toBe(false);
+  });
+
+  test('is withdrawn when the hint is turned off in the settings', async () => {
+    const wrapper = mount({ periodLength: 'day', timeperiod });
+    const notices = useNoticesStore();
+    useActivityStore().category.top = categories(6000);
+    await wrapper.vm.$nextTick();
+    expect(notices.ids).toEqual(['uncategorized']);
+
+    useSettingsStore().$patch({ uncategorizedNotificationData: { isEnabled: false } });
+    await wrapper.vm.$nextTick();
+    expect(notices.ids).toEqual([]);
     wrapper.destroy();
   });
 });

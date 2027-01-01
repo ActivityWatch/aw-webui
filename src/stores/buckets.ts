@@ -4,6 +4,7 @@ import { IBucket } from '~/util/interfaces';
 import { defineStore } from 'pinia';
 import { getClient } from '~/util/awclient';
 import { useServerStore } from '~/stores/server';
+import { BucketIds, toBucketIds } from '~/util/bucketIds';
 import { deviceHostnames } from '~/util/hostnames';
 import { separateSameNameDevices } from '~/util/syncedDevices';
 
@@ -125,10 +126,10 @@ export const useBucketsStore = defineStore('buckets', {
     // from another device carry a "-synced-from-<device>" suffix, so the
     // "aw-watcher-window_<host>" id only exists for local buckets. Falls back
     // to that conventional id when no matching bucket is loaded.
-    desktopBucketIds(): (host: string) => { bid_window: string; bid_afk: string } {
+    desktopBucketIds(): (host: string) => { bid_window: BucketIds; bid_afk: BucketIds } {
       return host => ({
-        bid_window: this.bucketsWindow(host)[0] || 'aw-watcher-window_' + host,
-        bid_afk: this.bucketsAFK(host)[0] || 'aw-watcher-afk_' + host,
+        bid_window: toBucketIds(this.bucketsWindow(host)) || 'aw-watcher-window_' + host,
+        bid_afk: toBucketIds(this.bucketsAFK(host)) || 'aw-watcher-afk_' + host,
       });
     },
     bucketsAndroid(): (host: string) => string[] {

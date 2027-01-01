@@ -63,7 +63,7 @@ describe('Raw Data exports, through one dialog', () => {
       pinia,
       stubs,
       mocks: {
-        $t: key => key,
+        $t: (key, values) => (values?.error ? `${key}: ${values.error}` : key),
         $aw: { req: { get, defaults: { baseURL: 'http://127.0.0.1:5600/api' } } },
       },
     });
@@ -145,6 +145,15 @@ describe('Raw Data exports, through one dialog', () => {
     expect(dialog().props('initialTo')).toBe(chosen.to);
   });
 
+  test('all buckets are offered without the last range: a backup has everything', async () => {
+    wrapper.vm.open_export(BUCKET);
+    await wrapper.vm.run_export({ format: 'csv', ...chosen, fromTime: '09:00', toTime: '17:30' });
+    wrapper.vm.open_export(null);
+    await wrapper.vm.$nextTick();
+    for (const field of ['initialFrom', 'initialTo', 'initialFromTime', 'initialToTime'])
+      expect(dialog().props(field)).toBe('');
+  });
+
   test('a CSV with times: the exact range, in the URL and the file name', async () => {
     const timed = { from: '2026-10-26', to: '2026-10-26', fromTime: '09:00', toTime: '17:30' };
     wrapper.vm.open_export(BUCKET);
@@ -164,5 +173,31 @@ describe('Raw Data exports, through one dialog', () => {
     await wrapper.vm.$nextTick();
     expect(dialog().props('initialFromTime')).toBe('09:00');
     expect(dialog().props('initialToTime')).toBe('17:30');
+  });
+
+  // The Research Edition refuses an export with a message for the participant.
+  test('a refused export shows the reason the server gives', async () => {
+    const message = 'Export refused. Send this message to the study team.';
+    const refused = Object.assign(new Error('Request failed with status code 409'), {
+      response: { data: { text: async () => JSON.stringify({ message }) } },
+    });
+    get.mockRejectedValue(refused);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    wrapper.vm.open_export(null);
+    await wrapper.vm.run_export({ format: 'json', from: '', to: '' });
+    expect(wrapper.vm.export_error).toBe(`buckets.exportFailed: ${message}`);
+    expect(wrapper.vm.exporting).toBe(false);
+    expect(files()).toEqual([]);
+  });
+
+  test.each([
+    ['no answer', undefined],
+    ['an answer that is not JSON', { data: { text: async () => '<html>' } }],
+  ])('a failed export with %s shows the error itself', async (_, response) => {
+    get.mockRejectedValue(Object.assign(new Error('Network Error'), { response }));
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    wrapper.vm.open_export(null);
+    await wrapper.vm.run_export({ format: 'json', from: '', to: '' });
+    expect(wrapper.vm.export_error).toBe('buckets.exportFailed: Network Error');
   });
 });

@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Doar',
   },
+  startError: {
+    title: 'Não foi possível carregar o painel',
+    help: 'O servidor do ActivityWatch não respondeu ou retornou um erro. Verifique se o ActivityWatch está em execução e tente novamente.',
+  },
   common: {
     loading: 'Carregando...',
     save: 'Salvar',
@@ -263,6 +267,8 @@ export default {
       alertsHelp:
         'Os alertas são verificados periodicamente pelo aw-notify. Cada alerta dispara uma notificação quando o tempo acumulado ultrapassa um limite. A mesma configuração funciona no Android e no aw-tauri.',
       noAlerts: 'Nenhum alerta configurado.',
+      categoryMissing:
+        'A categoria "{category}" não está nas suas regras de categorização. Escolha uma categoria existente ou remova este alerta; ele não pode ser disparado com a configuração atual.',
       label: 'Rótulo',
       labelPlaceholder: 'ex.: Trabalho',
       category: 'Categoria',
@@ -420,7 +426,7 @@ export default {
     },
     title: 'Atividade',
     browserAllowlistMiss:
-      'Nenhuma janela de navegador correspondente neste período. Se você estava navegando em um fork do Chromium/Firefox, o nome do aplicativo pode ainda não ser reconhecido.',
+      'Nenhuma janela de navegador encontrada neste período. Você usa um navegador menos comum? Abra nele as configurações da extensão do ActivityWatch, escolha “Other...” em “Browser” e digite o nome dele em letras minúsculas, por exemplo waterfox. As páginas passam a contar a partir daí.',
     for: 'para',
     host: 'Host:',
     devices: 'Dispositivos:',

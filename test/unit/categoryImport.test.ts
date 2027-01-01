@@ -72,3 +72,60 @@ test('import preserves unsaved local edits and appends to existing active sets',
     ['Local'],
   ]);
 });
+
+test('does not overwrite an inactive set with the same name', () => {
+  store.$patch({
+    category_sets: [
+      { id: 'default', categories: [category('MyOwn', 'mine')] },
+      { id: 'study', categories: [category('S', 's')] },
+    ],
+    active_set_ids: ['study'],
+  });
+  store.discardChanges();
+  store.importSetOnTop('default', [category('Theirs', 'theirs')]);
+  expect(store.category_sets.flatMap(s => s.categories.map(c => c.name[0]))).toContain('MyOwn');
+  expect(store.category_sets.find(s => s.id === 'default-imported').categories[0].name).toEqual([
+    'Theirs',
+  ]);
+});
+
+test.each([
+  ['the main set', ['default', 'study']],
+  ['an inactive set', ['study']],
+])('importing a file twice updates its copy when the name is taken by %s', async (_, active) => {
+  store.$patch({
+    category_sets: [
+      { id: 'default', categories: [category('MyOwn', 'mine')] },
+      { id: 'study', categories: [category('S', 's')] },
+    ],
+    active_set_ids: [...active],
+  });
+  store.discardChanges();
+  importOnTop(store, 'default', [category('Theirs', 'old')]);
+  await store.save();
+  importOnTop(store, 'default', [category('Theirs', 'new')]);
+  await store.save();
+
+  expect(store.active_set_ids).toEqual([...active, 'default-imported']);
+  expect(store.get_category(['Theirs']).rule.regex).toBe('new');
+  const contents = store.category_sets.map(s => [
+    s.id,
+    s.categories.map(c => [c.name[0], c.rule.regex]),
+  ]);
+  expect(contents).toEqual([
+    ['default', [['MyOwn', 'mine']]],
+    ['study', [['S', 's']]],
+    ['default-imported', [['Theirs', 'new']]],
+  ]);
+});
+
+test('a copy that was turned off is not overwritten by a later import', () => {
+  store.category_sets.push({ id: 'mine-imported', categories: [category('Kept', 'kept')] });
+  importOnTop(store, 'mine', [category('Theirs', 'old')]);
+  importOnTop(store, 'mine', [category('Theirs', 'new')]);
+  expect(store.active_set_ids).toEqual(['mine', 'shared', 'mine-imported-imported']);
+  expect(store.category_sets.find(s => s.id === 'mine-imported').categories[0].name).toEqual([
+    'Kept',
+  ]);
+  expect(store.get_category(['Theirs']).rule.regex).toBe('new');
+});

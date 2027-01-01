@@ -3,6 +3,7 @@ import BootstrapVue from 'bootstrap-vue';
 import { createPinia, setActivePinia } from 'pinia';
 import ActivityComponent from '~/views/activity/Activity.vue';
 import { useBucketsStore } from '~/stores/buckets';
+import { useNoticesStore } from '~/stores/notices';
 
 const Activity: any = ActivityComponent;
 let wrapper;
@@ -116,4 +117,16 @@ test("does not carry the previous device's notice to the device just selected", 
   finishLoad(vm, 'busy', 3600);
   await vm.$nextTick();
   expect(vm.activityDiagnostic).toBeNull();
+});
+
+test('tells the notice host which period is shown, only while the view is open', async () => {
+  mountActivity('busy');
+  const notices = useNoticesStore();
+  expect(notices.activityPeriod).toEqual({ periodLength: 'day', timeperiod: TIMEPERIOD });
+  await wrapper.setProps({ periodLength: 'week' });
+  expect(notices.activityPeriod.periodLength).toBe('week');
+
+  wrapper.destroy();
+  wrapper = undefined;
+  expect(notices.activityPeriod).toBeNull();
 });

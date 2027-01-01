@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Faire un don',
   },
+  startError: {
+    title: 'Impossible de charger le tableau de bord',
+    help: 'Le serveur ActivityWatch n’a pas répondu ou a renvoyé une erreur. Vérifiez qu’ActivityWatch est en cours d’exécution, puis réessayez.',
+  },
   common: {
     loading: 'Chargement…',
     save: 'Enregistrer',
@@ -424,7 +428,7 @@ export default {
     },
     title: 'Activité',
     browserAllowlistMiss:
-      'Aucune fenêtre de navigateur correspondante pour cette période. Si vous naviguiez avec un dérivé de Chromium/Firefox, le nom de son application n’est peut-être pas encore reconnu.',
+      'Aucune fenêtre de navigateur trouvée pour cette période. Votre navigateur est peu répandu ? Ouvrez-y les paramètres de l’extension ActivityWatch, choisissez « Other... » sous « Browser » et saisissez son nom en minuscules, par exemple waterfox. Les pages seront comptées à partir de ce moment.',
     for: 'pour',
     host: 'Hôte :',
     devices: 'Appareils :',

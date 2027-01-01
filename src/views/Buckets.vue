@@ -275,6 +275,7 @@ import { useBucketsStore } from '~/stores/buckets';
 import { getStoredApiToken } from '~/util/awclient';
 import {
   androidExportFromUrl,
+  exportErrorMessage,
   downloadBlob,
   ExportRange,
   exportRangeQuery,
@@ -337,8 +338,9 @@ export default {
       delete_host_reconcile_ids: [] as string[],
       export_inflight: 0,
       export_error: null as string | null,
-      // The export dialog: which bucket (null: all buckets), and the last range
-      // used, offered again while the page stays open (local dates, and times for CSV).
+      // The export dialog: which bucket (null: all buckets), and the last range used
+      // (local dates, and times for CSV). It is offered again for the next bucket while
+      // the page stays open, but not for all buckets: a backup starts with everything.
       export_dialog_open: false,
       export_bucket: null as string | null,
       export_range: { from: '', to: '', fromTime: '', toTime: '' } as ExportRange,
@@ -546,6 +548,7 @@ export default {
 
     open_export(bucketId: string | null) {
       this.export_bucket = bucketId;
+      if (bucketId === null) this.export_range = { from: '', to: '', fromTime: '', toTime: '' };
       this.export_dialog_open = true;
     },
 
@@ -574,8 +577,8 @@ export default {
         });
         await downloadBlob(filename, response.data, 'application/json');
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        this.export_error = this.$t('buckets.exportFailed', { error: msg });
+        const error = await exportErrorMessage(e);
+        this.export_error = this.$t('buckets.exportFailed', { error });
         console.error('JSON export failed:', e);
       } finally {
         this.export_inflight = Math.max(0, this.export_inflight - 1);
@@ -614,8 +617,8 @@ export default {
         });
         await downloadBlob(filename, response.data, 'text/csv');
       } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        this.export_error = this.$t('buckets.exportFailed', { error: msg });
+        const error = await exportErrorMessage(e);
+        this.export_error = this.$t('buckets.exportFailed', { error });
         console.error('CSV export failed:', e);
       } finally {
         this.export_inflight = Math.max(0, this.export_inflight - 1);

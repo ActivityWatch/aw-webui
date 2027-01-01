@@ -26,7 +26,7 @@ div
             |  [{{ _class.rule.select_keys.join(', ') }}]
         span.text-muted(v-else) {{ $t('ui.categoryEditor.noRule') }}
       span.float-right
-        b-btn.ml-1.border-0(size="sm", variant="outline-secondary", @click="showEditModal(_class.id)" pill)
+        b-btn.ml-1.border-0(size="sm", variant="outline-secondary", :disabled="_class.id === undefined || _class.id === null", @click="showEditModal(_class.id)" pill)
           icon(name="edit")
         b-btn.ml-1.border-0(size="sm", variant="outline-success", @click="addSubclass(_class); expanded = true" pill)
           icon(name="plus")
@@ -35,7 +35,7 @@ div
       CategoryEditTree(:_class="child", :depth="depth+1")
 
   div(v-if="editingId !== null")
-    CategoryEditModal(:categoryId='editingId', @hidden="hideEditModal()")
+    CategoryEditModal(:categoryId='editingId', @ok="draft = null", @hidden="hideEditModal()")
 </template>
 
 <script lang="ts">
@@ -70,6 +70,8 @@ export default {
 
       expanded: this.depth < 1,
       editingId: null,
+      // The subcategory "+" just created, until its editor is accepted
+      draft: null,
     };
   },
   computed: {
@@ -98,11 +100,17 @@ export default {
       });
 
       this.editingId = lastId;
+      this.draft = this.categoryStore.classes.find(c => c.id === lastId);
     },
     showEditModal: function () {
+      if (this._class.id === undefined || this._class.id === null) {
+        return;
+      }
       this.editingId = this._class.id;
     },
     hideEditModal: function () {
+      if (this.draft) this.categoryStore.discardDraft(this.draft);
+      this.draft = null;
       this.editingId = null;
     },
   },

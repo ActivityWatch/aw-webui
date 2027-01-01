@@ -104,7 +104,7 @@ describe('QueryExplorer saveCurrentQuery', () => {
     const vm = {
       enddate: '2026-05-21',
       event_type: 'currentwindow',
-      persistSavedQueries: jest.fn().mockResolvedValue(true),
+      persistSavedQueries: jest.fn(async edit => edit([]).length === 1),
       query_code: 'RETURN = [];',
       saveQueryName: 'Daily Coding Time',
       saveQueryDraft: saveQueryDraft(),
@@ -206,7 +206,7 @@ describe('QueryExplorer saved-query persistence failure', () => {
   const { useSettingsStore } = jest.requireActual('~/stores/settings');
   const { createClient, getClient } = jest.requireActual('~/util/awclient');
   const existing = { ...saveQueryDraft(), id: 'existing', name: 'existing' };
-  let settingsStore, save, getSettings;
+  let settingsStore, load, save, getSettings;
 
   beforeAll(() => createClient());
   beforeEach(() => {
@@ -214,6 +214,7 @@ describe('QueryExplorer saved-query persistence failure', () => {
     settingsStore = useSettingsStore();
     settingsStore.$patch({ saved_queries: [existing] });
     jest.spyOn(settingsStore, 'ensureLoaded').mockResolvedValue(undefined);
+    load = jest.spyOn(settingsStore, 'load').mockResolvedValue(undefined);
     save = jest.spyOn(settingsStore, 'save');
     // Default: the server cannot be reached to read back what it holds.
     getSettings = jest.spyOn(getClient(), 'get_settings').mockRejectedValue(new Error('offline'));
@@ -231,13 +232,64 @@ describe('QueryExplorer saved-query persistence failure', () => {
       saveQueryName: 'foo',
       showSaveQueryModal: true,
     };
-    vm.persistSavedQueries = list => QueryExplorer.methods.persistSavedQueries.call(vm, list);
+    vm.persistSavedQueries = edit => QueryExplorer.methods.persistSavedQueries.call(vm, edit);
     Object.defineProperty(vm, 'savedQueries', {
       get: () => QueryExplorer.computed.savedQueries.call(vm),
     });
     return vm;
   }
   const ids = () => settingsStore.saved_queries.map(q => q.id);
+
+  // What load() finds when another tab changed the list in the meantime.
+  const changedElsewhere = saved_queries =>
+    load.mockImplementationOnce(async () => settingsStore.$patch({ saved_queries }));
+  const confirmSave = explorer =>
+    QueryExplorer.methods.onSaveQueryConfirm.call(explorer, { preventDefault: jest.fn() });
+
+  test('saving keeps a query that another tab added, even under the same name', async () => {
+    const explorer = makeExplorer();
+    const other = { ...existing, id: 'foo', name: 'foo', query_code: 'RETURN = "other";' };
+    changedElsewhere([existing, other]);
+    save.mockResolvedValueOnce(undefined);
+    await confirmSave(explorer);
+
+    const stored = settingsStore.saved_queries;
+    expect(stored).toHaveLength(3);
+    expect(stored).toContainEqual(other);
+    expect(new Set(ids()).size).toBe(3);
+    expect(stored.find(q => q.id === explorer.selected_saved_query_id)).not.toEqual(other);
+  });
+
+  test('renaming and deleting keep a query that another tab added', async () => {
+    const other = { ...existing, id: 'other', name: 'other' };
+    const explorer = makeExplorer();
+    Object.assign(explorer, {
+      renameQueryTarget: { ...existing },
+      renameQueryName: 'renamed',
+      selected_saved_query_id: 'existing',
+      selectedSavedQuery: existing,
+      $bvModal: { msgBoxConfirm: jest.fn().mockResolvedValue(true) },
+    });
+    save.mockResolvedValue(undefined);
+    changedElsewhere([existing, other]);
+    await QueryExplorer.methods.onRenameQueryConfirm.call(explorer, { preventDefault: jest.fn() });
+    expect(settingsStore.saved_queries.map(q => q.name)).toEqual(['other', 'renamed']);
+
+    const third = { ...existing, id: 'third', name: 'third' };
+    changedElsewhere([existing, other, third]);
+    await QueryExplorer.methods.deleteSelectedQuery.call(explorer);
+    expect(ids()).toEqual(['other', 'third']);
+  });
+
+  test('nothing is saved when the current list cannot be read', async () => {
+    const explorer = makeExplorer();
+    load.mockRejectedValueOnce(new Error('offline'));
+    await confirmSave(explorer);
+    expect(save).not.toHaveBeenCalled();
+    expect(ids()).toEqual(['existing']);
+    expect(explorer.saved_query_error).toBe('Failed to save query presets.');
+    expect(explorer.showSaveQueryModal).toBe(true);
+  });
 
   test('a failed save keeps existing presets, leaves no phantom, and a retry does not duplicate', async () => {
     const explorer = makeExplorer();
@@ -257,7 +309,7 @@ describe('QueryExplorer saved-query persistence failure', () => {
     const stored = [existing, { ...existing, id: 'foo', name: 'foo' }];
     save.mockRejectedValueOnce(new Error('reload failed'));
     getSettings.mockResolvedValueOnce({ saved_queries: stored });
-    const ok = await explorer.persistSavedQueries(stored);
+    const ok = await explorer.persistSavedQueries(() => stored);
     expect(ok).toBe(true);
     expect(ids()).toEqual(['existing', 'foo']);
     expect(explorer.saved_query_error).toBe('');
@@ -292,7 +344,7 @@ describe('QueryExplorer saved-query persistence failure', () => {
           });
         });
       }
-      const first = makeExplorer().persistSavedQueries([existing, foo]);
+      const first = makeExplorer().persistSavedQueries(() => [existing, foo]);
       await firstPending;
 
       // Navigation destroys the first component's busy flag, not the shared store.
@@ -338,7 +390,7 @@ describe('QueryExplorer saved-query persistence failure', () => {
     save.mockImplementationOnce(
       () => new Promise<void>((_resolve, reject) => (failDelete = reject))
     );
-    const deletion = makeExplorer().persistSavedQueries([]);
+    const deletion = makeExplorer().persistSavedQueries(() => []);
     const remounted = makeExplorer();
     const confirmDraft = () =>
       QueryExplorer.methods.onSaveQueryConfirm.call(remounted, {
@@ -362,7 +414,7 @@ describe('QueryExplorer saved-query persistence failure', () => {
     const attempted = [existing, cleared];
     save.mockRejectedValueOnce(new Error('reload failed'));
     getSettings.mockResolvedValueOnce({ saved_queries: JSON.parse(JSON.stringify(attempted)) });
-    expect(await explorer.persistSavedQueries(attempted)).toBe(true);
+    expect(await explorer.persistSavedQueries(() => attempted)).toBe(true);
     expect(explorer.saved_query_error).toBe('');
   });
 });

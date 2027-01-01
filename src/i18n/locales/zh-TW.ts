@@ -44,6 +44,10 @@ export default {
     reddit: 'Reddit',
     donate: '贊助',
   },
+  startError: {
+    title: '無法載入儀表板',
+    help: 'ActivityWatch 伺服器沒有回應或傳回錯誤。請確認 ActivityWatch 正在執行，然後重試。',
+  },
   common: {
     retry: '重試',
     loading: '載入中…',
@@ -270,6 +274,8 @@ export default {
       alertsHelp:
         'aw-notify 會定期檢查提醒。每當累計時間超過門檻時，就會發送通知。同一份設定可同時用於 Android 與 aw-tauri。',
       noAlerts: '尚未設定任何提醒。',
+      categoryMissing:
+        '您的分類規則中沒有「{category}」分類。請選擇現有分類或移除此提醒；目前的設定無法觸發通知。',
       label: '標籤',
       labelPlaceholder: '例如：工作',
       category: '分類',
@@ -426,7 +432,7 @@ export default {
     },
     title: '活動',
     browserAllowlistMiss:
-      '此期間內找不到相符的瀏覽器視窗。如果您使用的是 Chromium/Firefox 衍生版本，其應用程式名稱可能尚未被辨識。',
+      '此期間內找不到瀏覽器視窗。您使用的是較少見的瀏覽器嗎？請在該瀏覽器中開啟 ActivityWatch 擴充功能的設定，在「Browser」中選擇「Other...」，並以小寫字母輸入瀏覽器名稱，例如 waterfox。此後的網頁將會納入統計。',
     for: '──',
     host: '主機：',
     devices: '裝置：',

@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: '후원하기',
   },
+  startError: {
+    title: '대시보드를 불러오지 못했습니다',
+    help: 'ActivityWatch 서버가 응답하지 않거나 오류를 반환했습니다. ActivityWatch가 실행 중인지 확인한 후 다시 시도하세요.',
+  },
   common: {
     retry: '다시 시도',
     loading: '불러오는 중...',
@@ -441,7 +445,7 @@ export default {
     periodCategoryError:
       '카테고리 색상을 불러오지 못했습니다. 옵션을 껐다가 다시 켜면 다시 시도합니다.',
     browserAllowlistMiss:
-      '이 기간에 일치하는 브라우저 창이 없습니다. Chromium/Firefox 파생 브라우저를 사용했다면 해당 앱 이름을 아직 인식하지 못할 수 있습니다.',
+      '이 기간의 브라우저 창을 찾을 수 없습니다. 흔하지 않은 브라우저를 사용하시나요? 해당 브라우저에서 ActivityWatch 확장 프로그램 설정을 열고 “Browser”에서 “Other...”를 선택한 다음 브라우저 이름을 영문 소문자로 입력하세요(예: waterfox). 그때부터 페이지가 집계됩니다.',
     for: '·',
     host: '호스트:',
     devices: '기기:',

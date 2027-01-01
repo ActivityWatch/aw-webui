@@ -59,9 +59,11 @@ describe('timeline grouping preference', () => {
 
     for (const seconds of [15, 0]) {
       await store.update({ timelineGroupGranularity: seconds });
-      expect(mockPost).toHaveBeenCalledWith('/0/settings/timelineGroupGranularity', seconds, {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      expect(mockPost).toHaveBeenCalledWith(
+        '/0/settings/timelineGroupGranularity',
+        seconds,
+        expect.objectContaining({ headers: { 'Content-Type': 'application/json' } })
+      );
       expect(store.timelineGroupGranularity).toBe(seconds);
       expect(localStorage.getItem('timelineGroupGranularity')).toBeNull();
     }

@@ -28,6 +28,11 @@ function mountReport() {
     stubs: {
       icon: true,
       'aw-timeline-barchart': TimelineBarChart,
+      'vis-timeline': {
+        name: 'VisTimelineStub',
+        props: ['events', 'queriedInterval'],
+        render: h => h('div'),
+      },
       'aw-select-categories-or-pattern': {
         name: 'SelectCategoriesOrPattern',
         render: h => h('div'),
@@ -383,4 +388,21 @@ test('continues later delete batches after a failure', async () => {
   } finally {
     confirmDialog.mockRestore();
   }
+});
+
+test('the timeline covers the period of the report, also when it found nothing', async () => {
+  const { wrapper, vm } = mountReport();
+  const interval = () =>
+    (wrapper.findComponent({ name: 'VisTimelineStub' }).props() as any).queriedInterval?.map(time =>
+      time.format('YYYY-MM-DD')
+    );
+  await vm.generate();
+  expect(interval()).toEqual(['2026-10-01', '2026-10-02']);
+
+  query.mockResolvedValue([[]]);
+  vm.queryOptions = { ...vm.queryOptions, start: '2020-01-01', stop: '2020-01-03' };
+  await vm.generate();
+  expect(vm.events).toEqual([]);
+  expect(interval()).toEqual(['2020-01-01', '2020-01-03']);
+  wrapper.destroy();
 });

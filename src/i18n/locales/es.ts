@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Donar',
   },
+  startError: {
+    title: 'No se pudo cargar el panel',
+    help: 'El servidor de ActivityWatch no respondió o devolvió un error. Comprueba que ActivityWatch esté en ejecución y vuelve a intentarlo.',
+  },
   common: {
     loading: 'Cargando...',
     save: 'Guardar',
@@ -418,7 +422,7 @@ export default {
     },
     title: 'Actividad',
     browserAllowlistMiss:
-      'No hay ninguna ventana de navegador coincidente en este período. Si navegaba en una variante de Chromium/Firefox, es posible que su nombre de aplicación aún no se reconozca.',
+      'No se encontró ninguna ventana de navegador en este período. ¿Usa un navegador menos común? Abra en él la configuración de la extensión de ActivityWatch, elija «Other...» en «Browser» y escriba su nombre en minúsculas, por ejemplo waterfox. Las páginas se contarán a partir de entonces.',
     for: 'para',
     host: 'Host:',
     devices: 'Dispositivos:',

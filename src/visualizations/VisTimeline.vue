@@ -32,9 +32,9 @@ div#visualization {
   }
 
   .vis-tooltip {
-    // Position tooltip above the cursor instead of overlapping the timeline bars
-    transform: translateY(-100%);
-    margin-top: -15px;
+    // Placed by placeTooltip(). Its size must not depend on how close to the
+    // right edge vis-timeline puts it first.
+    width: max-content;
     // Ensure tooltip is readable. vis-timeline sets `white-space: nowrap`, so
     // long unbroken event data (JSON, URLs) would overflow the box and widen
     // the whole page on mobile; wrap it and cap the width to the viewport.
@@ -105,6 +105,7 @@ import _ from 'lodash';
 import { markRaw } from 'vue';
 import Color from 'color';
 import { buildTooltip } from '../util/tooltip';
+import { tooltipOffset } from '../util/tooltipPosition';
 import { barSpanClass, textlessSpans } from '../util/timelineNarrowBars';
 import { timelineAxisOptions } from '../util/timelineTimeFormat';
 import { seconds_to_duration } from '../util/time';
@@ -149,6 +150,8 @@ const PIXELS_PER_WHEEL_PAGE = 800;
 // Above this many new items in view, add them with the window moved off them.
 const MAX_ITEMS_ADDED_IN_VIEW = 100;
 
+const DEFAULT_ZOOM_MAX = 1000 * 60 * 60 * 24 * 31 * 3; // about three months in milliseconds
+
 export default {
   components: {
     EventEditor,
@@ -173,11 +176,12 @@ export default {
       hostNested: false,
       options: {
         zoomMin: 1000 * 60, // 10min in milliseconds
-        zoomMax: 1000 * 60 * 60 * 24 * 31 * 3, // about three months in milliseconds
+        zoomMax: DEFAULT_ZOOM_MAX,
         stack: false,
         tooltip: {
           followMouse: true,
-          overflowMethod: 'flip',
+          // Always from the mouse up and to the right; placeTooltip() moves it from there.
+          overflowMethod: 'none',
           delay: 0,
         },
         // Keep vertical wheel input as zoom-only. Without preferZoom, vis-timeline
@@ -298,6 +302,9 @@ export default {
         capture: true,
         passive: false,
       });
+      // vis-timeline fills and positions the popup in its own listeners further inside.
+      el.addEventListener('mouseover', this.placeTooltip);
+      el.addEventListener('mousemove', this.placeTooltip);
       this.options.tooltip.template = item => item.title || this.tooltipForItem(item.id);
       Object.assign(this.options, timelineAxisOptions(this.timeFormat));
       this.timeline = markRaw(new Timeline(el, this.itemData, this.groupData, this.options));
@@ -322,6 +329,8 @@ export default {
     const el = this.$el.querySelector('#visualization');
     if (el) {
       el.removeEventListener('wheel', this.onHorizontalWheel, { capture: true });
+      el.removeEventListener('mouseover', this.placeTooltip);
+      el.removeEventListener('mousemove', this.placeTooltip);
     }
     if (this.timeline) {
       this.timeline.destroy();
@@ -347,6 +356,23 @@ export default {
       const { start, end } = this.timeline.getWindow();
       const spans = textlessSpans(end.valueOf() - start.valueOf(), el.clientWidth);
       if (el.dataset.textless !== spans) el.dataset.textless = spans;
+    },
+    placeTooltip(event: MouseEvent) {
+      const popup = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('.vis-tooltip');
+      if (!popup) return;
+      // The menu, if it stays in place while scrolling, covers the popup.
+      const menu = document.querySelector('.aw-navbar.fixed-top');
+      const { x, y } = tooltipOffset(
+        { x: event.clientX, y: event.clientY },
+        { width: popup.offsetWidth, height: popup.offsetHeight },
+        {
+          top: menu ? menu.getBoundingClientRect().bottom : 0,
+          // Without the scrollbar, which would cover the popup's last line.
+          bottom: document.documentElement.clientHeight,
+          width: document.documentElement.clientWidth,
+        }
+      );
+      popup.style.transform = `translate(${x}px, ${y}px)`;
     },
     tooltipForItem(id) {
       if (id === 'queried-interval' && this.queriedInterval) {
@@ -760,6 +786,8 @@ export default {
       if (bounds) {
         this.options.min = bounds[0];
         this.options.max = bounds[1];
+        // vis-timeline cuts a window wider than zoomMax down to its middle part.
+        this.options.zoomMax = Math.max(DEFAULT_ZOOM_MAX, bounds[1] - bounds[0]);
       }
       if (bounds || (parkWindow && restoreMax !== undefined)) {
         this.timeline.setOptions(this.options);

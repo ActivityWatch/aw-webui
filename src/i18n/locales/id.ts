@@ -43,6 +43,10 @@ export default {
     reddit: 'Reddit',
     donate: 'Donasi',
   },
+  startError: {
+    title: 'Dasbor tidak dapat dimuat',
+    help: 'Server ActivityWatch tidak merespons atau mengembalikan kesalahan. Pastikan ActivityWatch sedang berjalan, lalu coba lagi.',
+  },
   common: {
     loading: 'Memuat...',
     save: 'Simpan',
@@ -414,7 +418,7 @@ export default {
     },
     title: 'Aktivitas',
     browserAllowlistMiss:
-      'Tidak ada jendela browser yang cocok untuk periode ini. Jika Anda menjelajah dengan fork Chromium/Firefox, nama aplikasinya mungkin belum dikenali.',
+      'Tidak ada jendela browser yang ditemukan untuk periode ini. Apakah browser Anda kurang umum? Buka pengaturan ekstensi ActivityWatch di browser itu, pilih “Other...” di bawah “Browser”, lalu ketik namanya dengan huruf kecil, misalnya waterfox. Halaman akan dihitung sejak saat itu.',
     for: 'untuk',
     host: 'Host:',
     devices: 'Perangkat:',

@@ -3,9 +3,11 @@ import type { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios';
 
 import { useSettingsStore } from '~/stores/settings';
 import { requestApiToken } from '~/util/apiTokenPrompt';
+import { getBasePath } from '~/util/basePath';
 
 const API_TOKEN_QUERY_PARAM = 'token';
 const API_TOKEN_STORAGE_KEY = 'aw-api-token';
+const ONE_TIME_CODE_FRAGMENT_PARAM = 'code';
 
 let _client: AWClient | null;
 
@@ -81,6 +83,66 @@ export function loadApiTokenFromBrowser(): string | null {
   return getStoredApiToken();
 }
 
+// A launcher that holds the API key can open `/#code=<one-time code>` instead of
+// `/?token=<key>`, so the key never reaches argv or browser history. The fragment is
+// not sent to the server, and the code is dead after the first exchange.
+export function getOneTimeCodeFromLocation(currentLocation: Pick<Location, 'hash'>): string | null {
+  if (typeof URLSearchParams === 'undefined') {
+    return null;
+  }
+
+  // The router is created before this runs and turns `#code=...` into `#/code=...`.
+  return normalizeToken(
+    new URLSearchParams(currentLocation.hash.replace(/^#\/?/, '')).get(ONE_TIME_CODE_FRAGMENT_PARAM)
+  );
+}
+
+function stripOneTimeCodeFromCurrentUrl(): void {
+  if (typeof window === 'undefined' || typeof history === 'undefined') {
+    return;
+  }
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, '', `${pathname}${search}` || '/');
+}
+
+// Redeem the code in the address (if any) for the API key and keep it for this tab,
+// like a `?token=` bootstrap. Resolves in every case: a failed exchange leaves the
+// client without a key, and the first request of the page then asks for one.
+export async function redeemOneTimeCode(client: { req: AxiosInstance }): Promise<string | null> {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  const code = getOneTimeCodeFromLocation(window.location);
+  if (!code) {
+    return null;
+  }
+  // Drop it first: a reload must not offer a used code again.
+  stripOneTimeCodeFromCurrentUrl();
+
+  try {
+    // Take a 401 as an answer here. As an error it would reach the 401 handler, which
+    // waits for the key prompt, and that is mounted only after this function returns.
+    const response = await client.req.post(
+      '/0/auth/exchange',
+      { code },
+      { validateStatus: () => true, timeout: 5000 }
+    );
+    const token = normalizeToken(response?.data?.token ?? null);
+    if (token) {
+      persistApiToken(token);
+      applyApiToken(client, token);
+    }
+    return token;
+  } catch (error) {
+    console.warn(
+      'Could not exchange the one-time code for an API key:',
+      error instanceof Error ? error.message : 'Unknown error'
+    );
+    return null;
+  }
+}
+
 export function applyApiToken(client: { req: AxiosInstance }, token: string | null): void {
   const defaults = client.req.defaults;
   const headers = (defaults.headers as Record<string, Record<string, unknown>>) || {};
@@ -147,7 +209,7 @@ export function installUnauthorizedHandler(
 }
 
 export function createClient(force?: boolean): AWClient {
-  let baseURL = '';
+  let baseURL = typeof window === 'undefined' ? '' : getBasePath(window.location);
 
   const production = typeof PRODUCTION !== 'undefined' && PRODUCTION;
 

@@ -21,6 +21,8 @@
  *             'Helium', 'helium.exe'
  *             Roar running the Chrome Web Store extension build:
  *             'Roar', 'Roar.exe'
+ *             Thorium, which looks like Chromium to the extension:
+ *             'thorium.exe', 'Thorium-browser', 'thorium-browser', 'Thorium'
  *             Ungoogled Chromium, which also runs the Chrome Web Store extension
  *             build but whose process name does not start with 'chromium':
  *             'ungoogled-chromium', 'ungoogled_chromium', 'Ungoogled Chromium',
@@ -59,7 +61,7 @@
  *             (Flatpak app ID retained: 'ru.yandex.Browser')
  *
  *   Zen:      'Zen', 'Zen Browser', 'Zen-browser', 'zen', 'zen browser', 'zen-browser',
- *             'zen.exe', 'Zen.exe'
+ *             'zen.exe', 'Zen.exe', 'zen-beta', 'zen-twilight' (Nix)
  *             (Flatpak app ID retained: 'app.zen_browser.zen')
  *
  *   Floorp:   'Floorp', 'floorp.exe', 'Floorp.exe', 'floorp'
@@ -132,6 +134,11 @@ describe('browser_appname_regex', () => {
       // Roar running the Chrome Web Store extension build
       'Roar',
       'Roar.exe',
+      // Thorium: Windows, Linux (X11 and Wayland), macOS
+      'thorium.exe',
+      'Thorium-browser',
+      'thorium-browser',
+      'Thorium',
       // Ungoogled Chromium via the Chrome Web Store extension build; its process
       // name does not start with 'chromium' so the base alternatives miss it.
       'ungoogled-chromium',
@@ -157,6 +164,7 @@ describe('browser_appname_regex', () => {
     expect(re.test('Dialog')).toBe(false);
     expect(re.test('Heliumburger')).toBe(false);
     expect(re.test('Roaring')).toBe(false);
+    expect(re.test('Thorium Reader')).toBe(false);
   });
 
   test('chrome exact list includes the Dia macOS bundle id', () => {
@@ -232,7 +240,7 @@ describe('browser_appname_regex', () => {
     expect(re.test('app.zen_browser.zen.helper')).toBe(false);
   });
 
-  test.each(['zenity', 'Zenmap', 'Citizen', 'Zen Browser Helper'])(
+  test.each(['zenity', 'Zenmap', 'Citizen', 'Zen Browser Helper', 'zen-betamax'])(
     'Firefox and Zen patterns do not match unrelated app %s',
     name => {
       expect(toRegex(browser_appname_regex.firefox).test(name)).toBe(false);
@@ -328,6 +336,9 @@ describe('browser_appname_regex', () => {
       'zen-browser',
       'zen.exe',
       'Zen.exe',
+      'zen-beta',
+      'zen-twilight',
+      'Zen Twilight',
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
@@ -352,7 +363,7 @@ describe('browser_appname_regex', () => {
   });
 });
 
-describe('Zen matching in generated query', () => {
+describe('Firefox fork matching in generated query', () => {
   const params = {
     bid_window: 'aw-watcher-window_testhost',
     bid_afk: 'aw-watcher-afk_testhost',
@@ -361,7 +372,7 @@ describe('Zen matching in generated query', () => {
     categories: [],
     filter_categories: [],
   };
-  const zenNames = ['Zen', 'Zen Browser', 'zen-browser', 'Zen.exe'];
+  const zenNames = ['Zen', 'Zen Browser', 'zen-browser', 'Zen.exe', 'zen-beta', 'zen-twilight'];
 
   test.each(['zenhost', 'firefox-zen-profile', 'arc-zen-desktop'])(
     'does not discover dedicated browser buckets from hostname %s',
@@ -418,20 +429,62 @@ describe('Zen matching in generated query', () => {
         expect(toRegex(zenMatch?.[1] ?? '').test(name)).toBe(true);
       }
       expect(query).toContain('"app.zen_browser.zen"');
-      expect(query).toContain('events_firefox_zen = union_no_overlap(events_zen, events_firefox);');
-      expect(query).toContain('browser_events = concat(browser_events, events_firefox_zen);');
+      expect(query).toContain('events_firefox = union_no_overlap(events_zen, events_firefox);');
+      expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
       expect(query).not.toContain('browser_events = concat(browser_events, events_zen);');
-      expect(query).not.toContain('browser_events = concat(browser_events, events_firefox);');
-      expect(query.indexOf('events_firefox_zen = union_no_overlap')).toBeGreaterThan(
+      expect(query.indexOf('events_firefox = union_no_overlap')).toBeGreaterThan(
         query.indexOf('events_zen = filter_period_intersect')
       );
-      expect(query.indexOf('events_firefox_zen = union_no_overlap')).toBeGreaterThan(
+      expect(query.indexOf('events_firefox = union_no_overlap')).toBeGreaterThan(
         query.indexOf('events_firefox = filter_period_intersect')
       );
     } else {
       expect(query).toContain('browser_events = concat(browser_events, events_firefox);');
-      expect(query).not.toContain('events_firefox_zen');
+      expect(query).not.toContain('union_no_overlap');
     }
+  });
+
+  // The extension keeps the name it first detected, so a Floorp that ran the extension
+  // before it knew Floorp still writes to the firefox bucket (aw-watcher-web#181).
+  test.each(['Floorp', 'floorp', 'floorp.exe', 'one.ablaze.floorp'])(
+    'the firefox bucket matches the Floorp window %s',
+    name => {
+      expect(toRegex(browser_appname_regex.firefox).test(name)).toBe(true);
+    }
+  );
+
+  test.each(['Floorplanner', 'floorplan creator', 'xone.ablaze.floorp'])(
+    'the firefox bucket does not match the unrelated app %s',
+    name => {
+      expect(toRegex(browser_appname_regex.firefox).test(name)).toBe(false);
+    }
+  );
+
+  test('Firefox, Zen and Floorp buckets are merged, each period counted once', () => {
+    const query = fullDesktopQuery({
+      ...params,
+      bid_browsers: ['firefox', 'zen', 'floorp'].map(name => `aw-watcher-web-${name}_testhost`),
+    }).join('\n');
+    const merges = ['zen', 'floorp'].map(fork =>
+      query.indexOf(`events_firefox = union_no_overlap(events_${fork}, events_firefox);`)
+    );
+    for (const [i, fork] of ['zen', 'floorp'].entries()) {
+      expect(merges[i]).toBeGreaterThan(query.indexOf(`events_${fork} = filter_period_intersect`));
+      expect(query).not.toContain(`browser_events = concat(browser_events, events_${fork});`);
+    }
+    expect(query.match(/concat\(browser_events, events_firefox\);/g)).toHaveLength(1);
+    expect(query.indexOf('concat(browser_events, events_firefox);')).toBeGreaterThan(
+      Math.max(...merges)
+    );
+  });
+
+  test('a Floorp bucket without a firefox bucket is used on its own', () => {
+    const query = fullDesktopQuery({
+      ...params,
+      bid_browsers: ['aw-watcher-web-floorp_testhost'],
+    }).join('\n');
+    expect(query).toContain('browser_events = concat(browser_events, events_floorp);');
+    expect(query).not.toContain('events_firefox');
   });
 });
 
@@ -1240,6 +1293,9 @@ describe('desktop browser AFK filtering', () => {
   });
 });
 
+// Any union of the raw stopwatch list into events, flooded or not.
+const RAW_STOPWATCH_UNION = /events = union_no_overlap\((flood\()?stopwatch_events\b/;
+
 describe('exclude_categories', () => {
   const categories: any[] = [[['Work'], { type: 'regex', regex: 'vim' }]];
   const desktop: DesktopQueryParams = {
@@ -1312,10 +1368,10 @@ describe('exclude_categories', () => {
         'stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", [["Uncategorized"]]);'
       );
       expect(stopwatchHide).toBeGreaterThan(-1);
-      expect(q.indexOf('events = union_no_overlap(stopwatch_shown, events);')).toBeGreaterThan(
-        stopwatchHide
-      );
-      expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+      expect(
+        q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
+      ).toBeGreaterThan(stopwatchHide);
+      expect(q).not.toMatch(RAW_STOPWATCH_UNION);
       // Only stopwatch sessions are hidden per host; windows still reserve
       // their priority until the shared hide runs after the host union.
       expect(q.match(/events = exclude_keyvals\(events, "\$category"/g)).toHaveLength(1);
@@ -1481,7 +1537,9 @@ describe('exclude_categories', () => {
         'browser_events = filter_period_intersect(browser_events, browser_visible_events);'
       );
       expect(clip).toBeGreaterThan(-1);
-      expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
+      expect(clip).toBeLessThan(
+        q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
+      );
     });
 
     test('clips desktop browser results to what is left when hiding', () => {
@@ -1507,7 +1565,9 @@ describe('exclude_categories', () => {
     });
     const clip = q.indexOf('browser_events = filter_period_intersect(browser_events, events);');
     expect(clip).toBeGreaterThan(q.indexOf('events = exclude_keyvals('));
-    expect(clip).toBeLessThan(q.indexOf('events = union_no_overlap(stopwatch_shown, events);'));
+    expect(clip).toBeLessThan(
+      q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);')
+    );
   });
 
   test('hides stopwatch sessions on their own so they do not cut the window time under them', () => {
@@ -1521,14 +1581,14 @@ describe('exclude_categories', () => {
     const swHide = q.indexOf(
       `stopwatch_shown = exclude_keyvals(stopwatch_shown, "$category", ${hide});`
     );
-    const union = q.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    const union = q.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);');
     expect(windowHide).toBeGreaterThan(q.indexOf('events = categorize('));
     expect(q).toContain('stopwatch_shown = categorize(stopwatch_events,');
     expect(swHide).toBeGreaterThan(-1);
     // Union runs after both sides are hidden, never on the raw window events.
     expect(union).toBeGreaterThan(windowHide);
     expect(union).toBeGreaterThan(swHide);
-    expect(q).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(q).not.toMatch(RAW_STOPWATCH_UNION);
     expect(q).toContain(
       'stopwatch_events = filter_period_intersect(stopwatch_events, stopwatch_shown);'
     );
@@ -1555,7 +1615,7 @@ describe('exclude_categories', () => {
     });
     expect(q).not.toContain('filter_period_intersect(browser_events, events)');
     expect(q).not.toContain('stopwatch_shown');
-    expect(q).toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(q).toContain('events = union_no_overlap(flood(stopwatch_events, 0), events);');
   });
 
   test('appQuery passes the list to the Android path', () => {
@@ -1594,7 +1654,9 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
       bid_stopwatch: 'aw-stopwatch_testhost',
       categories: [[['Work'], { type: 'regex', regex: 'github' }]],
     });
-    const stopwatchIdx = query.indexOf('events = union_no_overlap(stopwatch_events, events);');
+    const stopwatchIdx = query.indexOf(
+      'events = union_no_overlap(flood(stopwatch_events, 0), events);'
+    );
     const mergeIdx = query.indexOf('events = merge_subwatcher_fields(');
     const categorizeIdx = query.indexOf('events = categorize(');
     const splitIdx = query.indexOf('events = split_url_events(events);');
@@ -1623,7 +1685,7 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
       'browser_events = filter_period_intersect(browser_events, events);'
     );
     const stopwatchHideIdx = query.indexOf('stopwatch_shown = exclude_keyvals(');
-    const unionIdx = query.indexOf('events = union_no_overlap(stopwatch_shown, events);');
+    const unionIdx = query.indexOf('events = union_no_overlap(flood(stopwatch_shown, 0), events);');
     expect(mergeIdx).toBeGreaterThan(-1);
     expect(splitIdx).toBeGreaterThan(mergeIdx);
     expect(categorizeIdx).toBeGreaterThan(splitIdx);
@@ -1631,7 +1693,7 @@ describe('canonicalEvents URL enrichment via merge_subwatcher_fields', () => {
     expect(clipIdx).toBeGreaterThan(hideIdx);
     expect(stopwatchHideIdx).toBeGreaterThan(clipIdx);
     expect(unionIdx).toBeGreaterThan(stopwatchHideIdx);
-    expect(query).not.toContain('events = union_no_overlap(stopwatch_events, events);');
+    expect(query).not.toMatch(RAW_STOPWATCH_UNION);
   });
 
   test('omits browser enrichment when categorization is disabled', () => {
