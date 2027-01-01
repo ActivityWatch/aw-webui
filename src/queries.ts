@@ -803,8 +803,8 @@ const BROWSER_APPNAME = new RegExp(
     '(org\\.mozilla\\.)?nightly|microsoft[-_ ]?edge|msedge|' +
     'arc|dia|helium|orion|roar|safari|thorium|zen' +
     ')([-_ .]{0,3}(' +
-    'browser|web|internet|stable|beta|dev|developer|edition|canary|unstable|nightly|snapshot|' +
-    'aurora|trunk|twilight|technology|preview|testing|for|private|browsing|focus|klar|gx|mini|' +
+    'browser|web|internet|stable|alpha|beta|rc|dev|developer|edition|canary|unstable|nightly|snapshot|' +
+    'aurora|trunk|twilight|technology|preview|testing|for|private|browsing|focus|klar|gx|neon|mini|freeworld|' +
     'lite|native|one|air|default|portable|bin|wrapped|chromium|opera|浏览器|esr\\d*(?!\\d)|\\d+(?!\\d)' +
     '))*(\\.exe)?$',
   'i'

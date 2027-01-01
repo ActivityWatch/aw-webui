@@ -142,6 +142,7 @@ const BROWSER_APPS = [
   ...['Vivaldi-snapshot', 'com.vivaldi.Vivaldi.snapshot', 'Yandex Browser', 'com.yandex.browser'],
   ...['Floorp', 'floorp.exe', 'Safari', 'Safari浏览器', 'Safari Technology Preview'],
   ...['com.apple.mobilesafari', 'Samsung Internet', 'DuckDuckGo'],
+  ...['Orion RC', 'chromium-freeworld', 'Opera Neon'],
 ];
 
 const OTHER_APPS = [
@@ -160,12 +161,6 @@ const OTHER_APPS = [
 describe('isBrowserAppname', () => {
   test.each(BROWSER_APPS)('%s is a browser', name => {
     expect(isBrowserAppname(name)).toBe(true);
-  });
-
-  test('every exact name used for a web bucket is a browser', () => {
-    for (const name of Object.values(browser_appnames).flat()) {
-      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
-    }
   });
 
   test.each(OTHER_APPS)('%s is not a browser (#1521)', name => {
@@ -218,6 +213,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -298,6 +294,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -323,6 +320,7 @@ describe('browser_appname_regex', () => {
     const knownNames = ['opera.exe', 'Opera.exe', 'Opera'];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -337,6 +335,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -354,6 +353,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -380,6 +380,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -412,6 +413,7 @@ describe('browser_appname_regex', () => {
     ];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
@@ -420,6 +422,7 @@ describe('browser_appname_regex', () => {
     const knownNames = ['Floorp', 'floorp.exe', 'Floorp.exe', 'floorp'];
     for (const name of knownNames) {
       expect(re.test(name)).toBe(true);
+      expect([name, isBrowserAppname(name)]).toEqual([name, true]);
     }
   });
 
