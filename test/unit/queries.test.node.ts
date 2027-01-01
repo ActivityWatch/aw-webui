@@ -597,8 +597,10 @@ describe('several buckets for one browser in generated query', () => {
       expect(q).toContain(
         `profile_events = flood(query_bucket("aw-watcher-web-chrome_testhost_${profile}"));`
       );
-      expect(q).toContain('events_chrome = union_no_overlap(events_chrome, profile_events);');
     }
+    expect(
+      q.match(/events_chrome = union_no_overlap\(events_chrome, profile_events\);/g)
+    ).toHaveLength(2);
     expect(q.match(/browser_events = concat\(browser_events, events_chrome\);/g)).toHaveLength(1);
   });
 

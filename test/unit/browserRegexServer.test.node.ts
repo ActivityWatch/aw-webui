@@ -423,26 +423,33 @@ describeWithServer('browser regex matching through the server', () => {
           windowBucket,
           'currentwindow',
           [
-            event(0, 10, { app: 'Mystery', title: 'x' }),
-            event(10, 20, { app: 'Mystery', title: 'y' }),
-            event(20, 30, { app: 'Mystery', title: 'z' }),
+            event(0, 30, { app: 'Mystery', title: 'x' }),
             event(30, 30, { app: 'Google-chrome', title: 'x' }),
+            event(60, 10, { app: 'Google-chrome', title: 'x' }),
+            event(70, 10, { app: 'Google-chrome', title: 'y' }),
+            event(80, 10, { app: 'Google-chrome', title: 'z' }),
           ],
         ],
         [
           afkBucket,
           'afkstatus',
-          [event(0, 50, { status: 'not-afk' }), event(50, 10, { status: 'afk' })],
+          [
+            event(0, 50, { status: 'not-afk' }),
+            event(50, 10, { status: 'afk' }),
+            event(60, 30, { status: 'not-afk' }),
+          ],
         ],
         [
           chromeBucket,
           'web.tab.current',
           [
-            event(0, 25, site('focused', true)),
-            event(25, 5, site('unfocused', false)),
-            event(30, 5, site('unfocused-window', false)),
-            event(45, 5, site('legacy')),
+            event(0, 10, site('focused', true)),
+            event(10, 10, site('unfocused', false)),
+            event(20, 10, site('unknown-app')),
+            event(30, 10, site('unfocused-window', false)),
+            event(40, 10, site('legacy')),
             event(50, 10, site('away', true)),
+            event(60, 30, site('changing-window-title', true)),
           ],
         ],
         [
@@ -455,8 +462,9 @@ describeWithServer('browser regex matching through the server', () => {
           'web.tab.current',
           [
             event(0, 10, site('other', true)),
+            event(20, 5, site('other', true)),
             event(35, 5, site('other', true)),
-            event(40, 10, site('noise', false)),
+            event(40, 10, site('other-unfocused', false)),
           ],
         ],
       ] as const) {
@@ -478,17 +486,18 @@ describeWithServer('browser regex matching through the server', () => {
         filter_categories: [],
       });
       const result = await request('/query/', 'POST', {
-        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:01:00Z'],
+        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:01:30Z'],
         query,
       });
-      expect(result[0].browser.duration).toBe(45);
+      expect(result[0].browser.duration).toBe(75);
       const seconds = result[0].browser.urls.map(e => [e.data.url, e.duration]);
       expect(Object.fromEntries(seconds)).toEqual({
-        'https://focused.example/': 25,
-        'https://other.example/': 5,
+        'https://focused.example/': 10,
+        'https://profile.example/': 15,
+        'https://other.example/': 10,
         'https://unfocused-window.example/': 5,
-        'https://profile.example/': 5,
         'https://legacy.example/': 5,
+        'https://changing-window-title.example/': 30,
       });
     } finally {
       for (const id of created) {
