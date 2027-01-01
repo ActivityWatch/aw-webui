@@ -233,6 +233,18 @@ describe('CategoryBuilder loading', () => {
     expect(wrapper.text()).toContain('Firefox');
   });
 
+  test('suggests an app of several words that is over a minute only with a tab about it (#1623)', async () => {
+    const event = (app, title, duration) => ({ duration, data: { app, title } });
+    query.mockResolvedValue([
+      [event('Visual Studio Code', 'notes', 30), event('Google Chrome', 'Visual Studio Code', 90)],
+    ]);
+    mountBuilder();
+    await flush();
+    expect(wrapper.vm.words_by_duration).toContainEqual(
+      expect.objectContaining({ word: 'Visual Studio Code', duration: 120 })
+    );
+  });
+
   test('prefers ScreenTime and preserves its title merge key', async () => {
     buckets.buckets.push({ ...androidBucket, id: 'aw-import-screentime-phone', type: 'app' });
     mountBuilder();
