@@ -98,6 +98,189 @@ export function getSupportedWorkReportHosts(selectedHosts: string[], buckets: IB
   return getWorkReportHostBuckets(selectedHosts, buckets).map(h => h.host);
 }
 
+// The categorized pieces of a stopwatch report. The browser merges them: aw-server
+// through v0.13.2 keeps a timer that sits inside another event when both were in the
+// list passed to union_no_overlap, and filtering only after that union also lets an
+// empty stopwatch bucket change which host's time survives.
+function stopwatchPieces(
+  hostCount: number,
+  stopwatches: string[],
+  categoriesStr: string,
+  categoryNames: string[][]
+): string {
+  const named = categoryNames.filter(name => JSON.stringify(name) !== '["Uncategorized"]');
+  const timers = stopwatches
+    .map(
+      (id, i) => `
+timers_${i} = query_bucket(${JSON.stringify(id)});
+timers_${i} = categorize(timers_${i}, ${categoriesStr});
+named_timers_${i} = filter_keyvals(timers_${i}, "$category", ${JSON.stringify(named)});
+other_timers_${i} = filter_keyvals(timers_${i}, "$category", [["Uncategorized"]]);`
+    )
+    .join('');
+  const list = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, i) => `${prefix}${i}`).join(', ');
+  return `${timers}
+RETURN = {"windows": [${list('events_', hostCount)}], "named_timers": [${list(
+    'named_timers_',
+    stopwatches.length
+  )}], "other_timers": [${list('other_timers_', stopwatches.length)}]};`;
+}
+
+interface ReportEvent {
+  timestamp: string;
+  duration: number;
+  data: { $category?: string[]; [key: string]: unknown };
+}
+
+function eventStart(event: ReportEvent): number {
+  return new Date(event.timestamp).getTime();
+}
+
+function eventEnd(event: ReportEvent): number {
+  return eventStart(event) + event.duration * 1000;
+}
+
+function piece(event: ReportEvent, start: number, end: number): ReportEvent | null {
+  if (!(end > start)) return null;
+  return {
+    timestamp: new Date(start).toISOString(),
+    duration: (end - start) / 1000,
+    data: { ...event.data },
+  };
+}
+
+function categoryOf(event: ReportEvent): string[] {
+  const category = event.data && event.data.$category;
+  if (
+    Array.isArray(category) &&
+    category.length > 0 &&
+    category.every(part => typeof part === 'string')
+  )
+    return category;
+  return ['Uncategorized'];
+}
+
+function sameCategory(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((part, i) => part === b[i]);
+}
+
+function keepCategories(events: ReportEvent[], categories: string[][]): ReportEvent[] {
+  return events.filter(event => categories.some(name => sameCategory(categoryOf(event), name)));
+}
+
+// The event that starts later keeps the overlap. An earlier event keeps the time
+// after that overlap, which flood() on current servers drops.
+function flattenLaterWins(events: ReportEvent[]): ReportEvent[] {
+  const sorted = [...events].sort(
+    (a, b) => eventStart(a) - eventStart(b) || eventEnd(a) - eventEnd(b)
+  );
+  const out: ReportEvent[] = [];
+  for (const event of sorted) {
+    const start = eventStart(event);
+    const end = eventEnd(event);
+    const next: ReportEvent[] = [];
+    for (const prev of out) {
+      const prevStart = eventStart(prev);
+      const prevEnd = eventEnd(prev);
+      if (prevEnd <= start || prevStart >= end) {
+        next.push(prev);
+        continue;
+      }
+      const head = prevStart < start ? piece(prev, prevStart, start) : null;
+      const tail = prevEnd > end ? piece(prev, end, prevEnd) : null;
+      if (head) next.push(head);
+      if (tail) next.push(tail);
+    }
+    const kept = piece(event, start, end);
+    if (kept) next.push(kept);
+    out.splice(0, out.length, ...next);
+  }
+  return out.sort((a, b) => eventStart(a) - eventStart(b));
+}
+
+function subtract(events: ReportEvent[], blockers: ReportEvent[]): ReportEvent[] {
+  let pieces = flattenLaterWins(events);
+  for (const blocker of flattenLaterWins(blockers)) {
+    const start = eventStart(blocker);
+    const end = eventEnd(blocker);
+    const next: ReportEvent[] = [];
+    for (const event of pieces) {
+      const eventStartMs = eventStart(event);
+      const eventEndMs = eventEnd(event);
+      if (eventEndMs <= start || eventStartMs >= end) {
+        next.push(event);
+        continue;
+      }
+      const head = eventStartMs < start ? piece(event, eventStartMs, start) : null;
+      const tail = eventEndMs > end ? piece(event, end, eventEndMs) : null;
+      if (head) next.push(head);
+      if (tail) next.push(tail);
+    }
+    pieces = next;
+  }
+  return pieces;
+}
+
+// Earlier groups win. Within one group the later event wins, and its predecessor
+// keeps the tail after it.
+function unionFirstWins(groups: ReportEvent[][]): ReportEvent[] {
+  return groups.reduce((kept, group) => {
+    const primary = flattenLaterWins(kept);
+    return [...primary, ...subtract(group, primary)].sort((a, b) => eventStart(a) - eventStart(b));
+  }, [] as ReportEvent[]);
+}
+
+function mergeStopwatchPieces(
+  windows: ReportEvent[][],
+  namedTimers: ReportEvent[][],
+  otherTimers: ReportEvent[][],
+  categoriesFilter: string[][] | null
+): ReportEvent[] {
+  const named = unionFirstWins(namedTimers);
+  const fullWindows = unionFirstWins(windows);
+  // Selected categories keep the old per-host filter, then the host union. Billing
+  // keeps every category, so the first host still wins overlapping time.
+  const selected =
+    categoriesFilter === null
+      ? fullWindows
+      : unionFirstWins(windows.map(events => keepCategories(events, categoriesFilter)));
+  const counted = [...flattenLaterWins(named), ...subtract(selected, named)];
+  const covered = [...flattenLaterWins(named), ...subtract(fullWindows, named)];
+  const gaps = subtract(unionFirstWins(otherTimers), covered);
+  const merged = [...counted, ...gaps].sort((a, b) => eventStart(a) - eventStart(b));
+  return categoriesFilter === null ? merged : keepCategories(merged, categoriesFilter);
+}
+
+// No-stopwatch queries already return {events, duration}. Stopwatch queries return
+// the pieces, because merging them in the query double-counts on older servers.
+export function finalizeReportResult(
+  result: {
+    events?: ReportEvent[];
+    duration?: number;
+    windows?: ReportEvent[][];
+    named_timers?: ReportEvent[][];
+    other_timers?: ReportEvent[][];
+  } | null,
+  categoriesFilter: string[][] | null = null
+): { events: ReportEvent[]; duration: number } {
+  if (!result || !result.windows) {
+    const events = (result && result.events) || [];
+    const duration =
+      result && typeof result.duration === 'number'
+        ? result.duration
+        : events.reduce((sum, event) => sum + event.duration, 0);
+    return { events, duration };
+  }
+  const events = mergeStopwatchPieces(
+    result.windows,
+    result.named_timers || [],
+    result.other_timers || [],
+    categoriesFilter
+  );
+  return { events, duration: events.reduce((sum, event) => sum + event.duration, 0) };
+}
+
 // Joins the hosts' timelines (`events_0`, `events_1`, ...) and the timers of the Stopwatch
 // page into `events`. Timers count even while nobody is at the computer: that is what they
 // are for (a meeting, a phone call).
@@ -154,8 +337,9 @@ export function buildWorkReportQuery(
             not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
             events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
             events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
-    // With timers, excluded window activity must still block unmatched timers
-    // from filling its time. Keep the existing per-host selection otherwise.
+    // Without timers, each host is filtered before the union, as before. With
+    // timers the browser does that filter after the full timeline has blocked
+    // unmatched timers, so an empty bucket cannot change which host wins.
     if (stopwatches.length === 0) {
       query += `
             events_${hi} = filter_keyvals(events_${hi}, "$category", ${JSON.stringify(
@@ -165,14 +349,17 @@ export function buildWorkReportQuery(
     query += `
           `;
   }
-  query += joinHostsAndTimers(hosts.length, stopwatches, categoriesStr, categoryNames);
-  if (stopwatches.length > 0) {
-    query += `\nevents = filter_keyvals(events, "$category", ${JSON.stringify(categoriesFilter)});`;
-  }
-  query += `
+  if (stopwatches.length === 0) {
+    query += joinHostsAndTimers(hosts.length, stopwatches, categoriesStr, categoryNames);
+    query += `
           duration = sum_durations(events);
           RETURN = {"events": events, "duration": duration};
         `;
+  } else {
+    // Merge in the browser. union_no_overlap on the server either drops the second
+    // host's selected time or, through v0.13.2, counts a nested timer twice.
+    query += stopwatchPieces(hosts.length, stopwatches, categoriesStr, categoryNames);
+  }
   // Strip per-line trailing whitespace so the snapshot test stays stable
   // under the trailing-whitespace pre-commit hook. aw-query is whitespace-
   // tolerant so this has no runtime effect.
@@ -199,10 +386,14 @@ not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
 events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
 events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
   }
-  query += joinHostsAndTimers(hosts.length, stopwatches, categoriesStr, categoryNames);
-  query += `
+  if (stopwatches.length === 0) {
+    query += joinHostsAndTimers(hosts.length, stopwatches, categoriesStr, categoryNames);
+    query += `
 duration = sum_durations(events);
 RETURN = {"events": events, "duration": duration};`;
+  } else {
+    query += stopwatchPieces(hosts.length, stopwatches, categoriesStr, categoryNames);
+  }
   return query
     .split('\n')
     .map(line => line.replace(/\s+$/, ''))

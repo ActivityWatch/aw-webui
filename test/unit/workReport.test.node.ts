@@ -1,6 +1,7 @@
 import {
   buildBillingQuery,
   buildWorkReportQuery,
+  finalizeReportResult,
   getSupportedWorkReportHosts,
   getUnsupportedWorkReportHosts,
   getWorkReportHostBuckets,
@@ -237,8 +238,110 @@ describe('stopwatch timers in the reports', () => {
       buildBillingQuery(hosts, '[]', ['aw-stopwatch'], [['Work']]),
     ]) {
       expect(query).toContain('timers_0 = query_bucket("aw-stopwatch");');
+      expect(query).toContain('"windows": [events_0]');
+      expect(query).not.toContain('union_no_overlap(events, timers_');
       expect(query).not.toMatch(/flood\([^)]+,[^)]+\)/);
       expect(query).not.toMatch(/categorize\(\w+\(/);
     }
+  });
+});
+
+describe('stopwatch time is merged in the browser', () => {
+  const at = (minute: number, minutes: number, category: string[]) => ({
+    timestamp: new Date(Date.UTC(2026, 0, 5, 9, minute)).toISOString(),
+    duration: minutes * 60,
+    data: { $category: category },
+  });
+  const sums = (events: { duration: number; data: { $category?: string[] } }[]) => {
+    const out: Record<string, number> = {};
+    for (const event of events) {
+      const name = (event.data.$category || ['Uncategorized']).join(' > ');
+      out[name] = (out[name] || 0) + event.duration / 60;
+    }
+    return out;
+  };
+  const work = ['Work'];
+  const priv = ['Private'];
+  const uncat = ['Uncategorized'];
+  const hosts = [
+    [at(0, 30, work), at(30, 30, priv)],
+    [at(0, 30, priv), at(30, 30, work)],
+  ];
+
+  test('an empty stopwatch bucket does not drop the second host', () => {
+    // Work 0-30 / Private 30-60 on the first host, and the reverse on the second.
+    // Selecting Work counted 60 minutes before any stopwatch bucket existed.
+    const result = finalizeReportResult(
+      { windows: hosts, named_timers: [[]], other_timers: [[]] },
+      [work]
+    );
+    expect(sums(result.events)).toEqual({ Work: 60 });
+    expect(result.duration).toBe(60 * 60);
+  });
+
+  test('an unmatched timer fills the real gap and not the other host', () => {
+    const unmatched = [at(0, 90, uncat)];
+    expect(
+      sums(
+        finalizeReportResult(
+          { windows: hosts.slice(0, 1), named_timers: [[]], other_timers: [unmatched] },
+          [work, uncat]
+        ).events
+      )
+    ).toEqual({ Work: 30, Uncategorized: 30 });
+    expect(
+      sums(
+        finalizeReportResult({ windows: hosts, named_timers: [[]], other_timers: [unmatched] }, [
+          work,
+          uncat,
+        ]).events
+      )
+    ).toEqual({ Work: 60, Uncategorized: 30 });
+    expect(
+      sums(
+        finalizeReportResult(
+          { windows: hosts, named_timers: [[]], other_timers: [unmatched] },
+          null
+        ).events
+      )
+    ).toEqual({ Work: 30, Private: 30, Uncategorized: 30 });
+  });
+
+  test('a shorter categorized timer keeps the tail of the longer one', () => {
+    const result = finalizeReportResult(
+      {
+        windows: [[]],
+        named_timers: [[at(0, 60, ['Work', 'ACME']), at(20, 10, ['Work', 'Call'])]],
+        other_timers: [[]],
+      },
+      null
+    );
+    expect(sums(result.events)).toEqual({ 'Work > ACME': 50, 'Work > Call': 10 });
+    expect(result.duration).toBe(60 * 60);
+  });
+
+  test('two unmatched timers inside one categorized timer add nothing', () => {
+    const result = finalizeReportResult(
+      {
+        windows: [[]],
+        named_timers: [[at(300, 60, ['Work', 'ACME'])]],
+        other_timers: [[at(320, 10, uncat), at(340, 10, uncat)]],
+      },
+      null
+    );
+    expect(sums(result.events)).toEqual({ 'Work > ACME': 60 });
+    expect(result.duration).toBe(60 * 60);
+  });
+
+  test('two unmatched timers sticking out of one window count the gap once', () => {
+    const result = finalizeReportResult(
+      {
+        windows: [[at(0, 60, work)]],
+        named_timers: [[]],
+        other_timers: [[at(50, 20, uncat), at(55, 25, uncat)]],
+      },
+      [work, uncat]
+    );
+    expect(sums(result.events)).toEqual({ Work: 60, Uncategorized: 20 });
   });
 });

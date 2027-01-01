@@ -1,5 +1,5 @@
 import { serializeCategories } from '~/queries';
-import { buildBillingQuery, buildWorkReportQuery } from '~/util/workReport';
+import { buildBillingQuery, buildWorkReportQuery, finalizeReportResult } from '~/util/workReport';
 
 // CI runs this against the supported servers; local unit runs need no server.
 const server = process.env.AW_QUERY_TEST_SERVER_URL;
@@ -38,10 +38,12 @@ describeWithServer('reports count stopwatch timers', () => {
         at(240, 10, { label: 'Focus', running: false }), // no category, second computer
         at(300, 60, { label: 'ACME workshop', running: false }),
         at(320, 10, { label: 'Focus', running: false }), // started during the workshop
+        at(340, 10, { label: 'Focus', running: false }), // a second timer inside that workshop
         at(400, 20, { label: 'Focus', running: false }), // ACME in the other bucket
       ],
     ],
     timers_2: ['general.stopwatch', [at(400, 20, { label: 'ACME call', running: false })]],
+    timers_empty: ['general.stopwatch', [at(-24 * 60, 10, { label: 'Yesterday', running: false })]],
     w_filter_1: [
       'currentwindow',
       [at(0, 30, { app: 'Code', title: '' }), at(30, 30, { app: 'Dentist', title: '' })],
@@ -78,6 +80,8 @@ describeWithServer('reports count stopwatch timers', () => {
     }
     return sums;
   };
+  const reportOf = async (query: string, categories: string[][] | null) =>
+    finalizeReportResult(await ask(query), categories);
 
   beforeAll(async () => {
     for (const [name, [type, events]] of Object.entries(data)) {
@@ -90,45 +94,61 @@ describeWithServer('reports count stopwatch timers', () => {
   });
 
   test('Work report: the meeting counts, the dentist does not, "Focus" takes nothing away', async () => {
-    const report = await ask(
+    const report = await reportOf(
       buildWorkReportQuery(
         hosts,
         serializeCategories(classes),
         [['Work'], ['Work', 'ACME']],
         stopwatches,
         names
-      )
+      ),
+      [['Work'], ['Work', 'ACME']]
     );
     expect(minutes(report.events)).toEqual({ Work: 80, 'Work > ACME': 125 });
     expect(report.duration).toBe(205 * 60);
   });
 
-  describe.each([1, 2])('category selection with %i host(s)', hostCount => {
+  describe.each([
+    {
+      hostCount: 1,
+      cases: [
+        { selected: [['Work'], ['Uncategorized']], expected: { Work: 30, Uncategorized: 30 } },
+        { selected: [['Work']], expected: { Work: 30 } },
+        { selected: [['Uncategorized']], expected: { Uncategorized: 30 } },
+        { selected: [['Private']], expected: { Private: 30 } },
+      ],
+    },
+    {
+      hostCount: 2,
+      cases: [
+        // Each host is filtered before the union, so both contribute their Work.
+        // The Focus timer still cannot fill time the other host recorded.
+        { selected: [['Work'], ['Uncategorized']], expected: { Work: 60, Uncategorized: 30 } },
+        { selected: [['Work']], expected: { Work: 60 } },
+        { selected: [['Uncategorized']], expected: { Uncategorized: 30 } },
+        { selected: [['Private']], expected: { Private: 60 } },
+      ],
+    },
+  ])('category selection with $hostCount host(s)', ({ hostCount, cases }) => {
     const filterHosts = [1, 2].slice(0, hostCount).map(n => ({
       host: `${n}`,
       window: id(`w_filter_${n}`),
       afk: id('a_filter'),
     }));
 
-    test.each([
-      { selected: [['Work'], ['Uncategorized']], expected: { Work: 30, Uncategorized: 30 } },
-      { selected: [['Work']], expected: { Work: 30 } },
-      { selected: [['Uncategorized']], expected: { Uncategorized: 30 } },
-      { selected: [['Private']], expected: { Private: 30 } },
-    ])(
+    test.each(cases)(
       'unmatched timers do not fill excluded categories: $selected',
       async ({ selected, expected }) => {
         // Work 0-30, Private 30-60, Focus 0-90: only 60-90 is a real gap.
-        // A second host has the opposite categories: overlap precedence must be
-        // decided on the full timeline, not only on each host's selected events.
-        const report = await ask(
+        const report = await reportOf(
           buildWorkReportQuery(
             filterHosts,
             serializeCategories(classes),
             selected,
             [id('timers_filter')],
             names
-          )
+          ),
+          selected
         );
         expect(minutes(report.events)).toEqual(expected);
         expect(report.duration).toBe(Object.values(expected).reduce((sum, n) => sum + n, 0) * 60);
@@ -136,37 +156,65 @@ describeWithServer('reports count stopwatch timers', () => {
     );
 
     test('without stopwatches, per-host category selection stays unchanged', async () => {
-      const report = await ask(
+      const report = await reportOf(
         buildWorkReportQuery(filterHosts, serializeCategories(classes), [
           ['Work'],
           ['Uncategorized'],
-        ])
+        ]),
+        null
       );
       expect(minutes(report.events)).toEqual({ Work: 30 * hostCount });
       expect(report.duration).toBe(30 * hostCount * 60);
     });
 
     test('Billing keeps excluded window time and only adds the real gap', async () => {
-      const billing = await ask(
-        buildBillingQuery(filterHosts, serializeCategories(classes), [id('timers_filter')], names)
+      const billing = await reportOf(
+        buildBillingQuery(filterHosts, serializeCategories(classes), [id('timers_filter')], names),
+        null
       );
       expect(minutes(billing.events)).toEqual({ Work: 30, Private: 30, Uncategorized: 30 });
       expect(billing.duration).toBe(90 * 60);
     });
   });
 
+  test('an empty stopwatch bucket does not change which host time is selected', async () => {
+    const filterHosts = [1, 2].map(n => ({
+      host: `${n}`,
+      window: id(`w_filter_${n}`),
+      afk: id('a_filter'),
+    }));
+    const report = await reportOf(
+      buildWorkReportQuery(
+        filterHosts,
+        serializeCategories(classes),
+        [['Work']],
+        [id('timers_empty')],
+        names
+      ),
+      [['Work']]
+    );
+    expect(minutes(report.events)).toEqual({ Work: 60 });
+    expect(report.duration).toBe(60 * 60);
+
+    const billing = await reportOf(
+      buildBillingQuery(filterHosts, serializeCategories(classes), [id('timers_empty')], names),
+      null
+    );
+    expect(minutes(billing.events)).toEqual({ Work: 30, Private: 30 });
+    expect(billing.duration).toBe(60 * 60);
+  });
+
   test('Billing: every timer shows up once, under its category', async () => {
-    const billing = await ask(
-      buildBillingQuery(hosts, serializeCategories(classes), stopwatches, names)
+    const billing = await reportOf(
+      buildBillingQuery(hosts, serializeCategories(classes), stopwatches, names),
+      null
     );
-    const { Uncategorized: uncategorized, ...categorized } = minutes(billing.events);
-    expect(categorized).toEqual({ Work: 80, 'Work > ACME': 125, Private: 10 });
-    // union_no_overlap of older servers (up to v0.13.2) keeps the "Focus" inside the
-    // workshop. They are the ones whose flood() takes no second argument.
-    const old = await ask('e = query_bucket("' + id('timers') + '"); RETURN = flood(e, 0);').then(
-      () => false,
-      () => true
-    );
-    expect(uncategorized).toBe(old ? 25 : 15);
+    expect(minutes(billing.events)).toEqual({
+      Work: 80,
+      'Work > ACME': 125,
+      Private: 10,
+      Uncategorized: 15,
+    });
+    expect(billing.duration).toBe(230 * 60);
   });
 });
