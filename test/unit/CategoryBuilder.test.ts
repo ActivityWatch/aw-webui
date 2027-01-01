@@ -8,6 +8,7 @@ import Settings from '~/views/settings/Settings.vue';
 import QueryOptions from '~/components/QueryOptions.vue';
 import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
+import { useServerStore } from '~/stores/server';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient as getClientImpl } from '~/util/awclient';
 
@@ -118,7 +119,7 @@ describe('CategoryBuilder loading', () => {
 
   test.each([
     ['laptop', '2026-12-21', 'laptop', '2026-12-21'],
-    ['laptop,phone', 'yesterday', '', expect.stringMatching(/^\d{4}-\d\d-\d\d$/)],
+    ['laptop,phone', 'yesterday', 'laptop', expect.stringMatching(/^\d{4}-\d\d-\d\d$/)],
   ])('opens on the device and days of a link (%s, %s)', async (host, start, shown, from) => {
     buckets.buckets = ['laptop', 'phone'].map(hostname => ({
       ...androidBucket,
@@ -128,7 +129,7 @@ describe('CategoryBuilder loading', () => {
     mountBuilder(false, { host, start, stop: '2026-12-25' });
     await flush();
     expect(wrapper.vm.queryOptions).toMatchObject({ hostname: shown, start: from });
-    expect(query).toHaveBeenCalledTimes(shown ? 1 : 0);
+    expect(query).toHaveBeenCalledTimes(1);
     expect(wrapper.vm.loading).toBe(false);
   });
 
@@ -168,13 +169,29 @@ describe('CategoryBuilder loading', () => {
     expect(wrapper.text()).not.toContain('Loading...');
   });
 
-  test('waits for a choice when multiple known hosts exist', async () => {
-    buckets.buckets = ['phone', 'tablet'].map(hostname => ({ ...androidBucket, hostname }));
+  test('opens on this computer when there are several devices', async () => {
+    useServerStore().info = { hostname: 'laptop' } as any;
+    const win = { ...androidBucket, id: 'aw-watcher-window_laptop', hostname: 'laptop' };
+    const afk = { ...win, id: 'aw-watcher-afk_laptop', type: 'afkstatus' };
+    const phone = { ...androidBucket, hostname: 'phone', last_updated: '2099-01-01' };
+    const stopwatch = { ...androidBucket, id: 'aw-stopwatch', type: 'general.stopwatch' };
+    buckets.buckets = [stopwatch, phone, win, afk];
     mountBuilder();
     await flush();
-    expect(query).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain('Select a hostname');
-    expect(wrapper.text()).not.toContain('Loading...');
+    expect(wrapper.vm.queryOptions.hostname).toBe('laptop');
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][1].join('\n')).toContain('aw-watcher-window_laptop');
+    expect(wrapper.text()).toContain('Firefox');
+  });
+
+  test('passes over a device that has no activity of its own', async () => {
+    useServerStore().info = { hostname: 'mac.local' } as any;
+    const web = { ...androidBucket, id: 'web', type: 'web.tab.current', hostname: 'mac.local' };
+    buckets.buckets = [web, { ...androidBucket, hostname: 'mac' }];
+    mountBuilder();
+    await flush();
+    expect(wrapper.vm.queryOptions.hostname).toBe('mac');
+    expect(wrapper.text()).toContain('Firefox');
   });
 
   test('does not query nonexistent desktop buckets for an unsupported host', async () => {

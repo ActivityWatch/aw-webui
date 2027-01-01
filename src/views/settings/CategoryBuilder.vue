@@ -148,7 +148,7 @@ import { getClient } from '~/util/awclient';
 import CategoryEditModal from '~/components/CategoryEditModal.vue';
 import { isRegexBroad, validateRegex } from '~/util/validate';
 import { findCommonPhrases } from '~/util/categorization';
-import { categoryBuilderHostnameEmptyKind, selectSoleKnownHostname } from '~/util/hostnames';
+import { categoryBuilderHostnameEmptyKind, preferKnownHostnames } from '~/util/hostnames';
 
 /** The device and days a link asks for, such as the one in the "High uncategorized time" notice. */
 function linkedQueryOptions(query: Record<string, unknown> = {}) {
@@ -377,11 +377,12 @@ export default {
           return;
         }
         if (!options.hostname) {
-          // Keep the explicit choice for multiple known hosts, but allow legacy
-          // Android installations whose only hostname is "unknown".
-          const sole = selectSoleKnownHostname(hosts) || (hosts.length === 1 && hosts[0]);
-          if (sole) {
-            this.queryOptions.hostname = sole;
+          // The store sorts this computer first, then by recent activity. Skip devices
+          // without activity, such as one that only has a browser bucket.
+          const known = preferKnownHostnames(hosts);
+          const host = known.find(h => bucketsStore.available(h).category) || known[0];
+          if (host) {
+            this.queryOptions.hostname = host;
             // The watcher starts a new request with the selected hostname.
           }
           return;
