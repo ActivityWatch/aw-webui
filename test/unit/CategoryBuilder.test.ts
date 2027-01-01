@@ -1,3 +1,5 @@
+import { execFileSync } from 'child_process';
+import path from 'path';
 import { createLocalVue, mount, shallowMount } from '@vue/test-utils';
 import BootstrapVue, { BModal } from 'bootstrap-vue';
 import { Rule, matchString } from '~/util/classes';
@@ -131,6 +133,34 @@ describe('CategoryBuilder loading', () => {
     expect(query).toHaveBeenCalledTimes(shown ? 1 : 0);
     expect(wrapper.vm.loading).toBe(false);
   });
+
+  // Local and UTC midnight are the same on a UTC runner, and Node reads TZ once
+  // at startup, so replay the next test in a fresh process with another zone.
+  if (process.env.TZ !== 'Europe/Stockholm') {
+    // eslint-disable-next-line jest/expect-expect
+    test('queries the linked days correctly in Europe/Stockholm', () => {
+      execFileSync(
+        process.execPath,
+        [
+          require.resolve('jest/bin/jest'),
+          '--selectProjects',
+          'jsdom',
+          '--runInBand',
+          '--coverage=false',
+          '--testNamePattern',
+          'from local midnight',
+          '--runTestsByPath',
+          __filename,
+        ],
+        {
+          cwd: path.resolve(__dirname, '../..'),
+          env: { ...process.env, TZ: 'Europe/Stockholm' },
+          stdio: 'pipe',
+          timeout: 90000,
+        }
+      );
+    }, 95000);
+  }
 
   test('queries the linked days from local midnight, not UTC midnight', async () => {
     mountBuilder(false, { start: '2026-12-07', stop: '2026-12-08' });
