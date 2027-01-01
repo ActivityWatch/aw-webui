@@ -943,7 +943,22 @@ const regexCache = new WeakMap<Rule, { flags: string; compiled: Map<string, RegE
 // keeps "é" or "ガ" in file names, and so in window titles, as a letter and a separate mark,
 // while a keyboard types one character. The servers compose both, too.
 function matchesValue(re: RegExp | null, value: unknown): boolean {
-  return !!re && typeof value === 'string' && re.test(value.normalize('NFC'));
+  return !!re && typeof value === 'string' && valueForms(value).some(form => re.test(form));
+}
+
+// Spaces that look like the one on the keyboard: "105\u00a0x\u00a0148\u00a0mm"
+const OTHER_SPACES = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g;
+// Characters nobody sees: "Microsoft\u200b Edge", "\u200eWhatsApp" on a Mac. The joiners
+// U+200C and U+200D are not among them, they change how the letters around them look.
+const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+
+// The forms of a value in which a rule may match it, the same as in the servers: the composed
+// text and, if it has other spaces or invisible characters, the text as somebody would type it.
+// The first stays, so that a rule that names such a character keeps matching.
+function valueForms(value: string): string[] {
+  const text = value.normalize('NFC');
+  const typed = text.replace(OTHER_SPACES, ' ').replace(INVISIBLE, '').normalize('NFC');
+  return typed === text ? [text] : [text, typed];
 }
 
 // A rule's pattern, composed like the values. Composing can break it: the ends of the range
@@ -1003,8 +1018,8 @@ export function matchString(
     categories = loadClasses();
   }
 
-  // Composed once here, not again for every rule (see matchesValue).
-  const text = typeof str === 'string' ? str.normalize('NFC') : null;
+  // Prepared once here, not again for every rule (see matchesValue).
+  const forms = typeof str === 'string' ? valueForms(str) : [];
 
   // Find the matching category.
   // If several categories match, explicit priority wins; otherwise depth wins.
@@ -1017,7 +1032,7 @@ export function matchString(
     if (event && selectKeys) {
       return selectKeys.some(key => matchesValue(re, event.data[key]));
     }
-    return text !== null && re.test(text);
+    return forms.some(form => re.test(form));
   });
   if (matchingCats.length > 0) {
     return pickHighestRanked(matchingCats);

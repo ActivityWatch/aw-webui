@@ -141,6 +141,7 @@ import { mapState } from 'pinia';
 
 import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
+import { useServerStore } from '~/stores/server';
 import { useSettingsStore } from '~/stores/settings';
 
 import { canonicalEvents } from '~/queries';
@@ -148,7 +149,16 @@ import { getClient } from '~/util/awclient';
 import CategoryEditModal from '~/components/CategoryEditModal.vue';
 import { isRegexBroad, validateRegex } from '~/util/validate';
 import { findCommonPhrases } from '~/util/categorization';
-import { categoryBuilderHostnameEmptyKind, selectSoleKnownHostname } from '~/util/hostnames';
+import { categoryBuilderHostnameEmptyKind } from '~/util/hostnames';
+
+/** The device and days a link asks for, such as the one in the "High uncategorized time" notice. */
+function linkedQueryOptions(query: Record<string, unknown> = {}) {
+  const isDate = (v: unknown) => moment(v as string, 'YYYY-MM-DD', true).isValid();
+  return {
+    ...(typeof query.host === 'string' ? { hostname: query.host } : {}),
+    ...(isDate(query.start) && isDate(query.stop) ? { start: query.start, stop: query.stop } : {}),
+  };
+}
 
 export default {
   name: 'CategoryBuilder',
@@ -207,6 +217,7 @@ export default {
         filter_afk: true,
         start: moment().subtract(1, 'day').format('YYYY-MM-DD'),
         stop: moment().add(1, 'day').format('YYYY-MM-DD'),
+        ...linkedQueryOptions(this.$route?.query),
       },
 
       // TODO: Support inspecting a different category than Uncategorized (e.g. to make some category more precise)
@@ -359,15 +370,25 @@ export default {
         if (requestId !== this.requestId) return;
         this.bucketsReady = true;
 
-        if (!options.hostname) {
-          const hosts = bucketsStore.hosts.filter(Boolean);
-          // Keep the explicit choice for multiple known hosts, but allow legacy
-          // Android installations whose only hostname is "unknown".
-          const sole = selectSoleKnownHostname(hosts) || (hosts.length === 1 && hosts[0]);
-          if (sole) {
-            this.queryOptions.hostname = sole;
-            // The watcher starts a new request with the selected hostname.
-          }
+        const hosts = bucketsStore.hosts.filter(Boolean);
+        if (!hosts.includes(options.hostname)) {
+          // A link can name several devices at once, or one that isn't there.
+          const linked = _.intersection(options.hostname.split(','), hosts);
+          const thisHost = useServerStore().info?.hostname;
+          // Devices without activity of their own come last, such as one that only
+          // has a browser bucket. Then this computer, then the latest activity.
+          const [host] = _.orderBy(
+            linked.length > 0 ? linked : hosts,
+            [
+              h => bucketsStore.available(h).category,
+              h => h !== 'unknown',
+              h => h === thisHost,
+              h => _.max(_.map(bucketsStore.bucketsByHostname[h], 'last_updated')) || '',
+            ],
+            ['desc', 'desc', 'desc', 'desc']
+          );
+          // The watcher starts a new request with the selected hostname.
+          this.queryOptions.hostname = host || '';
           return;
         }
 
@@ -418,7 +439,8 @@ export default {
                RETURN = {"titled": titled, "events": events};`
             : 'RETURN = limit_events(sort_by_duration(events), 1000);');
         const data = await getClient().query(
-          [{ start: new Date(options.start), end: new Date(options.stop) }],
+          // Days are the user's own, as in Report and Search: 'YYYY-MM-DD' alone reads as UTC.
+          [{ start: moment(options.start).toDate(), end: moment(options.stop).toDate() }],
           query.split('\n')
         );
         if (requestId !== this.requestId) return;

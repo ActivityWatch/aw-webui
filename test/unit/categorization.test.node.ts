@@ -14,6 +14,80 @@ describe('findCommonPhrases', () => {
     expect(findCommonPhrases([], [])).toEqual(new Map());
   });
 
+  test('suggests the app itself when its titles do not name it, but no browsers', () => {
+    const event = (app: string, title: string, duration: number): IEvent => ({
+      timestamp: '2026-01-01T00:00:00Z',
+      duration,
+      data: { app, title },
+    });
+    const photoshop = event('Adobe Photoshop 2025', 'hero@2x.psd @ 66.7%', 100);
+    const figma = event('Figma', 'Onboarding', 60);
+    const figmaTab = event('Google Chrome', 'Mobile app Figma', 30);
+    const teams = event('Microsoft Teams', 'Microsoft Teams', 50);
+    const others = [
+      'Safari',
+      'firefox-esr',
+      'msedge.exe',
+      'com.brave.Browser',
+      'com.apple.mobilesafari',
+      'com.google.chrome.ios',
+      'Samsung Internet',
+    ].map(app => event(app, 'Netflix', 10));
+    const result = findCommonPhrases([photoshop, figma, figmaTab, teams, ...others], ['Netflix']);
+
+    expect([...result.keys()][0]).toBe('Adobe Photoshop 2025');
+    expect(result.get('Adobe Photoshop 2025')?.events).toEqual([photoshop]);
+    // What a rule for "Figma" would match: the app, and the tab that mentions it.
+    expect(result.get('Figma')?.duration).toBe(90);
+    // Already a phrase in the title: not counted twice.
+    expect(result.get('Microsoft Teams')?.duration).toBe(50);
+    for (const { data } of [figmaTab, ...others]) expect(result.has(data.app)).toBe(false);
+  });
+
+  test('suggests apps whose name only resembles a browser (#1521)', () => {
+    const apps = ['Krita Nightly', 'Operations Center', 'Chrome Remote Desktop'];
+    const events = apps.map(app => ({ ...makeEvent('untitled', 10), data: { app, title: 'x' } }));
+    expect([...findCommonPhrases(events, []).keys()]).toEqual(expect.arrayContaining(apps));
+  });
+
+  test('counts titles that name an app of several words (#1623)', () => {
+    const event = (app: string, title: string, duration: number): IEvent => ({
+      ...makeEvent(title, duration),
+      data: { app, title },
+    });
+    const notes = event('Visual Studio Code', 'notes', 30);
+    const own = event('Visual Studio Code', 'a.ts - Visual Studio Code', 5);
+    const tab = event('Google Chrome', 'Visual Studio Code', 90);
+    // A rule for the name matches neither of these.
+    const others = [event('Google Chrome', 'Visual Studio', 7), event('Code', 'Studio', 7)];
+    const result = findCommonPhrases([notes, own, tab, ...others], []);
+
+    expect(result.get('Visual Studio Code')).toEqual({
+      word: 'Visual Studio Code',
+      duration: 125,
+      events: [notes, own, tab],
+    });
+  });
+
+  test('counts titles that name an app of two words, also when they are no phrase', () => {
+    const event = (app: string, title: string, duration: number): IEvent => ({
+      ...makeEvent(title, duration),
+      data: { app, title },
+    });
+    // "Microsoft" is mostly in other titles, so "Microsoft Teams" is not promoted.
+    const teams = event('Microsoft Teams', 'Standup', 30);
+    const tab = event('Google Chrome', 'Microsoft Teams', 40);
+    const other = event('Google Chrome', 'Microsoft Learn', 100);
+    const result = findCommonPhrases([teams, tab, other], []);
+
+    expect(result.get('Microsoft Teams')?.duration).toBe(70);
+  });
+
+  test('does not suggest an ignored app', () => {
+    const event = { ...makeEvent('notes', 100), data: { app: 'Obsidian', title: 'notes' } };
+    expect([...findCommonPhrases([event], ['Obsidian']).keys()]).toEqual(['notes']);
+  });
+
   test('counts a word repeated within one title once for that event (#1400)', () => {
     const event = makeEvent('Inbox - Inbox', 100);
     const result = findCommonPhrases([event], []);

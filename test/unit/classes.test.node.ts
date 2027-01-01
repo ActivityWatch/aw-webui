@@ -535,3 +535,41 @@ test('a rule that composing would break is used as written', () => {
   expect(classes.matchString('report', cats)).toBeNull();
   expect(category('report')).toEqual(['Uncategorized']);
 });
+
+describe('a rule matches a title with other spaces or invisible characters', () => {
+  // What the title has, a rule that somebody types: the same on the screen
+  const same = [
+    ['Tarjeta (105\u00a0x\u00a0148\u00a0mm)', 'Tarjeta \\(105 x 148 mm\\)'],
+    ['Prix : 1\u202f000 €', '1 000 €'],
+    ['Docs - Work - Microsoft\u200b Edge', 'Microsoft Edge'],
+    ['\u200eWhatsApp', '^WhatsApp$'],
+    ['cafe\u200b\u0301', '^café$'],
+    // Rules that name such a character keep matching
+    ['105\u00a0x', '105\\xa0x'],
+    ['Microsoft\u200b Edge', 'Microsoft. Edge'],
+  ];
+  const different = [
+    ['Microsoft\u200bEdge', 'Microsoft Edge'],
+    // Joiners change how the letters around them look
+    ['می\u200cخواهم', 'میخواهم'],
+  ];
+  const cases = [
+    ...same.map(([title, regex]) => [title, regex, true] as const),
+    ...different.map(([title, regex]) => [title, regex, false] as const),
+  ];
+
+  test.each(cases)('%j, rule %j: %s', (title, regex, matches) => {
+    const event = { timestamp: '2026-01-01', duration: 1, data: { app: 'x', title } };
+    const rules: Rule[] = [
+      { type: 'regex', regex },
+      { type: 'regex', regex, select_keys: ['title'] },
+      { type: 'regex', fields: { title: regex } },
+    ];
+    for (const rule of rules) {
+      const cats: Category[] = [{ name: ['Work'], rule }];
+      expect(!!classes.matchString(title, cats, event)).toBe(matches);
+      const [classified] = classes.classifyEvents([{ ...event, data: { ...event.data } }], cats);
+      expect(classified.data.$category).toEqual([matches ? 'Work' : 'Uncategorized']);
+    }
+  });
+});
