@@ -1,3 +1,5 @@
+import { execFileSync } from 'child_process';
+import path from 'path';
 import { createLocalVue, mount, shallowMount } from '@vue/test-utils';
 import BootstrapVue, { BModal } from 'bootstrap-vue';
 import { Rule, matchString } from '~/util/classes';
@@ -8,6 +10,7 @@ import Settings from '~/views/settings/Settings.vue';
 import QueryOptions from '~/components/QueryOptions.vue';
 import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
+import { useServerStore } from '~/stores/server';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient as getClientImpl } from '~/util/awclient';
 
@@ -118,7 +121,7 @@ describe('CategoryBuilder loading', () => {
 
   test.each([
     ['laptop', '2026-12-21', 'laptop', '2026-12-21'],
-    ['laptop,phone', 'yesterday', '', expect.stringMatching(/^\d{4}-\d\d-\d\d$/)],
+    ['laptop,phone', 'yesterday', 'laptop', expect.stringMatching(/^\d{4}-\d\d-\d\d$/)],
   ])('opens on the device and days of a link (%s, %s)', async (host, start, shown, from) => {
     buckets.buckets = ['laptop', 'phone'].map(hostname => ({
       ...androidBucket,
@@ -128,9 +131,40 @@ describe('CategoryBuilder loading', () => {
     mountBuilder(false, { host, start, stop: '2026-12-25' });
     await flush();
     expect(wrapper.vm.queryOptions).toMatchObject({ hostname: shown, start: from });
-    expect(query).toHaveBeenCalledTimes(shown ? 1 : 0);
+    expect(query).toHaveBeenCalledTimes(1);
     expect(wrapper.vm.loading).toBe(false);
   });
+
+  // Local and UTC midnight are the same on a UTC runner, and Node reads TZ once
+  // at startup, so replay the next test in a fresh process with another zone.
+  if (process.env.TZ !== 'Europe/Stockholm') {
+    test('queries the linked days correctly in Europe/Stockholm', () => {
+      const report = execFileSync(
+        process.execPath,
+        [
+          require.resolve('jest/bin/jest'),
+          '--selectProjects',
+          'jsdom',
+          '--runInBand',
+          '--coverage=false',
+          '--json',
+          '--testNamePattern',
+          'from local midnight',
+          '--runTestsByPath',
+          __filename,
+        ],
+        {
+          cwd: path.resolve(__dirname, '../..'),
+          env: { ...process.env, TZ: 'Europe/Stockholm' },
+          stdio: 'pipe',
+          timeout: 90000,
+          encoding: 'utf8',
+        }
+      );
+      // Jest also exits with 0 when the name matches no test.
+      expect(JSON.parse(report).numPassedTests).toBe(1);
+    }, 95000);
+  }
 
   test('queries the linked days from local midnight, not UTC midnight', async () => {
     mountBuilder(false, { start: '2026-12-07', stop: '2026-12-08' });
@@ -168,13 +202,59 @@ describe('CategoryBuilder loading', () => {
     expect(wrapper.text()).not.toContain('Loading...');
   });
 
-  test('waits for a choice when multiple known hosts exist', async () => {
-    buckets.buckets = ['phone', 'tablet'].map(hostname => ({ ...androidBucket, hostname }));
+  test('opens on this computer when there are several devices', async () => {
+    useServerStore().info = { hostname: 'laptop' } as any;
+    const win = { ...androidBucket, id: 'aw-watcher-window_laptop', hostname: 'laptop' };
+    const afk = { ...win, id: 'aw-watcher-afk_laptop', type: 'afkstatus' };
+    const phone = { ...androidBucket, hostname: 'phone', last_updated: '2099-01-01' };
+    const stopwatch = { ...androidBucket, id: 'aw-stopwatch', type: 'general.stopwatch' };
+    buckets.buckets = [stopwatch, phone, win, afk];
     mountBuilder();
     await flush();
-    expect(query).not.toHaveBeenCalled();
-    expect(wrapper.text()).toContain('Select a hostname');
-    expect(wrapper.text()).not.toContain('Loading...');
+    expect(wrapper.vm.queryOptions.hostname).toBe('laptop');
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0][1].join('\n')).toContain('aw-watcher-window_laptop');
+    expect(wrapper.text()).toContain('Firefox');
+  });
+
+  test('passes over a device that has no activity of its own', async () => {
+    useServerStore().info = { hostname: 'mac.local' } as any;
+    const web = { ...androidBucket, id: 'web', type: 'web.tab.current', hostname: 'mac.local' };
+    buckets.buckets = [web, { ...androidBucket, hostname: 'mac' }];
+    mountBuilder();
+    await flush();
+    expect(wrapper.vm.queryOptions.hostname).toBe('mac');
+    expect(wrapper.text()).toContain('Firefox');
+  });
+
+  test.each([
+    ['a phone used today over an old desktop', {}, 'phone'],
+    ['only the devices that a link names', { host: 'old,tablet' }, 'tablet'],
+  ])('prefers %s', async (_name, routeQuery, shown) => {
+    // This computer only has a browser bucket.
+    useServerStore().info = { hostname: 'mac.local' } as any;
+    const desktop = { ...androidBucket, hostname: 'old', last_updated: '2025-01-01' };
+    buckets.buckets = [
+      { ...androidBucket, id: 'web', type: 'web.tab.current', hostname: 'mac.local' },
+      { ...desktop, id: 'aw-watcher-window_old' },
+      { ...desktop, id: 'aw-watcher-afk_old', type: 'afkstatus' },
+      {
+        ...androidBucket,
+        id: 'aw-watcher-android-t',
+        hostname: 'tablet',
+        last_updated: '2026-06-01',
+      },
+      {
+        ...androidBucket,
+        id: 'aw-watcher-android-p',
+        hostname: 'phone',
+        last_updated: '2027-01-01',
+      },
+    ];
+    mountBuilder(false, routeQuery);
+    await flush();
+    expect(wrapper.vm.queryOptions.hostname).toBe(shown);
+    expect(query).toHaveBeenCalledTimes(1);
   });
 
   test('does not query nonexistent desktop buckets for an unsupported host', async () => {
@@ -198,6 +278,18 @@ describe('CategoryBuilder loading', () => {
     expect(code).toContain('custom-afk');
     expect(code).toContain('filter_period_intersect');
     expect(wrapper.text()).toContain('Firefox');
+  });
+
+  test('suggests an app of several words that is over a minute only with a tab about it (#1623)', async () => {
+    const event = (app, title, duration) => ({ duration, data: { app, title } });
+    query.mockResolvedValue([
+      [event('Visual Studio Code', 'notes', 30), event('Google Chrome', 'Visual Studio Code', 90)],
+    ]);
+    mountBuilder();
+    await flush();
+    expect(wrapper.vm.words_by_duration).toContainEqual(
+      expect.objectContaining({ word: 'Visual Studio Code', duration: 120 })
+    );
   });
 
   test('prefers ScreenTime and preserves its title merge key', async () => {

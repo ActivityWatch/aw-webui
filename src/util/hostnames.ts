@@ -16,11 +16,6 @@ export function deviceHostnames(hosts: string[]): string[] {
   return known.length > 0 ? known : hosts;
 }
 
-export function selectSoleKnownHostname(hosts: string[]): string | undefined {
-  const known = knownHostnames(hosts);
-  return known.length === 1 ? known[0] : undefined;
-}
-
 export type CategoryBuilderHostnameEmptyKind = 'no-hosts' | 'hostname-unselected' | null;
 
 export function categoryBuilderHostnameEmptyKind(

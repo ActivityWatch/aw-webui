@@ -123,12 +123,18 @@ export function findCommonPhrases(
   }
 
   // Step 4: Add the apps. A rule for "Figma" matches the app and titles that
-  // mention it, so an app and a word with the same name become one entry.
+  // mention it, so an app and a word with the same name become one entry. A name
+  // of several words need not be in `words`, so look for it in the events.
   const apps = new Map<string, Set<IEvent>>();
   for (const event of events) {
     const app = event.data.app;
     if (!app || app.length <= 2 || ignored_words.includes(app) || isBrowserAppname(app)) continue;
-    if (!apps.has(app)) apps.set(app, new Set(words.get(app)?.events));
+    if (!apps.has(app)) {
+      const mentions = SPLIT_REGEX.test(app)
+        ? events.filter(({ data }) => data.title?.includes(app) || data.app?.includes(app))
+        : words.get(app)?.events;
+      apps.set(app, new Set(mentions));
+    }
     apps.get(app).add(event);
   }
   // Apps go first, so that on equal time the app is listed above its title's words.
