@@ -607,6 +607,7 @@ export default {
     mergeByApp: 'Nach App zusammenführen',
     noEvents: 'Keine Ereignisse entsprechen den Kriterien. Zeitleiste nicht aktualisiert.',
     scrollHint: 'Scrollen zum Zoomen, Wischen zum Schwenken, Pfeiltasten zur Navigation',
+    touchHint: 'Zum Zoomen zwei Finger spreizen, zum Verschieben wischen',
     loading: 'Laden…',
     categorizedRow: 'Kategorisiert',
     loadError: 'Ereignisse für diesen Zeitraum konnten nicht geladen werden.',

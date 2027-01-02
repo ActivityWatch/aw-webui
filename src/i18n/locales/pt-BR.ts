@@ -594,6 +594,7 @@ export default {
       'Nenhum evento corresponde aos critérios selecionados. A linha do tempo não foi atualizada.',
     scrollHint:
       'Role para dar zoom, deslize/role na horizontal para mover, use as setas para navegar',
+    touchHint: 'Use dois dedos para ampliar ou reduzir, deslize para mover',
     loading: 'Carregando...',
     categorizedRow: 'Categorizado',
     loadError: 'Não foi possível carregar os eventos deste intervalo.',

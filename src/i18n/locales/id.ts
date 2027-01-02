@@ -584,6 +584,7 @@ export default {
     noEvents: 'Tidak ada event yang cocok dengan kriteria terpilih. Garis waktu tidak diperbarui.',
     scrollHint:
       'Gulir untuk zoom, geser/gulir horizontal untuk menggeser, tombol panah untuk bernavigasi',
+    touchHint: 'Cubit untuk zoom, usap untuk menggeser',
     loading: 'Memuat...',
     categorizedRow: 'Terkategori',
     loadError: 'Tidak dapat memuat peristiwa untuk rentang ini.',

@@ -589,6 +589,7 @@ export default {
       'Ningún evento coincide con los criterios seleccionados. La línea de tiempo no se ha actualizado.',
     scrollHint:
       'Desplácese para hacer zoom, deslice o desplácese horizontalmente para moverse, use las flechas para navegar',
+    touchHint: 'Pellizca para ampliar o reducir, desliza para desplazarte',
     loading: 'Cargando...',
     categorizedRow: 'Categorizado',
     loadError: 'No se pudieron cargar los eventos de este rango.',

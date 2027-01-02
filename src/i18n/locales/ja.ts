@@ -586,6 +586,7 @@ export default {
     mergeByApp: 'アプリごとに統合',
     noEvents: '選択した条件に一致するイベントがありません。タイムラインは更新されません。',
     scrollHint: 'スクロールでズーム、スワイプまたは横スクロールでパン、矢印キーで移動',
+    touchHint: 'ピンチでズーム、スワイプで移動',
     loading: '読み込み中...',
     categorizedRow: '分類済み',
     loadError: 'この範囲のイベントを読み込めませんでした。',
