@@ -679,10 +679,15 @@ export default {
     },
     eventView: {
       eventList: 'Lista de eventos',
+      list: 'Lista',
+      selectAll: 'Seleccionar todo',
       timeline: 'Línea de tiempo',
       summary: 'Resumen',
       rawJson: 'JSON sin procesar',
       dataKey: 'clave de datos',
+      confirmDelete: '¿Eliminar este evento permanentemente?',
+      confirmDeleteSelected: '¿Eliminar permanentemente {count} evento(s) seleccionado(s)?',
+      eventSourceMissing: 'No se pudo asociar este evento con su bucket de origen.',
     },
     categoryTree: { showPercent: 'Mostrar porcentaje' },
     selectCategories: {

@@ -675,10 +675,15 @@ export default {
     },
     eventView: {
       eventList: 'Händelselista',
+      list: 'Lista',
+      selectAll: 'Markera alla',
       timeline: 'Tidslinje',
       summary: 'Sammanfattning',
       rawJson: 'Rå JSON',
       dataKey: 'datanyckel',
+      confirmDelete: 'Ta bort händelsen permanent?',
+      confirmDeleteSelected: 'Ta bort de {count} markerade händelserna permanent?',
+      eventSourceMissing: 'Det gick inte att hitta händelsens källbucket.',
     },
     categoryTree: {
       showPercent: 'Visa procent',

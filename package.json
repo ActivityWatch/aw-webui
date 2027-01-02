@@ -154,5 +154,8 @@
     "serialize-javascript": "^7.0.5",
     "webpack-dev-server": "^5.2.4",
     "cross-spawn": "^7.1.2"
+  },
+  "allowScripts": {
+    "vue-demi@0.14.10": true
   }
 }

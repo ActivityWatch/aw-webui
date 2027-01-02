@@ -15,13 +15,22 @@ jest.mock('aw-client', () => ({
 
 describe('awclient auth bootstrap', () => {
   let AWClient;
-  let createClient, getApiTokenFromLocation, getStoredApiToken, loadApiTokenFromBrowser;
+  let createClient,
+    deleteEvent,
+    getApiTokenFromLocation,
+    getStoredApiToken,
+    loadApiTokenFromBrowser;
 
   beforeEach(async () => {
     jest.resetModules();
     ({ AWClient } = await import('aw-client'));
-    ({ createClient, getApiTokenFromLocation, getStoredApiToken, loadApiTokenFromBrowser } =
-      await import('~/util/awclient'));
+    ({
+      createClient,
+      deleteEvent,
+      getApiTokenFromLocation,
+      getStoredApiToken,
+      loadApiTokenFromBrowser,
+    } = await import('~/util/awclient'));
     sessionStorage.clear();
     window.history.replaceState({}, '', '/');
   });
@@ -63,6 +72,22 @@ describe('awclient auth bootstrap', () => {
     expect(client.req.defaults.headers.common.Authorization).toBe('Bearer secret');
     expect(window.location.search).toBe('');
     expect(client.req.interceptors.response.use).toHaveBeenCalledTimes(1);
+  });
+
+  test('checks the API response before treating a delete as successful', async () => {
+    const request = jest.fn().mockResolvedValue({ data: { success: 1 } });
+    const client: any = {
+      req: { delete: request },
+      controller: { signal: undefined },
+      queryCache: { old: 'answer' },
+    };
+
+    await expect(deleteEvent(client, 'bucket', 42)).resolves.toBeUndefined();
+    expect(request).toHaveBeenCalledWith('/0/buckets/bucket/events/42', { signal: undefined });
+    expect(client.queryCache).toEqual({});
+
+    request.mockResolvedValueOnce({ data: { success: 0 } });
+    await expect(deleteEvent(client, 'bucket', 42)).rejects.toThrow('Some deletions failed.');
   });
 
   test.each([

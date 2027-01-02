@@ -663,10 +663,15 @@ export default {
     },
     eventView: {
       eventList: 'قائمة الأحداث',
+      list: 'قائمة',
+      selectAll: 'تحديد الكل',
       timeline: 'المخطط الزمني',
       summary: 'الملخص',
       rawJson: 'JSON الخام',
       dataKey: 'مفتاح البيانات',
+      confirmDelete: 'هل تريد حذف هذا الحدث نهائيًا؟',
+      confirmDeleteSelected: 'حذف {count} من الأحداث المحددة نهائيًا؟',
+      eventSourceMissing: 'تعذر مطابقة هذا الحدث مع مجموعة مصدره.',
     },
     categoryTree: { showPercent: 'عرض النسبة المئوية' },
     selectCategories: {

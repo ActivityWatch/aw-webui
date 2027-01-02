@@ -673,10 +673,15 @@ export default {
     },
     eventView: {
       eventList: 'ایونٹس کی فہرست',
+      list: 'فہرست',
+      selectAll: 'سب منتخب کریں',
       timeline: 'ٹائم لائن',
       summary: 'خلاصہ',
       rawJson: 'خام JSON',
       dataKey: 'ڈیٹا کلید',
+      confirmDelete: 'کیا یہ ایونٹ مستقل طور پر حذف کرنا ہے؟',
+      confirmDeleteSelected: 'کیا منتخب کردہ {count} ایونٹس مستقل طور پر حذف کرنا ہے؟',
+      eventSourceMissing: 'اس ایونٹ کا ماخذ بکٹ نہیں مل سکا۔',
     },
     categoryTree: { showPercent: 'فیصد دکھائیں' },
     selectCategories: {

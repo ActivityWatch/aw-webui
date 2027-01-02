@@ -51,12 +51,12 @@ describe('Query Explorer result-shape admission', () => {
     return wrapper;
   }
 
-  test('Run of an event array still uses EventList', async () => {
+  test('Run of an event array renders the default list view', async () => {
     const wrapper = mountExplorer(jest.fn().mockResolvedValue([[event]]));
     await wrapper.vm.query();
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain('Number of events: 1');
-    expect(wrapper.find('.eventlist-stub').exists()).toBe(true);
+    expect(wrapper.find('.search-result-card').exists()).toBe(true);
     expect(wrapper.find('pre.result-fallback').exists()).toBe(false);
   });
 

@@ -62,7 +62,14 @@ div
 
     hr
 
-    aw-selectable-eventview(:events="events")
+    aw-selectable-eventview(
+      :events="events",
+      deletable,
+      :deleting="deletingEvents",
+      :delete-remaining="deleteRemaining",
+      @delete="deleteEvent",
+      @delete-selected="deleteSelectedEvents"
+    )
 
     hr
 
@@ -92,7 +99,7 @@ import { TimePeriod } from '~/util/timeperiod';
 import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 
-import { getClient } from '~/util/awclient';
+import { deleteEvent as deleteEventRequest, getClient } from '~/util/awclient';
 import { downloadFile, reportEventsCsv } from '~/util/export';
 
 export default {
@@ -108,6 +115,8 @@ export default {
       status: null,
       queryTime: null,
       error: '',
+      deletingEvents: false,
+      deleteRemaining: 0,
 
       // Options
       show_options: false,
@@ -155,19 +164,35 @@ export default {
           start: start.format(),
           length: [end.diff(start), 'milliseconds'],
         };
-        let query = canonicalEvents({
-          ...this.bucketsStore.desktopBucketIds(options.hostname),
-          filter_afk: options.filter_afk,
-          categories,
-          filter_categories: selected.map(c => c[0]),
-        });
-        query += '; RETURN = events;';
-        const data = await getClient().query(
-          [start.format() + '/' + end.format()],
-          querystr_to_array(query)
+        const desktopBuckets = this.bucketsStore.desktopBucketIds(options.hostname);
+        const loadedBucketIds = this.bucketsStore.bucketsWindow?.(options.hostname) ?? [];
+        const bucketIds = loadedBucketIds.length
+          ? loadedBucketIds
+          : Array.isArray(desktopBuckets.bid_window)
+          ? desktopBuckets.bid_window
+          : [desktopBuckets.bid_window];
+        const timeperiods = [start.format() + '/' + end.format()];
+        const bucketResults = await Promise.all(
+          bucketIds.map(bucketId => {
+            const query =
+              canonicalEvents({
+                ...desktopBuckets,
+                bid_window: bucketId,
+                filter_afk: options.filter_afk,
+                categories,
+                filter_categories: selected.map(c => c[0]),
+              }) + '; RETURN = events;';
+            return getClient().query(timeperiods, querystr_to_array(query));
+          })
         );
         if (generation !== this.generation) return;
-        const events = _.orderBy(data[0], ['timestamp'], ['desc']);
+        const events = _.orderBy(
+          bucketResults.flatMap((result, index) =>
+            (result[0] ?? []).map(event => ({ ...event, _bucket_id: bucketIds[index] }))
+          ),
+          ['timestamp'],
+          ['desc']
+        );
         const datasets = reportChartDatasets(events, period, classes);
         this.result = { events, datasets, period, interval: [start, end] };
         this.error = '';
@@ -195,6 +220,61 @@ export default {
         .subtract(1, 'week')
         .format('YYYY-MM-DD');
       this.generate();
+    },
+    deleteEvent: async function (event) {
+      if (!window.confirm(this.$t('ui.eventView.confirmDelete'))) return;
+      try {
+        await deleteEventRequest(getClient(), event._bucket_id, event.id);
+        this.updateResultEvents(this.result.events.filter(e => e !== event));
+      } catch (e) {
+        this.error = e?.response?.data?.message || e?.message || String(e);
+      }
+    },
+    updateResultEvents: function (events) {
+      this.result = {
+        ...this.result,
+        events,
+        datasets: reportChartDatasets(events, this.result.period, this.categoryStore.classes),
+      };
+    },
+    deleteSelectedEvents: async function (events) {
+      const message = this.$t('ui.eventView.confirmDeleteSelected', { count: events.length });
+      if (!window.confirm(message)) return;
+      this.deletingEvents = true;
+      this.deleteRemaining = events.length;
+      let deletionError = '';
+      try {
+        for (let i = 0; i < events.length; i += 10) {
+          const batch = events.slice(i, i + 10);
+          const results = await Promise.allSettled(
+            batch.map(event => deleteEventRequest(getClient(), event._bucket_id, event.id))
+          );
+          const deleted = batch.filter((event, index) => results[index].status === 'fulfilled');
+          const keys = new Set(deleted.map(event => `${event._bucket_id}:${event.id}`));
+          this.updateResultEvents(
+            this.result.events.filter(event => !keys.has(`${event._bucket_id}:${event.id}`))
+          );
+          this.deleteRemaining -= deleted.length;
+          const failure = results.find(result => result.status === 'rejected');
+          if (failure && failure.status === 'rejected' && !deletionError) {
+            deletionError =
+              failure.reason?.response?.data?.message ||
+              failure.reason?.message ||
+              String(failure.reason);
+          }
+        }
+      } catch (e) {
+        deletionError = e?.response?.data?.message || e?.message || String(e);
+      }
+      try {
+        await this.generate();
+        if (deletionError) {
+          this.error = this.error ? `${deletionError}; ${this.error}` : deletionError;
+        }
+      } finally {
+        this.deletingEvents = false;
+        this.deleteRemaining = 0;
+      }
     },
   },
 };

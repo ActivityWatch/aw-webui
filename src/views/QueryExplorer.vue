@@ -41,12 +41,23 @@ div
       textarea.form-control(v-model="query_code", @keypress.ctrl.enter="query()" style="font-family: monospace", rows=10)
     div.form-inline
       div.form-group
-        button.btn.btn-success(type="button", @click="query()") {{ $t('ui.query.run') }}
+        button.btn.btn-success(type="button", @click="query()", :disabled="query_loading")
+          b-spinner.mr-2(v-if="query_loading", small)
+          | {{ query_loading ? $t('common.loading') : $t('ui.query.run') }}
       span(v-if="!error", style="padding-left: 1em;") {{eventcount_str}}
 
   hr
 
-  aw-selectable-eventview(v-show="!error", :events="events", :event_type="event_type")
+  aw-selectable-eventview(
+    v-show="!error || keepEventsVisible",
+    :events="events",
+    :event_type="event_type",
+    deletable,
+    :deleting="deletingEvents",
+    :delete-remaining="deleteRemaining",
+    @delete="deleteEvent",
+    @delete-selected="deleteSelectedEvents"
+  )
 
   b-modal(
     v-model="showSaveQueryModal"
@@ -101,8 +112,9 @@ import moment from 'moment';
 import _ from 'lodash';
 import { querystr_to_array, replaceOutsideStrings, serializeCategories } from '~/queries';
 import { useCategoryStore } from '~/stores/categories';
+import { useServerStore } from '~/stores/server';
 import { useSettingsStore } from '~/stores/settings';
-import { getClient } from '~/util/awclient';
+import { deleteEvent as deleteEventRequest, getClient } from '~/util/awclient';
 import { isEventArray } from '~/util/queryResult';
 import { withTabLock } from '~/util/tabLock';
 import dateClock from '~/mixins/dateClock';
@@ -149,7 +161,11 @@ RETURN = sort_by_duration(merged_events);
       event_type: 'currentwindow',
       events: [],
       error: '',
+      keepEventsVisible: false,
       query_request: null,
+      query_loading: false,
+      deletingEvents: false,
+      deleteRemaining: 0,
       saved_query_error: '',
       selected_saved_query_id: '',
       startdate: today.format('YYYY-MM-DD'),
@@ -257,6 +273,7 @@ RETURN = sort_by_duration(merged_events);
       this.saved_query_error = '';
       // The previous run's result, error and any pending run belong to the old query.
       this.query_request = null;
+      this.query_loading = false;
       this.events = [];
       this.error = '';
     },
@@ -397,30 +414,33 @@ RETURN = sort_by_duration(merged_events);
       // Even a submission that fails local validation supersedes pending requests.
       const request = {};
       this.query_request = request;
+      this.query_loading = true;
+      this.keepEventsVisible = false;
       let query = this.query_code;
 
-      // Replace the magic string `__CATEGORIES__` in query text with the latest
-      // category rule. Only occurrences outside quoted literals are placeholders:
-      // a query may legitimately search for the marker's own text.
-      const withCategories = replaceOutsideStrings(
-        query,
-        '__CATEGORIES__',
-        serializeCategories(useCategoryStore().classes_for_query)
-      );
-      if (withCategories !== query) {
-        if (useCategoryStore().classes_for_query.length === 0) {
-          this.error = '__CATEGORIES__ was used in query but no categories have been defined yet.';
-          return;
-        }
-        query = withCategories;
-      }
-
-      // the aw-client expects an array of commands with whitespace cleaned up
-      query = querystr_to_array(query as string);
-      const timeperiods = [moment(this.startdate).format() + '/' + moment(this.enddate).format()];
-
       try {
-        const data = await this.$aw.query(timeperiods, query);
+        // Replace the magic string `__CATEGORIES__` in query text with the latest
+        // category rule. Only occurrences outside quoted literals are placeholders:
+        // a query may legitimately search for the marker's own text.
+        const withCategories = replaceOutsideStrings(
+          query,
+          '__CATEGORIES__',
+          serializeCategories(useCategoryStore().classes_for_query)
+        );
+        if (withCategories !== query) {
+          if (useCategoryStore().classes_for_query.length === 0) {
+            this.error =
+              '__CATEGORIES__ was used in query but no categories have been defined yet.';
+            return;
+          }
+          query = withCategories;
+        }
+
+        // the aw-client expects an array of commands with whitespace cleaned up
+        const queryArray = querystr_to_array(query as string);
+        const timeperiods = [moment(this.startdate).format() + '/' + moment(this.enddate).format()];
+
+        const data = await this.$aw.query(timeperiods, queryArray);
         if (this.query_request !== request) return;
         this.events = data[0];
         this.error = '';
@@ -431,6 +451,111 @@ RETURN = sort_by_duration(merged_events);
           e?.message ||
           (typeof e === 'string' ? e : '') ||
           this.$t('ui.query.requestError');
+      } finally {
+        if (this.query_request === request) this.query_loading = false;
+      }
+    },
+    deleteEvent: async function (event) {
+      if (!window.confirm(this.$t('ui.eventView.confirmDelete'))) return;
+      try {
+        const bucketIds = this.getDeletionBucketIds(await this.$aw.getBuckets());
+        const bucketId = await this.resolveEventBucket(event, bucketIds);
+        if (!bucketId) {
+          this.showDeleteError(this.$t('ui.eventView.eventSourceMissing'));
+          return;
+        }
+        await deleteEventRequest(this.$aw, bucketId, event.id);
+        this.events = this.events.filter(e => e !== event);
+      } catch (e) {
+        this.showDeleteError(e?.response?.data?.message || e?.message || String(e));
+      }
+    },
+    showDeleteError: function (message) {
+      this.error = message;
+      this.keepEventsVisible = true;
+    },
+    getDeletionBucketIds: function (buckets) {
+      const bucketIds = Object.keys(buckets);
+      const hostname = useServerStore().info?.hostname;
+      if (!hostname) return bucketIds;
+      const defaultBucketId = `aw-watcher-window_${hostname}`;
+      const currentBucketIds = bucketIds.filter(
+        bucketId =>
+          buckets[bucketId].type === 'currentwindow' &&
+          (buckets[bucketId].hostname || buckets[bucketId].data?.hostname) === hostname
+      );
+      return [...new Set([defaultBucketId, ...currentBucketIds, ...bucketIds])].filter(bucketId =>
+        bucketIds.includes(bucketId)
+      );
+    },
+    resolveEventBucket: async function (event, bucketIds) {
+      if (event.id == null) return null;
+      for (const bucketId of bucketIds) {
+        try {
+          const storedEvent = await this.$aw.getEvent(bucketId, event.id);
+          if (
+            storedEvent.id === event.id &&
+            new Date(storedEvent.timestamp).getTime() === new Date(event.timestamp).getTime() &&
+            storedEvent.duration === event.duration &&
+            _.isEqual(storedEvent.data, event.data)
+          ) {
+            return bucketId;
+          }
+        } catch (e) {
+          if (e?.response?.status !== 404 && e?.status !== 404) throw e;
+        }
+      }
+      return null;
+    },
+    deleteSelectedEvents: async function (events) {
+      const message = this.$t('ui.eventView.confirmDeleteSelected', { count: events.length });
+      if (!window.confirm(message)) return;
+      this.deletingEvents = true;
+      this.deleteRemaining = events.length;
+      let deletionError = '';
+      try {
+        const bucketIds = this.getDeletionBucketIds(await this.$aw.getBuckets());
+        for (let i = 0; i < events.length; i += 10) {
+          const results = await Promise.all(
+            events.slice(i, i + 10).map(async event => {
+              try {
+                const bucketId = await this.resolveEventBucket(event, bucketIds);
+                if (!bucketId) {
+                  return {
+                    event,
+                    deleted: false,
+                    missing: true,
+                    error: this.$t('ui.eventView.eventSourceMissing'),
+                  };
+                }
+                await deleteEventRequest(this.$aw, bucketId, event.id);
+                return { event, deleted: true, error: '' };
+              } catch (e) {
+                return {
+                  event,
+                  deleted: false,
+                  error: e?.response?.data?.message || e?.message || String(e),
+                };
+              }
+            })
+          );
+          const deleted = results.filter(result => result.deleted).map(result => result.event);
+          this.events = this.events.filter(event => !deleted.includes(event));
+          this.deleteRemaining -= deleted.length;
+          const failure =
+            results.find(result => result.error && !result.missing) ||
+            results.find(result => result.error);
+          if (!deletionError && failure) deletionError = failure.error;
+        }
+      } catch (e) {
+        deletionError = e?.response?.data?.message || e?.message || String(e);
+      }
+      try {
+        if (deletionError) this.showDeleteError(deletionError);
+        else await this.query();
+      } finally {
+        this.deletingEvents = false;
+        this.deleteRemaining = 0;
       }
     },
   },

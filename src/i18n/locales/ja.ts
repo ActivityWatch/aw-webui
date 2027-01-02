@@ -675,10 +675,15 @@ export default {
     },
     eventView: {
       eventList: 'イベント一覧',
+      list: 'リスト',
+      selectAll: 'すべて選択',
       timeline: 'タイムライン',
       summary: 'サマリー',
       rawJson: 'Raw JSON',
       dataKey: 'データキー',
+      confirmDelete: 'このイベントを完全に削除しますか？',
+      confirmDeleteSelected: '選択した{count}件のイベントを完全に削除しますか？',
+      eventSourceMissing: 'このイベントのソースバケットを特定できませんでした。',
     },
     categoryTree: { showPercent: '割合を表示' },
     selectCategories: {

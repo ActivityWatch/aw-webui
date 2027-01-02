@@ -676,10 +676,15 @@ export default {
     },
     eventView: {
       eventList: 'Orodha ya Matukio',
+      list: 'Orodha',
+      selectAll: 'Chagua zote',
       timeline: 'Mstari wa Wakati',
       summary: 'Muhtasari',
       rawJson: 'JSON Ghafi',
       dataKey: 'ufunguo wa data',
+      confirmDelete: 'Futa tukio hili kabisa?',
+      confirmDeleteSelected: 'Futa kabisa matukio {count} yaliyochaguliwa?',
+      eventSourceMissing: 'Bucket chanzo cha tukio hili haikupatikana.',
     },
     categoryTree: { showPercent: 'Onyesha asilimia' },
     selectCategories: {

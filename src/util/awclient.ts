@@ -244,3 +244,19 @@ export function getClient(): AWClient {
   }
   return _client;
 }
+
+export async function deleteEvent(
+  client: AWClient,
+  bucketId: string,
+  eventId: number
+): Promise<void> {
+  if (typeof bucketId !== 'string' || !bucketId || bucketId.includes(',')) {
+    throw new Error('Could not determine the event bucket.');
+  }
+  const response = await client.req.delete(`/0/buckets/${bucketId}/events/${eventId}`, {
+    signal: client.controller.signal,
+  });
+  if (response.data?.success !== 1) throw new Error('Some deletions failed.');
+  const cachedClient = client as unknown as { queryCache?: Record<string, unknown> };
+  if (cachedClient.queryCache) cachedClient.queryCache = {};
+}

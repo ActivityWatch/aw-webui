@@ -11,6 +11,7 @@ const mockBuckets = {
   ensureLoaded: jest.fn(),
   desktopBucketIds: jest.fn(),
   bucketsBrowser: jest.fn(),
+  bucketsWindow: jest.fn(),
 };
 
 jest.mock('~/stores/buckets', () => ({
@@ -39,6 +40,7 @@ function searchVm(query) {
       filter_afk: true,
     },
     $aw: { query },
+    $t: key => key,
   };
 }
 
@@ -68,6 +70,7 @@ describe('Search query failure isolation and request ownership', () => {
       bid_afk: 'aw-watcher-afk_browser-only',
     });
     mockBuckets.bucketsBrowser.mockReturnValue(['aw-watcher-web-firefox_browser-only']);
+    mockBuckets.bucketsWindow.mockReturnValue([]);
     jest.spyOn(console, 'error').mockReturnValue(undefined);
   });
 
@@ -308,10 +311,64 @@ describe('Search query failure isolation and request ownership', () => {
 
     await Search.methods.search.call(vm);
 
-    expect(vm.browserEvents).toEqual([browserEvent]);
+    expect(vm.browserEvents).toEqual([browserEvent, browserEvent]);
     expect(vm.events).toEqual([]);
     expect(vm.error).toContain('Window bucket not found');
     expect(vm.status).toBeNull();
+  });
+
+  test('matches browser hits to bucket events by content, not ID alone', async () => {
+    const wrongBucketEvent = {
+      ...browserEvent,
+      id: 1,
+      data: { url: 'https://other.example', title: 'Other' },
+    };
+    const matchingEvent = { ...browserEvent, id: 1 };
+    mockBuckets.bucketsBrowser.mockReturnValue(['old-device', 'current-device']);
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[{ ...browserEvent, id: 1 }]]);
+    const vm = searchVm(query);
+    vm.$aw.getEvents = jest.fn(bucketId =>
+      Promise.resolve([bucketId === 'old-device' ? wrongBucketEvent : matchingEvent])
+    );
+
+    await Search.methods.search.call(vm);
+
+    expect(vm.browserEvents).toHaveLength(1);
+    expect(vm.browserEvents[0]._bucket_id).toBe('current-device');
+  });
+
+  test('maps window hits to the actual window bucket', async () => {
+    mockBuckets.bucketsWindow.mockReturnValue(['window-old', 'window-current']);
+    mockBuckets.bucketsBrowser.mockReturnValue([]);
+    const query = jest.fn((_periods, commands) =>
+      Promise.resolve(
+        commands.join('').includes('window-current') ? [[{ ...windowEvent, id: 7 }]] : [[]]
+      )
+    );
+    const vm = searchVm(query);
+
+    await Search.methods.search.call(vm);
+
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(vm.events[0]._bucket_id).toBe('window-current');
+  });
+
+  test('keeps every browser result that cannot be matched to a bucket event', async () => {
+    const unmatched = [
+      { ...browserEvent, id: 1, data: { ...browserEvent.data, title: 'First' } },
+      { ...browserEvent, id: 2, data: { ...browserEvent.data, title: 'Second' } },
+      { ...browserEvent, id: 3, data: { ...browserEvent.data, title: 'Third' } },
+    ];
+    mockBuckets.bucketsBrowser.mockReturnValue(['browser']);
+    const vm = searchVm(jest.fn().mockResolvedValueOnce([[]]).mockResolvedValueOnce([unmatched]));
+    vm.$aw.getEvents = jest.fn().mockResolvedValue([]);
+
+    await Search.methods.search.call(vm);
+
+    expect(vm.browserEvents).toEqual(unmatched);
   });
 
   test('keeps window matches and strips the synthetic category when the browser query fails', async () => {
@@ -324,7 +381,13 @@ describe('Search query failure isolation and request ownership', () => {
 
     await Search.methods.search.call(vm);
 
-    expect(vm.events).toEqual([{ ...windowEvent, data: { app: 'Firefox', title: 'Example' } }]);
+    expect(vm.events).toEqual([
+      {
+        ...windowEvent,
+        data: { app: 'Firefox', title: 'Example' },
+        _bucket_id: 'aw-watcher-window_browser-only',
+      },
+    ]);
     expect(vm.browserEvents).toEqual([]);
     expect(vm.error).toContain('Browser failed');
     expect(vm.status).toBeNull();
@@ -343,6 +406,18 @@ describe('Search query failure isolation and request ownership', () => {
     expect(vm.status).toBeNull();
   });
 
+  test('treats an empty query response as no matches', async () => {
+    mockBuckets.bucketsBrowser.mockReturnValue([]);
+    const vm = searchVm(jest.fn().mockResolvedValue([]));
+
+    await Search.methods.search.call(vm);
+
+    expect(vm.events).toEqual([]);
+    expect(vm.browserEvents).toEqual([]);
+    expect(vm.error).toBe('');
+    expect(vm.status).toBeNull();
+  });
+
   test('skips the browser request when no browser buckets exist', async () => {
     mockBuckets.bucketsBrowser.mockReturnValue([]);
     const query = jest.fn().mockResolvedValue([[windowEvent]]);
@@ -356,6 +431,42 @@ describe('Search query failure isolation and request ownership', () => {
     expect(vm.error).toBe('');
   });
 
+  test('does not fetch browser events when the browser query has no hits', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([[windowEvent]])
+      .mockResolvedValueOnce([[]]);
+    const vm = searchVm(query);
+    vm.$aw.getEvents = jest.fn();
+
+    await Search.methods.search.call(vm);
+
+    expect(vm.$aw.getEvents).not.toHaveBeenCalled();
+    expect(vm.browserEvents).toEqual([]);
+  });
+
+  test('does not publish browser events from an obsolete request after source lookup', async () => {
+    const sourceLookup = deferred();
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[browserEvent]])
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[]]);
+    const vm = searchVm(query);
+    vm.$aw.getEvents = jest.fn().mockReturnValue(sourceLookup.promise);
+
+    const older = Search.methods.search.call(vm);
+    await flush();
+    expect(vm.$aw.getEvents).toHaveBeenCalledTimes(1);
+
+    await Search.methods.search.call(vm);
+    sourceLookup.resolve([browserEvent]);
+    await older;
+
+    expect(vm.browserEvents).toEqual([]);
+  });
+
   test('still searches windows when browser bucket discovery fails', async () => {
     mockBuckets.ensureLoaded.mockRejectedValueOnce(new Error('Bucket list unavailable'));
     const query = jest.fn().mockResolvedValue([[windowEvent]]);
@@ -367,5 +478,127 @@ describe('Search query failure isolation and request ownership', () => {
     expect(vm.events).toHaveLength(1);
     expect(vm.browserEvents).toEqual([]);
     expect(vm.status).toBeNull();
+  });
+
+  test('invalidates cached query results when refreshing after deletion', async () => {
+    mockBuckets.bucketsBrowser.mockReturnValue([]);
+    const query = jest.fn().mockResolvedValue([[hit('fresh')]]);
+    const vm = searchVm(query);
+    const queryCache: Record<string, unknown> = {};
+    Object.assign(vm.$aw, { queryCache });
+
+    await Search.methods.search.call(vm);
+    const [timeperiods, queryLines] = query.mock.calls[0];
+    const cacheKey = JSON.stringify({ timeperiod: timeperiods[0], query: queryLines });
+    queryCache[cacheKey] = [[hit('stale')]];
+    query.mockClear();
+
+    await Search.methods.search.call(vm, true);
+
+    expect(queryCache).not.toHaveProperty(cacheKey);
+    expect(query.mock.calls[0][2]).toEqual({ cache: false });
+    expect(vm.events[0].data.title).toBe('fresh');
+  });
+
+  test('deletes selected events ten at a time and keeps them removed', async () => {
+    const events = Array.from({ length: 11 }, (_, id) => ({
+      ...browserEvent,
+      id,
+      _bucket_id: 'browser',
+    }));
+    const pendingDeletes = [];
+    const vm = searchVm(jest.fn());
+    vm.browserEvents = events;
+    vm.search = jest.fn().mockResolvedValue(undefined);
+    vm.$aw.controller = { signal: undefined };
+    vm.$aw.req = {
+      delete: jest.fn(
+        () =>
+          new Promise(resolve => {
+            pendingDeletes.push(() => resolve({ data: { success: 1 } }));
+          })
+      ),
+    };
+    jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    const deletion = Search.methods.deleteSelectedEvents.call(vm, events, 'browser');
+    expect(vm.$aw.req.delete).toHaveBeenCalledTimes(10);
+    expect(vm.deleteRemaining).toBe(11);
+    pendingDeletes.splice(0).forEach(resolve => resolve());
+    await flush();
+    expect(vm.$aw.req.delete).toHaveBeenCalledTimes(11);
+    expect(vm.browserEvents).toHaveLength(1);
+    expect(vm.deleteRemaining).toBe(1);
+    pendingDeletes.splice(0).forEach(resolve => resolve());
+    await deletion;
+
+    expect(vm.browserEvents).toHaveLength(0);
+    expect(vm.search).toHaveBeenCalledWith(true);
+    expect(vm.deleteRemaining).toBe(0);
+  });
+
+  test('prevents window and browser bulk deletions from running together', async () => {
+    const windowItem = { ...windowEvent, id: 1, _bucket_id: 'window' };
+    const browserItem = { ...browserEvent, id: 2, _bucket_id: 'browser' };
+    let resolveDelete;
+    const vm = searchVm(jest.fn());
+    vm.events = [windowItem];
+    vm.browserEvents = [browserItem];
+    vm.search = jest.fn().mockResolvedValue(undefined);
+    vm.$aw.controller = { signal: undefined };
+    vm.$aw.req = {
+      delete: jest.fn(
+        () =>
+          new Promise(resolve => {
+            resolveDelete = resolve;
+          })
+      ),
+    };
+    const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    try {
+      const firstDeletion = Search.methods.deleteSelectedEvents.call(vm, [windowItem], 'window');
+      await Search.methods.deleteSelectedEvents.call(vm, [browserItem], 'browser');
+
+      expect(vm.deletingEventsFor).toBe('window');
+      expect(vm.deleteRemaining).toBe(1);
+      expect(vm.$aw.req.delete).toHaveBeenCalledTimes(1);
+      expect(confirmDialog).toHaveBeenCalledTimes(1);
+
+      resolveDelete({ data: { success: 1 } });
+      await firstDeletion;
+      expect(vm.deletingEventsFor).toBeNull();
+    } finally {
+      confirmDialog.mockRestore();
+    }
+  });
+
+  test('continues later delete batches after a failure', async () => {
+    const events = Array.from({ length: 11 }, (_, id) => ({
+      ...browserEvent,
+      id,
+      _bucket_id: 'browser',
+    }));
+    const vm = searchVm(jest.fn());
+    vm.browserEvents = events;
+    vm.search = jest.fn();
+    vm.$aw.controller = { signal: undefined };
+    vm.$aw.req = {
+      delete: jest
+        .fn()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue({ data: { success: 1 } }),
+    };
+    const confirmDialog = jest.spyOn(window, 'confirm').mockReturnValue(true);
+
+    try {
+      await Search.methods.deleteSelectedEvents.call(vm, events, 'browser');
+      expect(vm.$aw.req.delete).toHaveBeenCalledTimes(11);
+      expect(vm.browserEvents).toEqual([events[0]]);
+      expect(vm.error).toBe('offline');
+      expect(vm.search).not.toHaveBeenCalled();
+    } finally {
+      confirmDialog.mockRestore();
+    }
   });
 });

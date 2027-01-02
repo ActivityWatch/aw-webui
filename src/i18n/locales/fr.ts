@@ -688,10 +688,15 @@ export default {
     },
     eventView: {
       eventList: 'Liste des événements',
+      list: 'Liste',
+      selectAll: 'Tout sélectionner',
       timeline: 'Chronologie',
       summary: 'Résumé',
       rawJson: 'JSON brut',
       dataKey: 'clé de données',
+      confirmDelete: 'Supprimer définitivement cet événement ?',
+      confirmDeleteSelected: 'Supprimer définitivement les {count} événement(s) sélectionné(s) ?',
+      eventSourceMissing: 'Impossible de relier cet événement à son bucket source.',
     },
     categoryTree: { showPercent: 'Afficher le pourcentage' },
     selectCategories: {

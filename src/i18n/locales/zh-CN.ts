@@ -693,10 +693,15 @@ export default {
     },
     eventView: {
       eventList: '事件列表',
+      list: '列表',
+      selectAll: '全选',
       timeline: '时间线',
       summary: '摘要',
       rawJson: '原始 JSON',
       dataKey: '数据键',
+      confirmDelete: '确定永久删除此事件吗？',
+      confirmDeleteSelected: '确定永久删除选中的 {count} 个事件吗？',
+      eventSourceMissing: '无法将此事件匹配到其来源存储桶。',
     },
     categoryTree: { showPercent: '显示百分比' },
     selectCategories: {
