@@ -7,7 +7,7 @@
       i {{ $t('ui.timeline.bucketsNoEvents') }}
 
     div(v-if="editingEvent")
-      EventEditor(:event="editingEvent" :bucket_id="editingEventBucket" @saved="onEventSaved")
+      EventEditor(:event="editingEvent" :bucket_id="editingEventBucket" @saved="onEventSaved" @deleted="onEventDeleted")
 </template>
 
 <style lang="scss">
@@ -123,6 +123,8 @@ import {
   indexTimelineEvents,
   visibleTimelineEvents,
   syncTimelineData,
+  fitWindow,
+  sharesMostEvents,
 } from '../util/timelineIndex';
 import { DataSet } from 'vis-data';
 import { IEvent } from '../util/interfaces';
@@ -164,7 +166,6 @@ export default {
     queriedInterval: { type: Array },
     showQueriedInterval: { type: Boolean },
     swimlane: { type: String },
-    updateTimelineWindow: { type: Boolean },
     groupGranularity: { type: Number, default: 0 },
   },
   data() {
@@ -194,7 +195,8 @@ export default {
       },
       editingEvent: null,
       editingEventBucket: null,
-      eventOverrides: {} as Record<string, IEvent>,
+      // Edits not in the fetched events yet; null for a deleted event.
+      eventOverrides: {} as Record<string, IEvent | null>,
       expandedGroups: [] as string[],
       pendingWindowRestore: null as { start: Date; end: Date } | null,
 
@@ -291,6 +293,7 @@ export default {
     this.preparedItems = new Map();
     this.hasInitialRange = false;
     this.lastDataRange = null;
+    this.lastEntries = [];
     this.viewportFrame = null;
     this.renderedViewport = null;
   },
@@ -441,20 +444,27 @@ export default {
     openEditor: function () {
       this.$bvModal.show('edit-modal-' + this.editingEvent.id);
     },
-    displayEvent: function (bucketId: string, event: IEvent): IEvent {
-      return this.eventOverrides[`${bucketId}\0${event.id}`] || event;
+    displayEvent: function (bucketId: string, event: IEvent): IEvent | null {
+      const override = this.eventOverrides[`${bucketId}\0${event.id}`];
+      return override === undefined ? event : override;
     },
     onEventSaved: function (event: IEvent, bucketId?: string) {
-      const bucket = bucketId || this.editingEventBucket;
-      const key = `${bucket}\0${event.id}`;
-      this.$set(this.eventOverrides, key, event);
       this.editingEvent = event;
+      this.overrideEvent(event.id, bucketId, event);
+      this.$emit('event-saved', event);
+    },
+    onEventDeleted: function (event: IEvent, bucketId?: string) {
+      this.overrideEvent(event.id, bucketId, null);
+      this.$emit('event-deleted', event);
+    },
+    overrideEvent: function (eventId, bucketId: string | undefined, event: IEvent | null) {
+      const bucket = bucketId || this.editingEventBucket;
+      this.$set(this.eventOverrides, `${bucket}\0${eventId}`, event);
       if (this.timeline) {
         const w = this.timeline.getWindow();
         this.pendingWindowRestore = { start: w.start, end: w.end };
       }
       this.update();
-      this.$emit('event-saved', event);
     },
     onSelect: async function (properties) {
       if (properties.items.length == 0) {
@@ -519,6 +529,7 @@ export default {
       const index = this.eventIndex;
       // The window to show, applied after the data is synced below.
       let nextWindow: [number, number] | null = null;
+      const { zoomMin, zoomMax } = this.options;
       let bounds: [number, number] | null = null;
       if (resetWindow) {
         const start = this.queriedInterval?.[0]?.valueOf() ?? index.entries[0]?.start;
@@ -528,7 +539,7 @@ export default {
           // if the caller doesn't want the visible window reset (e.g. the Daily
           // Timeline on the Activity page, see #996).
           let boundsChanged = false;
-          if (this.queriedInterval || this.updateTimelineWindow) {
+          if (this.queriedInterval) {
             // vis-timeline doesn't re-clamp the visible window when min/max
             // change, so a view left zoomed into the previous day would stay out
             // of range. Reset the window when the bounds move, but keep the
@@ -546,12 +557,16 @@ export default {
             const [prevStart, prevEnd] = this.lastDataRange;
             const overlap = Math.min(prevEnd, end) - Math.max(prevStart, start);
             const union = Math.max(prevEnd, end) - Math.min(prevStart, start);
-            rangeChanged = union > 0 ? overlap / union < 0.5 : prevStart !== start;
+            // One far-off first or last event coming or going moves the range as
+            // much as a new dataset does, so also require that the events changed.
+            rangeChanged =
+              (union > 0 ? overlap / union < 0.5 : prevStart !== start) &&
+              !sharesMostEvents(this.lastEntries, index.entries);
             // A dataset that still overlaps the old one by half or more can
             // still leave the user's zoom pointing at empty space (e.g. 10:00-13:00
             // replaced by 11:00-14:00 while zoomed into 10:00-10:10), so also
             // refit when the visible window no longer touches the new data.
-            // An auto-fitted window (still equal to lastDataRange) also refits
+            // An auto-fitted window (still the fit of lastDataRange) also refits
             // when the span grows in place (10:00-13:00 → 10:00-15:00, Jaccard
             // 0.6) so the extra hours are not left offscreen. A pan past the
             // last event must survive a same-dataset growth: that window is
@@ -564,19 +579,24 @@ export default {
               // sub-ms precision (start + duration * 1000), so exact equality
               // misses an untouched auto-fit. 1 ms matches timelineIndex's
               // adjacency tolerance for the same truncation.
+              const [fitStart, fitEnd] = fitWindow(prevStart, prevEnd, zoomMin, zoomMax);
               const windowIsAutoFit =
-                Math.abs(winStart - prevStart) < 1 && Math.abs(winEnd - prevEnd) < 1;
+                Math.abs(winStart - fitStart) < 1 && Math.abs(winEnd - fitEnd) < 1;
               const touchedPrevious = winEnd >= prevStart && winStart <= prevEnd;
               rangeChanged =
                 windowIsAutoFit || (touchedPrevious && (winEnd < start || winStart > end));
             }
           }
-          if (this.updateTimelineWindow || boundsChanged || rangeChanged || !this.hasInitialRange) {
+          if (boundsChanged || rangeChanged || !this.hasInitialRange) {
             this.hasInitialRange = true;
-            nextWindow = [start, end];
+            // Queried bounds get their own zoomMax below, so keep the whole range.
+            nextWindow = this.queriedInterval
+              ? [start, end]
+              : fitWindow(start, end, zoomMin, zoomMax);
           }
           if (!this.queriedInterval) {
             this.lastDataRange = [start, end];
+            this.lastEntries = index.entries;
           }
         }
       }

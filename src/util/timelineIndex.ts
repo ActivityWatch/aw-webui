@@ -68,7 +68,8 @@ function groupTimelineEntries(entries: IndexedEvent[], threshold: number): Index
 export function indexTimelineEvents(
   buckets,
   filterShort: boolean | ((bucket: IBucket) => boolean) = true,
-  displayEvent: (bucketId: string, event: IEvent) => IEvent = (_bucketId, event) => event,
+  // Returns null for an event that must not be shown.
+  displayEvent: (bucketId: string, event: IEvent) => IEvent | null = (_bucketId, event) => event,
   groupingSeconds: number | ((bucket: IBucket) => number) = 0,
   expandedGroups: readonly string[] = []
 ) {
@@ -83,6 +84,7 @@ export function indexTimelineEvents(
     let invalidTimestamp = false;
     (bucket.events || []).forEach((sourceEvent, index) => {
       const event = displayEvent(bucket.id, sourceEvent);
+      if (!event) return;
       if (dropShort && event.duration <= 1) return;
       const start = new Date(event.timestamp).getTime();
       const end = start + event.duration * 1000;
@@ -134,6 +136,35 @@ export function visibleTimelineEvents(
     if (index.entries[i].end >= start) result.push(index.entries[i]);
   }
   return result;
+}
+
+// The window vis-timeline can show for a range: centred on it, within the zoom
+// limits. Clamp before calling setWindow, because at the largest zoom
+// vis-timeline ignores a wider range around the current window instead of
+// moving to its centre.
+export function fitWindow(
+  start: number,
+  end: number,
+  zoomMin: number,
+  zoomMax: number
+): [number, number] {
+  const width = Math.min(Math.max(end - start, zoomMin), zoomMax);
+  if (width === end - start) return [start, end];
+  const center = (start + end) / 2;
+  return [center - width / 2, center + width / 2];
+}
+
+// Whether two datasets have at least half of their combined events in common.
+// Events count as the same by bucket and start: query results have no event ID,
+// and the ID built for them changes when an earlier event is removed.
+export function sharesMostEvents(previous: IndexedEvent[], next: IndexedEvent[]): boolean {
+  const key = (item: IndexedEvent) => JSON.stringify([item.bucket.id, item.start]);
+  const before = new Set(previous.map(key));
+  const after = new Set(next.map(key));
+  let shared = 0;
+  for (const item of after) if (before.has(item)) shared++;
+  const total = before.size + after.size - shared;
+  return total > 0 && shared / total >= 0.5;
 }
 
 function sameValue(a: any, b: any): boolean {

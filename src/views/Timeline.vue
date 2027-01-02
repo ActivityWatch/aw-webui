@@ -143,7 +143,7 @@ div
     // Same filtered buckets as the timeline, one chronological row per event.
     aw-timeline-event-list(:buckets="buckets", :range="daterange")
   div(v-else-if="buckets !== null")
-    vis-timeline(:buckets="buckets", :categorizedEvents="categorizedEvents", :showRowLabels='true', :queriedInterval="daterange", :swimlane="swimlane", :groupGranularity="timelineGroupGranularity", :updateTimelineWindow='updateTimelineWindow', @event-saved="onEventSaved")
+    vis-timeline(:buckets="buckets", :categorizedEvents="categorizedEvents", :showRowLabels='true', :queriedInterval="daterange", :swimlane="swimlane", :groupGranularity="timelineGroupGranularity", @event-saved="refetchEvents", @event-deleted="refetchEvents")
 
     aw-devonly(:reason="$t('ui.devOnly.timelineExperiment')")
       aw-calendar(:buckets="buckets", :categorizedEvents="categorizedEvents")
@@ -194,7 +194,6 @@ export default {
       filter_categories: [],
       swimlane: null,
       view_mode: 'timeline',
-      updateTimelineWindow: true,
     };
   },
   computed: {
@@ -259,39 +258,30 @@ export default {
   },
   watch: {
     daterange() {
-      this.updateTimelineWindow = true;
       this.getBuckets();
     },
     filter_hostname() {
-      this.updateTimelineWindow = false;
       this.getBuckets();
     },
     filter_client() {
-      this.updateTimelineWindow = false;
       this.getBuckets();
     },
     filter_duration() {
-      this.updateTimelineWindow = false;
       this.getBuckets();
     },
     filter_afk() {
-      this.updateTimelineWindow = false;
       this.getBuckets();
     },
     filter_merge_similar() {
-      this.updateTimelineWindow = false;
       this.getBuckets();
     },
     filter_categories() {
-      this.updateTimelineWindow = false;
       this.getBuckets();
     },
     swimlane() {
-      this.updateTimelineWindow = false;
       this.getBuckets();
     },
     showCategorized() {
-      this.updateTimelineWindow = false;
       this.getBuckets();
     },
   },
@@ -317,8 +307,8 @@ export default {
     removeCategory(idx) {
       this.filter_categories = this.filter_categories.filter((_cat, i) => i !== idx);
     },
-    // A saved edit changed the server's events, so the cached range is stale.
-    onEventSaved: function () {
+    // An edit or a delete changed the server's events, so the cached range is stale.
+    refetchEvents: function () {
       this.fetchedRange = null;
       this.getBuckets();
     },

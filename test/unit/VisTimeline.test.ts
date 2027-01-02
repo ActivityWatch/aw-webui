@@ -167,6 +167,7 @@ describe('timeline event editing (#984)', () => {
     const saved = { id: 7, data: { title: 'after' } };
     const emit = jest.fn();
     const vm = {
+      ...VisTimeline.methods,
       editingEventBucket: 'aw-watcher-window_test',
       editingEvent: null,
       eventOverrides: {},
@@ -453,7 +454,6 @@ describe('VisTimeline scroll bounds (#996)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: [dayStart, dayEnd],
-      updateTimelineWindow: undefined,
       ...overrides,
     };
     VisTimeline.created.call(vm);
@@ -490,13 +490,18 @@ describe('VisTimeline scroll bounds (#996)', () => {
     vm.queriedInterval = [yearEarlier, dayEnd];
     vm.update();
     expect(vm.options.zoomMax).toBe(dayEnd.valueOf() - yearEarlier.valueOf());
+    expect(vm.timeline.setWindow).toHaveBeenLastCalledWith(
+      yearEarlier.valueOf(),
+      dayEnd.valueOf(),
+      { animation: false }
+    );
 
     vm.queriedInterval = [dayStart, dayEnd];
     vm.update();
     expect(vm.options.zoomMax).toBe(defaultZoomMax);
   });
 
-  test('bounds scrolling to the queried interval without updateTimelineWindow', () => {
+  test('bounds scrolling to the queried interval', () => {
     const vm = makeVm();
 
     vm.update();
@@ -541,20 +546,6 @@ describe('VisTimeline scroll bounds (#996)', () => {
     expect(vm.timeline.setWindow).toHaveBeenCalledWith(
       nextStart.valueOf(),
       nextEnd.valueOf(),
-      expect.anything()
-    );
-  });
-
-  test('also resets the visible window when updateTimelineWindow is set', () => {
-    const vm = makeVm({ updateTimelineWindow: true });
-
-    vm.update();
-
-    expect(vm.options.min).toBe(dayStart.valueOf());
-    expect(vm.options.max).toBe(dayEnd.valueOf());
-    expect(vm.timeline.setWindow).toHaveBeenCalledWith(
-      dayStart.valueOf(),
-      dayEnd.valueOf(),
       expect.anything()
     );
   });
@@ -945,6 +936,37 @@ test('a saved edit replaces the rendered event and keeps the window in place', (
   expect(vm.pendingWindowRestore).toBeNull();
 });
 
+test('a deleted event disappears at once and the parent is told to refetch', () => {
+  const vm = { ...VisTimeline.data(), ...VisTimeline.methods, $emit: jest.fn() };
+  vm.$set = (target, key, value) => (target[key] = value);
+  VisTimeline.created.call(vm);
+  const bucketId = 'aw-watcher-window_test';
+  const event = id => ({
+    id,
+    timestamp: `2026-09-17T10:0${id}:00Z`,
+    duration: 50,
+    data: { app: 'Code', title: `event ${id}` },
+  });
+  vm.bucketsFromEither = [{ id: bucketId, type: 'currentwindow', events: [event(1), event(2)] }];
+  Object.defineProperty(vm, 'eventIndex', {
+    get: () => VisTimeline.computed.eventIndex.call(vm),
+  });
+  const view = { start: new Date('2026-09-17T10:00:00Z'), end: new Date('2026-09-17T10:05:00Z') };
+  vm.timeline = { getWindow: () => view, setOptions: jest.fn(), setWindow: jest.fn() };
+  vm.update();
+  const shown = () => [...vm.itemEvents.values()].map(item => item.event.id);
+  expect(shown()).toEqual([1, 2]);
+
+  vm.onEventDeleted(event(1), bucketId);
+
+  expect(shown()).toEqual([2]);
+  expect(vm.itemData.getIds()).toHaveLength(1);
+  expect(vm.timeline.setWindow).toHaveBeenLastCalledWith(+view.start, +view.end, {
+    animation: false,
+  });
+  expect(vm.$emit).toHaveBeenCalledWith('event-deleted', event(1));
+});
+
 describe('host row labels', () => {
   beforeEach(() => setActivePinia(createPinia()));
 
@@ -1055,7 +1077,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     const set = (ts: string) => {
@@ -1084,7 +1105,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     vm.bucketsFromEither = [
@@ -1116,7 +1136,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     vm.timeline = {
@@ -1191,7 +1210,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     vm.bucketsFromEither = [
@@ -1228,7 +1246,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     const set = (duration: number) => {
@@ -1266,7 +1283,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     const set = (duration: number) => {
@@ -1306,7 +1322,6 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
       ...VisTimeline.methods,
       showRowLabels: false,
       queriedInterval: undefined,
-      updateTimelineWindow: undefined,
     };
     VisTimeline.created.call(vm);
     const set = (duration: number) => {
@@ -1347,5 +1362,86 @@ describe('timeline window refit without queriedInterval (#1460)', () => {
     const last = vm.timeline.setWindow.mock.calls.at(-1);
     expect(moment(last[0]).toISOString()).toBe('2026-09-24T10:40:00.000Z');
     expect(moment(last[1]).toISOString()).toBe('2026-09-24T12:40:00.000Z');
+  });
+
+  describe('with the real vis-timeline range (#1468)', () => {
+    const DAY = 86400000;
+    const ranged = () => {
+      // vis-timeline's own range, whose clamping includes a branch
+      // that ignores a wider range while already at the largest zoom.
+      const vm: any = {
+        ...VisTimeline.data(),
+        ...VisTimeline.methods,
+        showRowLabels: false,
+        queriedInterval: undefined,
+      };
+      VisTimeline.created.call(vm);
+      const { Range: VisRange } = jest.requireActual(
+        'vis-timeline/standalone/umd/vis-timeline-graph2d.min.js'
+      ).timeline;
+      const range = Object.create(VisRange.prototype);
+      Object.assign(range, {
+        start: 0,
+        end: DAY,
+        options: { min: null, max: null, zoomMin: vm.options.zoomMin, zoomMax: vm.options.zoomMax },
+        body: { emitter: { emit: jest.fn() } },
+      });
+      vm.timeline = {
+        setOptions: jest.fn(),
+        setWindow: jest.fn((from, to) => range._applyRange(from, to)),
+        getWindow: () => ({ start: new Date(range.start), end: new Date(range.end) }),
+      };
+      const show = (events: any[]) => {
+        vm.bucketsFromEither = [{ id: 'aw-watcher-afk_host', type: 'afkstatus', events }];
+        vm.eventIndex = VisTimeline.computed.eventIndex.call(vm);
+        vm.update();
+        return [range.start, range.end];
+      };
+      return { vm, show };
+    };
+    const center = ([start, end]: number[]) => (start + end) / 2;
+
+    test('an untouched fit of more than three months follows a growing range', () => {
+      const { show } = ranged();
+      const start = Date.parse('2026-01-01T00:00:00Z');
+      const span = (days: number) => [ev2(1, '2026-01-01T00:00:00Z', (days * DAY) / 1000)];
+      expect(center(show(span(120)))).toBe(start + 60 * DAY);
+      const shown = show(span(180));
+      expect(center(shown)).toBe(start + 90 * DAY);
+      expect(shown[1] - shown[0]).toBe(93 * DAY);
+    });
+
+    test('an untouched fit of less than a minute follows a growing range', () => {
+      const { show } = ranged();
+      const start = Date.parse('2026-01-01T00:00:00Z');
+      show([ev2(1, '2026-01-01T00:00:00Z', 40)]);
+      expect(show([ev2(1, '2026-01-01T00:00:00Z', 75)])).toEqual([start, start + 75000]);
+    });
+
+    test.each([
+      ['with event IDs', (id: number) => id],
+      ['without event IDs', () => undefined],
+    ])('a lone first event going away or coming back keeps the zoom, %s', (_name, id) => {
+      const { vm, show } = ranged();
+      const lone = ev2(id(1) as number, '2026-09-24T10:00:00Z', 300);
+      const rest = ev2(id(2) as number, '2026-09-24T14:00:00Z', 3600);
+      show([lone, rest]);
+      const zoom = [Date.parse('2026-09-24T14:15:00Z'), Date.parse('2026-09-24T14:45:00Z')];
+      vm.timeline.setWindow(...zoom);
+      expect(show([rest])).toEqual(zoom);
+      expect(show([lone, rest])).toEqual(zoom);
+    });
+
+    test('a zoomed view still refits when many new events come with a longer range', () => {
+      const { vm, show } = ranged();
+      const hours = (n: number) =>
+        Array.from({ length: n }, (_, i) =>
+          ev2(i + 1, new Date(Date.parse('2026-09-24T00:00:00Z') + i * 3600000).toISOString(), 3600)
+        );
+      const start = Date.parse('2026-09-24T00:00:00Z');
+      show(hours(4));
+      vm.timeline.setWindow(start, start + 600000);
+      expect(show(hours(48))).toEqual([start, start + 2 * DAY]);
+    });
   });
 });
