@@ -137,6 +137,17 @@ describe('CategorizationSettings save completion', () => {
     expectDirtyUi();
   });
 
+  test('Discard stays disabled until the category save settles', async () => {
+    await addCategory();
+    const request = await clickSave();
+    const discard = buttonsNamed('settings.categorization.discard')[0];
+    expect((discard.element as HTMLButtonElement).disabled).toBe(true);
+    request.resolve();
+    await flushUi();
+    expect(store.saves_pending).toBe(0);
+    expectSavedUi();
+  });
+
   test('says which rules are invalid, also below a folded category', async () => {
     const rule = (regex: string) => ({ type: 'regex' as const, regex });
     store.classes = [
@@ -284,5 +295,22 @@ describe('CategorizationSettings save completion', () => {
     await flushUi();
     expectSavedUi();
     expect(alertSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failed save after deleting a set says why', async () => {
+    const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const vm = wrapper.vm as any;
+    jest.spyOn(vm.$bvModal, 'msgBoxConfirm').mockResolvedValue(true);
+    store.createSet('side');
+    store.switchToSet('side');
+
+    const deleting = vm.deleteActiveSet();
+    await flushUi();
+    requests[requests.length - 1].reject(new Error('changed in another window'));
+    await deleting;
+
+    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('changed in another window'));
+    expectDirtyUi();
   });
 });

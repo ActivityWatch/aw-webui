@@ -16,7 +16,8 @@ import {
   hasMatchableRegex,
 } from '~/util/classes';
 import { categoryPathLabel } from '~/util/categoryLabels';
-import { RenameStep } from '~/util/categoryRenames';
+import { RenameStep, saveRenamedPaths } from '~/util/categoryRenames';
+import { useSettingsStore } from '~/stores/settings';
 import { getColorFromCategory } from '~/util/color';
 import { defineStore } from 'pinia';
 
@@ -28,6 +29,9 @@ interface State {
   // while a draft is open.
   saved_snapshot: Record<string, unknown> | null;
   saves_pending: number;
+  // Raw server baseline, separate from the repaired/derived saved_snapshot.
+  // An unrelated settings reload must not rebase this editor's draft.
+  server_snapshot: Record<string, unknown> | null;
   // Category sets — named collections of category rules
   category_sets: CategorySet[];
   // Ordered list of active set IDs; first entry has highest priority when merging
@@ -248,6 +252,7 @@ export const useCategoryStore = defineStore('categories', {
     classes_unsaved_changes: false,
     saved_snapshot: null,
     saves_pending: 0,
+    server_snapshot: null,
     category_sets: [],
     active_set_ids: ['default'],
   }),
@@ -397,10 +402,14 @@ export const useCategoryStore = defineStore('categories', {
      * Falls back to the legacy flat `classes` setting if no sets are defined yet.
      */
     load(this: State, classes?: Category[]) {
+      // Settings may still contain an optimistic draft while its POSTs/reload
+      // are pending. Do not pair that draft with a different server baseline.
+      if (this.saves_pending > 0) return;
       // A reload replaces the sets, so a previewed restore must not leak into it.
       pendingRestoredPrimary.delete(this);
       pendingRenames.delete(this);
       if (classes !== undefined) {
+        this.server_snapshot = null;
         // Explicit categories provided (test / programmatic path)
         classes = createMissingParents(classes);
         this.classes = assignIds(classes);
@@ -409,6 +418,8 @@ export const useCategoryStore = defineStore('categories', {
         return;
       }
 
+      const baseline = useSettingsStore()._serverCategorySettings;
+      this.server_snapshot = baseline == null ? null : _.cloneDeep(baseline);
       // Load sets from settings store
       const { sets, activeIds } = loadCategories();
       this.category_sets = sets;
@@ -433,7 +444,20 @@ export const useCategoryStore = defineStore('categories', {
         if (previous) await previous.catch(() => undefined);
         // saveCategories already writes legacy `classes`. A second saveClasses
         // call would race this update (ActivityWatch/aw-android#247).
-        await saveCategories(snapshot.category_sets, snapshot.active_set_ids, renames);
+        const persisted = await saveCategories(
+          snapshot.category_sets,
+          snapshot.active_set_ids,
+          this.server_snapshot ?? undefined,
+          confirmed => {
+            this.server_snapshot = confirmed;
+          }
+        );
+        // A later reference-rename failure must not make retrying our own category
+        // write look like somebody else's edit. Do not adopt a reload's newer data.
+        if (persisted) {
+          this.server_snapshot = _.cloneDeep(persisted);
+          if (renames.length > 0) await saveRenamedPaths(renames);
+        }
       })();
       pendingSaves.set(this, write);
       try {

@@ -13,7 +13,7 @@ import { AlertGoal, cleanAlertGoals } from '~/util/alerts';
 import { View, defaultViews } from '~/stores/views';
 import type { PrivacyFilterRule } from '~/util/privacyFilters';
 import type { TimelineTimeFormat } from '~/util/timelineTimeFormat';
-import { cloneDeep, isEqual } from 'lodash';
+import { cloneDeep, isEqual, pick } from 'lodash';
 import { AppLocale, i18n, isAppLocale, setAppLocale } from '~/i18n';
 
 function jsonEq(a: any, b: any) {
@@ -53,7 +53,11 @@ const keyUpdates = new WeakMap<object, Record<string, Promise<void>>>();
 // must not replace pending local intent with an earlier server snapshot.
 const pendingValues = new WeakMap<object, Record<string, any>>();
 // A completed newer reload supersedes older responses, not independent writes.
-const settingsLoads = new WeakMap<object, { issued: number; applied: number }>();
+const settingsLoads = new WeakMap<
+  object,
+  { issued: number; applied: number; categoriesApplied: number }
+>();
+const CATEGORY_SETTING_KEYS = ['classes', 'category_sets', 'active_set_ids'] as const;
 
 // Backoffs for NewReleaseNotification
 export const SHORT_BACKOFF_PERIOD = 24 * 60 * 60;
@@ -154,6 +158,9 @@ interface State {
 
   // Set to true if settings loaded
   _loaded: boolean;
+  // Raw server values, before repairs, defaults or localStorage migration. Category
+  // editors retain their own copy so unrelated preference reloads cannot rebase drafts.
+  _serverCategorySettings: Record<string, unknown> | null;
   // Keys that were actually present in storage (server or localStorage) on load.
   // Presence of `classes` alone is not enough to suppress a shipped preset:
   // first-run `save()` writes every key, including the install-default class
@@ -223,6 +230,7 @@ export const useSettingsStore = defineStore('settings', {
     supporter: false,
 
     _loaded: false,
+    _serverCategorySettings: null,
     _storedKeys: [],
   }),
 
@@ -262,8 +270,12 @@ export const useSettingsStore = defineStore('settings', {
       }
       const client = getClient();
 
-      const loads = settingsLoads.get(this) || { issued: 0, applied: 0 };
-      settingsLoads.set(this, loads);
+      const loads = settingsLoads.get(this.$state) || {
+        issued: 0,
+        applied: 0,
+        categoriesApplied: 0,
+      };
+      settingsLoads.set(this.$state, loads);
       const request = ++loads.issued;
       // Fetch from server, fall back to localStorage
       const server_settings = await getServerSettings(client);
@@ -274,6 +286,11 @@ export const useSettingsStore = defineStore('settings', {
         return;
       }
       loads.applied = request;
+      const applyCategories = request >= loads.categoriesApplied;
+      if (applyCategories) {
+        loads.categoriesApplied = request;
+        this._serverCategorySettings = cloneDeep(pick(server_settings, CATEGORY_SETTING_KEYS));
+      }
 
       // Build a unified map: server value wins, localStorage is fallback.
       // Skip keys that are missing from BOTH sources — otherwise `null` from
@@ -367,6 +384,19 @@ export const useSettingsStore = defineStore('settings', {
         storage.always_active_pattern = JSON.stringify(pattern);
       }
 
+      let storedKeys = Object.keys(storage);
+      if (!applyCategories) {
+        // A category-only recovery supersedes these fields, not the rest of
+        // this full refresh (e.g. saved queries fetched before an edit).
+        for (const key of CATEGORY_SETTING_KEYS) delete storage[key];
+        storedKeys = [
+          ...Object.keys(storage),
+          ...this._storedKeys.filter(key =>
+            CATEGORY_SETTING_KEYS.some(category => category === key)
+          ),
+        ];
+      }
+
       // Missing supporter storage means the default, including when reconciling
       // an optimistic first-ever choice after a rejected POST.
       this.$patch({
@@ -374,7 +404,7 @@ export const useSettingsStore = defineStore('settings', {
         ...repairCategorySettings(storage),
         ...pendingValues.get(this),
         _loaded: true,
-        _storedKeys: Object.keys(storage),
+        _storedKeys: storedKeys,
       });
 
       // The router reads the start page before settings are loaded, so keep this
@@ -405,8 +435,34 @@ export const useSettingsStore = defineStore('settings', {
         await this.save();
       }
     },
+    async reloadCategorySettings() {
+      // Order category fields separately: recovery must not cancel unrelated
+      // fields in a full settings response that is still in flight.
+      const loads = settingsLoads.get(this.$state) || {
+        issued: 0,
+        applied: 0,
+        categoriesApplied: 0,
+      };
+      settingsLoads.set(this.$state, loads);
+      const request = ++loads.issued;
+      const raw = await getServerSettings(getClient());
+      if (request < loads.categoriesApplied) return;
+      loads.categoriesApplied = request;
+      const keys = CATEGORY_SETTING_KEYS;
+      this._serverCategorySettings = cloneDeep(pick(raw, keys));
+      const server = repairCategorySettings(raw);
+      for (const key of keys) {
+        if (server[key] === undefined) continue;
+        this[key] = server[key];
+        if (!this._storedKeys.includes(key)) this._storedKeys.push(key);
+      }
+    },
     // Omitted keys retain full-save/migration behavior; [] deliberately saves nothing.
-    async save(explicitKeys?: string[], explicitValues: Record<string, any> = {}) {
+    async save(
+      explicitKeys?: string[],
+      explicitValues: Record<string, any> = {},
+      expectedCategories?: Record<string, unknown>
+    ) {
       // Important check, to avoid saving settings before they are loaded (potentially overwriting them with defaults)
       if (!this.loaded) {
         console.error('Settings not loaded, not saving');
@@ -427,6 +483,25 @@ export const useSettingsStore = defineStore('settings', {
 
       // Fetch current settings from server
       const server_settings = await getServerSettings(client);
+
+      // Check immediately before the POST sequence, using the editor's original
+      // server snapshot, not the latest settings-store reload. The API has no CAS:
+      // another client can still write after this GET, and the keys are not atomic.
+      if (
+        expectedCategories !== undefined &&
+        !['classes', 'category_sets', 'active_set_ids'].every(
+          key =>
+            // A failed response/reload may follow successful POSTs. Retry only
+            // when each server field still equals our baseline or intended value.
+            isEqual(pick(server_settings, [key]), pick(expectedCategories, [key])) ||
+            jsonEq(pick(server_settings, [key]), pick(settings, [key]))
+        )
+      ) {
+        throw new Error(
+          'Categories changed in another window or tab. Your edits are still unsaved. ' +
+            'Export your edits before reloading or discarding them, then apply them to the latest categories.'
+        );
+      }
 
       // Save settings
       for (const key of Object.keys(settings)) {
@@ -487,7 +562,7 @@ export const useSettingsStore = defineStore('settings', {
       // After save, reload
       await this.load({ save: false });
     },
-    async update(new_state: Record<string, any>) {
+    async update(new_state: Record<string, any>, expectedCategories?: Record<string, unknown>) {
       console.log('Updating state', new_state);
       await this.ensureLoaded();
       const appearanceKeys = ['textSize', 'contentWidth'].filter(key => key in new_state);
@@ -541,7 +616,7 @@ export const useSettingsStore = defineStore('settings', {
       try {
         // Explicitly updated keys are saved even if never stored before. A
         // successful save reloads _storedKeys from the server.
-        await this.save(keys, intent);
+        await this.save(keys, intent, expectedCategories);
       } catch (error) {
         // Appearance edits are drafts until Save. Roll back their applied values
         // on rejection so a failed request cannot masquerade as a saved layout.

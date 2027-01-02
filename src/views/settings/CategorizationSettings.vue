@@ -65,7 +65,7 @@ div
       div.float-right(style="margin-top: -0.15em; margin-right: -0.6em")
         b-btn.ml-2(@click="saveClasses", variant="success" size="sm")
           | {{ $t('common.save') }}
-        b-btn.ml-2(@click="resetClasses", variant="warning" size="sm")
+        b-btn.ml-2(@click="resetClasses", variant="warning" size="sm" :disabled="categoryStore.saves_pending > 0")
           | {{ $t('settings.categorization.discard') }}
     div(v-for="_class in classes_hierarchy")
       CategoryEditTree(:_class="_class")
@@ -343,7 +343,7 @@ export default {
       );
       if (!confirmed) return;
       this.categoryStore.deleteSet(id);
-      this.categoryStore.save();
+      await this.saveClasses();
     },
     onSetChange: async function (setId: string) {
       if (this.classes_unsaved_changes) {
