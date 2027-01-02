@@ -69,6 +69,7 @@ export default {
     thisMonth: 'Este mes',
     selectHost: 'Seleccione al menos un host.',
     today: 'Hoy',
+    yesterday: 'Ayer',
     requestFailed: 'La solicitud ha fallado.',
     all: 'Todo',
     uncategorized: 'Sin categoría',

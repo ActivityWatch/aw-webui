@@ -72,6 +72,7 @@ export default {
     durationSeconds: 'с',
     selectHost: 'Оберіть принаймні один хост.',
     today: 'Сьогодні',
+    yesterday: 'Вчора',
     requestFailed: 'Запит не вдався.',
     all: 'Усі',
     uncategorized: 'Без категорії',

@@ -72,6 +72,7 @@ export default {
     durationSeconds: 'से',
     selectHost: 'कृपया कम से कम एक होस्ट चुनें।',
     today: 'आज',
+    yesterday: 'बीता कल',
     requestFailed: 'अनुरोध विफल रहा।',
     all: 'सभी',
     uncategorized: 'अवर्गीकृत',

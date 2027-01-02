@@ -72,6 +72,7 @@ export default {
     durationSeconds: 's',
     selectHost: 'Välj minst en värd.',
     today: 'Idag',
+    yesterday: 'Igår',
     requestFailed: 'Begäran misslyckades.',
     all: 'Alla',
     uncategorized: 'Okategoriserat',

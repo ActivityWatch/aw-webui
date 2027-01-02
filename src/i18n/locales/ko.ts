@@ -74,6 +74,7 @@ export default {
     durationSeconds: '초',
     selectHost: '호스트를 하나 이상 선택하세요.',
     today: '오늘',
+    yesterday: '어제',
     requestFailed: '요청에 실패했습니다.',
     all: '전체',
     uncategorized: '미분류',

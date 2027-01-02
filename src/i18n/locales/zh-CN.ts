@@ -82,6 +82,7 @@ export default {
     durationSeconds: '秒',
     selectHost: '请至少选择一台设备。',
     today: '今天',
+    yesterday: '昨天',
     requestFailed: '请求失败。',
     all: '全部',
     uncategorized: '未分类',

@@ -72,6 +72,7 @@ export default {
     durationSeconds: 's',
     selectHost: 'Tafadhali chagua mwenyeji angalau mmoja.',
     today: 'Leo',
+    yesterday: 'Jana',
     requestFailed: 'Hitilafu imetokea.',
     all: 'Yote',
     uncategorized: 'Isiyopangwa',

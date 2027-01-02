@@ -72,6 +72,7 @@ export default {
     durationSeconds: 's',
     selectHost: 'Veuillez sélectionner au moins un hôte.',
     today: 'Aujourd’hui',
+    yesterday: 'Hier',
     requestFailed: 'La requête a échoué.',
     all: 'Tout',
     uncategorized: 'Non catégorisé',

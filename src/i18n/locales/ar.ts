@@ -72,6 +72,7 @@ export default {
     durationSeconds: 'ث',
     selectHost: 'يُرجى اختيار مضيف واحد على الأقل.',
     today: 'اليوم',
+    yesterday: 'أمس',
     requestFailed: 'فشل الطلب.',
     all: 'الكل',
     uncategorized: 'غير مصنّف',

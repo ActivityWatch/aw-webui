@@ -72,6 +72,7 @@ export default {
     durationSeconds: 'সে',
     selectHost: 'অনুগ্রহ করে অন্তত একটি হোস্ট নির্বাচন করুন।',
     today: 'আজ',
+    yesterday: 'গতকাল',
     requestFailed: 'অনুরোধ ব্যর্থ হয়েছে।',
     all: 'সব',
     uncategorized: 'বিভাগহীন',

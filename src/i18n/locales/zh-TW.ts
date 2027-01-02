@@ -75,6 +75,7 @@ export default {
     durationSeconds: '秒',
     selectHost: '請至少選擇一個主機。',
     today: '今天',
+    yesterday: '昨天',
     requestFailed: '請求失敗。',
     all: '全部',
     uncategorized: '未分類',
