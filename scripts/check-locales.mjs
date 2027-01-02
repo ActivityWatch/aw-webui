@@ -144,7 +144,18 @@ const IDENTICAL_OK = {
     'Video',
     'Audio',
   ],
-  es: ['h', 's', 'General', 'Buckets', 'Hosts', 'Total', 'Prompt', 'Color', 'Audio'],
+  es: [
+    'h',
+    's',
+    'General',
+    'Buckets',
+    'Hosts',
+    '{count} hosts',
+    'Total',
+    'Prompt',
+    'Color',
+    'Audio',
+  ],
   fr: [
     'h',
     's',
@@ -164,6 +175,7 @@ const IDENTICAL_OK = {
     'Parent',
     'Image',
     'Audio',
+    '{count} clients',
   ],
   hi: ['Buckets', 'All'],
   id: [
@@ -183,7 +195,7 @@ const IDENTICAL_OK = {
   ],
   ja: ['Raw JSON'],
   ko: ['Raw JSON'],
-  'pt-BR': ['App', 'h', 's', 'Buckets', 'Hosts', 'Total', 'Prompt', 'download'],
+  'pt-BR': ['App', 'h', 's', 'Buckets', 'Hosts', '{count} hosts', 'Total', 'Prompt', 'download'],
   sv: [
     'App',
     'Version:',

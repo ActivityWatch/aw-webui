@@ -64,7 +64,7 @@ test('List mode renders the same filtered buckets the timeline would', async () 
   await flush();
   expect(wrapper.findComponent(TimelineEventList).exists()).toBe(false);
 
-  wrapper.setData({ filter_duration: 30, view_mode: 'list' });
+  wrapper.setData({ filter_duration_min: 30, view_mode: 'list' });
   await flush();
 
   const list = wrapper.findComponent(TimelineEventList);

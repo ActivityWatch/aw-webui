@@ -82,13 +82,19 @@ describe('Timeline duration filter after Merge similar', () => {
       ['Illustrator', 50],
       ['Terminal', 5],
     ]);
-    wrapper.setData({ filter_duration: 30 });
+    wrapper.setData({ filter_duration_min: 30 });
     await flush();
     // The minimum still applies with Merge similar on: the short isolated
     // event goes, the merged 50s block (made of 5s events) stays.
     expect(windowEvents(wrapper.vm).map(e => [e.data.app, e.duration])).toEqual([
       ['Illustrator', 50],
     ]);
+
+    wrapper.setData({ filter_duration_min: null, filter_duration_max: 20 });
+    await flush();
+    // The maximum also applies after Merge similar: the merged 50s block goes,
+    // while the isolated 5s event stays.
+    expect(windowEvents(wrapper.vm).map(e => [e.data.app, e.duration])).toEqual([['Terminal', 5]]);
   });
 
   test('a merged bar carries no event id; an unmerged one keeps its own', async () => {

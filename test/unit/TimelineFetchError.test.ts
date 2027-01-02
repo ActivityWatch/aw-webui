@@ -85,9 +85,13 @@ describe('Timeline event fetch failure', () => {
     await flush();
     expect((wrapper.vm as any).buckets).toHaveLength(1);
     const hostOptions = () =>
-      wrapper.findAll('#timeline-filter-host option').wrappers.map(option => option.text());
+      wrapper
+        .findAll('#timeline-filter-host .timeline-filter-option-label')
+        .wrappers.map(option => option.text());
     const clientOptions = () =>
-      wrapper.findAll('#timeline-filter-client option').wrappers.map(option => option.text());
+      wrapper
+        .findAll('#timeline-filter-client .timeline-filter-option-label')
+        .wrappers.map(option => option.text());
     expect(hostOptions()).toContain('laptop');
     expect(clientOptions()).toContain('window');
 
@@ -100,9 +104,9 @@ describe('Timeline event fetch failure', () => {
     expect((wrapper.vm as any).buckets).toBeNull();
     expect(wrapper.find('vis-timeline-stub').exists()).toBe(false);
     expect(wrapper.find('[role="alert"]').exists()).toBe(true);
-    // Only the All option remains; stale range-specific filters must not be selectable.
-    expect(hostOptions()).toHaveLength(1);
-    expect(clientOptions()).toHaveLength(1);
+    // Stale range-specific filters must not be selectable after a failed load.
+    expect(hostOptions()).toHaveLength(0);
+    expect(clientOptions()).toHaveLength(0);
 
     mockGetBucketsWithEvents.mockResolvedValueOnce([
       { ...bucket('NewRange'), hostname: 'desktop', client: 'browser' },

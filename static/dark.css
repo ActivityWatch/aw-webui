@@ -397,14 +397,58 @@ div[style="color: rgb(85, 85, 85); font-size: 0.9em;"] {
   color: #e9ebf0 !important;
 }
 
-.timeline-chip--clickable:hover {
+.timeline-chip--clickable:hover,
+.timeline-chip--clickable:focus,
+.timeline-filters[open] > .timeline-chip {
   background: #282c32 !important;
+  border-color: #3d444d !important;
 }
 
 .timeline-filters-panel {
-  background: #1a1d24 !important;
-  border-color: #282c32 !important;
+  background: #21252c !important;
+  border-color: #2f343c !important;
   color: #e9ebf0 !important;
+  box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.45) !important;
+}
+
+.timeline-filters-panel tr + tr > th,
+.timeline-filters-panel tr + tr > td {
+  border-top-color: #2f343c !important;
+}
+
+.timeline-filter-options {
+  background: #1a1d24 !important;
+  border-color: #2f343c !important;
+}
+
+.timeline-filter-option:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.timeline-filter-option--all {
+  border-bottom-color: #2f343c !important;
+}
+
+.timeline-filters-panel .custom-control-label::before {
+  background-color: #21252c;
+  border-color: #4b5260;
+}
+
+.timeline-filters-panel .form-control,
+.timeline-filters-panel .custom-select {
+  border-color: #363c46 !important;
+}
+
+.timeline-filters-panel .custom-select {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3e%3cpath fill='%23c5cad3' d='M2 0L0 2h4zm0 5L0 3h4z'/%3e%3c/svg%3e") !important;
+}
+
+.timeline-filters-panel .form-control.is-invalid {
+  border-color: #ff6b6b !important;
+}
+
+.timeline-duration-error {
+  color: #ff6b6b !important;
 }
 
 /* Quick-range chips (InputTimeInterval) */

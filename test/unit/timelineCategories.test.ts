@@ -79,8 +79,8 @@ test('categorized row is AFK-filtered by default while raw rows stay unfiltered'
 
 test('host/client filters restrict sources but AFK lookup retains the matching host bucket', async () => {
   const vm = context();
-  vm.filter_hostname = 'laptop';
-  vm.filter_client = 'window';
+  vm.filter_hostnames = ['laptop'];
+  vm.filter_clients = ['window'];
   await vm.getBuckets();
   const code = mockQuery.mock.calls[0][1].join('\n');
   expect(code).toContain('window_laptop');
@@ -107,9 +107,14 @@ test('empty results replace the previous day rather than retaining stale categor
 
 test('duration filtering applies after merging rather than dropping short source events', async () => {
   const vm = context();
-  vm.filter_duration = 25;
+  vm.filter_duration_min = 25;
   await vm.getBuckets();
   expect(vm.categorizedEvents.map(e => e.duration)).toEqual([30]);
+
+  vm.filter_duration_min = null;
+  vm.filter_duration_max = 10;
+  await vm.getBuckets();
+  expect(vm.categorizedEvents.map(e => e.duration)).toEqual([5, 5]);
 });
 
 test('query failure clears the old row and shows an explicit warning alongside raw events', async () => {
