@@ -67,6 +67,10 @@ div
           | {{ $t('common.save') }}
         b-btn.ml-2(@click="resetClasses", variant="warning" size="sm")
           | {{ $t('settings.categorization.discard') }}
+    //- Same columns as a row of CategoryEditTree, which hides the rule on small screens
+    div.row.small.font-weight-bold.text-muted.d-none.d-md-flex(data-testid="category-columns")
+      div.col-md-4 {{ $t('ui.categoryEditor.name') }}
+      div.col-md-8 {{ $t('ui.categoryEditor.rule') }} ({{ $t('ui.categoryEditor.regularExpression') }})
     div(v-for="_class in classes_hierarchy")
       CategoryEditTree(:_class="_class")
     div(v-if="editingId !== null")

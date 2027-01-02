@@ -111,6 +111,22 @@ describe('CategorizationSettings save completion', () => {
     return requests[requests.length - 1];
   }
 
+  test('says once what the rule column is, not on every row', async () => {
+    store.classes = [
+      { id: 0, name: ['Work'], rule: { type: 'regex', regex: 'Code' } },
+      { id: 1, name: ['Media'], rule: { type: 'regex', regex: 'YouTube' } },
+    ];
+    await flushUi();
+
+    const rows = wrapper.findAllComponents(CategoryEditTree).wrappers.map(row => row.text());
+    expect(rows.join()).toContain('Code');
+    expect(rows.join()).toContain('YouTube');
+    expect(rows.join()).not.toContain('ui.categoryEditor.rule');
+    expect(wrapper.find('[data-testid="category-columns"]').text()).toContain(
+      'ui.categoryEditor.rule (ui.categoryEditor.regularExpression)'
+    );
+  });
+
   test('cancelling "Add category" leaves nothing behind and keeps other unsaved edits', async () => {
     const names = () => store.classes.map(category => category.name);
     const closeEditor = async (accept: boolean) => {
