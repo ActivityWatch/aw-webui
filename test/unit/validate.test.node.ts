@@ -1,4 +1,10 @@
-import { validateRegex, isRegexBroad, splitRegexPipe, joinRegexPipe } from '~/util/validate';
+import {
+  validateRegex,
+  isRegexBroad,
+  splitRegexPipe,
+  joinRegexPipe,
+  matchesAllByBlankAlternative,
+} from '~/util/validate';
 
 describe('validateRegex', () => {
   test('accepts valid patterns', () => {
@@ -191,5 +197,32 @@ describe('splitRegexPipe / joinRegexPipe', () => {
 
   test('treats escaped \\| as a literal', () => {
     expect(splitRegexPipe('foo\\|bar|baz')).toEqual(['foo\\|bar', 'baz']);
+  });
+});
+
+describe('matchesAllByBlankAlternative', () => {
+  test.each(['VLC|mpv|', '|VLC', 'VLC||mpv', '(VLC|)', '(|VLC)', '(?:|VLC)', 'a\\\\|'])(
+    'flags %s',
+    re => {
+      expect(matchesAllByBlankAlternative(re)).toBe(true);
+    }
+  );
+
+  test.each([
+    'VLC|mpv',
+    'VLC | mpv',
+    'Notepad\\|',
+    'C[|]',
+    '[]|]foo',
+    'colou?r(ed|)',
+    '^(|VLC)$',
+    'VLC| ', // needs a space
+    '.*',
+    '',
+    ' ',
+    'VLC|(',
+    undefined,
+  ])('leaves %s alone', re => {
+    expect(matchesAllByBlankAlternative(re)).toBe(false);
   });
 });

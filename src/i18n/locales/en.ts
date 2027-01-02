@@ -231,6 +231,8 @@ export default {
       importSetPrompt: 'How would you like to apply the imported set "{id}"?',
       importReplace: 'Use instead of mine',
       importAddOnTop: 'Add on top of mine',
+      matchesAll:
+        '"{category}" matches everything and takes the time of other categories. Remove the extra | from its pattern:',
       unsavedChanges: 'You have unsaved changes!',
       discard: 'Discard',
       addCategory: 'Add category',
@@ -1043,6 +1045,7 @@ export default {
       zeroFound: 'The following {count} zero-duration events were found:',
     },
     categoryEditor: {
+      blankAlternative: 'Matches everything: remove the empty pattern or the extra |',
       editTitle: 'Edit category',
       name: 'Name',
       parent: 'Parent',

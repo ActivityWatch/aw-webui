@@ -4,6 +4,7 @@ import { RenameStep, saveRenamedPaths } from '~/util/categoryRenames';
 import { useSettingsStore } from '~/stores/settings';
 import { getClient } from '~/util/awclient';
 import { getPresetCategorySets } from '~/util/presetCategories';
+import { matchesAllByBlankAlternative, matchesEverything } from '~/util/validate';
 
 const level_sep = '>';
 export const CLASSIFY_KEYS = ['app', 'title'] as const;
@@ -37,6 +38,18 @@ export function normalizeRuleFields(fields: unknown): Record<string, string> | u
     ([key, pattern]) => key && typeof pattern === 'string' && pattern
   );
   return entries.length > 0 ? (Object.fromEntries(entries) as Record<string, string>) : undefined;
+}
+
+/**
+ * The patterns of a rule that make it match everything because of a stray `|`, such as
+ * "VLC|mpv|". Empty for every other rule. One narrow field is enough to make a rule with
+ * `fields` narrow, because all of them have to match.
+ */
+export function blankAlternatives(rule?: Rule): string[] {
+  if (rule?.type !== 'regex') return [];
+  const fields = Object.values(normalizeRuleFields(rule.fields) ?? {});
+  if (!fields.every(matchesEverything)) return [];
+  return (fields.length > 0 ? fields : [rule.regex]).filter(matchesAllByBlankAlternative);
 }
 
 /** Drop empty/invalid select_keys so the rust parser never sees `[]`. */

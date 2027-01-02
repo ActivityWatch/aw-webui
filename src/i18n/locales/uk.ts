@@ -253,6 +253,8 @@ export default {
       importSetPrompt: 'Як застосувати імпортований набір «{id}»?',
       importReplace: 'Використати замість мого',
       importAddOnTop: 'Додати поверх мого',
+      matchesAll:
+        '«{category}» збігається з усім і забирає час інших категорій. Видаліть зайвий | із шаблону:',
       unsavedChanges: 'Є незбережені зміни!',
       discard: 'Відкинути',
       addCategory: 'Додати категорію',
@@ -980,6 +982,7 @@ export default {
       zeroFound: 'Знайдено такі події з нульовою тривалістю ({count}):',
     },
     categoryEditor: {
+      blankAlternative: 'Збігається з усім: видаліть порожній шаблон або зайвий |',
       editTitle: 'Редагування категорії',
       name: 'Назва',
       parent: 'Батьківська',

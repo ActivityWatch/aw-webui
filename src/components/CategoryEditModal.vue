@@ -40,8 +40,9 @@ b-modal(id="edit" ref="edit" :title="$t('ui.categoryEditor.editTitle')" @show="r
             | {{ $t('ui.categoryEditor.caseInsensitive') }}
         div.flex-grow-1
           small.text-right
-            div.text-danger(v-if="!validPattern") {{ $t('settings.activePattern.invalid') }}
-            div.text-warning(v-if="validPattern && broad_pattern") {{ $t('settings.activePattern.tooBroad') }}
+            div.text-warning(v-if="blankAlternative") {{ $t('ui.categoryEditor.blankAlternative') }}
+            div.text-danger(v-else-if="!validPattern") {{ $t('settings.activePattern.invalid') }}
+            div.text-warning(v-else-if="broad_pattern") {{ $t('settings.activePattern.tooBroad') }}
       div.mt-2(v-if="!editing.by_field")
         small.text-muted {{ $t('ui.categoryEditor.matchFields') }}
         div.d-flex.flex-wrap
@@ -110,6 +111,7 @@ import { useCategoryStore } from '~/stores/categories';
 import { validateRegex, isRegexBroad } from '~/util/validate';
 import {
   CANONICAL_SELECT_KEYS,
+  blankAlternatives,
   defaultCategoryRank,
   normalizeRuleFields,
   normalizeSelectKeys,
@@ -241,6 +243,16 @@ export default {
         return Object.values(this.storedFields() ?? {}).every(isRegexBroad);
       }
       return isRegexBroad(this.storedRegex());
+    },
+    blankAlternative: function () {
+      const { rule, by_field, field_patterns, rulePatterns, savedEmptyRows } = this.editing;
+      if (by_field) {
+        // The rule still holds the pattern from before the switch, which is not shown here.
+        return blankAlternatives({ type: rule.type, fields: field_patterns }).length > 0;
+      }
+      // Rows added here and left empty are not stored, so they don't count.
+      const rows = rulePatterns.filter((pattern, i) => pattern !== '' || savedEmptyRows[i]);
+      return blankAlternatives({ type: rule.type, regex: joinRegexPipe(rows) }).length > 0;
     },
     nameTaken: function () {
       return this.nameCollision !== null;

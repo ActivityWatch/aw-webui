@@ -196,6 +196,8 @@ export default {
       importSetPrompt: 'Hur vill du använda den importerade uppsättningen "{id}"?',
       importReplace: 'Använd i stället för min',
       importAddOnTop: 'Lägg till ovanpå min',
+      matchesAll:
+        '"{category}" matchar allt och tar tiden från andra kategorier. Ta bort det överflödiga | ur mönstret:',
       unsavedChanges: 'Du har osparade ändringar!',
       discard: 'Ignorera',
       addCategory: 'Lägg till kategori',
@@ -1001,6 +1003,7 @@ export default {
       zeroFound: 'Följande {count} händelser med varaktigheten noll hittades:',
     },
     categoryEditor: {
+      blankAlternative: 'Matchar allt: ta bort det tomma mönstret eller det överflödiga |',
       editTitle: 'Redigera kategori',
       name: 'Namn',
       parent: 'Överordnad',

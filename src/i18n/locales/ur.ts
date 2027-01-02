@@ -198,6 +198,8 @@ export default {
       importSetPrompt: 'آپ درآمد شدہ سیٹ "{id}" کو کیسے لاگو کرنا چاہیں گے؟',
       importReplace: 'میرے سیٹ کی جگہ استعمال کریں',
       importAddOnTop: 'میرے سیٹ کے اوپر شامل کریں',
+      matchesAll:
+        '"{category}" ہر چیز سے میل کھاتا ہے اور دوسرے زمروں کا وقت لے لیتا ہے۔ اس کے پیٹرن سے اضافی | ہٹائیں:',
       unsavedChanges: 'آپ کی تبدیلیاں محفوظ نہیں ہیں!',
       discard: 'رد کریں',
       addCategory: 'زمرہ شامل کریں',
@@ -987,6 +989,7 @@ export default {
       zeroFound: 'صفر دورانیے والے درج ذیل {count} ایونٹس ملے:',
     },
     categoryEditor: {
+      blankAlternative: 'ہر چیز سے میل کھاتا ہے: خالی پیٹرن یا اضافی | ہٹائیں',
       editTitle: 'زمرے میں ترمیم کریں',
       name: 'نام',
       parent: 'بالائی زمرہ',

@@ -194,6 +194,8 @@ export default {
       importSetPrompt: 'ইমপোর্ট করা সেট "{id}" কীভাবে প্রয়োগ করতে চান?',
       importReplace: 'আমারটির বদলে ব্যবহার করুন',
       importAddOnTop: 'আমারটির উপরে যোগ করুন',
+      matchesAll:
+        '"{category}" সবকিছুর সাথে মেলে এবং অন্য বিভাগগুলোর সময় নিয়ে নেয়। এর প্যাটার্ন থেকে অতিরিক্ত | সরান:',
       unsavedChanges: 'আপনার অসংরক্ষিত পরিবর্তন আছে!',
       discard: 'বাতিল করুন',
       addCategory: 'বিভাগ যোগ করুন',
@@ -982,6 +984,7 @@ export default {
       zeroFound: 'শূন্য সময়কালের নিচের {count}টি ইভেন্ট পাওয়া গেছে:',
     },
     categoryEditor: {
+      blankAlternative: 'সবকিছুর সাথে মেলে: খালি প্যাটার্ন বা অতিরিক্ত | সরান',
       editTitle: 'বিভাগ সম্পাদনা করুন',
       name: 'নাম',
       parent: 'অভিভাবক',

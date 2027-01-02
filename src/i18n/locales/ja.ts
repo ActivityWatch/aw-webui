@@ -196,6 +196,8 @@ export default {
       importSetPrompt: 'インポートしたセット「{id}」をどのように適用しますか？',
       importReplace: '自分のセットの代わりに使用',
       importAddOnTop: '自分のセットの上に追加',
+      matchesAll:
+        '「{category}」はすべてに一致し、他のカテゴリの時間を奪っています。パターンから余分な | を削除してください:',
       unsavedChanges: '未保存の変更があります。',
       discard: '破棄',
       addCategory: 'カテゴリを追加',
@@ -991,6 +993,7 @@ export default {
       zeroFound: '次の {count} 件の時間がゼロのイベントが見つかりました:',
     },
     categoryEditor: {
+      blankAlternative: 'すべてに一致します: 空のパターンか余分な | を削除してください',
       editTitle: 'カテゴリを編集',
       name: '名前',
       parent: '親',

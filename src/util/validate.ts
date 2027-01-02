@@ -500,3 +500,24 @@ export function splitRegexPipe(regex: string): string[] {
 export function joinRegexPipe(patterns: string[]): string {
   return patterns.join('|');
 }
+
+/** Stricter than isRegexBroad, which also counts every pattern of one or two letters. */
+export function matchesEverything(re: string): boolean {
+  return validateRegex(re) && ['', ' ', 'a', 'Zz 09 - _'].every(text => new RegExp(re).test(text));
+}
+
+/**
+ * True for patterns such as "VLC|mpv|": nothing stands on one side of a "|", so the rule
+ * matches every event and takes the time of all other categories at its level or above.
+ * Never intended, unlike ".*", which makes a useful catch-all category.
+ */
+export function matchesAllByBlankAlternative(re: unknown): boolean {
+  if (typeof re !== 'string' || !matchesEverything(re)) return false;
+  const bare = re
+    // Escaped characters and character classes can contain a literal "|".
+    .replace(/\\./g, 'x')
+    .replace(/\[\^?\]?[^\]]*\]/g, 'x')
+    // "(?:", "(?=" and the like open a group just as "(" does.
+    .replace(/\(\?(?:<?[=!]|:)/g, '(');
+  return /(^|[|(])\||\|($|\))/.test(bare);
+}

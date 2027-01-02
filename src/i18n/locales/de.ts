@@ -271,6 +271,8 @@ export default {
       newSet: 'Neuer Satz',
       deleteSet: 'Satz löschen',
       setsAvailable: '{count} Sätze verfügbar — wechseln Sie zwischen Regelprofilen.',
+      matchesAll:
+        '„{category}“ passt auf alles und nimmt anderen Kategorien die Zeit weg. Entfernen Sie das überzählige | aus dem Muster:',
       unsavedChanges: 'Ungespeicherte Änderungen!',
       discard: 'Verwerfen',
       addCategory: 'Kategorie hinzufügen',
@@ -1012,6 +1014,7 @@ export default {
       zeroFound: 'Die folgenden {count} Ereignisse mit Dauer null wurden gefunden:',
     },
     categoryEditor: {
+      blankAlternative: 'Passt auf alles: Entfernen Sie das leere Muster oder das überzählige |',
       editTitle: 'Kategorie bearbeiten',
       name: 'Name',
       parent: 'Übergeordnet',
