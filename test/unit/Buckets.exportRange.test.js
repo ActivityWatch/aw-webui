@@ -154,6 +154,20 @@ describe('Raw Data exports, through one dialog', () => {
       expect(dialog().props(field)).toBe('');
   });
 
+  test('closing Export all buckets keeps the last range for the next bucket', async () => {
+    wrapper.vm.open_export(BUCKET);
+    await wrapper.vm.run_export({ format: 'csv', ...chosen, fromTime: '09:00', toTime: '17:30' });
+    wrapper.vm.open_export(null);
+    await wrapper.vm.$nextTick();
+    wrapper.vm.export_dialog_open = false;
+    wrapper.vm.open_export('another');
+    await wrapper.vm.$nextTick();
+    expect(dialog().props('initialFrom')).toBe(chosen.from);
+    expect(dialog().props('initialTo')).toBe(chosen.to);
+    expect(dialog().props('initialFromTime')).toBe('09:00');
+    expect(dialog().props('initialToTime')).toBe('17:30');
+  });
+
   test('a CSV with times: the exact range, in the URL and the file name', async () => {
     const timed = { from: '2026-10-26', to: '2026-10-26', fromTime: '09:00', toTime: '17:30' };
     wrapper.vm.open_export(BUCKET);

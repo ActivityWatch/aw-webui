@@ -153,8 +153,8 @@ div
         | {{ export_error }}
 
   aw-export-dialog(:visible="export_dialog_open", :bucket-id="export_bucket",
-                   :initial-from="export_range.from", :initial-to="export_range.to",
-                   :initial-from-time="export_range.fromTime", :initial-to-time="export_range.toTime",
+                   :initial-from="dialog_range.from", :initial-to="dialog_range.to",
+                   :initial-from-time="dialog_range.fromTime", :initial-to-time="dialog_range.toTime",
                    @export="run_export", @close="export_dialog_open = false")
 
   hr
@@ -349,6 +349,14 @@ export default {
   computed: {
     exporting() {
       return this.export_inflight > 0;
+    },
+    // All-buckets opens empty without wiping the last range, so closing it
+    // still offers the previous dates for the next bucket.
+    dialog_range(): ExportRange {
+      if (this.export_bucket === null) {
+        return { from: '', to: '', fromTime: '', toTime: '' };
+      }
+      return this.export_range;
     },
     // Every export of the page, JSON and CSV, takes the chosen range.
     export_query(): string {
@@ -548,7 +556,6 @@ export default {
 
     open_export(bucketId: string | null) {
       this.export_bucket = bucketId;
-      if (bucketId === null) this.export_range = { from: '', to: '', fromTime: '', toTime: '' };
       this.export_dialog_open = true;
     },
 
