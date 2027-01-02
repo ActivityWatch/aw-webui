@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { createLocalVue, shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import moment from 'moment';
@@ -193,6 +195,23 @@ describe('notification settings persistence', () => {
       if (shown) expect(server.newReleaseCheckData.pendingVersion).toBe('0.14.6');
     }
   );
+
+  test('the content security policy allows both release requests', async () => {
+    mockGetRelease.mockImplementation(async url => ({
+      data: url.endsWith('/latest')
+        ? { tag_name: 'v2.0.0', published_at: moment(NOW - DAY).toISOString() }
+        : [],
+    }));
+    server.newReleaseCheckData = releaseData();
+    mountNotification(NewReleaseNotification);
+    await flush();
+    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    const allowed = html.match(/connect-src ([^;]*);/)[1].split(/\s+/);
+    // The policy compares the path and ignores the query string.
+    const requested = mockGetRelease.mock.calls.map(([url]) => url.split('?')[0]);
+    expect(requested).toHaveLength(2);
+    requested.forEach(url => expect(allowed).toContain(url));
+  });
 
   test('a failed look at earlier releases shows nothing and retries the next day', async () => {
     mockGetRelease.mockImplementation(async url => {
