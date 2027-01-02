@@ -6,8 +6,13 @@ import { useActivityStore } from '~/stores/activity';
 import { useCategoryStore } from '~/stores/categories';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
+import { downloadFile } from '~/util/export';
 
 jest.mock('~/util/awclient', () => ({ getClient: jest.fn() }));
+jest.mock('~/util/export', () => ({
+  ...jest.requireActual('~/util/export'),
+  downloadFile: jest.fn(),
+}));
 jest.mock('vue-chartjs/legacy', () => ({ Bar: { render: h => h('div') } }));
 jest.mock('chart.js/auto', () => ({}));
 
@@ -53,9 +58,10 @@ beforeEach(() => {
   query.mockReset().mockResolvedValue([[event()]]);
   (getClient as jest.Mock).mockReturnValue({ query });
   jest.spyOn(useBucketsStore(), 'ensureLoaded').mockResolvedValue(undefined);
-  jest.spyOn(useBucketsStore(), 'desktopBucketIds').mockReturnValue({
+  jest.spyOn(useBucketsStore(), 'desktopCategoryBucketIds').mockReturnValue({
     bid_window: 'window-requested',
     bid_afk: 'afk-requested',
+    bid_browsers: [],
   });
   useCategoryStore().classes = [
     { name: ['Work'], rule: { type: 'none' }, data: { color: '#123456' } },
@@ -125,6 +131,31 @@ test('existing categories compete with unselected rules, a custom regex does not
   const searched = query.mock.calls[1][1].join('');
   expect(searched).toContain(`categorize(events, ${JSON.stringify([custom])})`);
   expect(searched).toContain('filter_keyvals(events, "$category", [["searched"]])');
+  wrapper.destroy();
+});
+
+// What split_url_events adds: $params has the query now, $options and $identifier are from
+// older servers.
+const address = {
+  url: 'https://example.com/a?token=secret#part',
+  $protocol: 'https',
+  $domain: 'example.com',
+  $path: '/a',
+  $params: 'token=secret',
+  $options: 'token=secret',
+  $identifier: 'part',
+};
+
+test('the JSON export has the events without page addresses', async () => {
+  const visit: any = event();
+  Object.assign(visit.data, address);
+  query.mockResolvedValue([[visit]]);
+  const { wrapper, vm } = mountReport();
+  await vm.generate();
+  await vm.export_json();
+  const [, json] = (downloadFile as jest.Mock).mock.calls.slice(-1)[0];
+  expect(JSON.parse(json)).toEqual([event()]);
+  expect(vm.events[0].data.url).toBe(address.url);
   wrapper.destroy();
 });
 

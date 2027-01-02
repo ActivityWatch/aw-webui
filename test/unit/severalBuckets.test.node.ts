@@ -11,6 +11,7 @@ import { useBucketsStore } from '~/stores/buckets';
 import { createClient, getClient } from '~/util/awclient';
 import { toBucketIds } from '~/util/bucketIds';
 import { buildMultideviceHostParams } from '~/util/multidevice';
+import { setSupportsMergeSubwatcherFields } from '~/util/serverCapabilities';
 import { categoryTimelineQuery } from '~/util/timelineCategories';
 import {
   buildBillingQuery,
@@ -145,12 +146,32 @@ describe('several window or AFK buckets on one device', () => {
           bucket('a_2', 'afkstatus'),
         ]
       );
-      expect(hosts).toEqual([{ host: 'pc', window: [hypr, bundled], afk: ['a_1', 'a_2'] }]);
+      expect(hosts).toEqual([
+        { host: 'pc', window: [hypr, bundled], afk: ['a_1', 'a_2'], browsers: [] },
+      ]);
       const code = build(hosts);
       expect(code).toContain(both.replace('events', 'events_0'));
       expect(code).toContain(
         'not_afk_0 = union_no_overlap(flood(query_bucket("a_1")), flood(query_bucket("a_2")));'
       );
+    });
+
+    test('puts web addresses onto the events of all windows before the rules', () => {
+      setSupportsMergeSubwatcherFields(true);
+      const code = build([
+        { host: 'pc', window: [hypr, bundled], afk, browsers: ['aw-watcher-web-firefox_pc'] },
+      ]);
+      setSupportsMergeSubwatcherFields(false);
+      const steps = [
+        both.replace('events', 'events_0'),
+        'events_0 = filter_period_intersect(events_0, not_afk_0);',
+        'query_bucket("aw-watcher-web-firefox_pc")',
+        'merge_subwatcher_fields(',
+        'events_0 = events;',
+        'events_0 = categorize(events_0',
+      ].map(step => code.indexOf(step));
+      expect(steps).not.toContain(-1);
+      expect(steps).toEqual([...steps].sort((a, b) => a - b));
     });
 
     test('reads a bucket without a host name by its exact id', () => {

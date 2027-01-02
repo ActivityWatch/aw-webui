@@ -1,3 +1,4 @@
+import { setSupportsMergeSubwatcherFields } from '~/util/serverCapabilities';
 import {
   buildWorkReportQuery,
   getSupportedWorkReportHosts,
@@ -145,8 +146,14 @@ describe('workReport host helpers', () => {
         host: 'home-desktop',
         window: 'aw-watcher-window_home-desktop-synced-from-home-desktop',
         afk: 'aw-watcher-afk_home-desktop-synced-from-home-desktop',
+        browsers: [],
       },
-      { host: 'laptop', window: 'aw-watcher-window_laptop', afk: 'aw-watcher-afk_laptop' },
+      {
+        host: 'laptop',
+        window: 'aw-watcher-window_laptop',
+        afk: 'aw-watcher-afk_laptop',
+        browsers: [],
+      },
     ]);
 
     const query = buildWorkReportQuery(hostBuckets, '[]', []);
@@ -155,6 +162,49 @@ describe('workReport host helpers', () => {
     );
     expect(query).toContain(
       'not_afk_0 = flood(query_bucket("aw-watcher-afk_home-desktop-synced-from-home-desktop"));'
+    );
+  });
+});
+
+describe('addresses of web pages in the work report', () => {
+  const browser = (id: string, hostname: string) => ({ id, hostname, type: 'web.tab.current' });
+  const hosts = (...browsers: any[]) =>
+    getWorkReportHostBuckets(['laptop'], [...buckets, ...browsers] as any);
+  afterEach(() => setSupportsMergeSubwatcherFields(false));
+
+  test('are merged before the rules are applied', () => {
+    setSupportsMergeSubwatcherFields(true);
+    const query = buildWorkReportQuery(
+      hosts(browser('aw-watcher-web-firefox_laptop', 'laptop'), browser('other', 'desktop')),
+      '[]',
+      []
+    );
+    expect(query).toContain('query_bucket("aw-watcher-web-firefox_laptop")');
+    expect(query).not.toContain('query_bucket("other")');
+    const merge = query.indexOf('merge_subwatcher_fields(');
+    expect(merge).toBeGreaterThan(query.indexOf('filter_period_intersect(events_0, not_afk_0)'));
+    expect(merge).toBeLessThan(query.indexOf('categorize('));
+  });
+
+  test('come from a bucket without a hostname only if there is a single desktop', () => {
+    const device = (host: string) => [
+      { id: `aw-watcher-window_${host}`, hostname: host, type: 'currentwindow' },
+      { id: `aw-watcher-afk_${host}`, hostname: host, type: 'afkstatus' },
+    ];
+    const old = browser('aw-watcher-web-chrome', 'unknown');
+    const browsers = (selected: string[], all: any[]) =>
+      getWorkReportHostBuckets(selected, all).map(h => h.browsers);
+    expect(browsers(['laptop'], [...device('laptop'), old])).toEqual([['aw-watcher-web-chrome']]);
+    // With two, selecting one of them doesn't tell whose pages they are
+    const two = [...device('laptop'), ...device('desktop'), old];
+    expect(browsers(['laptop', 'desktop'], two)).toEqual([[], []]);
+    expect(browsers(['desktop'], two)).toEqual([[]]);
+  });
+
+  test('leave the query alone on a server that cannot merge them', () => {
+    const withBrowser = hosts(browser('aw-watcher-web-firefox_laptop', 'laptop'));
+    expect(buildWorkReportQuery(withBrowser, '[]', [])).toBe(
+      buildWorkReportQuery(hosts(), '[]', [])
     );
   });
 });

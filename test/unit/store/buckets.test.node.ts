@@ -3,6 +3,7 @@ import { setActivePinia, createPinia } from 'pinia';
 import { useBucketsStore } from '~/stores/buckets';
 import { useServerStore } from '~/stores/server';
 import { IBucket } from '~/util/interfaces';
+import { setSupportsMergeSubwatcherFields } from '~/util/serverCapabilities';
 
 function bucket(partial: Partial<IBucket> & { id: string }): IBucket {
   return {
@@ -173,4 +174,62 @@ describe('desktopBucketIds', () => {
       bid_afk: 'aw-watcher-afk_laptop',
     });
   });
+});
+
+afterEach(() => setSupportsMergeSubwatcherFields(false));
+
+test('desktopCategoryBucketIds adds the browser buckets of the host', () => {
+  setActivePinia(createPinia());
+  const store = useBucketsStore();
+  store.update_buckets([
+    bucket({ id: 'aw-watcher-window_laptop', hostname: 'laptop' }),
+    bucket({ id: 'aw-watcher-afk_laptop', hostname: 'laptop', type: 'afkstatus' }),
+    bucket({ id: 'aw-watcher-web-firefox_laptop', hostname: 'laptop', type: 'web.tab.current' }),
+    bucket({ id: 'aw-watcher-web-chrome', hostname: 'unknown', type: 'web.tab.current' }),
+  ]);
+  // A server that can't use the addresses shouldn't have to fetch them
+  expect(store.desktopCategoryBucketIds('laptop').bid_browsers).toEqual([]);
+  setSupportsMergeSubwatcherFields(true);
+  expect(store.desktopCategoryBucketIds('laptop')).toEqual({
+    bid_window: 'aw-watcher-window_laptop',
+    bid_afk: 'aw-watcher-afk_laptop',
+    bid_browsers: ['aw-watcher-web-firefox_laptop'],
+  });
+});
+
+test('desktopCategoryBucketIds uses a browser bucket without a hostname only for a single desktop', () => {
+  setActivePinia(createPinia());
+  setSupportsMergeSubwatcherFields(true);
+  const store = useBucketsStore();
+  const single = [
+    bucket({ id: 'aw-watcher-window_laptop', hostname: 'laptop' }),
+    bucket({ id: 'aw-watcher-android-synced-from-phone', hostname: 'phone' }),
+    bucket({ id: 'aw-watcher-web-chrome', hostname: 'unknown', type: 'web.tab.current' }),
+  ];
+  store.update_buckets(single);
+  expect(store.desktopCategoryBucketIds('laptop').bid_browsers).toEqual(['aw-watcher-web-chrome']);
+
+  // With a second desktop, nobody knows whose pages they are
+  store.update_buckets([
+    ...single,
+    bucket({ id: 'aw-watcher-window_desktop', hostname: 'desktop' }),
+  ]);
+  expect(store.desktopCategoryBucketIds('laptop').bid_browsers).toEqual([]);
+  expect(store.desktopCategoryBucketIds('desktop').bid_browsers).toEqual([]);
+});
+
+test('desktopCategoryBucketIds escapes a quote in the name of a browser profile', () => {
+  setActivePinia(createPinia());
+  setSupportsMergeSubwatcherFields(true);
+  const store = useBucketsStore();
+  store.update_buckets([
+    bucket({
+      id: 'aw-watcher-web-chrome_laptop_My "work"',
+      hostname: 'laptop',
+      type: 'web.tab.current',
+    }),
+  ]);
+  expect(store.desktopCategoryBucketIds('laptop').bid_browsers).toEqual([
+    'aw-watcher-web-chrome_laptop_My \\"work\\"',
+  ]);
 });

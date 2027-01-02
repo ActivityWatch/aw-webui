@@ -209,6 +209,8 @@ describe('CategoryBuilder loading', () => {
     const phone = { ...androidBucket, hostname: 'phone', last_updated: '2099-01-01' };
     const stopwatch = { ...androidBucket, id: 'aw-stopwatch', type: 'general.stopwatch' };
     buckets.buckets = [stopwatch, phone, win, afk];
+    const titled = [{ data: { app: 'Firefox', title: 'Firefox News' }, duration: 120 }];
+    query.mockResolvedValue([{ titled, events: titled }]);
     mountBuilder();
     await flush();
     expect(wrapper.vm.queryOptions.hostname).toBe('laptop');
@@ -271,13 +273,26 @@ describe('CategoryBuilder loading', () => {
       { ...androidBucket, id: 'custom-window', hostname: 'desktop' },
       { ...androidBucket, id: 'custom-afk', hostname: 'desktop', type: 'afkstatus' },
     ];
+    const titled = { data: { app: 'Firefox', title: 'Firefox News' }, duration: 120 };
+    query.mockResolvedValue([
+      {
+        titled: [titled],
+        // Pieces of the same time, and a window without a title
+        events: [
+          { ...titled, duration: 60 },
+          { data: { app: 'Terminal' }, duration: 90 },
+        ],
+      },
+    ]);
     mountBuilder();
     await flush();
     const code = query.mock.calls[0][1].join('\n');
     expect(code).toContain('custom-window');
     expect(code).toContain('custom-afk');
     expect(code).toContain('filter_period_intersect');
-    expect(wrapper.text()).toContain('Firefox');
+    expect(code).toContain('titled = merge_events_by_keys(events, ["app", "title"])');
+    expect(wrapper.text()).toContain('Firefox News (120s)');
+    expect(wrapper.text()).toContain('Terminal (90s)');
   });
 
   test('suggests an app of several words that is over a minute only with a tab about it (#1623)', async () => {

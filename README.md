@@ -138,11 +138,14 @@ See `src/util/presetCategories.ts`.
 
 ## Unreleased: browser-aware categorization
 
-On servers that support `merge_subwatcher_fields`, desktop queries that supply
-browser buckets and enable categorization now copy browser `url` and `$domain`
-onto window time before applying category rules. Older servers retain the previous
-behavior. Stopwatch time is not enriched; incognito browser events are excluded
-from this merge, and existing window-watcher fields take precedence.
+On servers that support `merge_subwatcher_fields`, desktop queries that sort time
+into categories now copy browser `url` and `$domain` onto window time before
+applying category rules: in Activity, the Timeline's Categorized row, Trends,
+Report, Work Report, Billable Hours, Alerts, Graph and the Category Builder. Older
+servers retain the previous behavior. The JSON exports of Report and Work Report
+leave the address and its parts out. Stopwatch time is not enriched; incognito browser
+events are excluded from this merge, and existing window-watcher fields take
+precedence.
 
 - **Existing totals can change.** Rules with blank match fields inspect every
   string field, now including browser URLs and domains. For example, an unanchored

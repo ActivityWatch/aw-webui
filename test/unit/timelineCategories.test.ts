@@ -1,5 +1,6 @@
 import TimelineComponent from '~/views/Timeline.vue';
 import moment from 'moment';
+import { setSupportsMergeSubwatcherFields } from '~/util/serverCapabilities';
 import { categoryTimelineQuery, mergeCategoryIntervals } from '~/util/timelineCategories';
 
 // Tests call Options API members directly, which the Vue constructor type doesn't expose.
@@ -87,6 +88,63 @@ test('host/client filters restrict sources but AFK lookup retains the matching h
   expect(code).not.toContain('window_desktop');
   expect(code).toContain('afk_laptop');
   expect(code).toContain('filter_period_intersect');
+});
+
+test('rules see web addresses, also when the browser row is hidden', async () => {
+  setSupportsMergeSubwatcherFields(true);
+  const web = (id, hostname) => ({
+    id,
+    type: 'web.tab.current',
+    hostname,
+    client: 'web',
+    events: [],
+  });
+  mockGetBucketsWithEvents.mockResolvedValue([
+    ...buckets(),
+    web('aw-watcher-web-firefox_laptop', 'laptop'),
+    web('aw-watcher-web-chrome_laptop_My "work"', 'laptop'),
+    web('aw-watcher-web-chrome', 'unknown'),
+  ]);
+  const vm = context();
+  vm.filter_client = 'window';
+  await vm.getBuckets();
+  setSupportsMergeSubwatcherFields(false);
+  const code = mockQuery.mock.calls[0][1].join('\n');
+  const [laptop, desktop] = code.split('query_bucket("window_desktop")');
+  expect(laptop).toContain('query_bucket("aw-watcher-web-firefox_laptop")');
+  expect(laptop).toContain('query_bucket("aw-watcher-web-chrome_laptop_My \\"work\\"")');
+  expect(laptop).not.toContain('query_bucket("aw-watcher-web-chrome")');
+  // Nobody knows on which of the two devices the bucket without a hostname was recorded
+  expect(desktop).not.toContain('aw-watcher-web-chrome');
+  expect(code.match(/merge_subwatcher_fields/g)).toHaveLength(1);
+
+  // A server that can't use the addresses doesn't fetch them
+  mockQuery.mockClear();
+  await vm.getBuckets();
+  expect(mockQuery.mock.calls[0][1].join('\n')).not.toContain('aw-watcher-web');
+});
+
+test('a browser bucket without a hostname belongs to the only desktop', () => {
+  setSupportsMergeSubwatcherFields(true);
+  const bucket = (id, type, hostname) => ({ id, type, hostname });
+  const phone = bucket('aw-watcher-android-synced-from-phone', 'currentwindow', 'phone');
+  const laptop = bucket('window_laptop', 'currentwindow', 'laptop');
+  const desktop = bucket('window_desktop', 'currentwindow', 'desktop');
+  const web = bucket('aw-watcher-web-chrome', 'web.tab.current', 'unknown');
+  const query = (visible, all) =>
+    categoryTimelineQuery(visible, all, {
+      categories: [],
+      filter_categories: [],
+    } as any).join('\n');
+  const single = query([laptop, phone], [phone, laptop, web]);
+  const everything = [phone, laptop, desktop, web];
+  const filtered = query([laptop], everything);
+  const both = query([laptop, desktop], everything);
+  setSupportsMergeSubwatcherFields(false);
+  expect(single).toContain('query_bucket("aw-watcher-web-chrome")');
+  // Showing one of two desktops doesn't tell whose pages they are
+  expect(filtered).not.toContain('aw-watcher-web-chrome');
+  expect(both).not.toContain('aw-watcher-web-chrome');
 });
 
 test('no supported activity sources produces an empty row without a mockQuery', async () => {

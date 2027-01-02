@@ -1,5 +1,5 @@
-import { floodedExactBuckets } from '~/queries';
-import { BucketIds, toBucketIds } from '~/util/bucketIds';
+import { browserUrlsQuery, floodedExactBuckets } from '~/queries';
+import { browserBucketIds, BucketIds, toBucketIds } from '~/util/bucketIds';
 import { IBucket } from '~/util/interfaces';
 
 export interface WorkReportHostOption {
@@ -26,6 +26,7 @@ export interface WorkReportHostBuckets {
   host: string;
   window: BucketIds;
   afk: BucketIds;
+  browsers?: string[];
 }
 
 function getHostBuckets(buckets: IBucket[]): Map<string, { window: string[]; afk: string[] }> {
@@ -55,7 +56,7 @@ export function getWorkReportHostOptions(buckets: IBucket[]): WorkReportHostOpti
   });
 }
 
-/** The window and AFK bucket ids to query for each selected host, in selection order. */
+/** The window, AFK and browser bucket ids to query for each selected host, in selection order. */
 export function getWorkReportHostBuckets(
   selectedHosts: string[],
   buckets: IBucket[]
@@ -65,7 +66,12 @@ export function getWorkReportHostBuckets(
   for (const host of selectedHosts) {
     const entry = byHost.get(host);
     if (entry && entry.window.length && entry.afk.length) {
-      result.push({ host, window: toBucketIds(entry.window), afk: toBucketIds(entry.afk) });
+      result.push({
+        host,
+        window: toBucketIds(entry.window),
+        afk: toBucketIds(entry.afk),
+        browsers: browserBucketIds(host, buckets),
+      });
     }
   }
   return result;
@@ -99,7 +105,10 @@ export function buildWorkReportQuery(
             events_${hi} = ${floodedExactBuckets(bucketIds.window)};
             not_afk_${hi} = ${floodedExactBuckets(bucketIds.afk)};
             not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
-            events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
+            events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});${browserUrlsQuery(
+      `events_${hi}`,
+      bucketIds.browsers
+    )}
             events_${hi} = categorize(events_${hi}, ${categoriesStr});
             events_${hi} = filter_keyvals(events_${hi}, "$category", ${JSON.stringify(
       categoriesFilter
@@ -132,7 +141,10 @@ export function buildBillingQuery(hosts: WorkReportHostBuckets[], categoriesStr:
 events_${hi} = ${floodedExactBuckets(bucketIds.window)};
 not_afk_${hi} = ${floodedExactBuckets(bucketIds.afk)};
 not_afk_${hi} = filter_keyvals(not_afk_${hi}, "status", ["not-afk"]);
-events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});
+events_${hi} = filter_period_intersect(events_${hi}, not_afk_${hi});${browserUrlsQuery(
+      `events_${hi}`,
+      bucketIds.browsers
+    )}
 events_${hi} = categorize(events_${hi}, ${categoriesStr});`;
   }
   query += '\nevents = [];';

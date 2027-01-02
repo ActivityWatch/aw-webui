@@ -254,7 +254,7 @@ export default {
     check: async function () {
       const host_changes = this.host_changes;
       let query = canonicalEvents({
-        ...this.bucketsStore.desktopBucketIds(this.hostname),
+        ...this.bucketsStore.desktopCategoryBucketIds(this.hostname),
         filter_afk: this.filter_afk,
         categories: useCategoryStore().classes_for_query,
         filter_categories: null, // classes.map(c => c[0]),

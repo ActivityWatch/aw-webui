@@ -96,6 +96,7 @@ import {
   get_day_end_with_offset,
   get_today_with_offset,
 } from '~/util/time';
+import { withoutAddresses } from '~/util/export';
 import { periodStartDate } from '~/util/timeperiod';
 import {
   getSupportedWorkReportHosts,
@@ -141,7 +142,7 @@ export default {
 
       loading: false,
       dailyData: [] as DailyData[],
-      rawData: {} as Record<string, any>,
+      rawData: [] as Record<string, any>[],
       calculationParameters: null as CalculationParameters | null,
     };
   },
@@ -411,6 +412,7 @@ export default {
     },
 
     exportJSON() {
+      const strip = day => ({ ...day, events: withoutAddresses(day.events || []) });
       const data = {
         parameters: this.calculationParameters,
         summary: {
@@ -418,8 +420,8 @@ export default {
           totalSessions: this.totalSessions,
           avgSessionLength: this.avgSessionLength,
         },
-        daily: this.dailyData,
-        rawEvents: this.rawData,
+        daily: this.dailyData.map(strip),
+        rawEvents: this.rawData.map(strip),
       };
 
       const json = JSON.stringify(data, null, 2);

@@ -1,7 +1,14 @@
 import _ from 'lodash';
-import { canonicalEvents, querystr_to_array, BaseQueryParams } from '~/queries';
-import { toBucketIds } from './bucketIds';
+import {
+  canonicalEvents,
+  escape_doublequote,
+  escapeBucketIds,
+  querystr_to_array,
+  BaseQueryParams,
+} from '~/queries';
+import { browserBucketIds, toBucketIds } from './bucketIds';
 import { IEvent } from './interfaces';
+import { supportsMergeSubwatcherFields } from './serverCapabilities';
 
 interface TimelineBucket {
   id: string;
@@ -32,7 +39,7 @@ export function categoryTimelineQuery(
     ) {
       return canonicalEvents({
         ...common,
-        bid_android: bucket.id,
+        bid_android: escape_doublequote(bucket.id),
         isIos: bucket.id.startsWith('aw-import-screentime'),
         keep_event_timestamps: true,
       });
@@ -40,11 +47,15 @@ export function categoryTimelineQuery(
     const afk = toBucketIds(
       all.filter(b => b.type === 'afkstatus' && b.hostname === bucket.hostname).map(b => b.id)
     );
+    // Fetched only where the server can use them, as in bucketsStore.desktopCategoryBucketIds.
+    const browsers = supportsMergeSubwatcherFields() ? browserBucketIds(bucket.hostname, all) : [];
     return canonicalEvents({
       ...common,
-      bid_window: bucket.id,
-      bid_afk: afk || '',
+      bid_window: escape_doublequote(bucket.id),
+      bid_afk: escapeBucketIds(afk || ''),
       filter_afk: !!afk,
+      // Rules can match the address of the page.
+      bid_browsers: browsers.map(escape_doublequote),
     });
   });
   queries.push('events = [];');
