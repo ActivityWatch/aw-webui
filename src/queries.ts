@@ -988,6 +988,15 @@ export function fullDesktopQuery(params: DesktopQueryParams, limit = default_lim
     title_events  = limit_events(title_events, ${limit});
     duration = sum_durations(events);
     raw_window_duration = sum_durations(raw_window_events);
+    ` + // How long the user was active, and how much of that has window events.
+      // A window watcher that stopped partway leaves the second far behind the
+      // first (see util/activityDiagnostics). period_union keeps overlapping
+      // AFK events from counting twice; the self-intersect copies, because
+      // older aw-server (Python) period_union clears .data in place.
+      `
+    not_afk_copy = filter_period_intersect(not_afk, not_afk);
+    not_afk_duration = sum_durations(period_union(not_afk_copy, []));
+    not_afk_window_duration = sum_durations(filter_period_intersect(raw_window_events, not_afk));
     ` + // Browser events are retrieved in canonicalQuery
       `
     browser_events = split_url_events(browser_events);
@@ -1013,7 +1022,9 @@ export function fullDesktopQuery(params: DesktopQueryParams, limit = default_lim
             "cat_events": cat_events,
             "active_events": not_afk,
             "duration": duration,
-            "raw_duration": raw_window_duration
+            "raw_duration": raw_window_duration,
+            "not_afk_duration": not_afk_duration,
+            "not_afk_window_duration": not_afk_window_duration
         },
         "browser": {
             "domains": browser_domains,

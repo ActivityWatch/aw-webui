@@ -483,6 +483,8 @@ export default {
       'aw-watcher-window {host} को {windowHosts} बताता है, लेकिन aw-watcher-afk इसे {afkHosts} बताता है। गतिविधि के लिए दोनों का होस्टनेम एक ही होना ज़रूरी है: दोनों watcher को रीस्टार्ट करें, फिर इस पेज को रीफ़्रेश करें।',
     diagnosticNoWindowEvents:
       'इस अवधि के लिए कोई विंडो गतिविधि नहीं मिली। जाँचें कि aw-watcher-window चल रहा है। Wayland पर awatcher आज़माएँ।',
+    diagnosticPartialWindowEvents:
+      'आप {active} तक सक्रिय थे, लेकिन उसमें से केवल {recorded} की विंडो गतिविधि रिकॉर्ड हुई, इसलिए नीचे के आँकड़े वास्तविकता से कम हैं। जाँचें कि aw-watcher-window चल रहा है। Wayland पर awatcher आज़माएँ।',
     diagnosticOpenRawData: 'Raw Data खोलें।',
     periodAllTime: 'सभी समय',
     previousPeriod: 'पिछला {period}',

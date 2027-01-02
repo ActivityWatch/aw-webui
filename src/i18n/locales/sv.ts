@@ -487,6 +487,8 @@ export default {
       'aw-watcher-window rapporterar {host} som {windowHosts}, men aw-watcher-afk rapporterar den som {afkHosts}. Aktivitetsvyn kräver båda under samma värdnamn: starta om båda watchers och ladda sedan om sidan.',
     diagnosticNoWindowEvents:
       'Ingen fönsteraktivitet hittades för denna period. Kontrollera att aw-watcher-window körs. På Wayland, prova awatcher.',
+    diagnosticPartialWindowEvents:
+      'Du var aktiv i {active}, men fönsteraktivitet registrerades bara under {recorded} av den tiden, så siffrorna nedan är för låga. Kontrollera att aw-watcher-window körs. På Wayland, prova awatcher.',
     diagnosticOpenRawData: 'Öppna rådata.',
     periodAllTime: 'all tid',
     previousPeriod: 'Föregående {period}',

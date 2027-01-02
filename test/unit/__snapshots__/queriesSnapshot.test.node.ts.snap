@@ -37,6 +37,9 @@ app_events  = limit_events(app_events, 100);
 title_events  = limit_events(title_events, 100);
 duration = sum_durations(events);
 raw_window_duration = sum_durations(raw_window_events);
+not_afk_copy = filter_period_intersect(not_afk, not_afk);
+not_afk_duration = sum_durations(period_union(not_afk_copy, []));
+not_afk_window_duration = sum_durations(filter_period_intersect(raw_window_events, not_afk));
 browser_events = split_url_events(browser_events);
 browser_urls = merge_events_by_keys(browser_events, ["url"]);
 browser_urls = sort_by_duration(browser_urls);
@@ -59,7 +62,9 @@ RETURN = {
             "cat_events": cat_events,
             "active_events": not_afk,
             "duration": duration,
-            "raw_duration": raw_window_duration
+            "raw_duration": raw_window_duration,
+            "not_afk_duration": not_afk_duration,
+            "not_afk_window_duration": not_afk_window_duration
         },
         "browser": {
             "domains": browser_domains,

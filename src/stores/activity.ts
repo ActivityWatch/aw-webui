@@ -320,6 +320,10 @@ interface State {
     // Unfiltered window-bucket activity (see queries.ts). Zero when no events
     // exist for the period, whatever the AFK/category filters did.
     raw_duration: number;
+    // Not-AFK time, and the part of it that has window events. Both zero when
+    // the query does not report them (Android, multidevice).
+    not_afk_duration: number;
+    not_afk_window_duration: number;
     // Multidevice only: active time credited to each selected device.
     host_durations: HostDuration[];
   };
@@ -409,6 +413,8 @@ export const useActivityStore = defineStore('activity', {
       top_apps: [],
       top_titles: [],
       raw_duration: 0,
+      not_afk_duration: 0,
+      not_afk_window_duration: 0,
       host_durations: [],
     },
 
@@ -1761,6 +1767,8 @@ export const useActivityStore = defineStore('activity', {
       this.window.top_apps = withDominantCategory(data.app_events, data.app_cat_events);
       this.window.top_titles = data.title_events;
       this.window.raw_duration = data.raw_duration || 0;
+      this.window.not_afk_duration = data.not_afk_duration || 0;
+      this.window.not_afk_window_duration = data.not_afk_window_duration || 0;
       this.window.host_durations = data.host_durations || [];
       this.category.top = data.cat_events;
       this.active.duration = data.duration;

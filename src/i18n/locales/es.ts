@@ -510,6 +510,8 @@ export default {
       'aw-watcher-window informa de {host} como {windowHosts}, pero aw-watcher-afk lo informa como {afkHosts}. La actividad necesita ambos con el mismo nombre de host: reinicie los dos watchers y después actualice esta página.',
     diagnosticNoWindowEvents:
       'No se encontró actividad de ventanas en este periodo. Compruebe que aw-watcher-window esté en ejecución. En Wayland, pruebe awatcher.',
+    diagnosticPartialWindowEvents:
+      'Estuvo activo durante {active}, pero solo se registró actividad de ventanas durante {recorded} de ese tiempo, por lo que las cifras de abajo son demasiado bajas. Compruebe que aw-watcher-window esté en ejecución. En Wayland, pruebe awatcher.',
     diagnosticOpenRawData: 'Abrir datos sin procesar.',
   },
   activityView: {

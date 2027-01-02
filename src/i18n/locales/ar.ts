@@ -477,6 +477,8 @@ export default {
       'يُبلّغ aw-watcher-window عن {host} باسم {windowHosts}، بينما يُبلّغ aw-watcher-afk عنه باسم {afkHosts}. يحتاج النشاط إلى كليهما بنفس اسم المضيف: أعد تشغيل الـ watchers كليهما ثم حدّث هذه الصفحة.',
     diagnosticNoWindowEvents:
       'لم يتم العثور على نشاط نوافذ لهذه الفترة. تأكد من أن aw-watcher-window قيد التشغيل. على Wayland، جرّب awatcher.',
+    diagnosticPartialWindowEvents:
+      'كنت نشطًا لمدة {active}، لكن نشاط النوافذ سُجّل لمدة {recorded} فقط من هذا الوقت، لذا فالأرقام أدناه أقل من الواقع. تأكد من أن aw-watcher-window قيد التشغيل. على Wayland، جرّب awatcher.',
     diagnosticOpenRawData: 'فتح البيانات الخام.',
     periodAllTime: 'كل الوقت',
     previousPeriod: 'السابق: {period}',

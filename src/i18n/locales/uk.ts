@@ -480,6 +480,8 @@ export default {
       'aw-watcher-window повідомляє {host} як {windowHosts}, а aw-watcher-afk — як {afkHosts}. Для перегляду активності обидва мають використовувати одне ім’я хоста: перезапустіть обидва watcher-и, потім оновіть сторінку.',
     diagnosticNoWindowEvents:
       'За цей період активності вікон не знайдено. Перевірте, що aw-watcher-window запущено. У Wayland спробуйте awatcher.',
+    diagnosticPartialWindowEvents:
+      'Ви були активні {active}, але активність вікон записано лише за {recorded} цього часу, тому цифри нижче занижені. Перевірте, що aw-watcher-window запущено. У Wayland спробуйте awatcher.',
     diagnosticOpenRawData: 'Відкрити необроблені дані.',
     periodAllTime: 'увесь час',
     previousPeriod: 'Попередній період: {period}',

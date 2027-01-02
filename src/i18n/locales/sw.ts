@@ -488,6 +488,8 @@ export default {
       'aw-watcher-window inaripoti {host} kama {windowHosts}, lakini aw-watcher-afk inaripoti kama {afkHosts}. Shughuli inahitaji zote mbili chini ya jina moja la mwenyeji: anzisha upya watchers wote wawili, kisha onyesha upya ukurasa huu.',
     diagnosticNoWindowEvents:
       'Hakuna shughuli ya dirisha iliyopatikana kwa kipindi hiki. Angalia kwamba aw-watcher-window inafanya kazi. Kwenye Wayland, jaribu awatcher.',
+    diagnosticPartialWindowEvents:
+      'Ulikuwa hai kwa {active}, lakini shughuli ya dirisha ilirekodiwa kwa {recorded} tu ya muda huo, kwa hiyo nambari zilizo hapa chini ni ndogo mno. Angalia kwamba aw-watcher-window inafanya kazi. Kwenye Wayland, jaribu awatcher.',
     diagnosticOpenRawData: 'Fungua Data Ghafi.',
     periodAllTime: 'wakati wote',
     previousPeriod: '{period} iliyopita',

@@ -496,6 +496,8 @@ export default {
       'aw-watcher-window 將 {host} 回報為 {windowHosts}，但 aw-watcher-afk 將其回報為 {afkHosts}。活動檢視需要兩者使用相同的主機名稱：請重新啟動這兩個監測器，然後重新整理此頁面。',
     diagnosticNoWindowEvents:
       '此期間內找不到任何視窗活動。請確認 aw-watcher-window 正在執行。在 Wayland 環境下，可改試 awatcher。',
+    diagnosticPartialWindowEvents:
+      '您的活躍時間為 {active}，但其中只有 {recorded} 記錄了視窗活動，因此下方的數字偏低。請確認 aw-watcher-window 正在執行。在 Wayland 環境下，可改試 awatcher。',
     diagnosticOpenRawData: '開啟資料。',
     periodAllTime: '所有時間',
     previousPeriod: '上一個區間（{period}）',

@@ -23,6 +23,9 @@ export interface WindowQueryResult {
   duration?: number;
   // Window-bucket activity before the AFK/category filters (see queries.ts).
   raw_duration?: number;
+  // Not-AFK time, and the part of it that has window events (see queries.ts).
+  not_afk_duration?: number;
+  not_afk_window_duration?: number;
   // Multidevice only, indexed by host (see canonicalMultideviceEvents).
   host_cumulative_durations?: number[];
   host_raw_durations?: number[];
@@ -262,6 +265,8 @@ export function fullDesktopMerger() {
           active_events: concatEvents(windows.map(w => w.active_events)),
           duration: sumDurations(windows.map(w => w.duration)),
           raw_duration: sumDurations(windows.map(w => w.raw_duration)),
+          not_afk_duration: sumDurations(windows.map(w => w.not_afk_duration)),
+          not_afk_window_duration: sumDurations(windows.map(w => w.not_afk_window_duration)),
           host_cumulative_durations: sumDurationLists(
             windows.map(w => w.host_cumulative_durations)
           ),

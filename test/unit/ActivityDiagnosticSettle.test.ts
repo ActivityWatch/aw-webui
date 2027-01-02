@@ -119,6 +119,16 @@ test("does not carry the previous device's notice to the device just selected", 
   expect(vm.activityDiagnostic).toBeNull();
 });
 
+test('says how much of the active time has window activity', async () => {
+  const vm = mountActivity('busy');
+  finishLoad(vm, 'busy', 42 * 60);
+  vm.activityStore.window.not_afk_duration = 8 * 3600 + 43 * 60;
+  vm.activityStore.window.not_afk_window_duration = 42 * 60;
+  await vm.$nextTick();
+  expect(vm.activityDiagnosticMessage).toContain('active for 8h 43m 0s');
+  expect(vm.activityDiagnosticMessage).toContain('only 42m 0s of that time');
+});
+
 test('tells the notice host which period is shown, only while the view is open', async () => {
   mountActivity('busy');
   const notices = useNoticesStore();

@@ -507,6 +507,8 @@ export default {
       'aw-watcher-window는 {host}를 {windowHosts}(으)로, aw-watcher-afk는 {afkHosts}(으)로 보고합니다. 활동 화면은 두 워처가 같은 호스트 이름을 써야 합니다. 두 워처를 다시 시작한 뒤 이 페이지를 새로 고치세요.',
     diagnosticNoWindowEvents:
       '이 기간에 창 활동이 없습니다. aw-watcher-window가 실행 중인지 확인하세요. Wayland에서는 awatcher를 사용해 보세요.',
+    diagnosticPartialWindowEvents:
+      '활동한 시간은 {active}이지만 그중 {recorded}만 창 활동이 기록되어 아래 수치가 실제보다 낮습니다. aw-watcher-window가 실행 중인지 확인하세요. Wayland에서는 awatcher를 사용해 보세요.',
     diagnosticOpenRawData: '데이터 열기.',
     periodAllTime: '전체 기간',
     previousPeriod: '이전 {period}',

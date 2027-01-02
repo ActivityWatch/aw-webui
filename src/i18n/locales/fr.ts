@@ -497,6 +497,8 @@ export default {
       'aw-watcher-window signale {host} sous le nom {windowHosts}, mais aw-watcher-afk le signale sous le nom {afkHosts}. L’activité nécessite que les deux utilisent le même nom d’hôte : redémarrez les deux watchers, puis actualisez cette page.',
     diagnosticNoWindowEvents:
       'Aucune activité de fenêtre trouvée pour cette période. Vérifiez qu’aw-watcher-window est en cours d’exécution. Sous Wayland, essayez awatcher.',
+    diagnosticPartialWindowEvents:
+      'Vous avez été actif pendant {active}, mais l’activité des fenêtres n’a été enregistrée que pendant {recorded} de ce temps : les chiffres ci-dessous sont donc trop bas. Vérifiez qu’aw-watcher-window est en cours d’exécution. Sous Wayland, essayez awatcher.',
     diagnosticOpenRawData: 'Ouvrir les données brutes.',
     periodAllTime: 'tout',
     previousPeriod: 'Précédent : {period}',

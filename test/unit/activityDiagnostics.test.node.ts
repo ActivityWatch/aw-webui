@@ -325,4 +325,48 @@ describe('activityDiagnostic', () => {
     expect(activityDiagnostic({ ...input, queryComplete: false, rawWindowDuration: 0 })).toBeNull();
     expect(activityDiagnostic({ ...input, isMultidevice: true, rawWindowDuration: 0 })).toBeNull();
   });
+
+  describe('window events for only part of the active time', () => {
+    const hours = (h: number) => h * 3600;
+    const diagnose = (notAfkDuration: number, notAfkWindowDuration: number, overrides = {}) =>
+      activityDiagnostic({
+        host: 'laptop',
+        buckets: [
+          bucket('aw-watcher-window_laptop', 'laptop', 'currentwindow'),
+          bucket('aw-watcher-afk_laptop', 'laptop', 'afkstatus'),
+        ],
+        isMultidevice: false,
+        isMobile: false,
+        queryComplete: true,
+        rawWindowDuration: notAfkWindowDuration,
+        notAfkDuration,
+        notAfkWindowDuration,
+        ...overrides,
+      });
+
+    test('reports a window watcher that stopped partway through the day', () => {
+      // The day of ActivityWatch/activitywatch#1006
+      expect(diagnose(hours(8.7), hours(0.7))).toEqual({
+        kind: 'partial-window-events',
+        host: 'laptop',
+        active: hours(8.7),
+        recorded: hours(0.7),
+      });
+    });
+
+    test.each([
+      ['all of the active time has windows', hours(8), hours(8)],
+      ['more than half of it has', hours(8), hours(4.5)],
+      ['the part without windows is short', hours(0.5), hours(0.1)],
+      ['the query does not report the active time', 0, 0],
+    ])('stays quiet when %s', (_case, active, recorded) => {
+      expect(diagnose(active, recorded, { rawWindowDuration: hours(1) })).toBeNull();
+    });
+
+    test('stays quiet for several devices, on mobile and while loading', () => {
+      expect(diagnose(hours(8), hours(1), { isMultidevice: true })).toBeNull();
+      expect(diagnose(hours(8), hours(1), { isMobile: true })).toBeNull();
+      expect(diagnose(hours(8), hours(1), { queryComplete: false })).toBeNull();
+    });
+  });
 });

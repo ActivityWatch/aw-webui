@@ -508,6 +508,8 @@ export default {
       'aw-watcher-window 将 {host} 报告为 {windowHosts}，而 aw-watcher-afk 将其报告为 {afkHosts}。活动视图要求两者使用相同的主机名：请重启这两个监视器，然后刷新此页面。',
     diagnosticNoWindowEvents:
       '未找到该时间段的窗口活动。请确认 aw-watcher-window 正在运行。在 Wayland 上可尝试 awatcher。',
+    diagnosticPartialWindowEvents:
+      '您的活跃时间为 {active}，但其中只有 {recorded} 记录了窗口活动，因此下面的数字偏低。请确认 aw-watcher-window 正在运行。在 Wayland 上可尝试 awatcher。',
     diagnosticOpenRawData: '打开原始数据。',
     periodAllTime: '全部时间',
     previousPeriod: '上一个{period}',

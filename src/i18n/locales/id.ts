@@ -485,6 +485,8 @@ export default {
       'aw-watcher-window melaporkan {host} sebagai {windowHosts}, tetapi aw-watcher-afk melaporkannya sebagai {afkHosts}. Aktivitas membutuhkan keduanya dengan hostname yang sama: mulai ulang kedua watcher, lalu segarkan halaman ini.',
     diagnosticNoWindowEvents:
       'Tidak ditemukan aktivitas jendela untuk periode ini. Pastikan aw-watcher-window sedang berjalan. Di Wayland, coba awatcher.',
+    diagnosticPartialWindowEvents:
+      'Anda aktif selama {active}, tetapi aktivitas jendela hanya terekam selama {recorded} dari waktu itu, sehingga angka di bawah terlalu rendah. Pastikan aw-watcher-window sedang berjalan. Di Wayland, coba awatcher.',
     diagnosticOpenRawData: 'Buka Data Mentah.',
     periodAllTime: 'sepanjang waktu',
     previousPeriod: '{period} sebelumnya',

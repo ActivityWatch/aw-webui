@@ -239,6 +239,14 @@ describe('fullDesktopMerger', () => {
 });
 
 describe('mergeFullDesktopResults', () => {
+  test('adds up the active time and its part with windows', () => {
+    const merged = mergeFullDesktopResults([
+      { window: { not_afk_duration: 100, not_afk_window_duration: 90 } },
+      { window: { not_afk_duration: 50, not_afk_window_duration: 0 } },
+    ]);
+    expect(merged.window).toMatchObject({ not_afk_duration: 150, not_afk_window_duration: 90 });
+  });
+
   test('merges window, browser, and stopwatch slices and sums durations', () => {
     const merged = mergeFullDesktopResults([
       {

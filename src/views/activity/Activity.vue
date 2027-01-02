@@ -882,6 +882,8 @@ export default {
         isMobile: this.isMobileHost(this.host),
         queryComplete: this.activityQueryComplete,
         rawWindowDuration: this.activityStore.window.raw_duration,
+        notAfkDuration: this.activityStore.window.not_afk_duration,
+        notAfkWindowDuration: this.activityStore.window.not_afk_window_duration,
       });
     },
     activityDiagnostic: function (): ActivityDiagnostic | null {
@@ -911,6 +913,12 @@ export default {
           ...params,
           windowHosts: this.activityDiagnostic.windowHosts.join(', '),
           afkHosts: this.activityDiagnostic.afkHosts.join(', '),
+        }).toString();
+      }
+      if (this.activityDiagnostic.kind === 'partial-window-events') {
+        return this.$t('activity.diagnosticPartialWindowEvents', {
+          active: seconds_to_duration(this.activityDiagnostic.active),
+          recorded: seconds_to_duration(this.activityDiagnostic.recorded),
         }).toString();
       }
       const key = {

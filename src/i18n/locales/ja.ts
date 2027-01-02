@@ -488,6 +488,8 @@ export default {
       'aw-watcher-window は {host} を {windowHosts} として報告していますが、aw-watcher-afk は {afkHosts} として報告しています。アクティビティには両方が同じホスト名である必要があります。両方のウォッチャーを再起動してから、このページを更新してください。',
     diagnosticNoWindowEvents:
       'この期間のウィンドウアクティビティが見つかりませんでした。aw-watcher-window が実行中か確認してください。Wayland の場合は awatcher をお試しください。',
+    diagnosticPartialWindowEvents:
+      'アクティブだった時間は {active} ですが、ウィンドウアクティビティが記録されたのはそのうち {recorded} だけのため、以下の数値は実際より少なくなっています。aw-watcher-window が実行中か確認してください。Wayland の場合は awatcher をお試しください。',
     diagnosticOpenRawData: '生データを開く。',
     periodAllTime: '全期間',
     previousPeriod: '前の{period}',

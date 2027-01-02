@@ -481,6 +481,8 @@ export default {
       'aw-watcher-window {host} কে {windowHosts} হিসেবে রিপোর্ট করছে, কিন্তু aw-watcher-afk এটিকে {afkHosts} হিসেবে রিপোর্ট করছে। কার্যকলাপের জন্য দুটিকেই একই হোস্টনামে থাকতে হবে: দুটি ওয়াচার পুনরায় চালু করুন, তারপর এই পাতা রিফ্রেশ করুন।',
     diagnosticNoWindowEvents:
       'এই সময়কালের জন্য কোনো উইন্ডো কার্যকলাপ পাওয়া যায়নি। aw-watcher-window চালু আছে কিনা পরীক্ষা করুন। Wayland এ awatcher চেষ্টা করুন।',
+    diagnosticPartialWindowEvents:
+      'আপনি {active} সক্রিয় ছিলেন, কিন্তু তার মধ্যে মাত্র {recorded} সময়ের উইন্ডো কার্যকলাপ রেকর্ড হয়েছে, তাই নিচের সংখ্যাগুলো প্রকৃতের চেয়ে কম। aw-watcher-window চালু আছে কিনা পরীক্ষা করুন। Wayland এ awatcher চেষ্টা করুন।',
     diagnosticOpenRawData: 'কাঁচা ডেটা খুলুন।',
     periodAllTime: 'সর্বকাল',
     previousPeriod: 'আগের {period}',
