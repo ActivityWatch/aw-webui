@@ -786,6 +786,7 @@ export default {
       noEvents: 'Hakuna matukio yaliyopatikana kwa watcher hii na kipindi cha wakati.',
       loadingEvents: 'Inapakia matukio...',
       pickField: 'Chagua sehemu kuona matokeo.',
+      fieldMissing: 'Hakuna tukio la bucket hii katika kipindi hiki lenye sehemu "{field}".',
       customField: 'Sehemu maalum…',
       loadError: 'Imeshindwa kupakia matukio kwa watcher iliyochaguliwa.',
     },

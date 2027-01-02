@@ -784,6 +784,7 @@ export default {
       noEvents: 'このウォッチャーと期間に該当するイベントは見つかりませんでした。',
       loadingEvents: 'イベントを読み込み中...',
       pickField: '結果を表示するフィールドを選択してください。',
+      fieldMissing: 'この期間のこのバケットのイベントには「{field}」フィールドがありません。',
       customField: 'カスタムフィールド…',
       loadError: '選択したウォッチャーのイベントを読み込めませんでした。',
     },

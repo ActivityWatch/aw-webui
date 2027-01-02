@@ -304,3 +304,140 @@ describe('selecting a bucket prefix', () => {
     });
   });
 });
+
+describe('field after a bucket change', () => {
+  const editor = [
+    { duration: 30, data: { file: 'main.py', language: 'python' } },
+    { duration: 10, data: { file: 'notes.md', language: 'markdown' } },
+  ];
+  function withLiveField(vm: any) {
+    Object.defineProperty(vm, 'selectedFieldValue', {
+      get: () => TopBucketData.computed.selectedFieldValue.call(vm),
+    });
+    return vm;
+  }
+  const fieldMissing = (vm: any) => TopBucketData.computed.fieldMissing.call(vm);
+
+  test('a field the new bucket lacks is replaced by one it has', async () => {
+    mockGetEvents.mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.selectedField = 'title';
+    vm.refitField = true; // what the selectedBucketId watcher sets
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('file');
+    expect(vm.aggregated.map(e => e.data.display)).toEqual(['main.py', 'notes.md']);
+    expect(fieldMissing(vm)).toBe(false);
+  });
+
+  test('a field the new bucket has is kept', async () => {
+    mockGetEvents.mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.selectedField = 'language';
+    vm.refitField = true;
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('language');
+    expect(vm.aggregated[0].data.display).toBe('python');
+  });
+
+  test('a custom field the new bucket lacks is replaced too', async () => {
+    mockGetEvents.mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.selectedField = '__custom';
+    vm.customField = 'data.title';
+    vm.refitField = true;
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('file');
+    expect(fieldMissing(vm)).toBe(false);
+  });
+
+  test('a custom field the new bucket has is kept', async () => {
+    mockGetEvents.mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.selectedField = '__custom';
+    vm.customField = 'data.language';
+    vm.refitField = true;
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('__custom');
+    expect(vm.customField).toBe('data.language');
+  });
+
+  test('an empty custom field, set because the old bucket had no events, is replaced', async () => {
+    mockGetEvents.mockResolvedValueOnce([]).mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.selectedField = '';
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('__custom');
+    vm.refitField = true;
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('file');
+  });
+
+  test('a saved view keeps its field and reports it missing instead of "Unknown"', async () => {
+    mockGetEvents.mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.selectedField = 'title';
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('title');
+    expect(fieldMissing(vm)).toBe(true);
+  });
+
+  test('a bucket with no events in the range keeps the field for the next load', async () => {
+    mockGetEvents.mockResolvedValueOnce([]).mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.selectedField = 'title';
+    vm.refitField = true;
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('title');
+    expect(fieldMissing(vm)).toBe(false);
+    await vm.loadEvents(); // e.g. another day with events
+    expect(vm.selectedField).toBe('file');
+  });
+
+  test('a field chosen while the new bucket had no events is kept', async () => {
+    mockGetEvents.mockResolvedValueOnce([]).mockResolvedValueOnce(editor);
+    const vm = withLiveField(instance());
+    vm.emitSelection = jest.fn();
+    vm.refitField = true;
+    await vm.loadEvents();
+    vm.selectedField = '__custom';
+    TopBucketData.watch.selectedField.call(vm);
+    vm.customField = 'data.foo';
+    TopBucketData.watch.customField.call(vm);
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('__custom');
+    expect(fieldMissing(vm)).toBe(true);
+  });
+
+  test('a key with a dot, as the box lists it, counts as present and is grouped', async () => {
+    const dotted = [
+      { duration: 30, data: { 'a.b': 'x', file: 'main.py' } },
+      { duration: 10, data: { 'a.b': 'y', file: 'notes.md' } },
+    ];
+    mockGetEvents.mockResolvedValueOnce(dotted);
+    const vm = withLiveField(instance());
+    vm.selectedField = 'a.b';
+    vm.refitField = true;
+    await vm.loadEvents();
+    expect(vm.fieldOptions).toContain('a.b');
+    expect(vm.selectedField).toBe('a.b');
+    expect(fieldMissing(vm)).toBe(false);
+    expect(vm.aggregated.map(e => e.data.display)).toEqual(['x', 'y']);
+  });
+
+  test('a custom "data.title" still addresses the title property, not a flat "data.title" key', async () => {
+    mockGetEvents.mockResolvedValueOnce([
+      { duration: 10, data: { 'data.title': 'flat', title: 'nested' } },
+    ]);
+    const vm = withLiveField(instance());
+    vm.selectedField = '__custom';
+    vm.customField = 'data.title';
+    await vm.loadEvents();
+    expect(vm.aggregated.map(e => e.data.display)).toEqual(['nested']);
+  });
+});
+
+test('a saved field the bucket lacks stays selectable in the field box', () => {
+  const vm = { fieldOptions: ['file', 'language'], selectedField: 'title', $t: (k: string) => k };
+  const values = TopBucketData.computed.fieldSelectOptions.call(vm).map(o => o.value);
+  expect(values).toEqual(['title', 'file', 'language', '__custom']);
+});

@@ -813,6 +813,7 @@ export default {
       noEvents: '이 워처와 기간에 해당하는 이벤트가 없습니다.',
       loadingEvents: '이벤트 불러오는 중...',
       pickField: '결과를 보려면 필드를 선택하세요.',
+      fieldMissing: '이 기간에 이 버킷의 어떤 이벤트에도 "{field}" 필드가 없습니다.',
       customField: '사용자 지정 필드…',
       loadError: '선택한 워처의 이벤트를 불러오지 못했습니다.',
     },

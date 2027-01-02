@@ -781,6 +781,8 @@ export default {
       noEvents: 'Tidak ada event untuk watcher dan rentang waktu ini.',
       loadingEvents: 'Memuat event...',
       pickField: 'Pilih field untuk melihat hasil.',
+      fieldMissing:
+        'Tidak ada event dari bucket ini pada periode ini yang memiliki field "{field}".',
       customField: 'Field kustom…',
       loadError: 'Gagal memuat event untuk watcher yang dipilih.',
     },

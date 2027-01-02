@@ -802,6 +802,7 @@ export default {
       noEvents: 'Für diesen Watcher und Zeitraum wurden keine Ereignisse gefunden.',
       loadingEvents: 'Ereignisse werden geladen...',
       pickField: 'Wählen Sie ein Feld, um Ergebnisse zu sehen.',
+      fieldMissing: 'Kein Ereignis dieses Buckets in diesem Zeitraum hat das Feld "{field}".',
       customField: 'Eigenes Feld…',
       loadError: 'Ereignisse für den gewählten Watcher konnten nicht geladen werden.',
     },

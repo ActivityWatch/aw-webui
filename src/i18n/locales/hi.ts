@@ -779,6 +779,7 @@ export default {
       noEvents: 'इस watcher और समय सीमा के लिए कोई इवेंट नहीं मिला।',
       loadingEvents: 'इवेंट लोड हो रहे हैं...',
       pickField: 'परिणाम देखने के लिए कोई फ़ील्ड चुनें।',
+      fieldMissing: 'इस अवधि में इस बकेट की किसी भी घटना में "{field}" फ़ील्ड नहीं है।',
       customField: 'कस्टम फ़ील्ड…',
       loadError: 'चुने गए watcher के इवेंट लोड नहीं हो सके।',
     },

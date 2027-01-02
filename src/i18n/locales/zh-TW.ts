@@ -796,6 +796,7 @@ export default {
       noEvents: '此監測器與時間範圍內找不到任何事件。',
       loadingEvents: '正在載入事件…',
       pickField: '請選擇一個欄位以查看結果。',
+      fieldMissing: '此時間範圍內這個儲存桶的事件都沒有「{field}」欄位。',
       customField: '自訂欄位…',
       loadError: '無法載入所選監測器的事件。',
     },

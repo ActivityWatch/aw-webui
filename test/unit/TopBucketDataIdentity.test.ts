@@ -9,6 +9,7 @@ jest.mock('~/stores/buckets', () => ({
 
 function aggregate(values: unknown[], field = 'value') {
   const vm = {
+    ...TopBucketData.methods,
     selectedFieldValue: field,
     events: values.map((value, i) => ({ duration: (i + 1) * 60, data: { value } })),
     aggregated: [] as any[],
@@ -85,10 +86,13 @@ test.each(['nested.value', 'data.nested.value'])(
   'nested custom path %s preserves totals',
   field => {
     const vm = {
+      ...TopBucketData.methods,
+      selectedField: '__custom',
       selectedFieldValue: field,
+      // A custom path must not read the flat key of the same name.
       events: [
-        { duration: 60, data: { nested: { value: false } } },
-        { duration: 120, data: { nested: { value: 'false' } } },
+        { duration: 60, data: { [field]: 'flat', nested: { value: false } } },
+        { duration: 120, data: { [field]: 'flat', nested: { value: 'false' } } },
       ],
       aggregated: [] as any[],
     };
