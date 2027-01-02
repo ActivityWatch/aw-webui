@@ -789,6 +789,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'Appareils sélectionnés',
       field: 'Champ des données de l’événement',
       fieldHelp:
         'Les noms de champs proviennent des données de l’événement. La notation par points est prise en charge (p. ex. data.title).',

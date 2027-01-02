@@ -778,6 +778,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'Vifaa vilivyochaguliwa',
       field: 'Sehemu katika data ya tukio',
       fieldHelp:
         'Majina ya sehemu yanatoka kwa data ya tukio. Notesheni ya nukta inaunga mkono (mfano, data.title).',

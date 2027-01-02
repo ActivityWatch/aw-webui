@@ -55,6 +55,7 @@ import { useActivityStore } from '~/stores/activity';
 import { useBucketsStore } from '~/stores/buckets';
 import { getClient } from '~/util/awclient';
 import { bucketPrefixChoices, bucketsForSelection } from '~/util/bucketPrefix';
+import { parseHostParam } from '~/util/multidevice';
 import { timeperiodEnd } from '~/util/timeperiod';
 interface AggregatedEvent {
   duration: number;
@@ -107,6 +108,13 @@ export default {
     };
   },
   computed: {
+    // The devices selected on the Activity page, or null for all of them.
+    pageHosts(): string[] | null {
+      const host = this.activityStore.query_options?.host;
+      if (!host) return null;
+      const selection = parseHostParam(host, this.bucketsStore.hosts);
+      return selection.all ? null : selection.hosts;
+    },
     bucketOptions(): ({ value: string; text: string } | { label: string; options: any[] })[] {
       const buckets = this.bucketsStore.buckets;
       const single = buckets.map(b => ({
@@ -114,12 +122,13 @@ export default {
         text: `${b.id} (${b.type || this.$t('common.unknown')})`,
       }));
       // A watcher that runs on several devices can be selected by its prefix,
-      // which combines all of them and keeps a saved view host-independent.
-      const prefixes = bucketPrefixChoices(buckets, this.selectedBucketId);
+      // which follows the page's device selection and keeps a saved view
+      // host-independent.
+      const prefixes = bucketPrefixChoices(buckets, this.selectedBucketId, this.pageHosts);
       if (prefixes.length === 0) return single;
       return [
         {
-          label: this.$t('activity.allDevices'),
+          label: this.$t('ui.topBucket.pageDevices'),
           options: prefixes.map(({ prefix, count }) => ({
             value: prefix,
             text: `${prefix}* (${count})`,
@@ -129,9 +138,13 @@ export default {
       ];
     },
     // Bucket ids the current selection loads: one bucket, or every bucket
-    // matching a prefix.
+    // on the page's devices that matches a prefix.
     selectedBucketIds(): string[] {
-      return bucketsForSelection(this.selectedBucketId, this.bucketsStore.buckets || []);
+      return bucketsForSelection(
+        this.selectedBucketId,
+        this.bucketsStore.buckets || [],
+        this.pageHosts
+      );
     },
     fieldSelectOptions(): { value: string; text: string }[] {
       const options = this.fieldOptions.map(f => ({ value: f, text: f }));
@@ -180,6 +193,13 @@ export default {
       this.aggregate();
     },
     customField: function () {
+      // The input also shows while no field is chosen yet (no bucket on the page's
+      // devices); typing there is the user choosing a custom field.
+      if (!this.selectedField) {
+        // The selectedField watcher emits and aggregates.
+        if (this.customField) this.selectedField = '__custom';
+        return;
+      }
       if (this.selectedField === '__custom') {
         this.emitSelection();
         this.aggregate();
@@ -200,8 +220,8 @@ export default {
   methods: {
     setDefaultBucket() {
       if (this.selectedBucketId) return;
-      const host = this.activityStore.query_options && this.activityStore.query_options.host;
-      const byHost = host ? this.bucketsStore.buckets.filter(b => b.hostname === host) : [];
+      const hosts = this.pageHosts || [];
+      const byHost = this.bucketsStore.buckets.filter(b => hosts.includes(b.hostname));
       if (byHost.length > 0) {
         this.selectedBucketId = byHost[0].id;
       } else if (this.bucketsStore.buckets.length > 0) {
@@ -241,7 +261,11 @@ export default {
       // A bucket can have overlapping date/refresh requests, or be selected
       // again after A -> B -> A. Bucket equality alone cannot identify its owner.
       const generation = ++this.loadGeneration;
-      const bucketIds = bucketsForSelection(this.selectedBucketId, this.bucketsStore.buckets || []);
+      const bucketIds = bucketsForSelection(
+        this.selectedBucketId,
+        this.bucketsStore.buckets || [],
+        this.pageHosts
+      );
       this.error = '';
       this.aggregated = [];
       this.events = [];
@@ -269,7 +293,9 @@ export default {
         this.fieldOptions = this.extractFields(this.events);
         if (!this.selectedField && this.fieldOptions.length > 0) {
           this.selectedField = this.fieldOptions[0];
-        } else if (!this.selectedField && this.fieldOptions.length === 0) {
+        } else if (!this.selectedField && bucketIds.length > 0) {
+          // Without a bucket on the page's devices there is nothing to tell yet:
+          // leave the field open for a device that has this watcher.
           this.selectedField = '__custom';
         }
         this.aggregate();

@@ -828,6 +828,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'Selected devices',
       field: 'Field in event data',
       fieldHelp: 'Field names come from event data. Dot notation is supported (e.g., data.title).',
       fieldPlaceholder: 'e.g. data.title',

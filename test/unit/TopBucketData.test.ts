@@ -269,14 +269,72 @@ describe('selecting a bucket prefix', () => {
     expect(vm.loading).toBe(false);
   });
 
-  test('offers shared prefixes under All devices, before the single buckets', () => {
+  const pageHosts = (host: string) =>
+    TopBucketData.computed.pageHosts.call({
+      activityStore: { query_options: { host } },
+      bucketsStore: { hosts: ['new', 'old'] },
+    });
+
+  test.each([
+    ['new', ['aw-watcher-media-player_new']],
+    ['old', ['aw-watcher-media-player_old']],
+    ['new,old', ['aw-watcher-media-player_new', 'aw-watcher-media-player_old']],
+    ['@all', ['aw-watcher-media-player_new', 'aw-watcher-media-player_old']],
+    ['phone', []],
+  ])('on a page for %s it loads only that selection', async (host, expected) => {
+    mockGetEvents.mockResolvedValue(events('x'));
+    const vm = prefixInstance();
+    vm.pageHosts = pageHosts(host);
+    await vm.loadEvents();
+    expect(mockGetEvents.mock.calls.map(call => call[0]).sort()).toEqual(expected);
+    expect(vm.loading).toBe(false);
+  });
+
+  test('a device without the watcher does not settle the field for the others', async () => {
+    mockGetEvents.mockResolvedValue(events('x'));
+    const vm = prefixInstance();
+    vm.selectedField = '';
+    vm.pageHosts = pageHosts('phone');
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('');
+    vm.pageHosts = pageHosts('new');
+    await vm.loadEvents();
+    expect(vm.selectedField).toBe('label');
+  });
+
+  test('typing a custom field while no field is chosen yet selects it', () => {
+    const vm = prefixInstance();
+    vm.selectedField = '';
+    vm.customField = 'title';
+    TopBucketData.watch.customField.call(vm);
+    expect(vm.selectedField).toBe('__custom');
+  });
+
+  test('a bucket picked by its full name loads whatever device the page is on', async () => {
+    mockGetEvents.mockResolvedValue(events('x'));
+    const vm = prefixInstance();
+    vm.selectedBucketId = 'aw-watcher-media-player_old';
+    vm.pageHosts = pageHosts('new');
+    await vm.loadEvents();
+    expect(mockGetEvents.mock.calls.map(call => call[0])).toEqual(['aw-watcher-media-player_old']);
+  });
+
+  test('starts on a bucket of a selected device', () => {
+    const vm = prefixInstance();
+    vm.selectedBucketId = '';
+    vm.pageHosts = pageHosts('phone,old');
+    vm.setDefaultBucket();
+    expect(vm.selectedBucketId).toBe('aw-watcher-media-player_old');
+  });
+
+  test('offers shared prefixes in a group of their own, before the single buckets', () => {
     const options = TopBucketData.computed.bucketOptions.call({
       bucketsStore: { buckets },
       selectedBucketId: 'aw-watcher-window_new',
       $t: (key: string) => key,
     });
     expect(options[0]).toEqual({
-      label: 'activity.allDevices',
+      label: 'ui.topBucket.pageDevices',
       options: [{ value: 'aw-watcher-media-player_', text: 'aw-watcher-media-player_* (2)' }],
     });
     expect(options.slice(1).map(o => o.value)).toEqual(buckets.map(b => b.id));

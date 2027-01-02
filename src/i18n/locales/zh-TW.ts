@@ -789,6 +789,7 @@ export default {
     },
     topBucket: {
       bucket: '資料桶',
+      pageDevices: '所選裝置',
       field: '事件資料欄位',
       fieldHelp: '欄位名稱取自事件資料，支援點號表示法（例如：data.title）。',
       fieldPlaceholder: '例如：data.title',

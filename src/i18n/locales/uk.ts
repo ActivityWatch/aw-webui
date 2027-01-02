@@ -766,6 +766,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'Вибрані пристрої',
       field: 'Поле в даних події',
       fieldHelp:
         'Назви полів беруться з даних події. Підтримується крапкова нотація (напр., data.title).',

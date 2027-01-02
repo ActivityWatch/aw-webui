@@ -794,6 +794,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'Ausgewählte Geräte',
       field: 'Feld in den Ereignisdaten',
       fieldHelp:
         'Die Feldnamen stammen aus den Ereignisdaten. Punktnotation wird unterstützt (z. B. data.title).',

@@ -4,6 +4,7 @@
  * A selection ending with `_` is a prefix and selects every bucket whose id
  * starts with it, e.g. `aw-watcher-media-player_` for that watcher on all
  * hosts. This is the same convention `queryBucket()` in `src/queries.ts` uses.
+ * On a page with a device selection, a prefix covers only those devices.
  */
 
 interface BucketLike {
@@ -31,25 +32,34 @@ export function bucketPrefix(bucket: BucketLike): string | null {
   return id.slice(0, id.length - host.length);
 }
 
-/** Bucket ids a selection covers: every match for a prefix, else the id itself. */
-export function bucketsForSelection(selection: string, buckets: BucketLike[]): string[] {
+/**
+ * Bucket ids a selection covers: every match for a prefix, else the id itself.
+ * `hosts` limits a prefix to buckets of those devices; null means every device.
+ */
+export function bucketsForSelection(
+  selection: string,
+  buckets: BucketLike[],
+  hosts: string[] | null = null
+): string[] {
   if (!selection) return [];
   if (!isBucketPrefix(selection)) return [selection];
   return buckets
+    .filter(b => !hosts || hosts.includes(b.hostname))
     .map(b => b.id)
     .filter(id => id.startsWith(selection))
     .sort();
 }
 
 /**
- * Prefixes worth offering as "all devices" choices: those shared by at least
+ * Prefixes worth offering as choices: those shared by at least
  * two buckets, plus `selected` if it is a prefix, so a saved selection stays
  * visible even when it currently matches fewer buckets. Sorted, with the
- * number of buckets each one covers.
+ * number of buckets each one covers on `hosts` (null: every device).
  */
 export function bucketPrefixChoices(
   buckets: BucketLike[],
-  selected = ''
+  selected = '',
+  hosts: string[] | null = null
 ): { prefix: string; count: number }[] {
   const prefixes = new Set<string>();
   for (const bucket of buckets) {
@@ -57,9 +67,10 @@ export function bucketPrefixChoices(
     if (prefix) prefixes.add(prefix);
   }
   if (isBucketPrefix(selected)) prefixes.add(selected);
-  // Count what loading the prefix would actually include.
+  // Offer the same prefixes whatever the device selection is, but count what
+  // loading one would actually include.
   return [...prefixes]
-    .map(prefix => ({ prefix, count: bucketsForSelection(prefix, buckets).length }))
-    .filter(({ prefix, count }) => count >= 2 || prefix === selected)
+    .filter(prefix => prefix === selected || bucketsForSelection(prefix, buckets).length >= 2)
+    .map(prefix => ({ prefix, count: bucketsForSelection(prefix, buckets, hosts).length }))
     .sort((a, b) => a.prefix.localeCompare(b.prefix));
 }

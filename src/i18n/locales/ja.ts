@@ -776,6 +776,7 @@ export default {
     },
     topBucket: {
       bucket: 'バケット',
+      pageDevices: '選択したデバイス',
       field: 'イベントデータのフィールド',
       fieldHelp:
         'フィールド名はイベントデータから取得されます。ドット表記に対応しています（例：data.title）。',

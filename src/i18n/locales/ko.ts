@@ -805,6 +805,7 @@ export default {
     },
     topBucket: {
       bucket: '버킷',
+      pageDevices: '선택한 기기',
       field: '이벤트 데이터의 필드',
       fieldHelp:
         '필드 이름은 이벤트 데이터에서 가져옵니다. 점 표기법을 지원합니다(예: data.title).',

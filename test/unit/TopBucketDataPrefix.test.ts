@@ -12,7 +12,7 @@ jest.mock('~/stores/buckets', () => ({
   useBucketsStore: () => ({ buckets, ensureLoaded: jest.fn().mockResolvedValue(undefined) }),
 }));
 
-test('a saved prefix is shown selected under All devices', async () => {
+test('a saved prefix is shown selected in its own group', async () => {
   const localVue = createLocalVue();
   localVue.use(BootstrapVue);
   const wrapper = mount(TopBucketData, {
@@ -26,7 +26,7 @@ test('a saved prefix is shown selected under All devices', async () => {
     await wrapper.vm.$nextTick();
     const select = wrapper.find('select').element as HTMLSelectElement;
     const group = select.querySelector('optgroup');
-    expect(group.getAttribute('label')).toBe('activity.allDevices');
+    expect(group.getAttribute('label')).toBe('ui.topBucket.pageDevices');
     expect(Array.from(group.querySelectorAll('option')).map(o => o.textContent.trim())).toEqual([
       'aw-watcher-media-player_* (2)',
     ]);

@@ -769,6 +769,7 @@ export default {
     },
     topBucket: {
       bucket: 'বাকেট',
+      pageDevices: 'নির্বাচিত ডিভাইস',
       field: 'ইভেন্ট ডেটার ফিল্ড',
       fieldHelp: 'ফিল্ডের নাম ইভেন্ট ডেটা থেকে আসে। ডট নোটেশন সমর্থিত (যেমন, data.title)।',
       fieldPlaceholder: 'যেমন data.title',

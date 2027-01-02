@@ -767,6 +767,7 @@ export default {
     },
     topBucket: {
       bucket: 'Bucket',
+      pageDevices: 'Выбранные устройства',
       field: 'Поле в данных события',
       fieldHelp:
         'Названия полей берутся из данных события. Поддерживается точечная нотация (например, data.title).',
