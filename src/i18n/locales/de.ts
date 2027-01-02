@@ -1141,6 +1141,7 @@ export default {
       duration: 'Dauer',
       title: 'Titel',
       noResults: 'Keine Ergebnisse gefunden.',
+      showInTimeline: 'In der Zeitleiste anzeigen',
     },
     trends: { toUse: 'werden benötigt, um diese Ansicht zu nutzen.' },
     workReport: {

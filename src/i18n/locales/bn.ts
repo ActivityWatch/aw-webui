@@ -1107,6 +1107,7 @@ export default {
       duration: 'সময়কাল',
       title: 'শিরোনাম',
       noResults: 'কোনো ফলাফল পাওয়া যায়নি।',
+      showInTimeline: 'টাইমলাইনে দেখান',
     },
     trends: { toUse: 'এই ভিউ ব্যবহার করতে।' },
     workReport: {

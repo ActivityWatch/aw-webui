@@ -1131,6 +1131,7 @@ export default {
       duration: '时长',
       title: '标题',
       noResults: '没有找到结果。',
+      showInTimeline: '在时间线中显示',
     },
     trends: { toUse: '即可查看趋势。' },
     workReport: {

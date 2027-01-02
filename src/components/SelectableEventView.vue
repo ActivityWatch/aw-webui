@@ -12,7 +12,7 @@ div
   div(v-else-if="vis_method == 'timeline'")
     pre.result-fallback {{ fallbackText }}
   div(v-if="vis_method == 'eventlist' && canUseEventVisualizations")
-    aw-eventlist(:events="events")
+    aw-eventlist(:events="events" :timeline-links="timelineLinks")
   div(v-else-if="vis_method == 'eventlist'")
     pre.result-fallback {{ fallbackText }}
   div(v-if="vis_method == 'summary' && canUseEventVisualizations")
@@ -34,6 +34,7 @@ export default {
   props: {
     events: { type: null, default: () => [] },
     event_type: { type: String, default: 'currentwindow' },
+    timelineLinks: { type: Boolean, default: false },
   },
   data: function () {
     return {

@@ -1120,6 +1120,7 @@ export default {
       duration: 'Muda',
       title: 'Kichwa',
       noResults: 'Hakuna matokeo yaliyopatikana.',
+      showInTimeline: 'Onyesha kwenye Mstari wa Wakati',
     },
     trends: { toUse: 'kutumia mwonekano huu.' },
     workReport: {

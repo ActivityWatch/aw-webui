@@ -1129,6 +1129,7 @@ export default {
       duration: '時長',
       title: '標題',
       noResults: '找不到任何結果。',
+      showInTimeline: '在時間軸中顯示',
     },
     trends: {
       toUse: '以使用此檢視。',

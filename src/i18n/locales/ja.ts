@@ -1119,6 +1119,7 @@ export default {
       duration: '時間',
       title: 'タイトル',
       noResults: '結果が見つかりませんでした。',
+      showInTimeline: 'タイムラインで表示',
     },
     trends: { toUse: 'をインストールして、このビューを使用してください。' },
     workReport: {

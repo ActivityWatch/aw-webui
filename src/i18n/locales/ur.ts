@@ -1112,6 +1112,7 @@ export default {
       duration: 'دورانیہ',
       title: 'عنوان',
       noResults: 'کوئی نتیجہ نہیں ملا۔',
+      showInTimeline: 'ٹائم لائن میں دکھائیں',
     },
     trends: { toUse: 'تاکہ یہ ویو استعمال کر سکیں۔' },
     workReport: {

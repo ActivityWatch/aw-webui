@@ -22,7 +22,7 @@ div
 
   div(v-show="show_options")
     h4 {{ $t('search.options') }}
-    aw-query-options(v-model="queryOptions")
+    aw-query-options(:query-options="queryOptions" @input="queryOptions = $event")
 
   div(v-if="status == 'searching'")
     div #[icon(name="spinner" pulse)] {{ $t('ui.search.searching') }}
@@ -32,7 +32,7 @@ div
 
     div(v-if="events && events.length > 0")
       h5 {{ $t('extraViews.search.windowEvents') }} ({{ events.length }})
-      aw-selectable-eventview(:events="events")
+      aw-selectable-eventview(:events="events" timeline-links)
 
     div(v-if="browserEvents && browserEvents.length > 0")
       h5 {{ $t('extraViews.search.browserEvents') }} ({{ browserEvents.length }})
@@ -49,7 +49,9 @@ div
             td {{ e.duration | friendlyduration }}
             td
               a(:href="e.data.url" target="_blank" rel="noopener") {{ e.data.url }}
-            td {{ e.data.title }}
+            td
+              div {{ e.data.title }}
+              router-link(:to="timelineLink(e)") {{ $t('extraViews.search.showInTimeline') }}
 
     div(v-if="status !== 'searching' && events && events.length === 0 && (!browserEvents || browserEvents.length === 0)")
       p.text-muted {{ $t('extraViews.search.noResults') }}
@@ -65,14 +67,40 @@ import _ from 'lodash';
 import moment from 'moment';
 import { canonicalEvents, browserSearchQuery, querystr_to_array } from '~/queries';
 import { useBucketsStore } from '~/stores/buckets';
+import { timelineLink } from '~/util/timelineLink';
 
 import 'vue-awesome/icons/search';
 import 'vue-awesome/icons/spinner';
 import 'vue-awesome/icons/angle-double-down';
 import 'vue-awesome/icons/angle-double-up';
 
+// The search a "Show in Timeline" link left, so that going back shows its results again.
+let leftSearch = null;
+// The Timeline page that link opened.
+let leftFor = null;
+
 export default {
   name: 'Search',
+  beforeRouteEnter(_to, from, next) {
+    if (from.fullPath !== leftFor) leftSearch = null;
+    next();
+  },
+  beforeRouteLeave(to, _from, next) {
+    // A search still running is dropped on leaving, and its inputs don't fit the old results.
+    const byLink = to.path === '/timeline' && to.query.start && this.status !== 'searching';
+    leftFor = byLink ? to.fullPath : null;
+    leftSearch = byLink
+      ? _.pick(this, [
+          'pattern',
+          'events',
+          'browserEvents',
+          'error',
+          'show_options',
+          'queryOptions',
+        ])
+      : null;
+    next();
+  },
   data() {
     return {
       pattern: '',
@@ -89,12 +117,14 @@ export default {
         start: moment().subtract(1, 'day').format('YYYY-MM-DD'),
         stop: moment().add(1, 'day').format('YYYY-MM-DD'),
       },
+      ...leftSearch,
     };
   },
   beforeDestroy() {
     this.searchSequence++;
   },
   methods: {
+    timelineLink,
     search: async function () {
       const sequence = ++this.searchSequence;
       // A submission owns its inputs even if the form changes during bucket loading.

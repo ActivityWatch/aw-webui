@@ -1130,6 +1130,7 @@ export default {
       duration: 'Varaktighet',
       title: 'Titel',
       noResults: 'Inga resultat hittades.',
+      showInTimeline: 'Visa i tidslinjen',
     },
     trends: { toUse: 'behöver vara igång för att använda den här vyn.' },
     workReport: {
