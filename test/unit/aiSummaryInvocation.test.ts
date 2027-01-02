@@ -6,7 +6,7 @@ import AISummaryView from '~/views/AISummaryView.vue';
 import { useBucketsStore } from '~/stores/buckets';
 import { useCategoryStore } from '~/stores/categories';
 import { getClient } from '~/util/awclient';
-import { callLLM, loadLLMConfig } from '~/util/aiSummary';
+import { callLLM, listLocalModels, loadLLMConfig, saveLLMConfig } from '~/util/aiSummary';
 
 jest.mock('~/stores/buckets', () => ({ useBucketsStore: jest.fn() }));
 jest.mock('~/stores/categories', () => ({ useCategoryStore: jest.fn() }));
@@ -16,6 +16,7 @@ jest.mock('~/util/aiSummary', () => ({
   loadLLMConfig: jest.fn(),
   saveLLMConfig: jest.fn(),
   callLLM: jest.fn(),
+  listLocalModels: jest.fn(),
 }));
 
 const localVue = createLocalVue();
@@ -549,6 +550,105 @@ describe('AI Summary mounted invocation ownership', () => {
       expect(vm().loading).toBe(false);
     }
   );
+
+  describe('with a local provider', () => {
+    const localModels = listLocalModels as jest.Mock;
+    const selectProvider = async (provider: string) => {
+      await wrapper.findAll('select').at(2).setValue(provider);
+      await flush();
+    };
+
+    beforeEach(() => localModels.mockResolvedValue(['gemma3:4b', 'qwen3:4b']));
+
+    test('summarizes with an installed model and without handing over the API key', async () => {
+      await mountView();
+      await selectProvider('ollama');
+      expect(wrapper.find('input[type="password"]').exists()).toBe(false);
+      expect(wrapper.text()).toContain('ui.aiSummary.privacyLocal');
+      await wrapper.findAll('select').at(3).setValue('qwen3:4b');
+      await startQuery();
+      pendingQuery.resolve(queryResult());
+      await flush();
+      expect(llm).toHaveBeenCalledWith(
+        { provider: 'ollama', apiKey: '', model: 'qwen3:4b' },
+        expect.any(String)
+      );
+      expect(vm().llmResponse).toBe('Fresh summary');
+    });
+
+    test('a local model name is never offered to a cloud provider', async () => {
+      await mountView();
+      await selectProvider('ollama');
+      expect(vm().localModel).toBe('gemma3:4b');
+      await selectProvider('openai');
+      expect(vm().invocationInputs.model).toBe('gpt-6-luna');
+      expect(vm().invocationInputs.apiKey).toBe(' test-key ');
+    });
+
+    test('restores the saved model, or the first installed one if it was removed', async () => {
+      (loadLLMConfig as jest.Mock).mockReturnValue({ provider: 'ollama', model: 'qwen3:4b' });
+      await mountView();
+      expect(vm().localModel).toBe('qwen3:4b');
+      wrapper.destroy();
+
+      localModels.mockResolvedValue(['gemma3:4b']);
+      await mountView();
+      expect(vm().localModel).toBe('gemma3:4b');
+    });
+
+    test.each([
+      ['ui.aiSummary.ollamaUnreachable', () => Promise.reject(new Error('Could not reach'))],
+      ['ui.aiSummary.ollamaNoModels', () => Promise.resolve([])],
+    ])('shows %s, sends nothing, and recovers on retry', async (problem, answer) => {
+      localModels.mockImplementationOnce(answer);
+      await mountView();
+      await selectProvider('ollama');
+      expect(wrapper.text()).toContain(problem);
+      expect(generateButton().attributes('disabled')).toBeDefined();
+      await vm().generate();
+      expect(query).not.toHaveBeenCalled();
+      expect(llm).not.toHaveBeenCalled();
+
+      await wrapper.find('button.btn-link').trigger('click');
+      await flush();
+      expect(wrapper.text()).not.toContain(problem);
+      expect(generateButton().attributes('disabled')).toBeUndefined();
+    });
+
+    test('does not start with a saved model while Ollama cannot be reached', async () => {
+      (loadLLMConfig as jest.Mock).mockReturnValue({ provider: 'ollama', model: 'qwen3:4b' });
+      localModels.mockRejectedValueOnce(new Error('Could not reach'));
+      await mountView();
+      expect(generateButton().attributes('disabled')).toBeDefined();
+      await vm().generate();
+      expect(query).not.toHaveBeenCalled();
+
+      await wrapper.find('button.btn-link').trigger('click');
+      await flush();
+      expect(vm().localModel).toBe('qwen3:4b');
+      expect(generateButton().attributes('disabled')).toBeUndefined();
+    });
+
+    test('says that the installed models are being looked up', async () => {
+      const lookup = deferred<string[]>();
+      localModels.mockReturnValueOnce(lookup.promise);
+      await mountView();
+      await selectProvider('ollama');
+      expect(wrapper.text()).toContain('common.loading');
+      lookup.resolve(['gemma3:4b']);
+      await flush();
+      expect(wrapper.text()).not.toContain('common.loading');
+      expect(vm().localModel).toBe('gemma3:4b');
+    });
+
+    test('remembers the chosen local model', async () => {
+      await mountView();
+      await selectProvider('ollama');
+      expect(saveLLMConfig).toHaveBeenLastCalledWith(
+        expect.objectContaining({ provider: 'ollama', model: 'gemma3:4b' })
+      );
+    });
+  });
 
   test('empty results produce a valid empty summary context', async () => {
     await mountView();
