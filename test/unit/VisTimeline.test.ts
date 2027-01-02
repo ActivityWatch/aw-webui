@@ -13,6 +13,7 @@
 import VisTimelineComponent from '~/visualizations/VisTimeline.vue';
 import EventEditorComponent from '~/components/EventEditor.vue';
 import StopwatchEntryComponent from '~/components/StopwatchEntry.vue';
+import cloneDeep from 'lodash/cloneDeep';
 import moment from 'moment';
 import { createPinia, setActivePinia } from 'pinia';
 import { useCategoryStore } from '~/stores/categories';
@@ -53,11 +54,19 @@ describe('timeline event editing (#984)', () => {
     },
     event: { id: 7 },
     $refs: {},
+    // Nothing changed on the server while the editor was open.
+    loadedEvent: cloneDeep(overrides.editedEvent),
+    readAgain: async (_bucketId, loaded) => cloneDeep(loaded),
     ...overrides,
   });
 
   test('EventEditor reports a saved event only after the server accepts it', async () => {
-    const editedEvent = { id: 7, data: { title: 'updated' } };
+    const editedEvent = {
+      id: 7,
+      timestamp: new Date('2026-10-16T10:00:00Z'),
+      duration: 60,
+      data: { title: 'updated' },
+    };
     const replaceEvent = jest.fn().mockResolvedValue(undefined);
     const emit = jest.fn();
 
@@ -65,6 +74,7 @@ describe('timeline event editing (#984)', () => {
       editorVm({
         bucket_id: 'aw-watcher-window_test',
         editedEvent,
+        loadedEvent: { ...editedEvent, data: { title: 'original' } },
         $aw: { replaceEvent },
         $emit: emit,
       })
@@ -100,6 +110,7 @@ describe('timeline event editing (#984)', () => {
       $emit: emit,
     });
     const saving = EventEditor.methods.save.call(vm);
+    await new Promise(resolve => setTimeout(resolve));
     const snapshot = replaceEvent.mock.calls[0][1];
 
     expect(emit).not.toHaveBeenCalled();
@@ -127,8 +138,44 @@ describe('timeline event editing (#984)', () => {
     expect(emit.mock.calls).toEqual([['saved', snapshot, 'aw-stopwatch_test']]);
   });
 
+  test('saves the draft as it was on save, not as changed while the event is read again', async () => {
+    const loadedEvent = {
+      id: 7,
+      timestamp: new Date('2026-10-16T10:00:00Z'),
+      duration: 60,
+      data: { label: 'original' },
+    };
+    const editedEvent = { ...cloneDeep(loadedEvent), data: { label: 'edited' } };
+    let finishRead;
+    const replaceEvent = jest.fn().mockResolvedValue(undefined);
+    const saving = EventEditor.methods.save.call(
+      editorVm({
+        bucket_id: 'aw-stopwatch_test',
+        editedEvent,
+        loadedEvent,
+        readAgain: () => new Promise(resolve => (finishRead = resolve)),
+        $aw: { replaceEvent },
+        $emit: jest.fn(),
+      })
+    );
+    editedEvent.data.label = 'changed later';
+    editedEvent.timestamp.setTime(0);
+    finishRead(cloneDeep(loadedEvent));
+    await saving;
+
+    expect(replaceEvent).toHaveBeenCalledWith('aw-stopwatch_test', {
+      ...loadedEvent,
+      data: { label: 'edited' },
+    });
+  });
+
   test('does not report a saved event when the server rejects the update', async () => {
-    const editedEvent = { id: 7, data: { title: 'updated' } };
+    const editedEvent = {
+      id: 7,
+      timestamp: new Date('2026-10-16T10:00:00Z'),
+      duration: 60,
+      data: { title: 'updated' },
+    };
     const emit = jest.fn();
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const vm = editorVm({

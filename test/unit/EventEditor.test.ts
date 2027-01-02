@@ -1,5 +1,6 @@
 import { createLocalVue, mount } from '@vue/test-utils';
 import BootstrapVue from 'bootstrap-vue';
+import moment from 'moment';
 
 import EventEditor from '~/components/EventEditor.vue';
 
@@ -43,8 +44,16 @@ function makeEvent(id = 1) {
 }
 
 // Mounts the editor with a stubbed client. getEvent resolves immediately with a
-// copy, mirroring the real flow where the editor re-fetches the event.
-function mountEditor({ event = makeEvent(), getEvent, replaceEvent, deleteEvent }: any = {}) {
+// copy, mirroring the real flow where the editor re-fetches the event. Saving
+// reads the event once more; unless `readsAgain`, nothing changed meanwhile and
+// getEvent only sees the loads of the editor itself.
+function mountEditor({
+  event = makeEvent(),
+  getEvent,
+  replaceEvent,
+  deleteEvent,
+  readsAgain = false,
+}: any = {}) {
   const $aw = {
     getEvent:
       getEvent || jest.fn().mockImplementation(async () => JSON.parse(JSON.stringify(event))),
@@ -59,9 +68,213 @@ function mountEditor({ event = makeEvent(), getEvent, replaceEvent, deleteEvent 
     stubs: { datetime: true, icon: true },
     attachTo: document.body,
   });
+  if (!readsAgain) {
+    wrapper.vm.readAgain = async (_bucketId, loaded) => JSON.parse(JSON.stringify(loaded));
+  }
 
   return { wrapper, $aw };
 }
+
+describe('EventEditor keeps what the user did not edit', () => {
+  // 12:00:00.200 to 12:02:30.150
+  const loaded = () => ({
+    id: 1,
+    timestamp: new Date('2026-09-10T12:00:00.200Z'),
+    duration: 149.95,
+    data: { title: 'original', url: 'a' },
+  });
+
+  async function saveAfter(edit, onServer: any = loaded()) {
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest.fn().mockResolvedValueOnce(loaded()).mockResolvedValueOnce(onServer),
+    });
+    await flush();
+    // vue-datetime emits the text it was given when it is created.
+    wrapper.vm.start = new Date(wrapper.vm.start).toISOString();
+    wrapper.vm.end = new Date(wrapper.vm.end).toISOString();
+    edit(wrapper.vm);
+    await wrapper.vm.save();
+    expect(wrapper.vm.error).toBe('');
+    const saved = $aw.replaceEvent.mock.calls[0][1];
+    expect(wrapper.emitted('saved')[0][0]).toEqual(saved);
+    wrapper.destroy();
+    return saved;
+  }
+
+  test('the exact times, when only the title was changed', async () => {
+    const saved = await saveAfter(vm => (vm.editedEvent.data.title = 'new'));
+    expect(saved).toEqual({ ...loaded(), data: { title: 'new', url: 'a' } });
+  });
+
+  test('the time and data recorded while the editor was open', async () => {
+    const grown = { ...loaded(), duration: 270.5, data: { title: 'original', url: 'b' } };
+    const saved = await saveAfter(vm => (vm.editedEvent.data.title = 'new'), grown);
+    expect(saved).toEqual({ ...grown, data: { title: 'new', url: 'b' } });
+  });
+
+  test('a grown end, when only the start was changed', async () => {
+    const saved = await saveAfter(vm => (vm.start = '2026-09-10T12:01:00Z'), {
+      ...loaded(),
+      duration: 269.8, // to 12:04:30.000
+    });
+    expect(saved.timestamp).toEqual(new Date('2026-09-10T12:01:00Z'));
+    expect(saved.duration).toBe(210);
+  });
+
+  test('the exact start, when only the end was changed', async () => {
+    const saved = await saveAfter(vm => (vm.end = '2026-09-10T12:01:00Z'), {
+      ...loaded(),
+      duration: 269.8,
+    });
+    expect(saved.timestamp).toEqual(loaded().timestamp);
+    expect(saved.duration).toBe(59.8);
+  });
+
+  test('refuses an edit that ends before it starts after a change made elsewhere', async () => {
+    jest.spyOn(console, 'error').mockImplementation(jest.fn());
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest
+        .fn()
+        .mockResolvedValueOnce(loaded())
+        .mockResolvedValue({ ...loaded(), duration: 30 }), // to 12:00:30.200
+    });
+    await flush();
+    await showModal(wrapper);
+    wrapper.vm.start = '2026-09-10T12:01:00Z';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).not.toHaveBeenCalled();
+    expect(wrapper.emitted('saved')).toBeUndefined();
+    expect(wrapper.vm.error).toBe('The end is before the start. Fix the times to save.');
+    expect(wrapper.vm.draftReady).toBe(true);
+    // The draft now shows the end the server has, with the warning, and Save is off.
+    expect(wrapper.vm.end).toBe(moment('2026-09-10T12:00:30.200Z').format());
+    expect(wrapper.vm.endBeforeStart).toBe(true);
+    await wrapper.vm.$nextTick();
+    expect(document.querySelector('[data-testid="end-before-start"]')).not.toBeNull();
+    // Picking a later end then saves.
+    wrapper.vm.end = '2026-09-10T12:03:00Z';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).toHaveBeenCalledTimes(1);
+    wrapper.destroy();
+    jest.restoreAllMocks();
+  });
+
+  test('shows the start the server has when it moved past the end that was edited', async () => {
+    jest.spyOn(console, 'error').mockImplementation(jest.fn());
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest
+        .fn()
+        .mockResolvedValueOnce(loaded())
+        .mockResolvedValue({
+          ...loaded(),
+          timestamp: new Date('2026-09-10T12:02:00Z'),
+          duration: 20,
+        }),
+    });
+    await flush();
+    wrapper.vm.end = '2026-09-10T12:01:00Z';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).not.toHaveBeenCalled();
+    // The user's end stays; the start the server has is shown, so the warning is true.
+    expect(wrapper.vm.end).toBe(moment('2026-09-10T12:01:00Z').format());
+    expect(wrapper.vm.start).toBe(moment('2026-09-10T12:02:00Z').format());
+    expect(wrapper.vm.endBeforeStart).toBe(true);
+    wrapper.destroy();
+    jest.restoreAllMocks();
+  });
+
+  test('retrying after a time conflict does not overwrite an untouched server time', async () => {
+    jest.spyOn(console, 'error').mockImplementation(jest.fn());
+    const initial = {
+      ...loaded(),
+      timestamp: new Date('2026-09-10T12:00:00Z'),
+      duration: 3600, // 12:00-13:00
+    };
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest
+        .fn()
+        .mockResolvedValueOnce(initial)
+        .mockResolvedValueOnce({
+          ...initial,
+          duration: 1800, // server end moved to 12:30 -> conflicts with 12:45 start
+        })
+        .mockResolvedValueOnce({
+          ...initial,
+          duration: 3000, // server end later moved to 12:50 before retry
+        }),
+    });
+    await flush();
+    wrapper.vm.start = '2026-09-10T12:45:00Z';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).not.toHaveBeenCalled();
+    expect(wrapper.vm.endBeforeStart).toBe(true);
+
+    // User fixes only start to 12:15 and retries; server's newer 12:50 end must survive.
+    wrapper.vm.start = '2026-09-10T12:15:00Z';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).toHaveBeenCalledTimes(1);
+    const saved = $aw.replaceEvent.mock.calls[0][1];
+    expect(moment(saved.timestamp).toISOString()).toBe('2026-09-10T12:15:00.000Z');
+    expect(saved.duration).toBe(2100); // 12:15 -> 12:50
+    wrapper.destroy();
+    jest.restoreAllMocks();
+  });
+
+  test('writes nothing and keeps the draft when the event cannot be read again', async () => {
+    jest.spyOn(console, 'error').mockImplementation(jest.fn());
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest
+        .fn()
+        .mockResolvedValueOnce(loaded())
+        .mockRejectedValueOnce(new Error('Network Error')),
+    });
+    await flush();
+    wrapper.vm.editedEvent.data.title = 'new';
+    await wrapper.vm.save();
+    expect($aw.replaceEvent).not.toHaveBeenCalled();
+    expect(wrapper.emitted('saved')).toBeUndefined();
+    expect(wrapper.vm.error).toBe('Network Error');
+    expect(wrapper.vm.editedEvent.data.title).toBe('new');
+    wrapper.destroy();
+    jest.restoreAllMocks();
+  });
+
+  test('saves the event it was asked to, when another is selected during the read', async () => {
+    const read = deferred();
+    const other = { ...loaded(), id: 2, data: { title: 'other' } };
+    const { wrapper, $aw } = mountEditor({
+      readsAgain: true,
+      getEvent: jest
+        .fn()
+        .mockResolvedValueOnce(loaded())
+        .mockReturnValueOnce(read.promise)
+        .mockResolvedValueOnce(other),
+    });
+    await flush();
+    wrapper.vm.editedEvent.data.title = 'new';
+    const saving = wrapper.vm.save();
+    await wrapper.vm.save(); // A second click while the read is pending
+    expect(wrapper.vm.busy).toBe(true);
+    await wrapper.setProps({ event: other });
+    await flush();
+    expect($aw.replaceEvent).not.toHaveBeenCalled();
+
+    read.resolve(loaded());
+    await saving;
+    expect($aw.replaceEvent).toHaveBeenCalledTimes(1);
+    expect($aw.replaceEvent.mock.calls[0][1]).toEqual({
+      ...loaded(),
+      data: { title: 'new', url: 'a' },
+    });
+    expect(wrapper.vm.editedEvent).toEqual(other);
+    wrapper.destroy();
+  });
+});
 
 // ActivityWatch/aw-webui#1402: end before start was saved as a negative duration.
 describe('EventEditor end before start', () => {
