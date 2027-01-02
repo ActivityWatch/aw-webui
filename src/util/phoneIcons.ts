@@ -1,0 +1,90 @@
+import {
+  Activity,
+  Briefcase,
+  Bug,
+  ChartColumn,
+  ChartGantt,
+  ChartLine,
+  ChartPie,
+  ChevronDown,
+  ChevronRight,
+  CircleDollarSign,
+  Code,
+  Database,
+  ExternalLink,
+  Flag,
+  History as HistoryIcon,
+  KeyRound,
+  Laptop,
+  Layers,
+  Network,
+  RefreshCw,
+  Search,
+  Settings,
+  Smartphone,
+  Sparkles,
+  Tags,
+  Timer,
+  Wrench,
+} from 'lucide';
+
+// Lucide's maintained framework-neutral SVG nodes work with the existing Vue 2 runtime.
+const icons = {
+  Activity,
+  Briefcase,
+  Bug,
+  ChartColumn,
+  ChartGantt,
+  ChartLine,
+  ChartPie,
+  ChevronDown,
+  ChevronRight,
+  CircleDollarSign,
+  Code,
+  Database,
+  ExternalLink,
+  Flag,
+  History: HistoryIcon,
+  KeyRound,
+  Laptop,
+  Layers,
+  Network,
+  RefreshCw,
+  Search,
+  Settings,
+  Smartphone,
+  Sparkles,
+  Tags,
+  Timer,
+  Wrench,
+};
+
+export default Object.fromEntries(
+  Object.entries(icons).map(([name, nodes]) => [
+    name,
+    {
+      functional: true,
+      render: (h, context) =>
+        h(
+          'svg',
+          {
+            ...context.data,
+            attrs: {
+              ...context.data.attrs,
+              viewBox: '0 0 24 24',
+              width: 24,
+              height: 24,
+              fill: 'none',
+              stroke: 'currentColor',
+              'stroke-width': 2,
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round',
+              'aria-hidden': 'true',
+              focusable: 'false',
+            },
+          },
+          nodes.map(([tag, attrs]) => h(tag, { attrs }))
+        ),
+    },
+  ])
+);

@@ -22,6 +22,8 @@ const ENGLISH_FALLBACK_KEYS = new Set([
   'settings.notifications.moduleConfig',
   'settings.notifications.suggested',
   'settings.notifications.categoryMissing',
+  'nav.thisPhone',
+  'nav.logWebAndMedia',
   'settings.notifications.desktopOptions',
   'settings.notifications.desktopOptionsHelp',
   'settings.notifications.hourly_checkins',

@@ -1,6 +1,14 @@
 <template lang="pug">
-//- Navigation entries are defined once and rendered twice: inline in the
-//- desktop navbar, and in the phone drawer below the lg breakpoint.
+//- Desktop navigation stays inline; the phone drawer uses plain, nested rows.
+//- Clock artwork from the approved design/navbar-mark draft (#1493).
+mixin brandMark
+  svg.phone-mark(viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false")
+    circle.aw-clock-face(cx="50" cy="50" r="48" stroke-width="4")
+    path(d="M20 46 34 14 50 50 M24 36H44" stroke-width="5")
+    path(d="M50 50 60 74 69 48 78 74 87 48" stroke-width="4")
+    path(d="M23 75 50 50" stroke-width="3")
+    path(d="M50 50 66 32" stroke-width="4")
+    circle(cx="50" cy="50" r="5" fill="currentColor" stroke="none")
 mixin navMain
   // If only a single view (the default) is available
   b-nav-item(v-if="activityViews && activityViews.length === 1", v-for="view in activityViews", :key="view.name", :to="view.pathUrl")
@@ -174,14 +182,221 @@ div(:class="{'fixed-top-padding': fixedTopMenu}")
       bg-variant="white"
       data-testid="nav-drawer"
     )
-      b-navbar-nav.px-2
-        +navMain
-        +navTools
+      template(#title)
+        span.phone-brand
+          +brandMark
+          | {{ $t('app.name') }}
+      nav.phone-menu(:aria-label="$t('app.name')" data-testid="phone-menu")
+        .phone-group
+          router-link.phone-row(v-if="activityViews && activityViews.length === 1" :to="activityViews[0].pathUrl" :class="{selected: isActivity}" data-testid="phone-activity-link")
+            chart-column
+            span {{ $t('nav.activity') }}
+          template(v-else)
+            button.phone-row(type="button" @click="phoneActivityOpen = !phoneActivityOpen" :aria-expanded="String(phoneActivityOpen)" aria-controls="phone-devices" :class="{selected: isActivity && !phoneActivityOpen, parent: isActivity && phoneActivityOpen}" data-testid="phone-activity-toggle")
+              chart-column
+              span {{ $t('nav.activity') }}
+              chevron-down.chevron(:class="{up: phoneActivityOpen}")
+            #phone-devices.phone-nested(v-if="phoneActivityOpen")
+              span.phone-empty(v-if="activityViews === null") {{ $t('nav.loading') }}
+              span.phone-empty(v-else-if="!activityViews.length") {{ $t('nav.noActivityReports') }}
+              router-link.phone-row(v-for="view in activityViews" :key="view.pathUrl" :to="view.pathUrl" :class="{selected: selectedPhonePath(view.pathUrl)}" :title="view.name" data-testid="phone-device")
+                component(:is="view.type === 'android' ? 'Smartphone' : 'Laptop'")
+                span {{ nativeHostname === view.hostname ? $t('nav.thisPhone') : view.name }}
+              router-link.phone-row(v-if="activityViews && activityViews.length > 1" :to="allDevicesPathUrl" :class="{selected: selectedPhonePath(allDevicesPathUrl)}" data-testid="phone-all-devices")
+                layers
+                span {{ $t('activity.allDevices') }}
+          router-link.phone-row(to="/timeline" :class="{selected: selectedPhonePath('/timeline')}")
+            chart-gantt
+            span {{ $t('nav.timeline') }}
+          router-link.phone-row(to="/stopwatch" :class="{selected: selectedPhonePath('/stopwatch')}")
+            timer
+            span {{ $t('nav.stopwatch') }}
+          button.phone-row(type="button" @click="phoneToolsOpen = !phoneToolsOpen" :aria-expanded="String(phoneToolsOpen)" aria-controls="phone-tools" :class="{selected: isPhoneTool && !phoneToolsOpen, parent: isPhoneTool && phoneToolsOpen}" data-testid="phone-tools-toggle")
+            wrench
+            span {{ $t('nav.tools') }}
+            chevron-down.chevron(:class="{up: phoneToolsOpen}")
+          #phone-tools.phone-nested(v-if="phoneToolsOpen")
+            router-link.phone-row(v-for="entry in phoneTools" :key="entry.path" :to="entry.path" :class="{selected: selectedPhonePath(entry.path)}" :data-testid="'phone-tool-' + entry.path.slice(1)")
+              component(:is="entry.icon")
+              span {{ $t(entry.label) }}
+        .phone-group.phone-bottom
+          router-link.phone-row(to="/buckets" :class="{selected: selectedPhonePath('/buckets')}")
+            database
+            span {{ $t('nav.rawData') }}
+          router-link.phone-row(to="/settings" :class="{selected: selectedPhonePath('/settings')}")
+            settings
+            span {{ $t('nav.settings') }}
+          button.phone-row(v-if="nativeActions.includes('sync-settings')" type="button" @click="runNativeAction('sync-settings')" data-testid="nav-native-sync-settings")
+            refresh-cw
+            span {{ $t('nav.syncSettings') }}
+            chevron-right.chevron
+          button.phone-row(v-if="loggingAction" type="button" role="switch" :aria-checked="String(loggingAction === 'pause-logging')" @click="runNativeAction(loggingAction)" data-testid="phone-logging")
+            activity
+            span {{ $t('nav.logWebAndMedia') }}
+            span.phone-switch(:class="{on: loggingAction === 'pause-logging'}" aria-hidden="true")
+        .phone-footer(v-if="phoneFooterActions.length")
+          button.phone-row(v-for="entry in phoneFooterActions" :key="entry.id" type="button" @click="runNativeAction(entry.id)" :data-testid="'nav-native-' + entry.id")
+            component(:is="entry.id === 'open-in-browser' ? 'ExternalLink' : entry.id === 'report-bug' ? 'Bug' : 'KeyRound'")
+            span {{ $t(entry.label) }}
 </template>
 
 <style lang="scss" scoped>
 .fixed-top-padding {
   padding-bottom: var(--aw-navbar-height);
+}
+.phone-mark {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  vertical-align: middle;
+  color: inherit;
+}
+.phone-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.05rem;
+}
+.aw-nav-drawer {
+  --phone-text: #3c4257;
+  --phone-muted: #6b7280;
+  --phone-line: rgba(60, 66, 87, 0.13);
+  --phone-selected: rgba(10, 120, 255, 0.11);
+  --phone-accent: #0a5fd0;
+}
+.aw-nav-drawer ::v-deep .b-sidebar {
+  border-radius: 0 16px 16px 0;
+  overflow-y: auto;
+}
+.aw-nav-drawer ::v-deep .b-sidebar-body {
+  display: flex;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.phone-menu {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--phone-text);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+.phone-group {
+  padding: 4px 10px;
+}
+.phone-bottom {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--phone-line);
+}
+.phone-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+.phone-row > span:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-row svg {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  stroke-width: 1.75;
+}
+.phone-row.selected {
+  background: var(--phone-selected);
+  color: var(--phone-accent);
+}
+.phone-row.parent {
+  color: var(--phone-accent);
+}
+.phone-row:hover {
+  background: var(--phone-selected);
+}
+.phone-row:focus-visible {
+  outline: 2px solid var(--phone-accent);
+  outline-offset: -2px;
+}
+.phone-row .chevron {
+  margin-inline-start: auto;
+  width: 18px;
+  flex-basis: 18px;
+}
+.chevron.up {
+  transform: rotate(180deg);
+}
+.phone-nested {
+  margin-block-end: 4px;
+  margin-inline-start: 22px;
+  padding-inline-start: 17px;
+  border-inline-start: 1.5px solid var(--phone-line);
+}
+.phone-nested .phone-row {
+  gap: 12px;
+  font-size: 0.9rem;
+}
+.phone-nested svg {
+  width: 17px;
+  height: 17px;
+  flex-basis: 17px;
+}
+.phone-empty {
+  display: block;
+  padding: 12px;
+  color: var(--phone-muted);
+}
+.phone-footer {
+  padding: 4px 10px 12px;
+  border-top: 1px solid var(--phone-line);
+  color: var(--phone-muted);
+}
+.phone-switch {
+  margin-inline-start: auto;
+  width: 38px;
+  height: 22px;
+  flex: 0 0 38px;
+  border-radius: 11px;
+  background: var(--phone-muted);
+  position: relative;
+}
+.phone-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.phone-switch.on {
+  background: var(--phone-accent);
+}
+.phone-switch.on::after {
+  left: 19px;
+}
+@media (max-width: 991.98px) {
+  .aw-navbar ::v-deep .navbar-toggler {
+    order: -1;
+    margin-right: 4px;
+    border: 0;
+    padding-left: 0;
+  }
 }
 </style>
 
@@ -203,6 +418,8 @@ import 'vue-awesome/icons/stopwatch';
 import 'vue-awesome/icons/robot';
 import 'vue-awesome/icons/cog';
 import 'vue-awesome/icons/tools';
+import 'vue-awesome/icons/bug';
+import phoneIcons from '~/util/phoneIcons';
 import 'vue-awesome/icons/history';
 import 'vue-awesome/icons/project-diagram';
 import 'vue-awesome/icons/ellipsis-h';
@@ -226,6 +443,7 @@ import { connectNativeBridge, NATIVE_MENU_ACTIONS, NativeBridge } from '~/util/n
 
 export default {
   name: 'Header',
+  components: phoneIcons,
   data() {
     return {
       activityViews: null,
@@ -239,10 +457,48 @@ export default {
       desktopQuery: null,
       nativeBridge: null as NativeBridge | null,
       nativeActions: [] as string[],
+      nativeHostname: undefined as string | undefined,
+      phoneActivityOpen: false,
+      phoneToolsOpen: false,
     };
   },
   computed: {
     ...mapState(useSettingsStore, ['devmode']),
+    isActivity(): boolean {
+      return this.$route?.path?.startsWith('/activity/') || false;
+    },
+    phoneTools() {
+      return [
+        { path: '/search', label: 'nav.search', icon: 'Search' },
+        { path: '/category-builder', label: 'nav.categoryBuilder', icon: 'Tags' },
+        { path: '/work-report', label: 'nav.workReport', icon: 'Briefcase' },
+        { path: '/billing', label: 'ui.header.billableHours', icon: 'CircleDollarSign' },
+        ...(this.devmode
+          ? [
+              { path: '/analysis/activity', label: 'nav.aiSummary', icon: 'Sparkles' },
+              { path: '/trends', label: 'nav.trends', icon: 'ChartLine' },
+              { path: '/report', label: 'nav.report', icon: 'ChartPie' },
+              { path: '/alerts', label: 'nav.alerts', icon: 'Flag' },
+              { path: '/timespiral', label: 'nav.timespiral', icon: 'History' },
+            ]
+          : []),
+        { path: '/query', label: 'nav.query', icon: 'Code' },
+        ...(this.devmode ? [{ path: '/graph', label: 'nav.graph', icon: 'Network' }] : []),
+      ];
+    },
+    isPhoneTool(): boolean {
+      return this.phoneTools.some(entry => this.selectedPhonePath(entry.path));
+    },
+    loggingAction(): string | null {
+      if (this.nativeActions.includes('pause-logging')) return 'pause-logging';
+      if (this.nativeActions.includes('resume-logging')) return 'resume-logging';
+      return null;
+    },
+    phoneFooterActions() {
+      return this.nativeMenuActions.filter(action =>
+        ['open-in-browser', 'auth-settings', 'report-bug'].includes(action.id)
+      );
+    },
     nativeMenuActions() {
       return NATIVE_MENU_ACTIONS.filter(a => this.nativeActions.includes(a.id));
     },
@@ -255,8 +511,14 @@ export default {
   },
   created() {
     this.nativeBridge = connectNativeBridge({
-      onCapabilities: (actions: string[]) => {
+      onCapabilities: (actions: string[], hostname?: string) => {
         this.nativeActions = actions;
+        this.nativeHostname = hostname;
+      },
+      onOpenMenu: () => {
+        if (this.desktopQuery?.matches) this.nativeBridge?.reportMenu(false);
+        else if (this.drawerOpen) this.nativeBridge?.reportMenu(true);
+        else this.drawerOpen = true;
       },
       onCloseMenu: () => {
         this.drawerOpen = false;
@@ -323,8 +585,12 @@ export default {
     }
   },
   methods: {
+    selectedPhonePath(path: string): boolean {
+      const current = this.$route?.path || '';
+      return current === path || current.startsWith(path + '/');
+    },
     runNativeAction(id: string) {
-      this.drawerOpen = false;
+      if (id !== 'pause-logging' && id !== 'resume-logging') this.drawerOpen = false;
       this.nativeBridge?.runAction(id);
     },
     onDesktopQueryChange(e: MediaQueryListEvent) {
