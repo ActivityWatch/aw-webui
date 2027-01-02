@@ -64,7 +64,9 @@ describe('Buckets.vue bucket rows', () => {
     // A fixed-layout table gave the timestamp column a set width, wasting space
     // while bucket IDs were ellipsized; rows now flex around the timestamp.
     expect(src).not.toMatch(/b-table/);
-    expect(src).toMatch(/router-link\.bucket-link\(:to="'\/buckets\/' \+ bucket\.id"/);
+    expect(src).toMatch(
+      /router-link\.bucket-link\(:to="'\/buckets\/' \+ encodeURIComponent\(bucket\.id\)"/
+    );
     expect(src).toMatch(/\.bucket-updated \{\s*flex: none;/);
     expect(src).toMatch(/\.bucket-id \{\s*flex: 1 1 auto;\s*min-width: 0;/);
   });
