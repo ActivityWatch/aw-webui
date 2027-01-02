@@ -14,6 +14,7 @@ export default {
     search: '검색',
     workReport: '근무 보고서',
     aiSummary: 'AI 요약',
+    timeOfDay: '시간대',
     trends: '추세',
     report: '보고서',
     alerts: '알림',
@@ -936,6 +937,9 @@ export default {
       description: '카테고리와 카테고리 간 전환을 그래프로 표시합니다.',
       maxDepth: '최대 카테고리 깊이',
       excludeUncategorized: '미분류 제외',
+    },
+    timeOfDay: {
+      help: '한 칸은 15분입니다. 색이 진할수록 활동한 시간이 깁니다. 칸 위에 마우스를 올리면 앱이 표시되고, 날짜를 클릭하면 그날이 열립니다.',
     },
     trends: {
       comparing: '비교:',

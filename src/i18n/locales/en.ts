@@ -14,6 +14,7 @@ export default {
     search: 'Search',
     workReport: 'Work Report',
     aiSummary: 'AI Summary',
+    timeOfDay: 'Time of day',
     trends: 'Trends',
     report: 'Report',
     alerts: 'Alerts',
@@ -956,6 +957,9 @@ export default {
       description: 'Displays a graph of categories and their transitions.',
       maxDepth: 'Max category depth',
       excludeUncategorized: 'Exclude uncategorized',
+    },
+    timeOfDay: {
+      help: 'Each cell is 15 minutes. The stronger its color, the longer you were active. Hover over a cell to see the apps, or click a date to open that day.',
     },
     trends: {
       comparing: 'Comparing',

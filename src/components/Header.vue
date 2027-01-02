@@ -51,6 +51,9 @@ mixin navTools(desktop)
     b-dropdown-item(to="/category-builder" data-testid="nav-category-builder")
       icon(name="tags")
       | {{ $t('nav.categoryBuilder') }}
+    b-dropdown-item(to="/time-of-day" data-testid="nav-time-of-day")
+      icon(name="clock")
+      | {{ $t('nav.timeOfDay') }}
     b-dropdown-item(to="/work-report")
       icon(name="briefcase")
       | {{ $t('nav.workReport') }}
@@ -203,6 +206,7 @@ import 'vue-awesome/icons/stopwatch';
 import 'vue-awesome/icons/robot';
 import 'vue-awesome/icons/cog';
 import 'vue-awesome/icons/tools';
+import 'vue-awesome/icons/clock';
 import 'vue-awesome/icons/history';
 import 'vue-awesome/icons/project-diagram';
 import 'vue-awesome/icons/ellipsis-h';

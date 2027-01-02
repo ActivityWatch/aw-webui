@@ -14,6 +14,7 @@ export default {
     search: '搜索',
     workReport: '工作报告',
     aiSummary: 'AI 摘要',
+    timeOfDay: '一天中的时段',
     trends: '趋势',
     report: '报告',
     alerts: '提醒',
@@ -918,6 +919,9 @@ export default {
       description: '显示分类及其转换关系图。',
       maxDepth: '分类最大深度',
       excludeUncategorized: '排除未分类',
+    },
+    timeOfDay: {
+      help: '每格代表 15 分钟。颜色越深，活跃时间越长。将鼠标悬停在格子上可查看应用，点击日期可打开当天。',
     },
     trends: {
       comparing: '比较',

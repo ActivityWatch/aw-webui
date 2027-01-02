@@ -14,6 +14,7 @@ export default {
     search: 'Recherche',
     workReport: 'Rapport de travail',
     aiSummary: 'Résumé IA',
+    timeOfDay: 'Moment de la journée',
     trends: 'Tendances',
     report: 'Rapport',
     alerts: 'Alertes',
@@ -921,6 +922,9 @@ export default {
       description: 'Affiche un graphe des catégories et de leurs transitions.',
       maxDepth: 'Profondeur maximale des catégories',
       excludeUncategorized: 'Exclure les non catégorisées',
+    },
+    timeOfDay: {
+      help: 'Chaque case représente 15 minutes. Plus la couleur est soutenue, plus vous avez été actif longtemps. Survolez une case pour voir les applications, ou cliquez sur une date pour ouvrir ce jour.',
     },
     trends: {
       comparing: 'Comparaison de',

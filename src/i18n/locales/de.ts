@@ -11,6 +11,7 @@ export default {
     search: 'Suche',
     workReport: 'Arbeitsbericht',
     aiSummary: 'AI-Zusammenfassung',
+    timeOfDay: 'Tageszeit',
     trends: 'Trends',
     report: 'Bericht',
     alerts: 'Benachrichtigungen',
@@ -924,6 +925,9 @@ export default {
       description: 'Zeigt einen Graphen der Kategorien und ihrer Übergänge.',
       maxDepth: 'Maximale Kategorietiefe',
       excludeUncategorized: 'Nicht kategorisierte ausschließen',
+    },
+    timeOfDay: {
+      help: 'Jede Zelle steht für 15 Minuten. Je kräftiger die Farbe, desto länger warst du aktiv. Fahre über eine Zelle, um die Apps zu sehen, oder klicke auf ein Datum, um den Tag zu öffnen.',
     },
     trends: {
       comparing: 'Vergleich',
