@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { createLocalVue, shallowMount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import moment from 'moment';
@@ -159,6 +161,69 @@ describe('notification settings persistence', () => {
       });
     }
   );
+
+  // ActivityWatch's own releases from December 2026, where each one restarted the wait.
+  test.each([
+    ['v0.13.2', '2027-01-01', true],
+    ['v0.14.3', '2027-01-01', true],
+    ['v0.14.3', '2026-12-23', false], // v0.14.4 is only 6 days old
+    ['v0.14.5', '2027-01-01', false], // v0.14.6 is only 6 days old
+    ['v0.14.5', '2027-01-03', true],
+    ['v0.14.6', '2027-01-03', false],
+  ])(
+    'frequent releases do not hold back the update notice (%s on %s)',
+    async (version, day, shown) => {
+      const now = Date.parse(`${day}T12:00:00Z`);
+      jest.spyOn(Date, 'now').mockReturnValue(now);
+      const releases = [
+        { tag_name: 'v0.14.6', published_at: '2026-12-26T22:25:41Z' },
+        { tag_name: 'v0.14.5', published_at: '2026-12-21T20:51:51Z' },
+        { tag_name: 'v0.14.4', published_at: '2026-12-17T19:21:40Z' },
+        { tag_name: 'v0.14.4b2', published_at: '2026-12-10T21:49:09Z', prerelease: true },
+        { tag_name: 'v0.14.4-research', published_at: '2026-12-10T19:21:41Z', prerelease: true },
+        { tag_name: 'v0.14.3', published_at: '2026-11-15T18:37:58Z' },
+      ].filter(release => Date.parse(release.published_at) <= now);
+      mockGetInfo.mockResolvedValue({ version });
+      mockGetRelease.mockImplementation(async url => ({
+        data: url.endsWith('/latest') ? releases[0] : releases,
+      }));
+      server.newReleaseCheckData = releaseData();
+      const wrapper = mountNotification(NewReleaseNotification);
+      await flush();
+      expect(wrapper.vm.isVisible).toBe(shown);
+      // The notice links to the downloads page, so it names the version offered there.
+      if (shown) expect(server.newReleaseCheckData.pendingVersion).toBe('0.14.6');
+    }
+  );
+
+  test('the content security policy allows both release requests', async () => {
+    mockGetRelease.mockImplementation(async url => ({
+      data: url.endsWith('/latest')
+        ? { tag_name: 'v2.0.0', published_at: moment(NOW - DAY).toISOString() }
+        : [],
+    }));
+    server.newReleaseCheckData = releaseData();
+    mountNotification(NewReleaseNotification);
+    await flush();
+    const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+    const allowed = html.match(/connect-src ([^;]*);/)[1].split(/\s+/);
+    // The policy compares the path and ignores the query string.
+    const requested = mockGetRelease.mock.calls.map(([url]) => url.split('?')[0]);
+    expect(requested).toHaveLength(2);
+    requested.forEach(url => expect(allowed).toContain(url));
+  });
+
+  test('a failed look at earlier releases shows nothing and retries the next day', async () => {
+    mockGetRelease.mockImplementation(async url => {
+      if (!url.endsWith('/latest')) throw new Error('offline');
+      return { data: { tag_name: 'v2.0.0', published_at: moment(NOW - DAY).toISOString() } };
+    });
+    server.newReleaseCheckData = releaseData();
+    const wrapper = mountNotification(NewReleaseNotification);
+    await flush();
+    expect(wrapper.vm.isVisible).toBe(false);
+    expect(Date.parse(server.newReleaseCheckData.nextCheckTime)).toBe(NOW + DAY);
+  });
 
   test('release disable persists and survives reload', async () => {
     server.newReleaseCheckData = releaseData();

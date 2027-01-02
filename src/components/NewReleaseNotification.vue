@@ -24,6 +24,8 @@ import { useSettingsStore, LONG_BACKOFF_PERIOD, SHORT_BACKOFF_PERIOD } from '~/s
 import { useNoticesStore } from '~/stores/notices';
 import { getClient } from '~/util/awclient';
 
+// Only mention an update once it has been out for a week, so that it is well tested.
+const DAYS_UNTIL_READY = 7;
 // After reminding the user every SHORT_BACKOFF_PERIOD days for BACKOFF_THRESHOLD times, switch to LONG_BACKOFF_PERIOD
 const BACKOFF_THRESHOLD = 5;
 const NOTICE_ID = 'release';
@@ -86,7 +88,7 @@ export default {
 
     await this.retrieveCurrentVersion();
     await this.retrieveLatestVersion();
-    const isVisible = this.getHasNewRelease() && this.getReleaseIsReady();
+    const isVisible = this.getHasNewRelease() && (await this.getReleaseIsReady());
 
     let data;
     if (isVisible && this.data) {
@@ -188,10 +190,32 @@ export default {
         return semver.lt(this.currentVersion, this.latestVersion);
       return false;
     },
-    getReleaseIsReady() {
-      // Want to make sure that the latest release is out for a week to make sure it's well tested
-      if (this.latestVersionDate) return moment() >= this.latestVersionDate.add(7, 'days');
-      return false;
+    isOldEnough(publishedAt) {
+      return moment(publishedAt).add(DAYS_UNTIL_READY, 'days') <= moment();
+    },
+    // The newest release doesn't have to be a week old itself. If it did, every new release
+    // would restart the wait, and frequent releases would keep everyone from being told.
+    // One release that is newer than the user's and a week old is enough.
+    async getReleaseIsReady() {
+      if (!this.latestVersionDate) return false;
+      if (this.isOldEnough(this.latestVersionDate)) return true;
+      try {
+        const response = await axios.get(
+          'https://api.github.com/repos/ActivityWatch/activitywatch/releases?per_page=20'
+        );
+        return response.data.some(release => {
+          if (release.draft || release.prerelease) return false;
+          const version = this.cleanVersionTag(release.tag_name);
+          return (
+            version &&
+            semver.lt(this.currentVersion, version) &&
+            this.isOldEnough(release.published_at)
+          );
+        });
+      } catch (err) {
+        console.error('unable to connect to GitHub API to check for earlier versions: ', err);
+        return false;
+      }
     },
     openSettings() {
       this.isFollowUpVisible = false;
