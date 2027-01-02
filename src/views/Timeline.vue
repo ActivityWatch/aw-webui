@@ -127,7 +127,7 @@ div
       | {{ num_events }} {{ $t('timeline.eventsShown') }}
 
     small.text-muted.ml-auto(v-if="view_mode === 'timeline'")
-      | {{ $t('timeline.scrollHint') }}
+      | {{ touchScreen ? $t('timeline.touchHint') : $t('timeline.scrollHint') }}
 
   b-alert.mb-2(v-if="loadError", variant="danger", show, role="alert")
     | {{ $t('timeline.loadError') }}
@@ -169,6 +169,7 @@ import { getCategorizationStringFromEvent } from '~/util/color';
 import { seconds_to_duration } from '~/util/time';
 import { categoryPathLabel } from '~/util/categoryLabels';
 import { categoryTimelineQuery, mergeCategoryIntervals } from '~/util/timelineCategories';
+import { initialTimelineSeconds, isTouchScreen } from '~/util/timelinePhone';
 import TimelineEventList from '~/visualizations/TimelineEventList.vue';
 
 export default {
@@ -186,6 +187,7 @@ export default {
       fetchSeq: 0,
       daterange: null,
       maxDuration: 31 * 24 * 60 * 60,
+      touchScreen: isTouchScreen(),
       filter_hostname: null,
       filter_client: null,
       filter_duration: null,
@@ -220,7 +222,7 @@ export default {
     },
     timeintervalDefaultDuration() {
       const settingsStore = useSettingsStore();
-      return Number(settingsStore.durationDefault);
+      return initialTimelineSeconds(Number(settingsStore.durationDefault));
     },
     // This does not match the chartData which is rendered in the timeline, as chartData excludes short events.
     num_events() {

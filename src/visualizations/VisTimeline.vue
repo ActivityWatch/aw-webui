@@ -86,6 +86,15 @@ div#visualization {
     line-height: 1.2;
   }
 
+  // On a phone the names took more than a quarter of the chart.
+  @media (max-width: 575.98px) {
+    .vis-labelset .vis-label .vis-inner {
+      max-width: 4.5rem;
+      padding: 3px;
+      font-size: 0.7rem;
+    }
+  }
+
   .timeline-timeline {
     font-family: sans-serif !important;
 

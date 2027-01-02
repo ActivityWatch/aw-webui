@@ -587,6 +587,7 @@ export default {
     noEvents: 'Inga händelser matchar de valda kriterierna. Tidslinjen har inte uppdaterats.',
     scrollHint:
       'Rulla för att zooma, svep/rulla horisontellt för att panorera, använd piltangenterna för att navigera',
+    touchHint: 'Nyp för att zooma, svep för att panorera',
     loading: 'Läser in...',
     categorizedRow: 'Kategoriserat',
     loadError: 'Det gick inte att läsa in händelser för det här intervallet.',

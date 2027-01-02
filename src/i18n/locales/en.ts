@@ -639,6 +639,7 @@ export default {
     mergeByApp: 'Merge by app',
     noEvents: 'No events match selected criteria. Timeline is not updated.',
     scrollHint: 'Scroll to zoom, swipe/horizontal-scroll to pan, arrow keys to navigate',
+    touchHint: 'Pinch to zoom, swipe to pan',
     loading: 'Loading...',
     categorizedRow: 'Categorized',
     loadError: 'Could not load events for this range.',

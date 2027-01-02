@@ -9,6 +9,7 @@ import {
   repairCategorySettings,
 } from '~/util/classes';
 import { SavedQuery } from '~/util/savedQueries';
+import { DEFAULT_TIMELINE_SECONDS } from '~/util/timelinePhone';
 import { AlertGoal, cleanAlertGoals } from '~/util/alerts';
 import { View, defaultViews } from '~/stores/views';
 import type { PrivacyFilterRule } from '~/util/privacyFilters';
@@ -172,7 +173,7 @@ export const useSettingsStore = defineStore('settings', {
 
     startOfDay: '04:00',
     startOfWeek: 'Monday',
-    durationDefault: 4 * 60 * 60,
+    durationDefault: DEFAULT_TIMELINE_SECONDS,
     timelineGroupGranularity: 0,
     timelineTimeFormat: '24h',
     useColorFallback: false,

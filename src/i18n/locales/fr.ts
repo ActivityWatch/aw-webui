@@ -598,6 +598,7 @@ export default {
       'Aucun événement ne correspond aux critères sélectionnés. La chronologie n’est pas mise à jour.',
     scrollHint:
       'Faites défiler pour zoomer, balayez ou faites défiler horizontalement pour vous déplacer, utilisez les flèches pour naviguer',
+    touchHint: 'Pincez pour zoomer, balayez pour vous déplacer',
     loading: 'Chargement…',
     categorizedRow: 'Catégorisé',
     loadError: 'Impossible de charger les événements pour cette plage.',

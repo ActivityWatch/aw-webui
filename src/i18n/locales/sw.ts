@@ -587,6 +587,7 @@ export default {
     noEvents:
       'Hakuna matukio yanayolingana na vigezo vilivyochaguliwa. Mstari wa wakati haujasasishwa.',
     scrollHint: 'Tembeza kukuza, swipe/tembeza kwa usawa kupanua, vitufe vya mshale kuelekeza',
+    touchHint: 'Bana kwa vidole viwili kukuza, telezesha kusogeza',
     loading: 'Inapakia...',
     categorizedRow: 'Iliyopangwa',
     loadError: 'Imeshindwa kupakia matukio ya masafa haya.',

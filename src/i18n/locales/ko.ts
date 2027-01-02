@@ -608,6 +608,7 @@ export default {
     mergeByApp: '앱별 병합',
     noEvents: '선택한 조건에 맞는 이벤트가 없습니다. 타임라인이 업데이트되지 않았습니다.',
     scrollHint: '스크롤로 확대/축소, 스와이프/가로 스크롤로 이동, 화살표 키로 탐색',
+    touchHint: '두 손가락으로 확대/축소, 스와이프로 이동',
     loading: '불러오는 중...',
     categorizedRow: '분류됨',
     loadError: '이 기간의 이벤트를 불러오지 못했습니다.',
