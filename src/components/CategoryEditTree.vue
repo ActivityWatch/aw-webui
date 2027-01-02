@@ -13,6 +13,10 @@ div
         span.d-none.d-md-inline
           span(v-if="_class.data && _class.data.score !== undefined" :style="'color: ' + (_class.data.score > 0 ? 'green' : 'red')")
             | &nbsp; {{ _class.data.score >= 0 ? '+' : '' }}{{ _class.data.score }}
+      //- Such a rule is left out of every query, so the category stays empty (#1482)
+      div.small.text-danger(v-for="name in invalidRules" :key="JSON.stringify(name)" data-testid="invalid-rule" :style="{ marginLeft: (1.5 * depth + 1.5) + 'em' }")
+        | {{ $t('settings.activePattern.invalid') }}
+        template(v-if="name.length > 0") : {{ name.join(" ➤ ") }}
 
     div.col-4.col-md-8
       span.d-none.d-md-inline
@@ -49,6 +53,7 @@ import 'vue-awesome/icons/edit';
 
 import CategoryEditModal from './CategoryEditModal.vue';
 import { useCategoryStore } from '~/stores/categories';
+import { hasCompilableRegex } from '~/util/classes';
 
 import _ from 'lodash';
 
@@ -80,6 +85,15 @@ export default {
         return node.children.length + _.sum(_.map(node.children, countChildren));
       }
       return countChildren(this._class);
+    },
+    // This category if its rule cannot be used, as [], and while the row is folded
+    // also those below it, by their path from here.
+    invalidRules: function (): string[][] {
+      const invalid = node => [
+        ...(hasCompilableRegex(node) ? [] : [node.name.slice(this._class.name.length)]),
+        ...(node === this._class && this.expanded ? [] : node.children.flatMap(invalid)),
+      ];
+      return invalid(this._class);
     },
   },
   methods: {
