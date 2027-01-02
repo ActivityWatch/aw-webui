@@ -137,6 +137,30 @@ describe('CategorizationSettings save completion', () => {
     expectDirtyUi();
   });
 
+  test('says which rules are invalid, also below a folded category', async () => {
+    const rule = (regex: string) => ({ type: 'regex' as const, regex });
+    store.classes = [
+      { id: 0, name: ['Work'], rule: rule('Docs|(saf') },
+      { id: 1, name: ['Work', 'Slides'], rule: rule('(?i)slides') },
+      { id: 2, name: ['Work', 'Slides', 'Old'], rule: rule('Docs|*.ppt') },
+      { id: 3, name: ['Work', 'Mail'], rule: { type: 'regex', fields: { app: 'a', title: '[' } } },
+      { id: 4, name: ['Media'], rule: rule('YouTube') },
+    ];
+    await flushUi();
+    const marks = () =>
+      wrapper
+        .findAll('[data-testid="invalid-rule"]')
+        .wrappers.filter(mark => mark.isVisible())
+        .map(mark => mark.text());
+    const invalid = 'settings.activePattern.invalid';
+    // "Slides" is folded at first, so its row speaks for "Old".
+    expect(marks()).toEqual([invalid, `${invalid}: Old`, invalid]);
+
+    store.updateClass({ ...store.classes[0], rule: rule('Docs|safe') });
+    await flushUi();
+    expect(marks()).toEqual([`${invalid}: Old`, invalid]);
+  });
+
   test('ordinary save stays dirty until persistence finishes, then disables Save', async () => {
     await addCategory();
     const request = await clickSave();
