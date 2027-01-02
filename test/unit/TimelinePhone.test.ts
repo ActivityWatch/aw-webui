@@ -26,8 +26,19 @@ jest.mock('~/stores/settings', () => ({ useSettingsStore: () => mockSettings }))
 const HOUR = 60 * 60;
 const originalMatchMedia = window.matchMedia;
 
-function mountOn(device: 'phone' | 'desktop', durationDefault: number | string) {
-  window.matchMedia = jest.fn().mockImplementation(() => ({ matches: device === 'phone' }));
+// Width and pointer type are mocked separately, so a tablet (wide, touch) and a narrow
+// desktop window (narrow, mouse) can be told apart from a phone (narrow, touch).
+const DEVICES = {
+  phone: { narrow: true, touch: true },
+  tablet: { narrow: false, touch: true },
+  'narrow window': { narrow: true, touch: false },
+  desktop: { narrow: false, touch: false },
+};
+
+function mountOn(device: keyof typeof DEVICES, durationDefault: number | string) {
+  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+    matches: query.includes('max-width') ? DEVICES[device].narrow : DEVICES[device].touch,
+  }));
   mockSettings.durationDefault = durationDefault as number;
   return shallowMount(TimelineView, {
     stubs: { 'vis-timeline': true, 'input-timeinterval': true },
@@ -46,12 +57,16 @@ describe('Timeline on a phone', () => {
     ['phone', 12 * HOUR, 12 * HOUR],
     ['phone', HOUR / 2, HOUR / 2],
     ['desktop', 4 * HOUR, 4 * HOUR],
+    ['tablet', 4 * HOUR, 4 * HOUR],
+    ['narrow window', 4 * HOUR, HOUR],
   ] as const)('on a %s with %s s in settings, opens %s s', (device, setting, opened) => {
     expect((mountOn(device, setting).vm as any).timeintervalDefaultDuration).toBe(opened);
   });
 
   test('explains touch gestures on a touch screen and the mouse wheel elsewhere', () => {
     expect(mountOn('phone', HOUR).text()).toContain('Pinch to zoom');
+    expect(mountOn('tablet', HOUR).text()).toContain('Pinch to zoom');
+    expect(mountOn('narrow window', HOUR).text()).toContain('Scroll to zoom');
     expect(mountOn('desktop', HOUR).text()).toContain('Scroll to zoom');
   });
 
