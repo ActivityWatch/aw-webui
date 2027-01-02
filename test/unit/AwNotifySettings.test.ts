@@ -5,17 +5,20 @@ const mockGetEvents = jest.fn();
 const mockCategoryStore = { classes_for_query: [[['Media'], {}]], load: jest.fn() };
 jest.mock('~/stores/categories', () => ({ useCategoryStore: () => mockCategoryStore }));
 const SUGGESTED_ROW = { label: '', category: 'Media', thresholdStr: '45', positive: false };
+const mockGetSettings = jest.fn();
 
 jest.mock('~/util/awclient', () => ({
   getClient: () => ({
     req: { get: mockGet, post: mockPost },
     getBuckets: mockGetBuckets,
     getEvents: mockGetEvents,
+    get_settings: mockGetSettings,
   }),
 }));
 
 import { createLocalVue, enableAutoDestroy, mount, shallowMount } from '@vue/test-utils';
 import BootstrapVue from 'bootstrap-vue';
+import { saveRenamedPaths } from '~/util/categoryRenames';
 import AwNotifySettings from '~/views/settings/AwNotifySettings.vue';
 
 // Desktop switches from aw-notify's NotificationConfig::default().
@@ -637,17 +640,19 @@ describe('AwNotifySettings', () => {
       expect(mockGetBuckets.mock.calls.length).toBe(calls);
     });
 
-    test('does not poll while disabled, and starts polling after enabling and saving', async () => {
+    test('polls settings but not heartbeats while disabled, then reads both after saving', async () => {
       mockGet.mockResolvedValue({ data: { enabled: false, alerts: [] } });
       const wrapper: any = shallowMount(AwNotifySettings, {
         mocks: { $t: key => key },
       });
       await flushPromises();
-      expect(wrapper.vm.livenessTimer).toBeNull();
+      expect(wrapper.vm.livenessTimer).not.toBeNull();
+      const settingsCalls = mockGet.mock.calls.length;
       const calls = mockGetBuckets.mock.calls.length;
       jest.advanceTimersByTime(60_000);
       await flushPromises();
       expect(mockGetBuckets.mock.calls.length).toBe(calls);
+      expect(mockGet.mock.calls.length).toBeGreaterThan(settingsCalls);
 
       wrapper.vm.enabled = true;
       await wrapper.vm.save();
@@ -655,11 +660,138 @@ describe('AwNotifySettings', () => {
       // Saving refreshes immediately, then keeps polling.
       expect(mockGetBuckets.mock.calls.length).toBe(calls + 1);
       expect(wrapper.vm.livenessTimer).not.toBeNull();
+      // The server now answers with the value saved above.
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
       jest.advanceTimersByTime(15_000);
       await flushPromises();
       expect(mockGetBuckets.mock.calls.length).toBe(calls + 2);
       wrapper.destroy();
     });
+
+    test.each([false, true])(
+      'follows a tray toggle from enabled=%s without losing pending form edits',
+      async enabled => {
+        const savedAlert = {
+          label: 'Work',
+          category: 'Work',
+          thresholds_minutes: [60],
+          positive: true,
+        };
+        mockGet.mockResolvedValue({ data: { enabled, alerts: [savedAlert] } });
+        mockGetBuckets.mockResolvedValue({ 'aw-notify_host': {} });
+        mockGetEvents.mockResolvedValue([{ timestamp: new Date().toISOString(), duration: 5 }]);
+        const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+        await flushPromises();
+        wrapper.vm.alerts[0].thresholdStr = '45';
+        wrapper.vm.notificationSwitches.hourly_checkins = false;
+        wrapper.vm.httpPort = '5667';
+
+        mockGet.mockResolvedValue({ data: { enabled: !enabled, alerts: [savedAlert] } });
+        jest.advanceTimersByTime(15_000);
+        await flushPromises();
+
+        expect(wrapper.vm.config.enabled).toBe(!enabled);
+        expect(wrapper.vm.enabled).toBe(!enabled);
+        expect(wrapper.vm.alerts[0].thresholdStr).toBe('45');
+        expect(wrapper.vm.notificationSwitches.hourly_checkins).toBe(false);
+        expect(wrapper.vm.httpPort).toBe('5667');
+        expect(wrapper.find('[data-test="aw-notify-liveness"]').exists()).toBe(!enabled);
+        expect(mockPost).not.toHaveBeenCalled();
+      }
+    );
+
+    test.each([
+      ['a failed read', () => mockGet.mockRejectedValue(new Error('offline'))],
+      ['invalid settings', () => mockGet.mockResolvedValue({ data: { enabled: 'yes' } })],
+    ])('keeps form edits and saved enabled state after %s', async (_name, failRead) => {
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      await flushPromises();
+      wrapper.vm.httpPort = '5667';
+      failRead();
+      jest.advanceTimersByTime(15_000);
+      await flushPromises();
+      expect(wrapper.vm.enabled).toBe(true);
+      expect(wrapper.vm.config.enabled).toBe(true);
+      expect(wrapper.vm.httpPort).toBe('5667');
+      expect(wrapper.vm.error).toBe('');
+      expect(wrapper.vm.liveness).toBeNull();
+    });
+
+    test.each([
+      ['an empty setting', () => mockGet.mockResolvedValue({ data: null })],
+      ['a missing setting', () => mockGet.mockRejectedValue({ response: { status: 404 } })],
+    ])('reconciles %s as disabled without resetting the editor', async (_name, unset) => {
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      await flushPromises();
+      wrapper.vm.httpPort = '5667';
+      unset();
+      jest.advanceTimersByTime(15_000);
+      await flushPromises();
+      expect(wrapper.vm.enabled).toBe(false);
+      expect(wrapper.vm.config.enabled).toBe(false);
+      expect(wrapper.vm.httpPort).toBe('5667');
+      expect(wrapper.vm.error).toBe('');
+    });
+
+    test('a poll leaves an unsaved enabled toggle alone', async () => {
+      mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      await flushPromises();
+      wrapper.vm.enabled = false;
+      jest.advanceTimersByTime(15_000);
+      await flushPromises();
+      expect(wrapper.vm.enabled).toBe(false);
+      expect(wrapper.vm.config.enabled).toBe(true);
+    });
+
+    test.each([false, true])(
+      'keeps an unsaved toggle across a tray round trip from %s',
+      async enabled => {
+        mockGet.mockResolvedValue({ data: { enabled, alerts: [] } });
+        const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+        await flushPromises();
+        wrapper.vm.enabled = !enabled;
+        for (const savedEnabled of [!enabled, enabled]) {
+          mockGet.mockResolvedValue({ data: { enabled: savedEnabled, alerts: [] } });
+          jest.advanceTimersByTime(15_000);
+          await flushPromises();
+          expect(wrapper.vm.config.enabled).toBe(savedEnabled);
+          expect(wrapper.vm.enabled).toBe(!enabled);
+        }
+      }
+    );
+
+    test.each(['during', 'after'])(
+      'an old settings response %s a save cannot undo the saved toggle',
+      async timing => {
+        mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
+        const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+        await flushPromises();
+        let answer!: (value: any) => void;
+        mockGet.mockReturnValueOnce(new Promise(resolve => (answer = resolve)));
+        jest.advanceTimersByTime(15_000);
+        await flushPromises();
+        let finishSave!: (value: any) => void;
+        mockPost.mockReturnValueOnce(new Promise(resolve => (finishSave = resolve)));
+        wrapper.vm.enabled = false;
+        const saving = wrapper.vm.save();
+        await flushPromises();
+        if (timing === 'during') {
+          answer({ data: { enabled: true, alerts: [] } });
+          await flushPromises();
+          expect(wrapper.vm.enabled).toBe(false);
+        }
+        finishSave({});
+        await saving;
+        if (timing === 'after') answer({ data: { enabled: true, alerts: [] } });
+        await flushPromises();
+        expect(mockGet).toHaveBeenCalledTimes(2);
+        expect(wrapper.vm.enabled).toBe(false);
+        expect(wrapper.vm.config.enabled).toBe(false);
+      }
+    );
 
     test('a slow poll still applies when the next tick fires before it finishes', async () => {
       mockGet.mockResolvedValue({ data: { enabled: true, alerts: [] } });
@@ -757,5 +889,185 @@ describe('AwNotifySettings', () => {
     expect(mockGetBuckets).not.toHaveBeenCalled();
     expect(wrapper.vm.livenessTimer).toBeNull();
     expect(wrapper.find('[data-test="aw-notify-liveness"]').exists()).toBe(false);
+  });
+
+  describe('after a category was renamed in the section above', () => {
+    const storedAlert = (category: string) => ({
+      label: null,
+      category,
+      thresholds_minutes: [30],
+      positive: false,
+    });
+    const rename = () => saveRenamedPaths([{ from: ['Work'], to: ['Job'] }]);
+    const savedAlerts = () => mockPost.mock.calls[mockPost.mock.calls.length - 1][1].alerts;
+    const openForm = async (enabled: boolean) => {
+      const stored = { enabled, alerts: [storedAlert('Work > Code'), storedAlert('All')] };
+      mockGet.mockResolvedValue({ data: stored });
+      mockGetSettings.mockResolvedValue({ 'aw-notify': stored });
+      const wrapper: any = shallowMount(AwNotifySettings, { mocks: { $t: key => key } });
+      await flushPromises();
+      return wrapper;
+    };
+
+    test('shows the new name, keeps unsaved edits, and saves both', async () => {
+      const wrapper = await openForm(true);
+      wrapper.vm.alerts[0].thresholdStr = '45';
+      wrapper.vm.addAlert();
+      wrapper.vm.alerts[2].category = 'Work';
+
+      await rename();
+      expect(wrapper.vm.alerts.map(row => row.category)).toEqual(['Job > Code', 'All', 'Job']);
+
+      await wrapper.vm.save();
+      expect(savedAlerts().map(a => a.category)).toEqual(['Job > Code', 'All', 'Job']);
+      expect(savedAlerts()[0].thresholds_minutes).toEqual([45]);
+    });
+
+    test('a save with notifications off keeps the new name too', async () => {
+      const wrapper = await openForm(false);
+      await rename();
+      await wrapper.vm.save();
+      expect(savedAlerts()).toEqual([storedAlert('Job > Code'), storedAlert('All')]);
+    });
+
+    // A small server, so that the order of reads and writes decides what is stored.
+    const serve = () => {
+      const server = { stored: { enabled: true, alerts: [storedAlert('Work')] } as any };
+      const later = <T>(answer: () => T) =>
+        new Promise<T>(resolve => setTimeout(() => resolve(answer()), 5));
+      mockGet.mockImplementation(() => later(() => ({ data: server.stored })));
+      mockGetSettings.mockImplementation(() => later(() => ({ 'aw-notify': server.stored })));
+      mockPost.mockImplementation((_url, data) => later(() => (server.stored = data)));
+      return server;
+    };
+
+    test.each([
+      ['save first', (w: any) => [w.vm.save(), rename()]],
+      ['rename first', (w: any) => [rename(), w.vm.save()]],
+      [
+        'save while the rename is under way',
+        (w: any) => [rename(), new Promise(r => setTimeout(r, 12)).then(() => w.vm.save())],
+      ],
+    ])('a rename and a save at the same time both last: %s', async (_name, start) => {
+      const wrapper = await openForm(true);
+      const server = serve();
+      await wrapper.vm.load();
+      wrapper.vm.alerts[0].thresholdStr = '45';
+
+      await Promise.all(start(wrapper));
+
+      const expected = [{ ...storedAlert('Job'), thresholds_minutes: [45] }];
+      expect(server.stored.alerts).toEqual(expected);
+      expect(wrapper.vm.config.alerts).toEqual(expected);
+    });
+
+    test('a save queued behind a rename captures edits at the click, with the new name', async () => {
+      const wrapper = await openForm(true);
+      let finishRename!: (value: any) => void;
+      mockPost.mockImplementationOnce(() => new Promise(resolve => (finishRename = resolve)));
+      const renaming = rename();
+      await flushPromises();
+      wrapper.vm.alerts[0].thresholdStr = '45';
+      const saving = wrapper.vm.save();
+      expect(wrapper.vm.saving).toBe(true);
+      wrapper.vm.alerts[0].thresholdStr = '90';
+      wrapper.vm.enabled = false;
+      await flushPromises();
+      finishRename({});
+      await Promise.all([renaming, saving]);
+      expect(savedAlerts()[0].category).toBe('Job > Code');
+      expect(savedAlerts()[0].thresholds_minutes).toEqual([45]);
+      expect(mockPost.mock.calls[1][1].enabled).toBe(true);
+      expect(wrapper.vm.enabled).toBe(false);
+      expect(wrapper.vm.alerts[0].thresholdStr).toBe('90');
+    });
+
+    test.each(['mount', 'retry'])(
+      'cannot save while a %s load waits behind a rename',
+      async mode => {
+        let stored: any = {
+          ...NOTIFICATION_DEFAULTS,
+          enabled: true,
+          alerts: [storedAlert('Work')],
+          http_port: 5667,
+          future_option: 'keep',
+        };
+        mockGet.mockImplementation(() => Promise.resolve({ data: stored }));
+        mockGetSettings.mockImplementation(() => Promise.resolve({ 'aw-notify': stored }));
+        const localVue = createLocalVue();
+        localVue.use(BootstrapVue);
+        let wrapper: any;
+        if (mode === 'retry') {
+          mockGet.mockRejectedValueOnce(new Error('offline'));
+          wrapper = mount(AwNotifySettings, { localVue, mocks: { $t: key => key } });
+          await flushPromises();
+          expect(wrapper.vm.loadFailed).toBe(true);
+        }
+
+        let finishRename!: () => void;
+        mockPost.mockImplementationOnce(
+          (_url, data) =>
+            new Promise(resolve => {
+              finishRename = () => {
+                stored = data;
+                resolve({});
+              };
+            })
+        );
+        const renaming = rename();
+        await flushPromises();
+        expect(mockPost).toHaveBeenCalledTimes(1);
+        if (mode === 'mount') {
+          wrapper = mount(AwNotifySettings, { localVue, mocks: { $t: key => key } });
+        } else {
+          await wrapper
+            .findAll('button')
+            .filter(b => b.text() === 'common.retry')
+            .at(0)
+            .trigger('click');
+        }
+        try {
+          // Both the button and method must reject a save before the queued GET starts.
+          await wrapper.vm.$nextTick();
+          expect(wrapper.find('button.btn-primary').attributes('disabled')).toBe('disabled');
+          expect(wrapper.find('.spinner-border').exists()).toBe(true);
+          expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
+          await wrapper.vm.save();
+          expect(mockPost).toHaveBeenCalledTimes(1);
+        } finally {
+          finishRename();
+          await renaming;
+          await flushPromises();
+        }
+        expect(wrapper.vm.config).toEqual(stored);
+        expect(wrapper.vm.alerts[0].category).toBe('Job');
+        expect(wrapper.find('button.btn-primary').attributes('disabled')).toBeUndefined();
+        await wrapper.find('button.btn-primary').trigger('click');
+        await flushPromises();
+        expect(mockPost).toHaveBeenCalledTimes(2);
+        expect(mockPost.mock.calls[1][1]).toEqual(stored);
+      }
+    );
+
+    test('a rename while the form loads shows the new name', async () => {
+      const wrapper = await openForm(true);
+      serve();
+      await Promise.all([wrapper.vm.load(), rename()]);
+      expect(wrapper.vm.alerts.map(row => row.category)).toEqual(['Job']);
+    });
+
+    test('a rename that could not be stored leaves the form alone', async () => {
+      const wrapper = await openForm(true);
+      mockPost.mockRejectedValueOnce(new Error('offline'));
+      await expect(rename()).rejects.toThrow('offline');
+      expect(wrapper.vm.alerts[0].category).toBe('Work > Code');
+    });
+
+    test('a closed form no longer listens', async () => {
+      const wrapper = await openForm(true);
+      wrapper.destroy();
+      await rename();
+      expect(wrapper.vm.alerts[0].category).toBe('Work > Code');
+    });
   });
 });

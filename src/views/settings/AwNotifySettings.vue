@@ -122,6 +122,12 @@ import {
   parseAwNotifyConfig,
   parseThresholds,
 } from '~/util/aw-notify';
+import {
+  moveNotifyCategory,
+  onNotifyCategoriesMoved,
+  RenameStep,
+  withNotifySetting,
+} from '~/util/categoryRenames';
 
 const SETTINGS_KEY = 'aw-notify';
 
@@ -154,6 +160,10 @@ function rowToDto(row: AlertRow): AwNotifyAlert {
   };
 }
 
+function moveCategories<T extends { category: string }>(alerts: T[], steps: RenameStep[]): T[] {
+  return alerts.map(a => ({ ...a, category: moveNotifyCategory(a.category.trim(), steps) }));
+}
+
 // aw-notify-rs heartbeats every few seconds; poll often enough that starting or
 // stopping it (e.g. from the tray) shows up without a page reload.
 const LIVENESS_POLL_MS = 15_000;
@@ -163,6 +173,7 @@ export default {
   data() {
     return {
       enabled: false,
+      enabledBaseline: false,
       alerts: [] as AlertRow[],
       suggested: false,
       categoryStore: useCategoryStore(),
@@ -187,6 +198,7 @@ export default {
       livenessInFlight: false,
       livenessTimer: null as ReturnType<typeof setInterval> | null,
       destroyed: false,
+      stopFollowingRenames: null as (() => void) | null,
       goalOptions: [
         { text: this.$t('settings.notifications.goalWarning'), value: false },
         { text: this.$t('settings.notifications.goalReached'), value: true },
@@ -216,22 +228,35 @@ export default {
   },
   async mounted() {
     this.categoryStore.load();
+    this.stopFollowingRenames = onNotifyCategoriesMoved(this.followRenames);
     await this.load();
     await this.refreshLiveness();
     this.syncLivenessPolling();
   },
   beforeDestroy() {
     this.destroyed = true;
+    this.stopFollowingRenames?.();
     this.stopLivenessPolling();
   },
   methods: {
-    // Poll only while the saved config is enabled (the status line is hidden
-    // otherwise). mounted() is async, so guard against starting a timer after
-    // the component was destroyed mid-load.
+    // The stored alerts were moved along with renamed categories: do the same here, so
+    // that the next save keeps the new names. Other edits in the form stay as they are.
+    followRenames(steps: RenameStep[]) {
+      this.alerts = moveCategories(this.alerts, steps);
+      // Saving while notifications are off writes these back.
+      if (this.config.alerts) {
+        this.config = { ...this.config, alerts: moveCategories(this.config.alerts, steps) };
+      }
+    },
+    // Keep checking settings while disabled too: the tray can enable notifications.
+    // Only the saved enabled flag is reconciled; pending form edits stay local.
     syncLivenessPolling() {
       this.stopLivenessPolling();
-      if (this.destroyed || this.$isAndroid || !this.config.enabled) return;
-      this.livenessTimer = setInterval(() => this.refreshLiveness(), LIVENESS_POLL_MS);
+      if (this.destroyed || this.$isAndroid || this.loadFailed) return;
+      this.livenessTimer = setInterval(
+        () => this.refreshLiveness({ syncSettings: true }),
+        LIVENESS_POLL_MS
+      );
     },
     stopLivenessPolling() {
       if (this.livenessTimer !== null) {
@@ -239,10 +264,11 @@ export default {
         this.livenessTimer = null;
       }
     },
-    async refreshLiveness(opts: { preempt?: boolean } = {}) {
+    async refreshLiveness(opts: { preempt?: boolean; syncSettings?: boolean } = {}) {
       // On Android the app posts notifications itself; there is no aw-notify
       // heartbeat to read.
-      if (this.$isAndroid) return;
+      if (this.$isAndroid || this.destroyed || this.loadFailed) return;
+      if (opts.syncSettings && (this.loading || this.saving)) return;
       // Poll ticks skip while a read is in flight. Otherwise a 15 s interval
       // overlapping a 15–30 s getBuckets/getEvents pair increments
       // livenessRequest forever and every completion is discarded, so the
@@ -258,6 +284,32 @@ export default {
       // Best effort: liveness is informational and must never block the form.
       try {
         const client = getClient();
+        if (opts.syncSettings) {
+          const resp = await client.req.get(`/0/settings/${SETTINGS_KEY}`).catch(e => {
+            if (e?.response?.status === 404) return { data: null };
+            throw e;
+          });
+          // A save's immediate refresh invalidates older polling reads. A poll
+          // completing during the POST must also leave the submitted toggle alone.
+          if (this.destroyed || request !== this.livenessRequest || this.saving) return;
+          const data = resp.data;
+          const config = parseAwNotifyConfig(
+            data === null || data === undefined || data === '' ? {} : data
+          );
+          if (!config) throw new Error('The saved aw-notify setting has an unsupported format.');
+          const enabled = config.enabled ?? false;
+          // Only advance the editor baseline when it was clean. An external
+          // round trip must not make an unsaved toggle look like a saved edit.
+          if (this.enabled === this.enabledBaseline) {
+            this.enabled = enabled;
+            this.enabledBaseline = enabled;
+          }
+          this.config = { ...this.config, enabled };
+          if (!enabled) {
+            this.liveness = null;
+            return;
+          }
+        }
         const ids = Object.keys(await client.getBuckets()).filter(id =>
           id.startsWith(AW_NOTIFY_BUCKET_PREFIX)
         );
@@ -287,8 +339,12 @@ export default {
       await this.refreshLiveness();
       this.syncLivenessPolling();
     },
-    async load() {
+    load(): Promise<void> {
+      // Waiting behind a rename is part of loading: defaults are not safe to save.
       this.loading = true;
+      return withNotifySetting(() => this.read());
+    },
+    async read() {
       this.loadFailed = false;
       this.error = '';
       try {
@@ -308,6 +364,7 @@ export default {
         this.notificationSwitches = this.withNotificationDefaults(config);
         this.httpPort = String(config.http_port ?? 0);
         this.enabled = config.enabled ?? false;
+        this.enabledBaseline = this.enabled;
         this.alerts = (config.alerts ?? []).map(dtoToRow);
         this.suggested = config.alerts === undefined;
         if (this.suggested) this.addAlert();
@@ -337,12 +394,13 @@ export default {
       this.notificationSwitches = this.withNotificationDefaults({});
       this.httpPort = '0';
       this.enabled = false;
+      this.enabledBaseline = false;
       this.alerts = [];
       this.addAlert();
       this.suggested = true;
     },
-    async save() {
-      if (this.loadFailed) {
+    async save(): Promise<void> {
+      if (this.loading || this.loadFailed) {
         // Keep the load error visible; there is nothing safe to save.
         return;
       }
@@ -368,7 +426,20 @@ export default {
         }
         payload.alerts = this.alerts.map(rowToDto);
       }
+      // Capture the click's edits now, but let renames ahead of this queued
+      // write move its categories before it reaches the server.
+      const stopFollowing = onNotifyCategoriesMoved(steps => {
+        if (payload.alerts) payload.alerts = moveCategories(payload.alerts, steps);
+      });
       this.saving = true;
+      try {
+        await withNotifySetting(() => this.write(payload));
+      } finally {
+        stopFollowing();
+        this.saving = false;
+      }
+    },
+    async write(payload: AwNotifyConfig) {
       try {
         const client = getClient();
         await client.req.post(`/0/settings/${SETTINGS_KEY}`, payload, {
@@ -380,14 +451,13 @@ export default {
         // Keep this.config in sync so a subsequent disabled save uses the
         // latest saved alerts, not the stale snapshot from page load.
         this.config = payload;
+        this.enabledBaseline = payload.enabled ?? false;
         if (payload.alerts !== undefined) this.suggested = false;
         this.success = true;
         this.syncLivenessPolling();
         void this.refreshLiveness({ preempt: true });
       } catch (e: any) {
         this.error = `Failed to save settings: ${e?.message ?? e}`;
-      } finally {
-        this.saving = false;
       }
     },
     thresholdError(value: string): string {
