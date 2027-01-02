@@ -343,7 +343,7 @@ export default {
       );
       if (!confirmed) return;
       this.categoryStore.deleteSet(id);
-      this.categoryStore.save();
+      await this.saveClasses();
     },
     onSetChange: async function (setId: string) {
       if (this.classes_unsaved_changes) {

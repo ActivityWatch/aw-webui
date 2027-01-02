@@ -296,4 +296,21 @@ describe('CategorizationSettings save completion', () => {
     expectSavedUi();
     expect(alertSpy).toHaveBeenCalledTimes(1);
   });
+
+  test('a failed save after deleting a set says why', async () => {
+    const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const vm = wrapper.vm as any;
+    jest.spyOn(vm.$bvModal, 'msgBoxConfirm').mockResolvedValue(true);
+    store.createSet('side');
+    store.switchToSet('side');
+
+    const deleting = vm.deleteActiveSet();
+    await flushUi();
+    requests[requests.length - 1].reject(new Error('changed in another window'));
+    await deleting;
+
+    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('changed in another window'));
+    expectDirtyUi();
+  });
 });
