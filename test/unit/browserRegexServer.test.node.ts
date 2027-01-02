@@ -399,6 +399,114 @@ describeWithServer('browser regex matching through the server', () => {
     }
   );
 
+  test('focused browser events count once, whatever app the window watcher reports', async () => {
+    const suffix = `focused-${process.pid}-${Date.now()}`;
+    const windowBucket = `aw-watcher-window_${suffix}`;
+    const afkBucket = `aw-watcher-afk_${suffix}`;
+    const chromeBucket = `aw-watcher-web-chrome_${suffix}`;
+    const profileBucket = `aw-watcher-web-chrome_${suffix}_Work`;
+    const unknownBucket = `aw-watcher-web-unknown_${suffix}`;
+    const created: string[] = [];
+    const event = (second: number, duration: number, data: Record<string, unknown>) => ({
+      timestamp: new Date(Date.UTC(2026, 0, 1, 12, 0, second)).toISOString(),
+      duration,
+      data,
+    });
+    const site = (name: string, focused?: boolean) => ({
+      url: `https://${name}.example/`,
+      title: name,
+      ...(focused === undefined ? {} : { focused }),
+    });
+    try {
+      for (const [id, type, events] of [
+        [
+          windowBucket,
+          'currentwindow',
+          [
+            event(0, 30, { app: 'Mystery', title: 'x' }),
+            event(30, 30, { app: 'Google-chrome', title: 'x' }),
+            event(60, 10, { app: 'Google-chrome', title: 'x' }),
+            event(70, 10, { app: 'Google-chrome', title: 'y' }),
+            event(80, 10, { app: 'Google-chrome', title: 'z' }),
+          ],
+        ],
+        [
+          afkBucket,
+          'afkstatus',
+          [
+            event(0, 50, { status: 'not-afk' }),
+            event(50, 10, { status: 'afk' }),
+            event(60, 50, { status: 'not-afk' }),
+          ],
+        ],
+        [
+          chromeBucket,
+          'web.tab.current',
+          [
+            event(0, 10, site('focused', true)),
+            event(10, 10, site('unfocused', false)),
+            event(20, 10, site('unknown-app')),
+            event(30, 10, site('unfocused-window', false)),
+            event(40, 10, site('legacy')),
+            event(50, 10, site('away', true)),
+            event(60, 30, site('changing-window-title', true)),
+            event(90, 20, site('no-window-event', true)),
+          ],
+        ],
+        [
+          profileBucket,
+          'web.tab.current',
+          [event(10, 10, site('profile', true)), event(40, 5, site('profile', true))],
+        ],
+        [
+          unknownBucket,
+          'web.tab.current',
+          [
+            event(0, 10, site('other', true)),
+            event(20, 5, site('other', true)),
+            event(35, 5, site('other', true)),
+            event(40, 10, site('other-unfocused', false)),
+          ],
+        ],
+      ] as const) {
+        await request(`/buckets/${id}`, 'POST', {
+          client: 'aw-webui-regression-test',
+          type,
+          hostname: suffix,
+        });
+        created.push(id);
+        await request(`/buckets/${id}/events`, 'POST', events);
+      }
+      const query = fullDesktopQuery({
+        bid_window: windowBucket,
+        bid_afk: afkBucket,
+        bid_browsers: [chromeBucket, profileBucket, unknownBucket],
+        filter_afk: true,
+        include_audible: false,
+        categories: [],
+        filter_categories: [],
+      });
+      const result = await request('/query/', 'POST', {
+        timeperiods: ['2026-01-01T12:00:00Z/2026-01-01T12:01:50Z'],
+        query,
+      });
+      expect(result[0].browser.duration).toBe(75);
+      const seconds = result[0].browser.urls.map(e => [e.data.url, e.duration]);
+      expect(Object.fromEntries(seconds)).toEqual({
+        'https://focused.example/': 10,
+        'https://profile.example/': 15,
+        'https://other.example/': 10,
+        'https://unfocused-window.example/': 5,
+        'https://legacy.example/': 5,
+        'https://changing-window-title.example/': 30,
+      });
+    } finally {
+      for (const id of created) {
+        await request(`/buckets/${id}`, 'DELETE');
+      }
+    }
+  });
+
   test('two profile buckets of one browser both count, overlapping time once', async () => {
     const suffix = `profiles-${process.pid}-${Date.now()}`;
     const windowBucket = `aw-watcher-window_${suffix}`;
